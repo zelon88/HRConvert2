@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / File information ...
-// / v4.3.2.
+// / v4.3.7.
 // / HRConvert2 Dependency Manifest, the application's half.
 // / This file is data. It defines nothing & does nothing.
 // / The Engine's verifyDependsManifest() reads it. Nothing else may.
@@ -122,7 +122,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-2: Thi
 
 // / -----------------------------------------------------------------------------------
 // / The component version. convertCore.php reads this without executing the file.
-$DependsVersion = 'v4.3.2';
+$DependsVersion = 'v4.3.7';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -327,26 +327,14 @@ $DependsManifest = array(
     // / refuses any other, so the pipeline's declarations stand in every mode. Until v4.3.2 this entry asked listext & listexport.
     'Required' => FALSE, 'Subsystem' => '3D Models', 'Requires' => array('Bubblewrap'),
     'License' => 'BSD-3-Clause', 'Source' => 'https://github.com/assimp/assimp', 'Purpose' => 'Converts between 3D model formats.'),
-  // / PyMeshLab is BUNDLED at Resources/PyMeshLab & is imported by inserting that directory
-  // / onto the python path, exactly as convertModels does. A bare import cannot see it, so
-  // / probing for one reported a dependency that ships with the application as absent.
-  // / Type is bundled, so nothing tries to install or remove it.
-  // / __version__ is not exposed by every build, so presence is proved by the import alone.
-// / The probe names python3.14 rather than python3 & that matters.
-// / A probe using python3 asked an interpreter that cannot load the bundle.
-// / It reported the bundle as absent on a machine where the bundle was present & intact.
-  // / The interpreter the bundled PyMeshLab was compiled against.
-  // / A compiled extension loads under one Python minor version & under no other.
-  // / The bundled object names the version it needs, currently cpython-314.
-  // / Type is manual because no mainstream distribution packages this version yet.
-  // / Debian bookworm ships 3.11 & Ubuntu 24.04 ships 3.12, so neither can load the bundle.
-  // / It is optional & the 3D Models subsystem works without it.
-  // / MeshLab performs the same work whenever this is absent.
+  // / The interpreter HRConvert2's build of PyMeshLab is compiled for, from v4.3.7, as PyPI's was before it.
+  // / A compiled extension loads under one Python minor version & under no other, & both of the build's wheels are cp314.
+  // / Type is source, because no mainstream distribution packages this version yet. Debian bookworm ships 3.11 & Ubuntu 24.04 3.12.
+  // / It is optional. Without it the Model pipeline converts only what Assimp reads & writes.
   // / Install it ALONGSIDE the system interpreter & never in place of it.
   // / A distribution writes its own tooling against the interpreter it ships.
   // / Replacing /usr/bin/python3 breaks the package manager on Debian & on Ubuntu.
-  // / The Model pipeline reads the tag off the bundle & finds whichever version matches.
-  // / Rebuilding the bundle for a locally available interpreter needs no change here.
+  // / Every probe names python3.14 rather than python3, because a python3 that is not 3.14 cannot load the build.
   array('Name' => 'Python 3.14', 'Binary' => 'python3.14', 'Type' => 'source', 'Package' => '',
     // / 3.15 is the first version REFUSED, which keeps every 3.14 patch usable & stops the
     // / whole 3.15 line. A compiled extension loads under one python minor version & under
@@ -358,9 +346,9 @@ $DependsManifest = array(
     'VersionSource' => 'wget -qO- https://www.python.org/ftp/python/ 2>/dev/null | grep -oE [0-9]+[.][0-9]+[.][0-9]+/ | tr -d /',
     'BuildCommand' => 'bash '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Documentation'.DIRECTORY_SEPARATOR.'Build'.DIRECTORY_SEPARATOR.'hrconvert2-python-build.sh'),
     'Required' => FALSE, 'Subsystem' => '3D Models', 'Requires' => array(),
-    'License' => 'PSF-2.0', 'Source' => 'https://www.python.org', 'Purpose' => 'Loads the bundled PyMeshLab, which is the only mesh route MeshLab has not removed.'),
+    'License' => 'PSF-2.0', 'Source' => 'https://www.python.org', 'Purpose' => 'Runs HRConvert2\'s build of PyMeshLab.'),
   // / NumPy, which PyMeshLab imports before it does anything else.
-  // / It is installed against the SAME interpreter the bundle was built for rather than
+  // / It is installed against the SAME interpreter PyMeshLab is built for rather than
   // / against the system one. A host may carry numpy for python3 & none for python3.14 &
   // / those are two different installations that share a name.
   // / PyMeshLab catches an import failure & re-raises its own ImportError: initialization
@@ -412,44 +400,32 @@ $DependsManifest = array(
         'Purpose' => 'Imported by PyMeshLab. On arm pip often has no wheel & compiles it, which takes a long time on a small board.'),
       'arm' => array('BuildCommand' => 'python3.14 -m ensurepip --upgrade; python3.14 -m pip install --prefer-binary --upgrade numpy',
         'Purpose' => 'Imported by PyMeshLab. On arm pip often has no wheel & compiles it, which takes a long time on a small board.')),
-    'License' => 'BSD-3-Clause', 'Source' => 'https://numpy.org', 'Purpose' => 'Imported by PyMeshLab. Without it the bundle cannot load at all.'),
+    'License' => 'BSD-3-Clause', 'Source' => 'https://numpy.org', 'Purpose' => 'Imported by PyMeshLab. Without it PyMeshLab cannot load at all.'),
 
-  // / PyMeshLab publishes wheels & no source distribution. Its wheels for Python 3.14 need glibc 2.35
-  // / or newer, which means Ubuntu 22.04, Debian 12 or later. On an older host pip finds nothing it
-  // / can install & this entry fails. The Model pipeline then falls back to the MeshLab binary.
+  // / PYMESHLAB IS HRCONVERT2'S OWN BUILD, from v4.3.7: PyMeshLab 2025.7.post1 with patches to its readers, built by the workflow of
+  // / the fork at https://github.com/zelon88/PyMeshLab, & published there as a release of one wheel for each architecture.
+  // / pip installs the wheel this host's architecture names, by its address, & checks it against the SHA-256 pinned here before it
+  // / installs anything. --require-hashes refuses it without one, as pip's approval asks, --isolated keeps the host's pip settings
+  // / out, & --no-deps keeps pip from fetching anything else, because NumPy is an entry of its own. --force-reinstall puts the build
+  // / in place of PyPI's, which carries the same version number.
+  // / HRCONVERT2_BUILD.txt inside the package names the build, & the version read here is that build's number. A PyMeshLab without
+  // / the file, PyPI's among them, answers with no version, so it is absent here & refused by the Model pipeline, & --install-depends
+  // / installs the build in its place. A build carrying more patches carries a higher number, & raising MinimumVersion to it has
+  // / --update-depends install it. PyPI's returns once a release there carries the fixes.
+  // / The wheels need glibc 2.35 or newer, which means Ubuntu 22.04, Debian 12 or later. An older host, or another architecture, has
+  // / no PyMeshLab, & the Model pipeline converts only what Assimp reads & writes there, because meshlabserver is no longer run.
+  // / The build needs no display & no Qt setting to load or to convert, so it is probed & run as it is, by an isolated interpreter.
+  // / libGL.so.1 is required at runtime & is not in the wheel, so a slim container needs libgl1, or the import fails with a message
+  // / that names a library rather than a cause.
   array('Name' => 'PyMeshLab', 'Binary' => '', 'Type' => 'source', 'Package' => '',
-    // / It is installed with pip, as a wheel.
-    // / PyMeshLab 2025.07 publishes native arm64 linux wheels, so a Raspberry Pi & a NAS get the same PyMeshLab a desktop does, from the same command.
-    // / The wheel places its own Qt libraries where python looks for them, so none of the QT_PLUGIN_PATH & LD_LIBRARY_PATH handling a bundle needs applies to it.
-    // / A bundled copy still works, because resolvePyMeshLabInterpreter tries an installed one first & falls back to Resources/PyMeshLab.
-    // / libGL.so.1 is required at runtime & is not in the wheel, so a slim container needs libgl1, or the import fails with a message that names a library rather than a cause.
-    'BuildCommand' => 'python3.14 -m pip install --prefer-binary --upgrade pymeshlab',
-  // / The probe names the bundled shared objects on the loader path, because the compiled module links libraries inside the bundle that the loader has no reason to look for.
-  // / Without this the module is found & then fails to load, which reports as absent.
-  // / A prefix works here because this command is run through a shell, & would not work inside the sandbox, where bwrap execs without one.
-  // / Qt is given a platform plugin & rendering is forced through Mesa software, because Qt refuses to start without a platform plugin.
-  // / The meshlab sandbox profile sets the same three variables & records the reasons, & this probe runs unsandboxed, so it sets them as a prefix.
-  // / Three things must be true before this import works, & PyMeshLab reports each as ImportError: initialization failed, which names none of them.
-  // / An interpreter matching the cpython tag on the bundled object must be installed.
-  // / NumPy must be installed against that interpreter, because PyMeshLab imports it first.
-  // / Qt must be told where its platform plugin is, because the bundle's plugins directory holds MeshLab's filters rather than Qt's.
-  // / Import pmeshlab directly to see the exception that was actually raised.
-  // / QT_PLUGIN_PATH points Qt at the plugins beside the bundled Qt5 libraries, & QT_QPA_PLATFORM names which plugin to load.
-  // /
-  // / The platforms directory in the bundle was added by hand, because no PyMeshLab wheel ships a Qt platform plugin.
-  // / It was copied from /usr/lib/x86_64-linux-gnu/qt5/plugins/platforms, & a bundle refresh drops it again.
-  // / Copy the directory back after replacing the bundle, or PyMeshLab reports absent with the message above.
-  // /
-  // / The plugin & the bundled libQt5Core must be the same Qt minor version, & Qt refuses a plugin built against another & says so.
-  // / Run the probe with QT_DEBUG_PLUGINS=1 to see every path searched & every rejection.
-    'MinimumVersion' => '', 'VersionCommand' => 'QT_QPA_PLATFORM=offscreen QT_PLUGIN_PATH='.$InstLoc.DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'PyMeshLab'.DIRECTORY_SEPARATOR.'pymeshlab'.DIRECTORY_SEPARATOR.'lib'.DIRECTORY_SEPARATOR.'plugins'.' LIBGL_ALWAYS_SOFTWARE=1 __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json LD_LIBRARY_PATH='.$InstLoc.DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'PyMeshLab'.DIRECTORY_SEPARATOR.'pymeshlab'.DIRECTORY_SEPARATOR.'lib'.' python3.14 -c "import sys; sys.path.insert(0, \''.$InstLoc.DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'PyMeshLab\'); import pymeshlab; print(\'bundled\')"', 'VersionPattern' => '',
+    'MinimumVersion' => '1', 'VersionCommand' => 'python3.14 -I -c '.escapeshellarg('import os, sys, pymeshlab; marker = os.path.join(os.path.dirname(pymeshlab.__file__), "HRCONVERT2_BUILD.txt"); print(open(marker).readline().strip()) if os.path.isfile(marker) else sys.exit("This PyMeshLab carries no HRCONVERT2_BUILD.txt, so it is not the one HRConvert2 builds.")'),
+    'VersionPattern' => '/HRConvert2\'s build (\d+) of PyMeshLab /',
+    'BuildCommand' => 'python3.14 -m pip install --isolated --require-hashes --no-deps --force-reinstall '.escapeshellarg('https://github.com/zelon88/PyMeshLab/releases/download/hrconvert2-2025.7.post1-1/pymeshlab-2025.7.post1-cp314-cp314-manylinux_2_35_x86_64.whl#sha256=f785d05f780d59cb01bccde97369c214153ec3c2c2791e1d77d84e270c478664'),
+    'Architectures' => array('x86_64', 'arm64'),
+    'ArchitectureOverrides' => array(
+      'arm64' => array('BuildCommand' => 'python3.14 -m pip install --isolated --require-hashes --no-deps --force-reinstall '.escapeshellarg('https://github.com/zelon88/PyMeshLab/releases/download/hrconvert2-2025.7.post1-1/pymeshlab-2025.7.post1-cp314-cp314-manylinux_2_35_aarch64.whl#sha256=e3a5a940a481d25af8349283c0effb49d4012ccd552533f82c0484375fcc9c05'))),
     'Required' => FALSE, 'Subsystem' => '3D Models', 'Requires' => array('Assimp', 'Python 3.14', 'pip 3.14', 'NumPy 3.14'),
-    'License' => 'GPL-3.0', 'Source' => 'Bundled at Resources/PyMeshLab', 'Purpose' => 'Repairs & simplifies meshes. Replaces MeshLab. Ships with HRConvert2.'),
-  // / meshlabserver is a Qt program & aborts where there is no display, which is every web request & every listener, so its version is asked through Qt's offscreen platform.
-  array('Name' => 'MeshLab', 'Binary' => 'meshlabserver', 'Type' => 'apt', 'Package' => 'meshlab',
-    'MinimumVersion' => '2020.09', 'VersionCommand' => 'QT_QPA_PLATFORM=offscreen meshlabserver --version', 'VersionPattern' => '/(\d+\.\d+)/',
-    'Required' => FALSE, 'Subsystem' => '3D Models', 'Requires' => array('Assimp'),
-    'License' => 'GPL-3.0', 'Source' => 'https://www.meshlab.net', 'Purpose' => 'Mesh processing. Only needed when PyMeshLab is disabled.'),
+    'License' => 'GPL-3.0', 'Source' => 'https://github.com/zelon88/PyMeshLab', 'Purpose' => 'Reads stl, ply, off, 3ds & dae, & writes stl, ply, off, dxf, wrl & ctm, as HRConvert2\'s own build of MeshLab\'s readers & writers.'),
 
   // / ---- Optical character recognition. ----
   array('Name' => 'Tesseract', 'Binary' => 'tesseract', 'Type' => 'apt', 'Package' => 'tesseract-ocr tesseract-ocr-eng',

@@ -197,78 +197,6 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
---MeshLab--
-
-  Approval record
-    Status                                        ADOPTED
-    Approved on                                   11/04/2026
-    Expires on                                    01/01/2027
-    Audited by                                    Justin Grimes (@zelon88)
-    Audit outcome                                 PASSED WITH CONDITIONS
-    Notes or Conditions                           Legacy CLI component. Prone to parsing failures with complex geometry data. Must always run encapsulated inside Bubblewrap.
-
-  Manifest facts, read from Resources/Contract/depends.php
-    Binary                                        meshlabserver
-    Install type                                  apt
-    Package                                       meshlab
-    Minimum version                               2020.09
-    Required                                      NO
-    Subsystem                                     3D Models
-    License                                       GPL-3.0
-    Depends on                                    Assimp
-    Source                                        https://www.meshlab.net
-    Purpose                                       Mesh processing. Only needed when PyMeshLab is disabled.
-
-  Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        No. MeshLab is primarily developed as an interactive, graphic-heavy desktop application rather than
-                                                  a hardened, server-side background processor. It lacks corporate security service level agreements (SLAs),
-                                                  has no explicit, centralized vendor vulnerability disclosure framework, and relies entirely on standard GitHub issues
-                                                  for security flaw reports. The underlying parsing logic processes highly untrusted, arbitrary 3D coordinate structures.
-    1b Recent CVEs, issues or exploits            High Risk. Multi-format 3D geometry parsers are historically prone to memory validation bugs.
-                                                  Vulnerabilities like CVE-2023-41221, CVE-2023-41222, and CVE-2023-38933 involve heap-based buffer overflows,
-                                                  out-of-bounds reads, and integer anomalies inside its asset-import wrappers (specifically handling U3D, OBJ, and PLY files).
-                                                  A malformed 3D model containing impossible polygon coordinates can crash the thread or yield arbitrary code execution.
-    1c Development activity & breakage risk       Active Desktop Development / Severe CLI Breakage Risk. While the core MeshLab project is actively maintained
-                                                  for desktop environments, the standalone `meshlabserver` CLI binary was officially deprecated and dropped by upstream
-                                                  in late 2020 (v2020.06+) in favor of PyMeshLab. Relying on `meshlabserver` introduces high breakage risk on newer host
-                                                  operating systems if the distribution drops the legacy package, or if internal automation commands expect deprecated switches.
-    1d What it needs to function                  Resource Intensive / Virtual Render Tree. Requires extensive CPU threading and memory allocations to process,
-                                                  clean, and repair multi-million polygon triangular meshes. Operates as a stateless execution loop requiring local
-                                                  file system read/write capabilities to map input assets. Links heavily against the Assimp asset library and system C++ libraries.
-    1e Can it be sandboxed or isolated            Highly Amenable. Mesh manipulation is a self-contained, purely mathematical geometry translation matrix.
-                                                  It requires zero network access, zero root administrative capabilities, and zero system IPC bindings.
-                                                  It functions seamlessly when completely isolated inside an ephemeral, zero-network Bubblewrap sandbox jail.
-    1f Security options & hardened configuration  None native to the utility. Hardening must be applied completely from the outside. The utility must be wrapped
-                                                  inside a strict Bubblewrap namespace configuration that drops all Linux capabilities, forces an empty tmpfs layout,
-                                                  and mounts only the direct, read-only conversion target directories.
-    1g Could another dependency do this better    Yes. Upstream explicitly recommends **PyMeshLab** (the Python-bound filter engine) as a direct replacement
-                                                  for the deprecated `meshlabserver` binary. If the platform configuration allows Python bindings, migrating
-                                                  to PyMeshLab is highly recommended to align with upstream maintenance tracks.
-    1h Origin & supply chain risk                 Low-Medium Risk. Maintained transparently by the Visual Computing Lab of ISTI-CNR.
-                                                  Source tracking and issue workflows are managed publicly on GitHub. Because this is an `apt` installation type,
-                                                  the primary supply chain vetting burden is delegated to your Linux distribution's package security team.
-    1i Dependency traps for existing installs     The Headless Display Initialization Trap. Because MeshLab is fundamentally built on top of the Qt desktop GUI
-                                                  framework, executing `meshlabserver` inside a minimalist, headless server or minimal container can trigger immediate
-                                                  initialization failures if the tool tries to hook into an absent X11 server windowing system, occasionally requiring
-                                                  a virtual frame buffer (`xvfb-run`) to pass stability verification checks.
-    2a System package versus a source build       System Package Acceptable ONLY to avoid the extreme complexity of compiling legacy desktop Qt frameworks
-                                                  and 3D rendering wrappers from scratch inside a thin server container. The system package handles
-                                                  underlying geometry library linkage configurations automatically.
-    2b Build flags, libraries & features          Default package compilation flags applied by apt are sufficient when fully encapsulated by Bubblewrap.
-    2c Minimum version & version edge cases       2020.09+ as defined by the manifest facts. Note that versions around this specific boundary sit directly
-                                                  on the deprecation edge of `meshlabserver`, making close verification of your distribution's explicit binary placement necessary.
-    2d Licensing implications of the build        GNU General Public License (GPL-3.0). Standard copyleft framework. Safe for internal conversion loops,
-                                                  but requires careful architectural separation if you bundle or redistribute the custom application stack commercially.
-    3a Distribution method                        Standard distribution native package manager repositories (apt).
-    3b Download source used                       Official distribution mirror networks.
-    3c How an installer obtains this version      Automated package fetch via the platform package tool (apt-get install -y meshlab).
-    3d Inspection of any bundled binary or code   Inspection Practical but Difficult. Extensive open-source C++ framework with massive mathematical abstractions
-                                                  and formatting filters that require specific 3D graphics rendering pipeline expertise to audit effectively.
-    3e Sanity check of the build system           Relies entirely on the distribution package builder's native architecture integration tests.
-    3f Build script provided                      No.
-----------------------------------------------------------------------------------------------------------------------------------------------------------------
-
-----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --NumPy 3.14--
 
   Approval record
@@ -349,68 +277,80 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     Approved on                                   11/05/2026
     Expires on                                    01/01/2027
     Audited by                                    Justin Grimes (@zelon88)
-    Audit outcome                                 PASSED WITH CONDITIONS
+    Audit outcome                                 PASSED WITH CONDITIONS, for the bundle, on 11/05/2026. The answers below were rewritten for v4.3.7, when
+                                                  PyMeshLab became HRConvert2's own build, from its fork, & await Justin's signature.
     Notes or Conditions                           Primary 3D mesh engine. Must run encapsulated within the overall Python/Bubblewrap runtime execution boundary.
+                                                  From v4.3.7 only HRConvert2's own build is used, from its fork's release, & the pymeshlab sandbox profile holds its
+                                                  memory. A fresh audit is due when the pin moves, when a patch is added or dropped, or when a reader is offered.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        -
     Install type                                  source
     Package                                       -
-    Minimum version                               -
+    Minimum version                               1
     Required                                      NO
     Subsystem                                     3D Models
     License                                       GPL-3.0
     Depends on                                    Assimp, Python 3.14, pip 3.14, NumPy 3.14
-    Source                                        Bundled at Resources/PyMeshLab
-    Purpose                                       Repairs & simplifies meshes. Replaces MeshLab. Ships with HRConvert2.
+    Source                                        https://github.com/zelon88/PyMeshLab
+    Purpose                                       Reads stl, ply, off, 3ds & dae, & writes stl, ply, off, dxf, wrl & ctm, as HRConvert2's own build of MeshLab's readers & writers.
 
   Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        Yes, procedurally. PyMeshLab is the officially recommended, modern Python binding interface for the core
-                                                  MeshLab C++ filter framework. It features an active open-source tracking repository on GitHub and moves
-                                                  mesh processing away from deprecated desktop command-line servers. However, because it binds directly to the large,
-                                                  sprawling C++ MeshLab and Assimp multi-format asset parsers, it inherits a significant memory parsing attack surface.
-    1b Recent CVEs, issues or exploits            High Risk. As a direct programmatic interface to complex C++ geometry filters, flaws scale with the underlying
-                                                  code base parsers. Vulnerabilities within associated parsing layers (like Assimp or MeshLab core mesh filters)
-                                                  regularly see buffer overflows, out-of-bounds reads, or array indexing crashes when handling malformed 3D files
-                                                  (OBJ, PLY, STL). An unvalidated file upload can easily compromise the local execution thread.
-    1c Development activity & breakage risk       Highly Active / Moderate Breakage Risk. Upstream is actively developed to provide pythonic scripting filters.
-                                                  However, because this runtime environment targets the cutting-edge Python 3.14 tier, minor version upgrades
-                                                  or changes in C-API binding mechanics (like pybind11 layers) present a real breakage risk if internal structural type
-                                                  mappings clash with new Python internal changes.
-    1d What it needs to function                  Compute Intensive / Dynamic Library Linkages. Requires heavy CPU burst capacity and raw memory allocations
-                                                  to manipulate complex triangular polygon counts in memory. Operates in-process within the Python environment.
-                                                  Requires access to underlying dynamic dependencies (like NumPy arrays and Assimp layout mappings) to ingest models.
-    1e Can it be sandboxed or isolated            Highly Amenable. Mesh manipulation is a self-contained, mathematical array transformation routine.
-                                                  It requires no native host networking, IPC infrastructure, or external configuration routes.
-                                                  Because it is driven via Python, the entire execution environment can be wrapped inside a strict Bubblewrap jail layout.
-    1f Security options & hardened configuration  Native controls are managed via input filters. The Python implementation layer must strictly enforce file validation boundaries,
-                                                  limiting maximum file upload sizes before passing assets to PyMeshLab. Ensure target script environments run
-                                                  under standard unprivileged profiles inside a completely locked-down Bubblewrap namespace shell.
-    1g Could another dependency do this better    No. For programmatic, headless, high-fidelity mesh cleaning, simplifying, and vertex operations inside a Python framework,
-                                                  PyMeshLab is the definitive solution, explicitly succeeding the deprecated legacy `meshlabserver` binary.
-                                                  Core structural parsing risks must be accepted and managed strictly via external sandboxing boundaries.
-    1h Origin & supply chain risk                 Low-Medium Risk. Maintained transparently on GitHub as part of the broader MeshLab computing ecosystem.
-                                                  Because it is explicitly bundled locally at `Resources/PyMeshLab` inside HRConvert2, the external runtime transit risk is zero,
-                                                  shifting the burden onto our team to verify repository bundle integrity before shipping deployment images.
-    1i Dependency traps for existing installs     The Native Compilation Interdependency Trap. PyMeshLab relies extensively on pre-compiled C++ bindings mapping
-                                                  to native libraries like Assimp and NumPy. If these underlying structures are compiled unevenly or versions mismatch
-                                                  during automated installation steps on specific CPU architectures (like ARM boards), Python will throw immediate runtime layout segmentation faults.
-    2a System package versus a source build       Source Build Preferred (Pip/Local Wheel Installation). Shipped directly inside the HRConvert2 source resources
-                                                  to guarantee exact compatibility with custom local scripts and targeted high-performance compiler builds.
-    2b Build flags, libraries & features          Standard pip optimization parameters. Ensure that when building the underlying C++ extension modules,
-                                                  robust fortification definitions are passed down to the CXX compiler to shield against buffer exploitation attempts:
-                                                  export CXXFLAGS="-D_FORTIFY_SOURCE=3 -fstack-protector-strong -fPIE"
-    2c Minimum version & version edge cases       No specific version pinned by the manifest facts, but it will structurally adapt to track the bundled asset version
-                                                  validated for synchronization with the Python 3.14 baseline.
-    2d Licensing implications of the build        GNU General Public License (GPL-3.0). Standard copyleft framework. Completely clean for internal network operations
-                                                  within HRConvert2, but introduces copyleft compliance burdens if the collective platform environment is modified and sold commercially.
-    3a Distribution method                        Bundled directly as a local asset resource folder (`Resources/PyMeshLab`) inside the HRConvert2 application footprint.
-    3b Download source used                       Authoritative local project directory staging target.
-    3c How an installer obtains this version      The installer pipeline reads the package components directly from the local bundle path and triggers a targeted local pip environment configuration pass.
-    3d Inspection of any bundled binary or code   Inspection Practical but Complex. Mixes high-level Python filter wrappers with massive, dense, underlying C++ geometry libraries
-                                                  and structural binding definitions that require domain-specific auditing.
-    3e Sanity check of the build system           Required, Included. The bundle environment contains internal functional verification scripts to validate filter execution sanity.
-    3f Build script provided                      Yes.
+    1a Security design is amenable to ours        Yes, as HRConvert2's own build, & under conditions. PyMeshLab is MeshLab's Python binding, & reads a model with
+                                                  vcglib's & MeshLab's readers, which neither project fuzzes. HRConvert2 offers five of them, stl, ply, off, 3ds & dae,
+                                                  & runs PyMeshLab to load one model & save another, & for nothing else. x3d & ctm are not read from v4.3.7.
+    1b Recent CVEs, issues or exploits            The CVEs filed against MeshLab in 2023 & 2024 are in libigl's OFF & MSH readers, which no HRConvert2 route reaches.
+                                                  HRConvert2 reviewed the readers it offers in November 2026, & the fork carries patches for what was found. What they
+                                                  fix follows in a later release. PyPI's 2025.7.post1 does not carry them, & is refused.
+    1c Development activity & breakage risk       MeshLab & vcglib are active, & PyMeshLab releases rarely. The build is pinned to the fork's release
+                                                  hrconvert2-2025.7.post1-1, by address & SHA-256 for each architecture, & moves only when HRConvert2 publishes another.
+                                                  A compiled module loads under one Python minor version, so Python 3.15 needs a build of its own, & Python 3.14's
+                                                  entry refuses 3.15 for that reason.
+    1d What it needs to function                  Python 3.14, NumPy & the host's libGL.so.1, which the wheel does not carry. No display, no Qt setting & no network.
+                                                  It reads the file it is given & writes the one it is asked for. A binary STL of a million triangles peaks at 794 MiB
+                                                  of address space, & an import alone at 327 MiB.
+    1e Can it be sandboxed or isolated            Yes, & it is never run without one. The pymeshlab profile sets RequireSandbox & AddressSpaceLimit, so it runs with
+                                                  no network, as the Engine's own account & not as root, with no display, & with each process held to the Model type's
+                                                  memory, 2048 MiB as shipped. It is shown a copy of the upload, read only, & an empty folder to write in, & every Model
+                                                  command has Model's time limit, 300 seconds as shipped. The interpreter runs with -I, so no PYTHON variable, no
+                                                  user's package & nothing beside it is imported.
+    1f Security options & hardened configuration  None at run time besides those above. The hardening is the fork's patches, & the pipeline runs no filter. An OFF is
+                                                  checked in PHP before PyMeshLab opens it, from v4.3.3.
+    1g Could another dependency do this better    Not today. HRConvert2's own Assimp reads only the three formats its importers were reviewed for, & each importer
+                                                  added needs the same review. meshlabserver has not been released since 2022, & Ubuntu 24.04's 2020.09 reads no obj.
+                                                  Without PyMeshLab the Model pipeline converts only what Assimp reads & writes.
+    1h Origin & supply chain risk                 Low to moderate. The wheels are built by the fork's GitHub workflow, at https://github.com/zelon88/PyMeshLab, from
+                                                  PyMeshLab 2025.7.post1 & the patches in that repository, & published as its release hrconvert2-2025.7.post1-1. pip
+                                                  refuses a wheel whose SHA-256 is not the one pinned, so a release changed after the pin is refused. Each wheel carries
+                                                  the libraries it links, Qt 5 among them, as PyPI's does, so the host's updates do not reach those.
+    1i Dependency traps for existing installs     An install from before v4.3.7 ran any PyMeshLab Python 3.14 imported, PyPI's or a bundle, or meshlabserver, & runs
+                                                  none of them now. The Model pipeline converts only what Assimp reads & writes until --setup --install-depends
+                                                  --subsystem="3D Models" has installed the build, which needs glibc 2.35 or later, an x86_64 or arm64 machine & a
+                                                  route to PyPI, for NumPy, & to GitHub. The meshlab package is left installed & is never run. $UsePyMeshLab is
+                                                  retired, & an existing config.php keeps x3d & ctm as model inputs until they are taken out of its lists.
+    2a System package versus a source build       HRConvert2's own build, always, installed as a wheel. No distribution packages PyMeshLab, & PyPI's carries the same
+                                                  version without the patches, so the manifest reads a version only from the HRCONVERT2_BUILD.txt the build carries.
+    2b Build flags, libraries & features          PyMeshLab's own build, by the fork's workflow, with MeshLab & vcglib at the commits PyMeshLab 2025.7.post1 pins, &
+                                                  the fork's patches on them & on the lib3ds & OpenCTM MeshLab builds. HRCONVERT2_BUILD.txt names the build & each
+                                                  patch applied, in order.
+    2c Minimum version & version edge cases       Build 1, which the first line of HRCONVERT2_BUILD.txt names, & never PyMeshLab's version, which PyPI's shares. A
+                                                  PyMeshLab without the file reads as absent, so --install-depends installs the build over it. A build carrying more
+                                                  patches carries a higher number, & raising the floor to it has --update-depends install it.
+    2d Licensing implications of the build        GPL-3.0, as PyMeshLab & MeshLab are, & compatible with GPLv3. The fork publishes its patches & its workflow beside the
+                                                  wheels, so the source of what is installed is public.
+    3a Distribution method                        A wheel for each of x86_64 & aarch64, published as a release of HRConvert2's fork on GitHub, & never bundled.
+    3b Download source used                       https://github.com/zelon88/PyMeshLab/releases/download/hrconvert2-2025.7.post1-1/, the wheel this machine's
+                                                  architecture names, by its full address.
+    3c How an installer obtains this version      sudo php convertCore.php --setup --install-depends --subsystem="3D Models". Dependency Core installs Python 3.14, pip
+                                                  & NumPy first, then runs python3.14 -m pip install --isolated --require-hashes --no-deps --force-reinstall with the
+                                                  wheel's address & its pinned SHA-256, & reads the build's number back from HRCONVERT2_BUILD.txt.
+    3d Inspection of any bundled binary or code   Nothing is bundled. The readers HRConvert2 offers were read & fuzzed for v4.3.7, & each patch was read before it was
+                                                  carried. The x86_64 wheel was installed from the release, & under the pymeshlab profile it converts every model
+                                                  HRConvert2's suites hold & the 52 samples MeshLab ships in the five formats offered. The aarch64 wheel has not been run.
+    3e Sanity check of the build system           pip refuses a wheel whose SHA-256 is not the one pinned, or whose tags this interpreter & glibc do not accept.
+                                                  Dependency Core then asks the build for its number, & the Model pipeline refuses any PyMeshLab that does not answer
+                                                  with one, at every conversion.
+    3f Build script provided                      Yes, in the fork, as its GitHub workflow, with its patches. HRConvert2 carries none, because the wheels are built there.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -434,7 +374,7 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     License                                       PSF-2.0
     Depends on                                    -
     Source                                        https://www.python.org
-    Purpose                                       Loads the bundled PyMeshLab, which is the only mesh route MeshLab has not removed.
+    Purpose                                       Runs HRConvert2's build of PyMeshLab.
 
   Audit answers. Every one is a judgement a person records here.
     1a Security design is amenable to ours        Yes. Python is maintained by the Python Software Foundation (PSF) and possesses an exceptionally mature,

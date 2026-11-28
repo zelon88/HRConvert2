@@ -533,7 +533,9 @@ sandboxCommand() refuses such a profile wherever no sandbox can be built, whatev
 sandboxRequiredProfiles() names every such profile for -v & the operating environment check. It is
 for a tool that reads a file an upload names by its path, which no setting accepts as it accepts the
 risk of a tool's own bugs.
-HRConvert2 sets it on its libreoffice, calibre, inkscape, resvg, dia, meshlab & ffmpeg profiles.
+HRConvert2 sets it on its libreoffice, calibre, inkscape, resvg, dia, pymeshlab, assimp & ffmpeg
+profiles, & from v4.3.1 on its imagemagick, tesseract & mat2 profiles. The pymeshlab profile took
+the meshlab profile's place in v4.3.7.
 The application sets its own globals once the Engine has started. A web request is then admitted by
 the kernel's admitWebRequest(), which refuses root & every account but the web server's, halts with
 28005 where there is no Engine & has the Engine's prepareWebRequest() make the folders a session

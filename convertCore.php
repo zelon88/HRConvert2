@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.6.
+// / v4.3.7.
 // / HRConvert2 Convert Core.
 // / This file contains the core logic of the application.
 // /
@@ -45,7 +45,7 @@ function verifyInstallation() {
   // / Define what version of HRConvert2 this core file represents.
   // / Note that this number does not have to match the version numbers of individual components listed below.
   // / The version of the core is typically several versions ahead of individual component versions. This is normal.
-  $HRConvertVersion = 'v4.3.6';
+  $HRConvertVersion = 'v4.3.7';
   $HRConvertVersion = ltrim($HRConvertVersion, 'vV');
   // / Handed to the Engine here, where it is defined, so there is only ever one copy.
   $EngineApplicationVersion = $HRConvertVersion;
@@ -82,7 +82,7 @@ function verifyInstallation() {
   // / The dependency manifest version this core requires.
   // / Raise this whenever a dependency is added, removed, or its minimum version moves.
   // / A manifest from another release may name a package that no longer exists.
-  $RequiredDependsVersion = 'v4.3.2';
+  $RequiredDependsVersion = 'v4.3.7';
   $RequiredDependsVersion = ltrim($RequiredDependsVersion, 'vV');
   // / The Pipeline Core component version this core requires.
   // / This is an exact match, because a component built for another core may declare an entry point whose arguments have moved, or capabilities this core cannot honour.
@@ -815,11 +815,12 @@ function verifyOpenScadPolicy($mayRepair) {
 // / file, because loading twenty version files would overwrite the variable each time.
 function applicationVersionReport() {
   // / Set variables.
-  global $RequiredGuiVersion, $RequiredLanguageVersion, $InstLoc, $SupportedConversionTypes, $SupportedGuis, $SupportedLanguages, $DirSep, $UsePyMeshLab, $AllowBootableIsoImage, $AllowUserURLDownload, $AllowUserVirusScan, $VirusScan, $AllowUserShare, $AllowUserIdentify, $EnableMemoryProtection;
+  global $RequiredGuiVersion, $RequiredLanguageVersion, $InstLoc, $SupportedConversionTypes, $SupportedGuis, $SupportedLanguages, $DirSep, $AllowBootableIsoImage, $AllowUserURLDownload, $AllowUserVirusScan, $VirusScan, $AllowUserShare, $AllowUserIdentify, $EnableMemoryProtection;
   $ReportSections = array('Dependencies' => array(), 'DependencyNotes' => array(), 'SectionsAfterDependencies' => array(), 'SwitchedOff' => array(), 'SectionsAfterSwitchedOff' => array(), 'SectionsAfterResources' => array());
   $modelsAreValid = $ocrToolsAreValid = $archiveToolsAreValid = $libreOfficeIsValid = $subsystemIsReady = FALSE;
   $ffmpegBinary = $inkscapeBinary = $diaBinary = $scadBinary = $imageBinary = $ebookBinary = FALSE;
-  $assimpBinary = $meshlabBinary = $tesseractBinary = $pdftotextBinary = FALSE;
+  $assimpBinary = $pythonBinary = $pyMeshLabPath = $pyMeshLabIsValid = $tesseractBinary = $pdftotextBinary = FALSE;
+  $pyMeshLabStatus = $pyMeshLabOutput = '';
   $sevenZipBinary = $rarBinary = $zipBinary = $tarBinary = $mkisofsBinary = $isoHybridBinary = FALSE;
   $fileBinary = $probeBinary = $pdfInfoBinary = FALSE;
   $pdfUniteBinary = $pdfSeparateBinary = $mat2Binary = FALSE;
@@ -836,8 +837,14 @@ function applicationVersionReport() {
   $imageBinary = toolPath('ImageMagick');
   $ebookBinary = toolPath('Calibre');
   $assimpBinary = toolPath('Assimp');
-  $meshlabBinary = toolPath('MeshLab');
-  $modelsAreValid = ($assimpBinary !== FALSE && ($UsePyMeshLab or $meshlabBinary !== FALSE));
+  // / PyMeshLab is a library, so toolPath() verifies it & hands back no path, & its verdict says whether it may be used, from v4.3.7.
+  // / It is the one the Model pipeline runs, HRConvert2's own build, with the Python 3.14 that loads it, & nothing stands in for it.
+  $pythonBinary = toolPath('Python 3.14');
+  if ($pythonBinary !== FALSE && function_exists('verifiedToolVerdict')) {
+    $pyMeshLabPath = toolPath('PyMeshLab');
+    list ($pyMeshLabStatus, $pyMeshLabOutput) = verifiedToolVerdict('PyMeshLab'); }
+  $pyMeshLabIsValid = ($pythonBinary !== FALSE && $pyMeshLabStatus === 'ok');
+  $modelsAreValid = ($assimpBinary !== FALSE && $pyMeshLabIsValid);
   $tesseractBinary = toolPath('Tesseract');
   $pdftotextBinary = toolPath('Poppler Utils');
   $ocrToolsAreValid = ($tesseractBinary !== FALSE && $pdftotextBinary !== FALSE);
@@ -877,7 +884,7 @@ function applicationVersionReport() {
     'Dia, drawings' => array($diaBinary !== FALSE, toolRequirement('Dia'), TRUE),
     'OpenSCAD, scad' => array($scadBinary !== FALSE, toolRequirement('OpenSCAD'), TRUE),
     'Assimp, models' => array($assimpBinary !== FALSE, toolRequirement('Assimp'), TRUE),
-    'Meshlab, models' => array($meshlabBinary !== FALSE, toolRequirement('MeshLab'), FALSE),
+    'PyMeshLab, models' => array($pyMeshLabIsValid, 'HRConvert2\'s build '.toolRequirement('PyMeshLab'), FALSE),
     'Tesseract, OCR' => array($tesseractBinary !== FALSE, toolRequirement('Tesseract'), TRUE),
     'Pdftotext, OCR' => array($pdftotextBinary !== FALSE, toolRequirement('Poppler Utils'), TRUE),
     '7-Zip, all extraction' => array($sevenZipBinary !== FALSE, toolRequirement('7-Zip'), TRUE),
@@ -904,7 +911,6 @@ function applicationVersionReport() {
   foreach ($dependencyChecks as $dependencyName => $dependencyState) {
     if ($dependencyState[0]) $ReportSections['Dependencies'][] = array('Label' => $dependencyName, 'Text' => 'OK'.($dependencyState[2] ? '' : ', optional'), 'Failed' => FALSE);
     else $ReportSections['Dependencies'][] = array('Label' => $dependencyName, 'Text' => 'FAILED, requires '.$dependencyState[1].' or later'.($dependencyState[2] ? '' : ', optional'), 'Failed' => TRUE); }
-  $ReportSections['DependencyNotes'][] = array('Label' => 'PyMeshLab, models', 'Text' => ($UsePyMeshLab ? 'enabled, Meshlab not required' : 'disabled, Meshlab required'), 'Failed' => FALSE);
   // / A subsystem is ready only when every dependency it needs is.
   $subsystemChecks = array(
     '3D models' => $modelsAreValid,
@@ -953,7 +959,7 @@ function applicationVersionReport() {
   // / What this installation converts ends the report.
   $ReportSections['SectionsAfterResources']['Enabled conversion types'] = array(array('Label' => '', 'Text' => implode(', ', $SupportedConversionTypes), 'Failed' => FALSE));
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $modelsAreValid, $ocrToolsAreValid, $archiveToolsAreValid, $libreOfficeIsValid, $subsystemIsReady, $ffmpegBinary, $inkscapeBinary, $diaBinary, $scadBinary, $imageBinary, $ebookBinary, $assimpBinary, $meshlabBinary, $tesseractBinary, $pdftotextBinary, $sevenZipBinary, $rarBinary, $zipBinary, $tarBinary, $mkisofsBinary, $isoHybridBinary, $fileBinary, $probeBinary, $pdfInfoBinary, $pdfUniteBinary, $pdfSeparateBinary, $mat2Binary, $daselBinary, $yqBinary, $latexBinary, $potraceBinary, $emailBinary, $pandocBinary, $resvgBinary, $graphvizBinary, $dependencyChecks, $dependencyState, $subsystemChecks, $sectionRows, $guiMatches, $langMatches, $dependencyName, $subsystemName, $installedGui, $installedLang, $installedEndonym, $checkDir, $checkFile, $foundVersion, $langLine, $langOk, $langTotal);
+  purgeSensitiveMemory($EnableMemoryProtection, $modelsAreValid, $ocrToolsAreValid, $archiveToolsAreValid, $libreOfficeIsValid, $subsystemIsReady, $ffmpegBinary, $inkscapeBinary, $diaBinary, $scadBinary, $imageBinary, $ebookBinary, $assimpBinary, $pythonBinary, $pyMeshLabPath, $pyMeshLabIsValid, $pyMeshLabStatus, $pyMeshLabOutput, $tesseractBinary, $pdftotextBinary, $sevenZipBinary, $rarBinary, $zipBinary, $tarBinary, $mkisofsBinary, $isoHybridBinary, $fileBinary, $probeBinary, $pdfInfoBinary, $pdfUniteBinary, $pdfSeparateBinary, $mat2Binary, $daselBinary, $yqBinary, $latexBinary, $potraceBinary, $emailBinary, $pandocBinary, $resvgBinary, $graphvizBinary, $dependencyChecks, $dependencyState, $subsystemChecks, $sectionRows, $guiMatches, $langMatches, $dependencyName, $subsystemName, $installedGui, $installedLang, $installedEndonym, $checkDir, $checkFile, $foundVersion, $langLine, $langOk, $langTotal);
   return $ReportSections; }
 // / -----------------------------------------------------------------------------------
 
@@ -1957,27 +1963,17 @@ function getSandboxProfiles() {
       'ReadOnlyPaths' => array('/var/cache/fontconfig'),
       'Reason' => 'The font cache spares a graph a read of every font.'),
 
-    // / This profile is the most complicated one here & every line of it was earned.
-    // / meshlabserver links Qt & initializes GLEW whatever it has been asked to do, so a
-    // / format conversion that renders nothing still requires an OpenGL context.
-    // / The offscreen platform plugin starts Qt & supplies no GL, so an X server is needed.
-    // / Xvfb will only create /tmp/.X11-unix as root & then checks that it is root owned,
-    // / which is what MapToRoot & the Tmpfs below are for.
-    // / The vendor file keeps glvnd away from a GPU driver that crashes while enumerating
-    // / devices this namespace deliberately does not expose.
-    // / MeshLab reads a model an upload holds, & what it names, with readers HRConvert2 has not reviewed, so it never runs without a sandbox.
-    // / Assimp ran under this profile until v4.3.2 & has its own below.
-    'meshlab' => array(
+    // / PyMeshLab reads a model an upload holds, from v4.3.7 as HRConvert2's own build alone, & writes into a folder of the conversion's
+    // / own. It renders nothing & starts no X server, so it is shown no display, no Mesa & nothing of MeshLab's, & runs as the Engine's own
+    // / account rather than as root. MeshLab's readers are not HRConvert2's to review whole, so it never runs without a sandbox, & each of
+    // / its processes is held to the memory a model is allowed. A million triangles convert well inside the Model figure.
+    // / meshlabserver ran under a meshlab profile until v4.3.7, as root of its namespace & with an X server, because it initialized GLEW
+    // / whatever it was asked to do. Neither is run now, & the profile is gone with it.
+    'pymeshlab' => array(
       'OperationType' => 'Model',
       'RequireSandbox' => TRUE,
-      'ReadOnlyPaths' => array('/usr/share/meshlab', '/usr/share/pymeshlab'),
-      'Tmpfs' => array('/tmp/.X11-unix'),
-      'MapToRoot' => TRUE,
-      'Environment' => array(
-        'LIBGL_ALWAYS_SOFTWARE' => '1',
-        'GALLIUM_DRIVER' => 'llvmpipe',
-        '__EGL_VENDOR_LIBRARY_FILENAMES' => '/usr/share/glvnd/egl_vendor.d/50_mesa.json'),
-      'Reason' => 'An X server inside the namespace, rendering in software, with no GPU driver loaded.'),
+      'AddressSpaceLimit' => TRUE,
+      'Reason' => 'A model read by HRConvert2\'s build of PyMeshLab, with no display & as no root, its address space held to the memory a model is allowed.'),
 
     // / Assimp reads a model an upload holds, from v4.3.2 with HRConvert2's own build & its three importers, & writes into a folder of the
     // / conversion's own. It needs no display, no Mesa & nothing of MeshLab's, so it is shown none of them, & runs as the Engine's own
@@ -2123,7 +2119,6 @@ function applicationConfigModel() {
       'StreamInspectionFilesPerLayer' => array('Type' => 'int', 'Depends' => 'StreamInspectionLayers', 'Description' => 'Stream Inspection Files Per Layer'),
       'DefaultStreamInspectionForfeitAction' => array('Type' => 'string', 'Depends' => '', 'Description' => 'Default Stream Inspection Forfeit Action'),
       'AllowSCADIncludeResolution' => array('Type' => 'bool', 'Depends' => '', 'Description' => 'Allow SCAD Include Resolution'),
-      'UsePyMeshLab' => array('Type' => 'bool', 'Depends' => '', 'Description' => 'Use PyMeshLab Python Bindings'),
       'AllowUserURLDownload' => array('Type' => 'bool', 'Depends' => '', 'Description' => 'Allow User URL Download'),
       'URLDownloadsPerSession' => array('Type' => 'int', 'Depends' => 'AllowUserURLDownload', 'Description' => 'URL Downloads Per Session'),
       'MaxExtractedSize' => array('Type' => 'int', 'Depends' => '', 'Description' => 'Maximum Extracted Size'),
@@ -2158,8 +2153,8 @@ function applicationConfigModel() {
       'UserDrawingOutputArray' => array('Type' => 'array', 'Default' => 'array(\'dxf\', \'vdx\', \'fig\', \'dia\', \'wpg\', \'shape\', \'png\', \'svg\', \'pdf\', \'eps\', \'emf\', \'plt\', \'tex\')', 'Depends' => '', 'Description' => 'Supported Drawing Output Formats'),
       'UserSVGInputArray' => array('Type' => 'array', 'Default' => 'array(\'svg\', \'plain-svg\', \'svgz\', \'ai\', \'pdf\', \'emf\', \'wmf\', \'cdr\', \'vsd\')', 'Depends' => '', 'Description' => 'Supported SVG Input Formats'),
       'UserSVGOutputArray' => array('Type' => 'array', 'Default' => 'array(\'png\', \'pdf\', \'ps\', \'eps\', \'emf\', \'wmf\', \'svg\', \'svgz\', \'dxf\', \'hpgl\', \'tex\')', 'Depends' => '', 'Description' => 'Supported SVG Output Formats'),
-      'UserModelArray' => array('Type' => 'array', 'Default' => 'array(\'stl\', \'ply\', \'off\', \'3ds\', \'fbx\', \'dae\', \'gltf\', \'glb\', \'obj\', \'x3d\', \'ctm\')', 'Depends' => '', 'Description' => 'Supported Model Formats'),
-      'UserModelInputArray' => array('Type' => 'array', 'Default' => 'array(\'stl\', \'ply\', \'off\', \'3ds\', \'fbx\', \'dae\', \'gltf\', \'glb\', \'obj\', \'x3d\', \'ctm\')', 'Depends' => '', 'Description' => 'Supported Model Input Formats'),
+      'UserModelArray' => array('Type' => 'array', 'Default' => 'array(\'stl\', \'ply\', \'off\', \'3ds\', \'fbx\', \'dae\', \'gltf\', \'glb\', \'obj\')', 'Depends' => '', 'Description' => 'Supported Model Formats'),
+      'UserModelInputArray' => array('Type' => 'array', 'Default' => 'array(\'stl\', \'ply\', \'off\', \'3ds\', \'fbx\', \'dae\', \'gltf\', \'glb\', \'obj\')', 'Depends' => '', 'Description' => 'Supported Model Input Formats'),
       'UserModelOutputArray' => array('Type' => 'array', 'Default' => 'array(\'stl\', \'ply\', \'off\', \'3ds\', \'fbx\', \'dae\', \'gltf\', \'glb\', \'obj\', \'3mf\', \'x3d\', \'dxf\', \'x\', \'ctm\', \'wrl\', \'assbin\', \'json\')', 'Depends' => '', 'Description' => 'Supported Model Output Formats'),
       'UserSCADInputArray' => array('Type' => 'array', 'Default' => 'array(\'scad\')', 'Depends' => '', 'Description' => 'Supported SCAD Input Formats'),
       'UserSCADOutputArray' => array('Type' => 'array', 'Default' => 'array(\'stl\', \'off\', \'amf\', \'3mf\', \'csg\')', 'Depends' => '', 'Description' => 'Supported SCAD Output Formats'),

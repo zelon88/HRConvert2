@@ -191,6 +191,10 @@ would read, because ImageMagick's & Tesseract's approval records ask for a sandb
 From v4.3.2 Assimp runs under an assimp profile of its own, which sets it, where it ran under the
 meshlab profile, & it reads a copy of the upload in a folder of the conversion's own, read only,
 & writes into an empty one, so even a glTF naming a file beside it finds nothing there.
+From v4.3.7 MeshLab runs only as HRConvert2's own build of PyMeshLab, under a pymeshlab profile,
+which sets it, as the Engine's own account & with no display, where meshlabserver ran under the
+meshlab profile, as root of its namespace & with an X server. It reads the same copy & writes into
+the same empty folder.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

@@ -2309,8 +2309,9 @@ ERROR DESCRIPTION
   A container blocks the required syscalls unless it was started with the correct options.
   See --Require Sandbox-- & --Require Sandbox On Docker-- in config.php.
   From v4.2.7 a sandbox profile that sets RequireSandbox is refused whatever those settings say.
-  The libreoffice, calibre, inkscape, resvg, dia, meshlab & ffmpeg profiles set it, because each
+  The libreoffice, calibre, inkscape, resvg, dia, pymeshlab & ffmpeg profiles set it, because each
   tool reads a file an upload names by its path, & -v names them beside Sandbox required.
+  The pymeshlab profile took the meshlab profile's place from v4.3.7, & the assimp profile sets it too, from v4.3.2.
   From v4.3.1 the imagemagick, tesseract & mat2 profiles set it too, so an image conversion is
   refused here whatever those settings say. Until v4.3.1 it ran without a sandbox where they allowed.
   Run  php convertCore.php -v  to confirm whether this server has a working sandbox, & how.
@@ -2409,7 +2410,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9002, <SESSION_IDENTIFIER>: The installed MeshLab version is missing, unidentifiable, or too old & PyMeshLab is not usable!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9002, <SESSION_IDENTIFIER>: HRConvert2's build of PyMeshLab is not usable, so no model it reads or writes can be converted! <REASON>.
 
 FILE
   Resources/Pipelines/Model/pipeline.php
@@ -2421,18 +2422,28 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  MeshLab reads stl, ply, off, 3ds, dae, x3d & ctm, & writes stl, ply, off, dxf, wrl & ctm, & could not be verified.
-  From v4.3.2 it is asked for only by a route that runs it.
-  Install it with  sudo apt install meshlab
-  The minimum is the MinimumVersion of its entry in Resources/Contract/depends.php.
-  MeshLab uses date style version numbers such as 2020.09, so the minor part is compared
-  numerically & a build reporting 2020.9 satisfies a minimum of 2020.09.
-  A build that reports no parseable version is refused, because an unknown build cannot be
-  cleared against a minimum.
-  It is raised only where PyMeshLab is not in use, because --Use PyMeshLab Python Bindings-- is FALSE or the bundled
-  module could not be used, which a warning before this error says. PyMeshLab replaces the meshlabserver binary.
+  A model conversion that needs MeshLab to read or to write was refused before anything ran. From v4.3.7 MeshLab's readers &
+  writers run through HRConvert2's own build of PyMeshLab alone, which reads stl, ply, off, 3ds & dae, & writes stl, ply, off, dxf,
+  wrl & ctm, & it could not be verified. A route Assimp alone runs never asks for it.
+  <REASON> says which was not usable, as Python 3.14 is <STATUS>, or PyMeshLab is <STATUS>, & said: <OUTPUT>, where the status
+  is the Dependency Core's & the output is the last line PyMeshLab's version command printed. absent with No module named
+  'pymeshlab' means none is installed for Python 3.14, absent with initialization failed usually means NumPy is missing, &
+  absent with a line naming libGL.so.1 means the host lacks the libgl1 package, which the wheel does not carry.
+  The build is installed from the release of HRConvert2's fork of PyMeshLab on GitHub, as the wheel for this machine, checked
+  against the SHA-256 its entry in Resources/Contract/depends.php pins, & is told apart from every other PyMeshLab by the
+  HRCONVERT2_BUILD.txt it carries. A PyMeshLab that carries none is absent, & says so, whatever version it is. PyPI's is one, &
+  so is one bundled at Resources/PyMeshLab, & neither is ever run.
+  Run  sudo php convertCore.php --setup --install-depends --subsystem="3D Models"  to install it, over any PyMeshLab Python 3.14
+  already imports. It builds Python 3.14 where there is none, & installs pip & NumPy into it from PyPI, & the build from GitHub.
+  The wheels need glibc 2.35 or later & an x86_64 or arm64 machine, & a host without them converts only what Assimp reads & writes.
+  The minimum is the MinimumVersion of the entry, & is the number of HRConvert2's build, which the first line of
+  HRCONVERT2_BUILD.txt names, & never PyMeshLab's own version, which PyPI's shares. A build that reports less is outdated, &
+  --install-depends installs the pinned one over it.
+  Until v4.3.7 this read The installed MeshLab version is missing, unidentifiable, or too old & PyMeshLab is not usable! It was
+  raised where neither a PyMeshLab an interpreter could import nor meshlabserver could be used. meshlabserver is not run from
+  v4.3.7, whatever version is installed, & $UsePyMeshLab, which chose between them, is retired.
   Assimp is checked separately as error 9001.
-  Run  php convertCore.php -v  to see the detected version.
+  Run  php convertCore.php -v  to see whether the build is in service, & --setup --check-depends to see what was found.
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -2456,8 +2467,8 @@ ERROR DESCRIPTION
   Neither offers a native restriction on what it may read, so the sandbox is the only
   boundary available & the conversion is refused rather than run without one.
   Assimp reads a glTF's buffer from wherever the glTF names it & writes it into the model it makes. The assimp sandbox profile,
-  from v4.3.2, & the meshlab profile, from v4.2.7, both set RequireSandbox, so --Require Sandbox-- & --Require Sandbox On Docker--
-  do not decide this. Until v4.3.2 Assimp ran under the meshlab profile.
+  from v4.3.2, & the pymeshlab profile, from v4.3.7, both set RequireSandbox, so --Require Sandbox-- & --Require Sandbox On Docker--
+  do not decide this. Until v4.3.7 MeshLab ran under the meshlab profile, which set it from v4.2.7, & until v4.3.2 Assimp did too.
   See error 8002 for the full list of reasons a sandbox may be unavailable & how to fix it.
   Run  php convertCore.php -v  to confirm whether this server has a working sandbox.
 
@@ -2508,12 +2519,17 @@ LOGGED
 ERROR DESCRIPTION
   A model was uploaded in a format neither of the two reads, from v4.3.2, & nothing was run.
   Each upload is read by one program. HRConvert2's own Assimp reads obj, fbx, gltf & glb, with the three importers it is built with,
-  & MeshLab reads stl, ply, off, 3ds, dae, x3d & ctm. Until v4.3.2 Assimp read every model, with every importer a distribution
-  builds, & it chose an importer by what a file holds where none claimed its extension, so any of seventy was reachable from an upload.
+  & MeshLab, through HRConvert2's own build of PyMeshLab, reads stl, ply, off, 3ds & dae. Until v4.3.2 Assimp read every model, with
+  every importer a distribution builds, & it chose an importer by what a file holds where none claimed its extension, so any of
+  seventy was reachable from an upload.
   x, 3mf & dxf are read by neither from v4.3.2. Assimp writes x & 3mf, & MeshLab writes dxf. The three leave the stock
   --Supported Model Input Formats-- & --Supported Model Formats--. config.php stays v4.2.8, so an existing one keeps them, & a model
   in one is refused here or, where the pipeline no longer declares the format, by error 34005. Remove the three from the two
   settings by hand. A dxf is still read by the Drawing pipeline, as a drawing.
+  x3d & ctm are read by neither from v4.3.7, & leave the same two settings. MeshLab read both until then. Assimp writes x3d & MeshLab
+  writes ctm, so both are still offered as outputs. An existing config.php keeps the two, & a model in one is refused here, as
+  shipped, or by error 34005 where --Supported Format Detection Type-- is detected-restrictive or detected-additive, which hold the
+  pipeline to what it declares. Remove them from the two settings by hand. Under the stock lists a request for either ends with 5006.
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -7535,9 +7551,11 @@ ERROR DESCRIPTION
   It became empty once the last family migrated and it has been removed.
   Pasting a converter back into the core would produce a second implementation that the Pipeline Core knows nothing about, cannot version check, and cannot rank against the real one.
   Repair the pipeline folder instead.
-  From v4.3.2 a model in x, 3mf or dxf ends here where config.php still offers it as a model input, because the Model pipeline
-  reads none of them & no longer declares them. Error 9005 says why, & the three should be taken out of
-  --Supported Model Input Formats--.
+  From v4.3.2 a model in x, 3mf or dxf ends here where config.php still offers it as a model input &
+  --Supported Format Detection Type-- is detected-restrictive or detected-additive, because the Model pipeline reads none of them &
+  no longer declares them. Under hardcoded-only & detected-advisory, which is shipped, the pipeline is handed it & refuses it with
+  9005. Error 9005 says why, & the three should be taken out of --Supported Model Input Formats--. From v4.3.7 a model in x3d or
+  ctm ends the same way, & the two should go too.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -10029,7 +10047,8 @@ WARNINGS ABOUT THE SANDBOX & REFUSED FORMATS
     WARNING!!! Bubblewrap is unavailable & the <PROFILE> sandbox profile is never run without it, so a conversion was refused. Its tool reads files an upload names, & only a sandbox stops that.
       From v4.2.7. The profile sets RequireSandbox, because its tool follows a path an upload names & nothing passed with its command
       stops it, so --Require Sandbox-- & --Require Sandbox On Docker-- do not decide it. The libreoffice, calibre, inkscape, resvg, dia,
-      meshlab & ffmpeg profiles set it, & -v names them beside Sandbox required. The error of the pipeline that asked follows.
+      pymeshlab & ffmpeg profiles set it, & -v names them beside Sandbox required. The error of the pipeline that asked follows.
+      The pymeshlab profile took the meshlab profile's place from v4.3.7, & the assimp profile sets it too, from v4.3.2.
       From v4.3.1 the imagemagick, tesseract & mat2 profiles set it too, though a policy or a command stops what each would read,
       because ImageMagick's & Tesseract's approval records ask for a sandbox always. The warning's last sentence is the Engine's,
       & gives the reason the first seven were traced for.
@@ -11419,12 +11438,6 @@ WARNINGS ABOUT IMAGEMAGICK, OCR & MODELS
       it named. ERROR 9000 says what each check refuses.
     WARNING!!! <FILE_NAME> names <NUMBER> material librar<ADDITIONAL_DATA> by a path rather than a plain file name, & Assimp read it without <ADDITIONAL_DATA>
       An OBJ's material library named by a path is left out of the copy Assimp reads, because Assimp would open a file outside the upload.
-    WARNING!!! PyMeshLab was found & could not be imported by <INTERPRETER>. It reported: <ADDITIONAL_DATA>
-    WARNING!!! PyMeshLab is enabled & could not be used. Either no interpreter matching the bundled build is installed, or one is & the module did not import. Falling back to the MeshLab binary.
-    WARNING!!! PyMeshLab could not be imported. A bundled build is compiled for one Python minor version, so check that the interpreter matches the cpython tag on the object in Resources/PyMeshLab/pymeshlab. Set --Use PyMeshLab Python Bindings-- to FALSE to use the meshlabserver binary instead.
-    WARNING!!! PyMeshLab is enabled & no usable MeshLab binary was found. A model conversion has no fallback if the bundle does not load.
-      --Use PyMeshLab Python Bindings-- has a model converted through the bundled PyMeshLab, which only an interpreter of the Python
-      it was built for can import. Where none can, MeshLab's own binary is used, & 9002 follows where that is missing too.
     WARNING!!! The command that produced no file was: <COMMAND>
     WARNING!!! Neither utility produced any output at all. The command was found & run, & it printed nothing on either stream.
       A model conversion left no file. The first names the command, which reproduces the failure, & the second says it printed nothing.

@@ -191,7 +191,7 @@ sudo php convertCore.php -fp    # Repair permissions & the web server setup
 | **E-Books** | epub, mobi, azw, azw3, azw4, htmlz |
 | **Archives** | zip, rar, 7z, tar, gz, bz2, xz, cab, arj, deb, rpm |
 | **Extract** | Every file an archive holds, placed beside it, within the size & count limits you set |
-| **3D Models** | obj, fbx, gltf, glb, stl, ply, off, 3ds, collada, x3d & ctm, into those & 3mf, x, dxf & wrl, and OpenSCAD sources |
+| **3D Models** | obj, fbx, gltf, glb, stl, ply, off, 3ds & collada, into those & x3d, ctm, 3mf, x, dxf & wrl, and OpenSCAD sources |
 | **Drawings & Vectors** | dxf, dia, vdx, svg, ai, emf, CorelDRAW cdr, Visio vsd |
 | **Tracing** | Trace a logo, a signature or a scanned drawing into svg, dxf, pdf or eps outlines |
 | **Data Files** | json, yaml, toml, xml & csv, into one another |

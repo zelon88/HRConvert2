@@ -717,7 +717,7 @@ xvfb-run discards the X server's output by default, so several rounds of diagnos
 at a cause. A server that could not bind TCP in the sandbox made xvfb-run retry the next display,
 so a failure named display 109 rather than 99.
 MeshLab removed meshlabserver from its releases in 2022, so PyMeshLab is the only route on a
-current distribution.
+current distribution. From v4.3.7 meshlabserver is not run at all.
 
 SANITIZATION IS NOT THE SCAD BOUNDARY. THE SANDBOX IS.
 Four bypasses were reported against the line oriented SCAD scanner, & a fifth against the stateful
@@ -1097,7 +1097,7 @@ glb, the formats its own build has importers for, & MeshLab reads stl, ply, off,
 ctm. Where one reads the upload & the other writes the output, the second reads a model the first
 wrote, which an upload shapes only through the first program's writer. x, 3mf & dxf are written &
 not read, because MeshLab has no reader for any of them & the own build no importer. A dxf is still
-read as a drawing.
+read as a drawing. From v4.3.7 x3d & ctm are written & not read as well.
 A conversion runs in a folder of its own beside the staged upload, with in, mid & out folders, & a
 converter reads a copy & writes into an empty folder, so it is never shown the user's own folder, &
 only the output leaves it, never as a link. Assimp's gltf exporter writes a .bin beside the gltf, &
@@ -1135,6 +1135,44 @@ way MeshLab does before MeshLab sees it, & passes only the plainest form of the 
 every OFF already is. A rare file leaning on its looser parts is refused, & a smaller surface for
 every other upload is worth that. The full reasoning follows in a later release. A refusal is a
 warning, because an upload caused it & it was handled.
+
+MESHLAB IS HRCONVERT2'S OWN BUILD OF PYMESHLAB, & NOTHING ELSE. v4.3.7.
+HRConvert2 now reads stl, ply, off, 3ds & dae with a PyMeshLab it builds itself, from a fork carrying
+patches to the readers it offers, & hands a model to no other. The full reasoning follows in a later
+release. The fork builds PyMeshLab 2025.7.post1 for Python 3.14 & publishes a wheel for x86_64 & one
+for arm64 as a release, & the manifest installs the one a host's architecture names, by its address,
+which pip checks against the SHA-256 the manifest pins before it installs anything. PyPI's PyMeshLab
+carries the same version number, so the version the manifest reads is the build's own, from the
+HRCONVERT2_BUILD.txt the build carries, & a PyMeshLab without the file answers with none. It is
+absent to --check-depends, --install-depends installs the build over it, & the Model pipeline
+refuses it at every conversion, so one installed by hand afterwards is never run. Neither is
+meshlabserver, nor a PyMeshLab bundled at Resources/PyMeshLab, & $UsePyMeshLab, which chose among
+them, is retired. A host the wheels do not run on, below glibc 2.35 or on another architecture,
+converts only what Assimp reads & writes, because a fallback would run readers without the patches.
+x3d & ctm are no longer read. Neither is common as an upload, & a smaller surface for every other
+upload is worth the two. Assimp writes x3d & MeshLab ctm, so both stay outputs.
+
+PYMESHLAB RUNS AS NO ROOT, WITH NO DISPLAY, & HELD TO THE MODEL FIGURE. v4.3.7.
+meshlabserver initialized GLEW whatever it was asked to do, so the meshlab profile mapped it to root
+of its namespace, started an X server inside it & showed it Mesa & MeshLab's folders. PyMeshLab
+loads & converts without a display, a Qt setting or any of that, so the pymeshlab profile runs it as
+the Engine's own account, shows it nothing the base sandbox does not, & asks for an address space
+limit, which prlimit sets at the memory a model conversion is allowed, 2048 MiB as shipped, as the
+assimp profile does. An import alone peaks at 327 MiB of address space, & 367 MiB with OpenBLAS at
+64 threads, as a large host would start it. A binary STL of 1,002,528 triangles, 50 MB, converts to
+each of ply, off, obj, stl, dxf, wrl & ctm under the limit, peaking at 794 MiB, in 4 to 6 seconds on
+two x86 cores. The interpreter runs isolated, with -I, so no PYTHON variable, no user's package &
+nothing in the folder it stands in is imported, & the manifest's version command asks it the same
+way. Every Model command still has the time limit it has had since v4.3.5.
+
+A LIBRARY IS VERIFIED BY ITS VERDICT. v4.3.7.
+verifiedToolPath() hands back a path, & a library has none, so it hands back FALSE for PyMeshLab
+whatever the Dependency Core found. The Model pipeline asks verifiedToolVerdict() instead, which is
+ok only where the version command ran, what it printed matched & the build's number is at least the
+floor, & it asks for Python 3.14's path first, because that is the interpreter the command runs. A
+refusal names whichever was not usable, & the last line PyMeshLab's command printed, which for a
+missing module is the line that names it. -v judges PyMeshLab the same way, so 3D models is READY
+only where Assimp & the build both are, & the pipeline is still offered where Assimp alone is.
 
 GLTF & GLB ARE GLTF 2.0, & DAE IS COLLADA. v4.3.2.
 The pipeline asked Assimp for gltf & glb by their extensions, which are Assimp's names for glTF 1.0,

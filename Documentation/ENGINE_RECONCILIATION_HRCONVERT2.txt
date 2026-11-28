@@ -780,3 +780,45 @@ HRConvert2's suites could make a user scope, which needs a user manager, so none
 
 HOW TO TAKE IT. Nothing. Canon v5.0.0 carries the same line.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--v4.3.7--
+
+NO ENGINE CODE CHANGED. The Model pipeline reaches MeshLab through HRConvert2's own build of PyMeshLab
+alone, & its manifest entry is a library the Engine judges as it judges any other.
+
+--The Engine's documents--
+
+ABOUT_ENGINE_CONTRACT.txt names the profiles HRConvert2 sets RequireSandbox on, with pymeshlab in the
+meshlab profile's place, & assimp, imagemagick, tesseract & mat2, which it left out. ABOUT_NETWORK_ISOLATION.txt
+says PyMeshLab runs under a pymeshlab profile, as no root & with no display. ERROR_DESCRIPTIONS.txt names
+the pymeshlab profile in 8002 & in sandboxCommand()'s warning about a profile that requires a sandbox.
+
+--What HRConvert2 now relies on, unchanged--
+
+Nothing below is a change to the Engine. Each is something the Engine already did that HRConvert2
+v4.3.7 depends on for the first time, so a reconciled Engine has to keep doing it.
+
+A LIBRARY'S VERDICT IS ITS VERIFICATION. verifiedToolPath() hands back FALSE for an entry with no
+Binary whatever its status, & verifiedToolVerdict() then gives the status & the line its version
+command printed last. The Model pipeline uses PyMeshLab only where the status is ok, & names both
+where it is not. -v reads the same two.
+
+A LIBRARY WHOSE VERSION COMMAND FAILS IS ABSENT, & --install-depends RUNS ITS BuildCommand. PyMeshLab's
+version command exits with a message where the PyMeshLab it imports carries no HRCONVERT2_BUILD.txt,
+so PyPI's reads as absent, & --install-depends installs HRConvert2's build over it. A library that
+answers with no version it can read is unknown-version, which counts as installed, & is never
+installed again, so the command fails rather than print a line the pattern cannot read.
+
+AN ARCHITECTURE OVERRIDE REPLACES A BuildCommand. The entry names the x86_64 wheel in its BuildCommand
+& the arm64 wheel in an override, & lists both architectures, so any other is unsupported & never
+probed.
+
+--Seen, & left for the Engine's maintainer--
+
+hrconvert2-doccheck.py's REFERENCE_LABELS keeps Use PyMeshLab Python Bindings, which HRConvert2
+retired in v4.3.7. DEVELOPMENT_NOTES.txt still cites it as history, so the entry still does work, &
+its reason, a setting of the reference application's Model pipeline, is no longer true.
+pipelineCore.php's comment on a missing optional tool names MeshLab as optional to modelling under
+PyMeshLab, which was v4.3.6's arrangement.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------

@@ -12,23 +12,19 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.5.
+// / v4.3.7.
 // / The Model pipeline's converter. pipelineCore.php loads it only to dispatch a Model conversion.
 // / Error block 9000 through 9008 belongs to this pipeline.
-// / Assimp & MeshLab come from verifiedToolPath().
+// / Assimp & Python 3.14 come from verifiedToolPath(), & PyMeshLab, a library, from its verdict, which verifiedToolVerdict() gives.
 // / Assimp is HRConvert2's own build, from v4.3.2, with three importers, OBJ, FBX & glTF 2.0, & the depends.php entry says why.
-// / Each upload is read by one program. Assimp reads obj, fbx, gltf & glb, & MeshLab reads every other model this pipeline takes.
+// / PyMeshLab is HRConvert2's own build, from v4.3.7, installed from the release of its fork, & the depends.php entry says why.
+// / Each upload is read by one program. Assimp reads obj, fbx, gltf & glb, & MeshLab, through PyMeshLab, reads stl, ply, off, 3ds & dae.
 // / Each runs in a folder of the conversion's own, given a copy of the upload & an empty folder to write into, & only the output leaves.
 // / What a glTF or an OBJ names outside itself is checked before Assimp opens it, as the convenience on top of the sandbox.
-// / MeshLab is reached through PyMeshLab when an interpreter can import it, & otherwise through meshlabserver.
-// / The bundled PyMeshLab at Resources/PyMeshLab is a compiled extension tagged for one interpreter, such as cpython-314.
-// / No other interpreter version loads it, & renaming the object does not help.
-// / resolvePyMeshLabInterpreter() reads the tag, so a bundle built for another interpreter needs no code change.
-// / PyMeshLab's wheels need glibc 2.35 or newer, so an older host has meshlabserver alone.
-// / The system python3 must never be replaced to satisfy this, though another interpreter may be installed beside it.
-// / The bundle is kept, because a current distribution ships no meshlabserver.
-// / meshlabserver initializes GLEW at startup, so even a conversion needs OpenGL, which xvfb-run supplies.
-// / The meshlab sandbox profile lets Xvfb run in a namespace, & comments each of its settings. Assimp runs under the assimp profile.
+// / No other PyMeshLab is run, from v4.3.7, & neither is meshlabserver, nor a PyMeshLab bundled at Resources/PyMeshLab. A host that
+// / cannot install HRConvert2's build converts only what Assimp reads & writes.
+// / PyMeshLab needs no display, so it runs under the pymeshlab sandbox profile as the Engine's own account, & Assimp under the assimp
+// / profile. Each holds its program's address space to the memory a model is allowed.
 // / See Documentation/ABOUT_PIPELINE_COMPONENTS.txt for the contracts this file obeys.
 // /
 // / <3 Open-Source
@@ -74,106 +70,48 @@ function buildAssimpCommand($assimpBinary, $inputPath, $outputPath, $targetExten
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to find the interpreter that can actually load PyMeshLab.
-// / Accepts the bundle directory.
-// / Returns the interpreter name or an empty string, & whether PyMeshLab is installed rather than bundled.
-// / A compiled extension loads under one Python minor version only, which the bundle names in its object.
-// / An interpreter that cannot load the object reports the module absent, which reads as a path problem.
-// / An empty name means no interpreter here can load it, & the caller falls back to meshlabserver.
-function resolvePyMeshLabInterpreter($pyMeshLabDir) {
+// / A function to find the interpreter that runs HRConvert2's own build of PyMeshLab, from v4.3.7.
+// / Accepts nothing. Returns the interpreter's path, or FALSE, & why it may not be used, in that order.
+// / PyMeshLab is a library, so verifiedToolPath() verifies it by its version command & hands back no path for it, & its verdict says
+// / whether it may be used. That command reads the build HRCONVERT2_BUILD.txt names, so a PyMeshLab without the file is refused.
+// / The interpreter is the one that command asks, Python 3.14, which verifiedToolPath() hands back where it is inside its window.
+// / Until v4.3.7 any PyMeshLab an interpreter could import was used, then one bundled at Resources/PyMeshLab, & then meshlabserver.
+function verifiedPyMeshLabInterpreter() {
   // / Set variables.
   global $EnableMemoryProtection;
-  $InterpreterName = '';
-  $PyMeshLabIsInstalled = FALSE;
-  $objectPaths = $tagMatches = array();
-  $candidateName = $objectPath = $probeCommand = '';
-  $probeOutput = array();
-  $probeExitCode = 1;
-  // / An installed PyMeshLab is tried first, & a bundled one second.
-  // / An installed wheel places its own libraries where python looks, so it needs no path & no Qt environment.
-  // / The bundle is the fallback, so an installation that has one keeps working.
-  // / The probe proves the import, not the presence of a file.
-  foreach (array('python3.14', 'python3') as $candidateName) {
-    if (locateDependency($candidateName) === '') continue;
-    $probeOutput = array();
-    $probeExitCode = 1;
-    exec('QT_QPA_PLATFORM=offscreen '.escapeshellarg($candidateName).' -c '.escapeshellarg('import pymeshlab').' 2>&1', $probeOutput, $probeExitCode);
-    if ($probeExitCode !== 0) continue;
-    $InterpreterName = $candidateName;
-    $PyMeshLabIsInstalled = TRUE;
-    break; }
-  // / Only look for a bundle when nothing is installed.
-  if ($InterpreterName === '') {
-  $objectPaths = glob(rtrim((string)$pyMeshLabDir, '/').'/pymeshlab/*.cpython-*.so');
-  if (is_array($objectPaths)) {
-    foreach ($objectPaths as $objectPath) {
-      if (!preg_match('/cpython-(\\d)(\\d+)/', basename($objectPath), $tagMatches)) continue;
-      // / cpython-314 means python3.14. The tag carries no dot & the name does.
-      $candidateName = 'python'.$tagMatches[1].'.'.$tagMatches[2];
-      if (locateDependency($candidateName) === '') continue;
-      // / An interpreter existing is not the same as the module loading, which is what this tests.
-      // / The import is attempted once, with the environment the conversion will use.
-      $probeCommand = 'QT_QPA_PLATFORM=offscreen QT_PLUGIN_PATH='.escapeshellarg(rtrim((string)$pyMeshLabDir, '/').'/pymeshlab/lib/plugins')
-        .' LD_LIBRARY_PATH='.escapeshellarg(rtrim((string)$pyMeshLabDir, '/').'/pymeshlab/lib')
-        .' '.escapeshellarg($candidateName).' -c '.escapeshellarg('import sys; sys.path.insert(0, '.var_export((string)$pyMeshLabDir, TRUE).'); import pymeshlab').' 2>&1';
-      $probeOutput = array();
-      $probeExitCode = 1;
-      exec($probeCommand, $probeOutput, $probeExitCode);
-      if ($probeExitCode === 0) {
-        $InterpreterName = $candidateName;
-        break; }
-      warningEntry('PyMeshLab was found & could not be imported by '.$candidateName.'. It reported: '.trim(implode(' ', array_slice($probeOutput, -2))));
-      break; } }
-  // / Closes the bundle search opened above.
-  }
+  $InterpreterPath = $libraryPath = FALSE;
+  $RefusalReason = $verdictStatus = $verdictOutput = '';
+  $InterpreterPath = verifiedToolPath('Python 3.14');
+  if ($InterpreterPath === FALSE) {
+    list ($verdictStatus, $verdictOutput) = verifiedToolVerdict('Python 3.14');
+    $RefusalReason = 'Python 3.14 is '.($verdictStatus === '' ? 'unavailable' : $verdictStatus); }
+  else {
+    // / A library has no path, so this is FALSE whatever the verdict, & the verdict is the answer.
+    $libraryPath = verifiedToolPath('PyMeshLab');
+    list ($verdictStatus, $verdictOutput) = verifiedToolVerdict('PyMeshLab');
+    if ($verdictStatus !== 'ok') {
+      $InterpreterPath = FALSE;
+      $RefusalReason = 'PyMeshLab is '.($verdictStatus === '' ? 'unavailable' : $verdictStatus).($verdictOutput !== '' ? ', & said: '.rtrim($verdictOutput, '.') : ''); } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $probeCommand, $probeOutput, $probeExitCode, $objectPaths, $tagMatches, $candidateName, $objectPath, $pyMeshLabDir);
-  return array($InterpreterName, $PyMeshLabIsInstalled); }
+  purgeSensitiveMemory($EnableMemoryProtection, $libraryPath, $verdictStatus, $verdictOutput);
+  return array($InterpreterPath, $RefusalReason); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to build the MeshLab command for one conversion.
-// / Accepts the PyMeshLab toggle, the PyMeshLab directory, the binary, the input path & the output path.
-// / Returns the command & the environment it needs, in that order.
-// / The bundled PyMeshLab needs no display server, & meshlabserver runs under xvfb-run.
-// / Both decide the output format from the extension of the path they are given.
-// / The environment is returned, not prefixed, because bwrap execs without a shell & would run NAME=value.
-// / sandboxCommand() turns it into --setenv, or into a prefix when it cannot sandbox.
-function buildMeshLabCommand($usePyMeshLab, $pyMeshLabDir, $meshlabBinary, $inputPath, $outputPath, $interpreterName) {
+// / A function to build the PyMeshLab command for one conversion.
+// / Accepts the interpreter, the input path & the output path, in order.
+// / Returns the command as a string.
+// / PyMeshLab decides the output format from the extension of the path it is given, & needs no display & no environment.
+// / The interpreter runs isolated, so no PYTHON variable, no user's packages & nothing in the folder it stands in is imported.
+// / Until v4.3.7 this built a meshlabserver command under xvfb-run as well, & a bundle's paths & Qt settings.
+function buildMeshLabCommand($interpreterPath, $inputPath, $outputPath) {
   // / Set variables.
-  global $Verbose, $EnableMemoryProtection;
-  $MeshLabCommand = $pythonPrologue = '';
-  $CommandEnvironment = array();
-  if ($usePyMeshLab) {
-    // / The bundled directory goes on the Python path only when it exists.
-    // / A pip installed PyMeshLab lives under /usr, which the sandbox already binds.
-    // / The bundle holds a pymeshlab package, so its parent goes on the path.
-    // / Its shared objects under pymeshlab/lib go on the loader's path, or the extension fails to load.
-    // / The escaped directory is what sandboxCommand() rewrites, so the suffix is appended outside it.
-    // / It survives the rewrite as /res/pymeshlab/lib.
-    if (is_dir((string)$pyMeshLabDir)) {
-      $pythonPrologue = 'import sys; sys.path.insert(0, '.escapeshellarg($pyMeshLabDir).'); ';
-      $CommandEnvironment['LD_LIBRARY_PATH'] = rtrim((string)$pyMeshLabDir, '/').'/pymeshlab/lib';
-      // / Qt renders offscreen & is told where to find the plugin that does it.
-      // / QT_QPA_PLATFORM names which plugin to load & QT_PLUGIN_PATH is what says where to
-      // / look. Without the second, Qt searches the system path & reports the module as
-      // / failing to initialize, which names neither the plugin nor the path.
-      // / Both values name the bundle directory, so sandboxCommand rewrites them to the path
-      // / inside the namespace along with everything else that names it.
-      // / See the PyMeshLab entry in depends.php. That platforms directory was added by hand
-      // / & no wheel ships one, so a bundle refresh will drop it & break this route.
-      $CommandEnvironment['QT_PLUGIN_PATH'] = rtrim((string)$pyMeshLabDir, '/').'/pymeshlab/lib/plugins';
-      $CommandEnvironment['QT_QPA_PLATFORM'] = 'offscreen'; }
-    $MeshLabCommand = escapeshellarg((string)$interpreterName).' -c "'.$pythonPrologue.'import pymeshlab; ms = pymeshlab.MeshSet(); ms.load_new_mesh('.escapeshellarg($inputPath).'); ms.save_current_mesh('.escapeshellarg($outputPath).');" 2>&1'; }
-  // / meshlabserver initializes GLEW at startup, so even a format conversion needs an OpenGL context.
-  // / The offscreen platform plugin supplies none, & an X server supplies GLX, which is why xvfb-run is here.
-  // / The server does not listen on TCP, because the sandbox leaves loopback down & a failed bind kills the display.
-  // / -e names a file for the X server's own error output, which xvfb-run otherwise discards.
-  // / It is attached only under verbose logging, because a working server prints harmless keysym warnings.
-  else $MeshLabCommand = 'xvfb-run -a'.($Verbose ? ' -e /dev/stderr' : '').' -s '.escapeshellarg('-screen 0 1280x1024x24 -nolisten tcp').' '.escapeshellarg($meshlabBinary).' -i '.escapeshellarg($inputPath).' -o '.escapeshellarg($outputPath).' 2>&1';
+  global $EnableMemoryProtection;
+  $MeshLabCommand = '';
+  $MeshLabCommand = escapeshellarg((string)$interpreterPath).' -I -c "import pymeshlab; ms = pymeshlab.MeshSet(); ms.load_new_mesh('.escapeshellarg($inputPath).'); ms.save_current_mesh('.escapeshellarg($outputPath).');" 2>&1';
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $pythonPrologue, $usePyMeshLab, $pyMeshLabDir, $meshlabBinary, $inputPath, $outputPath, $interpreterName);
-  return array($MeshLabCommand, $CommandEnvironment); }
+  purgeSensitiveMemory($EnableMemoryProtection, $interpreterPath, $inputPath, $outputPath);
+  return $MeshLabCommand; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -602,34 +540,35 @@ function placeModelOutput($workOutput, $newPathname) {
 
 // / -----------------------------------------------------------------------------------
 // / A function to convert 3D model formats.
-// / Each upload is read by one program, from v4.3.2. Assimp reads obj, fbx, gltf & glb, & MeshLab reads stl, ply, off, 3ds, dae, x3d
-// / & ctm. Assimp writes every format it can, & MeshLab writes the rest, so the route follows from what reads the input & what
-// / writes the output. Assimp alone, MeshLab alone, MeshLab before Assimp, called normalize, & Assimp before MeshLab, called bridge.
+// / Each upload is read by one program, from v4.3.2. Assimp reads obj, fbx, gltf & glb, & MeshLab, through HRConvert2's build of
+// / PyMeshLab, reads stl, ply, off, 3ds & dae. Assimp writes every format it can, & MeshLab writes the rest, so the route follows from
+// / what reads the input & what writes the output. Assimp alone, MeshLab alone, MeshLab before Assimp, called normalize, & Assimp before
+// / MeshLab, called bridge.
 // / Between two, a model in the conversion's own folder carries it, & the second runs only where the first left one. MeshLab writes an
-// / obj for Assimp. Assimp writes a 3ds for MeshLab, from v4.3.2, where it wrote an obj, because meshlabserver 2020.09, which Ubuntu
-// / 24.04 packages, reads no obj at all, & a 3ds is binary, so no name in the model becomes a line or a tag MeshLab reads. A 3ds
-// / carries no vertex colours, which an stl has no place for in any case.
+// / obj for Assimp. Assimp writes a 3ds for MeshLab, from v4.3.2, where it wrote an obj, because meshlabserver 2020.09 read no obj at
+// / all, & a 3ds is binary, so no name in the model becomes a line or a tag MeshLab reads. A 3ds carries no vertex colours, which an stl
+// / has no place for in any case.
 // / MeshLab writes STL & PLY, from v4.3.2, so no conversion runs Assimp's PreTransformVertices, which its STL & PLY exporters ran.
 // / A format neither reads, or neither writes, is refused before anything runs.
 // / x, 3mf & dxf are written & not read, from v4.3.2. MeshLab has no reader for any of them, & the own build no importer.
+// / x3d & ctm are written & not read, from v4.3.7. Assimp writes x3d & MeshLab writes ctm.
 // / Each converter reads a copy of the upload & writes into an empty folder, which makeModelWorkFolders() makes, & only the output
 // / leaves it, under the name the core chose. Until v4.3.2 a converter was shown the user's own folder, & wrote what it liked there.
 // / What an OBJ or a glTF names outside itself is checked before Assimp opens it. A refusal is a warning, because an upload caused it
-// / & it was handled. An Assimp reading more than HRConvert2's own build reads is never used.
-// / MeshLab's version cannot be read through PyMeshLab, so it is checked on the meshlabserver route only.
+// / & it was handled. An Assimp reading more than HRConvert2's own build reads is never used, & neither is a PyMeshLab but HRConvert2's.
 // / The function is longer than most, so it returns the six value contract, whose first value is its sanity check.
 function convertModels($pathname, $newPathname, $extension) {
   // / Set variables.
-  global $Verbose, $Lol, $Lolol, $StopCounter, $SleepTimer, $UsePyMeshLab, $InstLoc, $DirSep, $EnableMemoryProtection;
+  global $Verbose, $Lol, $Lolol, $StopCounter, $SleepTimer, $DirSep, $EnableMemoryProtection;
   // / The six value pipeline contract. Success, errors, path, extension, filename & PID.
   // / The last two keep their defaults, & $WorkerPID stays 0 unless a detached process is supervised.
   $OutputFilename = basename($newPathname);
   $WorkerPID = 0;
-  $ConversionSuccess = $ConversionErrors = $meshlabBinary = $assimpBinary = $commandMayRun = FALSE;
-  $foldersAreMade = $inputIsStaged = $outputIsPlaced = $readsOnlyItsOwn = $modelIsSafe = $nameWasFound = $assimpIsNeeded = $meshlabIsNeeded = $pyMeshLabInUse = $pyMeshLabIsInstalled = FALSE;
-  $returnData = $assimpData = $inputExt = $outputExt = $pyMeshLabDir = $conversionRoute = $pyMeshLabInterpreter = $meshlabCommand = $assimpCommand = $lastCommand = '';
+  $ConversionSuccess = $ConversionErrors = $pyMeshLabInterpreter = $assimpBinary = $commandMayRun = FALSE;
+  $foldersAreMade = $inputIsStaged = $outputIsPlaced = $readsOnlyItsOwn = $modelIsSafe = $nameWasFound = $assimpIsNeeded = $meshlabIsNeeded = FALSE;
+  $returnData = $assimpData = $inputExt = $outputExt = $pyMeshLabRefusal = $conversionRoute = $meshlabCommand = $assimpCommand = $lastCommand = '';
   $workFolder = $inFolder = $midFolder = $outFolder = $stagedInput = $middlePath = $workOutput = $workName = $bufferPath = $freePath = $freeName = $refusalReason = $placementReason = '';
-  $assimpReads = $meshlabReads = $assimpWrites = $meshlabWrites = $meshlabEnvironment = $otherFormats = array();
+  $assimpReads = $meshlabReads = $assimpWrites = $meshlabWrites = $otherFormats = array();
   $stopper = $exitStatus = $stageStatus = $linesLeftOut = 0;
   $sleepTime = $SleepTimer;
   // / Isolate the extensions to route the model through the proper utility.
@@ -638,8 +577,9 @@ function convertModels($pathname, $newPathname, $extension) {
   // / Which program reads each upload & which writes each output. These are extensions rather than Assimp identifiers, &
   // / buildAssimpCommand() maps the ones that differ. Assimp reads only what HRConvert2's own build has importers for, & MeshLab reads
   // / the rest, so an upload meets one reader. MeshLab reads & writes more than this, & these are the formats offered.
+  // / MeshLab reads no x3d & no ctm, from v4.3.7, & still writes ctm.
   $assimpReads = array('obj', 'fbx', 'gltf', 'glb');
-  $meshlabReads = array('stl', 'ply', 'off', '3ds', 'dae', 'x3d', 'ctm');
+  $meshlabReads = array('stl', 'ply', 'off', '3ds', 'dae');
   $assimpWrites = array('obj', '3ds', 'dae', 'x3d', 'fbx', 'gltf', 'glb', '3mf', 'x', 'assbin', 'json');
   $meshlabWrites = array('ply', 'stl', 'off', 'dxf', 'wrl', 'ctm');
   // / Decide the route once, before anything runs. Retrying a command that cannot succeed only delays the same failure.
@@ -667,34 +607,15 @@ function convertModels($pathname, $newPathname, $extension) {
         $ConversionErrors = TRUE;
         $conversionRoute = '';
         errorEntry('The Assimp in use reads '.(count($otherFormats) > 0 ? implode(', ', array_slice($otherFormats, 0, 12)).(count($otherFormats) > 12 ? ' & more' : '') : 'nothing it will name').' besides obj, fbx, gltf & glb, so it was not used!', 9008, FALSE); } } }
-  // / MeshLab is found only for a route that runs it. PyMeshLab stands in for MeshLab when it is enabled, so MeshLab is required only
-  // / when PyMeshLab is not, & whether PyMeshLab loads is not known until the import is attempted.
+  // / MeshLab is asked for only by a route that runs it, & is reached through HRConvert2's own build of PyMeshLab alone, from v4.3.7.
+  // / No other PyMeshLab & no meshlabserver stands in for it, so a route that needs it where it cannot be verified is refused here,
+  // / rather than discovered inside the retry loop as a command that cannot work. A route Assimp alone runs never asks for it.
   if ($meshlabIsNeeded) {
-    $meshlabBinary = verifiedToolPath('MeshLab');
-    // / Kept from the check this replaces: with PyMeshLab on & MeshLab absent there is no fallback.
-    if ($UsePyMeshLab && $meshlabBinary === FALSE) warningEntry('PyMeshLab is enabled & no usable MeshLab binary was found. A model conversion has no fallback if the bundle does not load.');
-    // / The bundled PyMeshLab workspace, used when the binary is not.
-    // / This directory is handed to sandboxCommand() as a read only resource, because the namespace binds the input & the output &
-    // / nothing else. Without that bind the Python path points at a directory which does not exist inside the sandbox, import fails,
-    // / & every MeshLab route fails with it. An Assimp command passes nothing, because Assimp loads nothing out of the installation.
-    $pyMeshLabDir = $InstLoc.$DirSep.'Resources'.$DirSep.'PyMeshLab';
-    // / A subsystem that can fall back must fall back before it errors.
-    // / PyMeshLab is used only when an interpreter exists that can load it.
-    // / The MeshLab binary does the same work when no such interpreter is present.
-    // / A warning then says why the requested route was not taken.
-    if ($UsePyMeshLab) {
-      list ($pyMeshLabInterpreter, $pyMeshLabIsInstalled) = resolvePyMeshLabInterpreter($pyMeshLabDir);
-      // / An installed copy needs no bundle directory. Passing one would insert a path
-      // / that may not exist onto sys.path & set Qt variables pointing at nothing.
-      if ($pyMeshLabIsInstalled) $pyMeshLabDir = '';
-      if ($pyMeshLabInterpreter !== '') $pyMeshLabInUse = TRUE;
-      else warningEntry('PyMeshLab is enabled & could not be used. Either no interpreter matching the bundled build is installed, or one is & the module did not import. Falling back to the MeshLab binary.'); }
-    // / A route needing the binary with no binary installed is refused here rather than
-    // / discovered inside the retry loop as a command with nothing to execute.
-    if (!$pyMeshLabInUse && $meshlabBinary === FALSE) {
+    list ($pyMeshLabInterpreter, $pyMeshLabRefusal) = verifiedPyMeshLabInterpreter();
+    if ($pyMeshLabInterpreter === FALSE) {
       $ConversionErrors = TRUE;
       $conversionRoute = '';
-      errorEntry('The installed MeshLab version is missing, unidentifiable, or too old & PyMeshLab is not usable!', 9002, FALSE); } }
+      errorEntry('HRConvert2\'s build of PyMeshLab is not usable, so no model it reads or writes can be converted! '.$pyMeshLabRefusal.'.', 9002, FALSE); } }
   // / The upload is staged in a folder of the conversion's own, & a glTF, an OBJ & an OFF are checked before a converter opens one.
   if ($conversionRoute !== '') {
     if ($Verbose) logEntry('Converting model.');
@@ -732,9 +653,8 @@ function convertModels($pathname, $newPathname, $extension) {
   $middlePath = $midFolder.$DirSep.'rectified_'.pathinfo($newPathname, PATHINFO_FILENAME).($conversionRoute === 'bridge' ? '.3ds' : '.obj');
   $workOutput = $outFolder.$DirSep.$workName;
   if ($conversionRoute !== '' && $Verbose) logEntry('Model route selected: '.$conversionRoute.', '.$inputExt.' to '.$outputExt.'.');
-  // / Which of the two utilities will do the MeshLab half is recorded, under verbose only.
-  // / It records what will run, not what was asked for.
-  if ($conversionRoute !== '' && $meshlabIsNeeded && $Verbose) logEntry('MeshLab work will run through '.($pyMeshLabInUse ? 'the bundled PyMeshLab.' : 'the meshlabserver binary.'));
+  // / The interpreter that runs MeshLab's half is recorded, under verbose only, because it is the one verified above.
+  if ($conversionRoute !== '' && $meshlabIsNeeded && $Verbose) logEntry('MeshLab work will run through HRConvert2\'s build of PyMeshLab, with '.$pyMeshLabInterpreter.'.');
   // / Attempt the conversion, & stop at the first attempt that leaves a file. From v4.3.1 a converter that ran to its end
   // / & left none is not asked again, because it would leave none again, & one a signal stopped is, as pipelineRetryIsDue() decides.
   // / An attempt runs one stage or two, & is judged by the status modelAttemptStatus() gives it, so a signal stopping either is seen.
@@ -747,8 +667,8 @@ function convertModels($pathname, $newPathname, $extension) {
     // / The first stage is MeshLab's on the meshlab & normalize routes, & Assimp's on the assimp & bridge routes. It writes the output
     // / on a one stage route, & the model between the two on a two stage route.
     if ($conversionRoute === 'meshlab' or $conversionRoute === 'normalize') {
-      list ($meshlabCommand, $meshlabEnvironment) = buildMeshLabCommand($pyMeshLabInUse, $pyMeshLabDir, $meshlabBinary, $stagedInput, ($conversionRoute === 'normalize' ? $middlePath : $workOutput), $pyMeshLabInterpreter);
-      list ($commandMayRun, $meshlabCommand) = sandboxCommand($meshlabCommand, $stagedInput, ($conversionRoute === 'normalize' ? $middlePath : $workOutput), FALSE, 'meshlab', $pyMeshLabDir, $meshlabEnvironment);
+      $meshlabCommand = buildMeshLabCommand($pyMeshLabInterpreter, $stagedInput, ($conversionRoute === 'normalize' ? $middlePath : $workOutput));
+      list ($commandMayRun, $meshlabCommand) = sandboxCommand($meshlabCommand, $stagedInput, ($conversionRoute === 'normalize' ? $middlePath : $workOutput), FALSE, 'pymeshlab');
       if (!$commandMayRun) {
         $ConversionErrors = TRUE;
         errorEntry('Bubblewrap is missing or non functional, so this model conversion cannot be isolated!', 9003, FALSE);
@@ -783,8 +703,8 @@ function convertModels($pathname, $newPathname, $extension) {
         list ($assimpData, $stageStatus) = runPipelineCommand($assimpCommand);
         redeclare($exitStatus, modelAttemptStatus($exitStatus, $stageStatus)); }
       else {
-        list ($meshlabCommand, $meshlabEnvironment) = buildMeshLabCommand($pyMeshLabInUse, $pyMeshLabDir, $meshlabBinary, $middlePath, $workOutput, $pyMeshLabInterpreter);
-        list ($commandMayRun, $meshlabCommand) = sandboxCommand($meshlabCommand, $middlePath, $workOutput, FALSE, 'meshlab', $pyMeshLabDir, $meshlabEnvironment);
+        $meshlabCommand = buildMeshLabCommand($pyMeshLabInterpreter, $middlePath, $workOutput);
+        list ($commandMayRun, $meshlabCommand) = sandboxCommand($meshlabCommand, $middlePath, $workOutput, FALSE, 'pymeshlab');
         if (!$commandMayRun) {
           $ConversionErrors = TRUE;
           errorEntry('Bubblewrap is missing or non functional, so this model conversion cannot be isolated!', 9003, FALSE);
@@ -808,13 +728,8 @@ function convertModels($pathname, $newPathname, $extension) {
     // / A converter that produced nothing at all is worth a line of its own. Testing for output & staying silent when there is none
     // / meant the one case that needed explaining was the one case that explained nothing.
     if (trim($returnData) === '' && trim($assimpData) === '') warningEntry('Neither utility produced any output at all. The command was found & run, & it printed nothing on either stream.'); }
-  // / A bundled PyMeshLab is compiled against one Python minor version.
-  // / An object tagged 314 will not load under 3.12 or under 3.11.
-  // / The interpreter reports that as the module being absent.
-  // / An operator reading that goes looking at the path instead of at the build.
-  if ($pyMeshLabInUse && !is_file($workOutput) && stripos((string)$returnData, 'pymeshlab') !== FALSE && stripos((string)$returnData, 'No module named') !== FALSE) warningEntry('PyMeshLab could not be imported. A bundled build is compiled for one Python minor version, so check that the interpreter matches the cpython tag on the object in Resources/PyMeshLab/pymeshlab. Set --Use PyMeshLab Python Bindings-- to FALSE to use the meshlabserver binary instead.');
   // / Log the output of each utility to the logfile, if it is not blank.
-  if ($Verbose && trim($returnData) !== '') logEntry('Meshlab processing engine returned the following: '.$Lol.'  '.str_replace($Lol, $Lol.'  ', str_replace($Lolol, $Lol, str_replace($Lolol, $Lol, trim($returnData)))));
+  if ($Verbose && trim($returnData) !== '') logEntry('PyMeshLab returned the following: '.$Lol.'  '.str_replace($Lol, $Lol.'  ', str_replace($Lolol, $Lol, str_replace($Lolol, $Lol, trim($returnData)))));
   if ($Verbose && trim($assimpData) !== '') logEntry('Assimp returned the following: '.$Lol.'  '.str_replace($Lol, $Lol.'  ', str_replace($Lolol, $Lol, str_replace($Lolol, $Lol, trim($assimpData)))));
   // / Only the output leaves the work folder, & a gltf's buffer with it.
   if ($conversionRoute !== '' && is_file($workOutput)) {
@@ -827,7 +742,7 @@ function convertModels($pathname, $newPathname, $extension) {
   // / The output file is the only verdict on whether the conversion produced anything.
   if ($outputIsPlaced && file_exists($newPathname)) $ConversionSuccess = TRUE;
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $meshlabBinary, $assimpBinary, $commandMayRun, $foldersAreMade, $inputIsStaged, $outputIsPlaced, $readsOnlyItsOwn, $modelIsSafe, $nameWasFound, $assimpIsNeeded, $meshlabIsNeeded, $pyMeshLabInUse, $pyMeshLabIsInstalled, $returnData, $assimpData, $inputExt, $outputExt, $pyMeshLabDir, $conversionRoute, $pyMeshLabInterpreter, $meshlabCommand, $assimpCommand, $lastCommand, $workFolder, $inFolder, $midFolder, $outFolder, $stagedInput, $middlePath, $workOutput, $workName, $bufferPath, $freePath, $freeName, $refusalReason, $placementReason, $assimpReads, $meshlabReads, $assimpWrites, $meshlabWrites, $meshlabEnvironment, $otherFormats, $stopper, $exitStatus, $stageStatus, $linesLeftOut, $sleepTime, $pathname);
+  purgeSensitiveMemory($EnableMemoryProtection, $pyMeshLabInterpreter, $assimpBinary, $commandMayRun, $foldersAreMade, $inputIsStaged, $outputIsPlaced, $readsOnlyItsOwn, $modelIsSafe, $nameWasFound, $assimpIsNeeded, $meshlabIsNeeded, $returnData, $assimpData, $inputExt, $outputExt, $pyMeshLabRefusal, $conversionRoute, $meshlabCommand, $assimpCommand, $lastCommand, $workFolder, $inFolder, $midFolder, $outFolder, $stagedInput, $middlePath, $workOutput, $workName, $bufferPath, $freePath, $freeName, $refusalReason, $placementReason, $assimpReads, $meshlabReads, $assimpWrites, $meshlabWrites, $otherFormats, $stopper, $exitStatus, $stageStatus, $linesLeftOut, $sleepTime, $pathname);
   return array($ConversionSuccess, $ConversionErrors, $newPathname, $extension, $OutputFilename, $WorkerPID); }
 // / -----------------------------------------------------------------------------------
 

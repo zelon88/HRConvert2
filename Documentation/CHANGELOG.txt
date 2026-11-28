@@ -27,6 +27,21 @@ The authoritative list of dependencies is Resources/Engine/depends.php & Resourc
 
 --------------------
 COMMIT 11/28/2026
+v4.3.7 - Convert models with HRConvert2's own build of PyMeshLab.
+
+-v4.3.7.
+-Harden handling of STL, PLY, OFF, 3DS & DAE files.
+-MeshLab's readers & writers run as HRConvert2's own build of PyMeshLab alone, from the release of its fork at github.com/zelon88/PyMeshLab, installed as the wheel for this machine & pinned by SHA-256. Run --setup --install-depends --subsystem="3D Models" once after unpacking the drop in. It needs Python 3.14, glibc 2.35 or later & an x86_64 or arm64 machine.
+-Any other PyMeshLab is refused, PyPI's among them, & so is meshlabserver. A host without the build converts only what Assimp reads & writes. $UsePyMeshLab is retired.
+-PyMeshLab runs under the new pymeshlab sandbox profile, as no root, with no display & its address space held to the Model figure. The meshlab profile is gone.
+-9002 says HRConvert2's build of PyMeshLab is not usable, & why.
+-The Model family no longer reads x3d or ctm, & writes both. config.php stays v4.2.8, & an existing one keeps them.
+-No Engine code changed. ENGINE_RECONCILIATION_HRCONVERT2.txt says what HRConvert2 now relies on.
+-ERROR_DESCRIPTIONS, INSTALLATION_INSTRUCTIONS, DEVELOPMENT_NOTES, ABOUT_ENGINE_CONTRACT, ABOUT_NETWORK_ISOLATION, the README & the Model pipeline's approval record describe it.
+-Fifteen pipeline READMEs named an older version than their pipelines carry, & are written again.
+
+--------------------
+COMMIT 11/28/2026
 v4.3.6 - A user scope's command runs again.
 
 -v4.3.6.

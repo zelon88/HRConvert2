@@ -193,16 +193,6 @@ $DefaultStreamInspectionForfeitAction = 'DENY';
 // /   Valid options are TRUE or FALSE.
 // /   Default is TRUE.
 $AllowSCADIncludeResolution = TRUE;
-// /  --Use PyMeshLab Python Bindings--
-// /   MeshLab replaced its legacy server application with a Python library package.
-// /   Enabling this toggle forces the core to pass geometry repairs to a local Python script.
-// /   This bypasses the need for an active X11 virtual frame display buffer on your host.
-// /   When enabled, it completely bypasses the legacy binary year-month version validation check.
-// /   When disabled, standard Meshlab is used instead.
-// /   Requires 'python3' and the 'pymeshlab' package to be manually installed via pip on the server.
-// /   True runs the modern Python script route, False defaults to the standard meshlabserver binary.
-// /   Default is TRUE.
-$UsePyMeshLab = TRUE;
 // /  --URL Downloads Per Session--
 // /   How many files one visitor may fetch before this server stops accepting more.
 // /   Without this, one visitor can queue as many fetches as they can type, & each one
@@ -555,20 +545,22 @@ $UserSVGOutputArray = array('png', 'pdf', 'ps', 'eps', 'emf', 'wmf', 'svg', 'svg
 // /   All three are required. A config missing any of them is refused at startup & no
 // /   command adds a missing setting, so take the shipped file or add them by hand.
 // /   This one remains because other code reads the combined list.
-$UserModelArray = array('stl', 'ply', 'off', '3ds', 'fbx', 'dae', 'gltf', 'glb', 'obj', 'x3d', 'ctm');
+$UserModelArray = array('stl', 'ply', 'off', '3ds', 'fbx', 'dae', 'gltf', 'glb', 'obj');
 // /  --Supported Model Input Formats--
 // /   What a user may upload for a model conversion.
 // /   Every entry must be a format the Model pipeline declares as an input, or the upload is
 // /   offered & then refused by a pipeline that never claimed it.
 // /   x, 3mf & dxf are written & not read, from v4.3.2. MeshLab has no reader for any of them, &
 // /   HRConvert2's own Assimp no importer. An older config.php keeps them here, & the three should go.
-$UserModelInputArray = array('stl', 'ply', 'off', '3ds', 'fbx', 'dae', 'gltf', 'glb', 'obj', 'x3d', 'ctm');
+// /   x3d & ctm are written & not read, from v4.3.7, & an older config.php keeps them here & in
+// /   --Supported Model Formats-- too. Both should go.
+$UserModelInputArray = array('stl', 'ply', 'off', '3ds', 'fbx', 'dae', 'gltf', 'glb', 'obj');
 // /  --Supported Model Output Formats--
 // /   What a user may ask for. This list is longer than the input list & that is the whole
 // /   reason the two are separate.
 // /   wrl is written by MeshLab & read by it poorly, so it is an output & never an input.
-// /   u3d is deliberately absent. MeshLab writes it only through a separate converter this
-// /   bundle does not carry, & a format that works most of the time is worse than one that
+// /   u3d is deliberately absent. MeshLab writes it only through a separate converter
+// /   PyMeshLab does not carry, & a format that works most of the time is worse than one that
 // /   was never offered.
 $UserModelOutputArray = array('stl', 'ply', 'off', '3ds', 'fbx', 'dae', 'gltf', 'glb', 'obj', '3mf', 'x3d', 'dxf', 'x', 'ctm', 'wrl', 'assbin', 'json');
 // /  --Supported SCAD Input Formats--

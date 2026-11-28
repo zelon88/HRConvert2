@@ -365,6 +365,23 @@ failed with exit status 127 on a host where -fp had enabled lingering for the we
 it does wherever per conversion limits are on. Where --Enable Per Conversion Limits-- was set FALSE
 to get round that, it can be set TRUE again.
 
+RUN  'sudo php convertCore.php --setup --install-depends --subsystem="3D Models"'  ONCE AFTER
+UNPACKING THE v4.3.7 DROP IN. From v4.3.7 MeshLab is reached only through HRConvert2's own build of
+PyMeshLab, so stl, ply, off, 3ds & dae are not read, & stl, ply, off, dxf, wrl & ctm not written,
+until it has run, & -v says FAILED beside PyMeshLab. It builds Python 3.14 where there is none,
+installs pip & NumPy into it, & installs the build over any PyMeshLab already there, from the
+release of HRConvert2's fork of PyMeshLab on GitHub, as the wheel for this machine, checked against
+the SHA-256 the manifest pins. The wheels need glibc 2.35 or later, which is Ubuntu 22.04, Debian 12
+& newer, & an x86_64 or arm64 machine, & a host without them converts only what Assimp reads &
+writes. The wheel does not carry libGL, so a host without the libgl1 package needs it installed.
+-v names PyMeshLab OK once it is in service. meshlabserver is never run now. The meshlab package
+is left installed, & the manifest no longer names it, so --uninstall-depends leaves it too.
+$UsePyMeshLab is retired & nothing reads it, so --config names it UNACCOUNTED, & it may be deleted
+from config.php. The drop in adds no setting, & config.php stays v4.2.8. x3d & ctm are written &
+no longer read as models, & an existing config.php keeps the two in --Supported Model Formats-- &
+in --Supported Model Input Formats-- until they are taken out by hand, & a model in one fails
+until then.
+
 RUN  'sudo php convertCore.php --config --repair'  ONCE AFTER UNPACKING THE v4.3.4 DROP IN, &
 BEFORE -fp. v4.3.4 adds --Record Events--, TRUE as shipped, & every other command refuses with
 error 28000 until it has run. -u adds it by itself. -fp then makes Events in the data location,

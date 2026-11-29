@@ -270,6 +270,25 @@ maps to root on top of it, so bubblewrap was handed --uid & --gid twice. bubblew
 last of each, & prints Only the last --uid option will take effect, & the same of --gid, so every
 MeshLab conversion carried two warnings in its output. The Engine's own pair is taken away where a
 profile maps to root.
+
+THE ENGINE SAYS WHETHER IT BUILT A SANDBOX. v5.0.0.
+sandboxCommand() returned the command it was handed where no sandbox could be built, & the shared
+LibreOffice module told the two apart by comparing them, because without a sandbox it builds its
+command again, with a private profile & the output folder named outright. limitCommand() wraps every
+command that may run, so with per conversion limits on the two always differed, & with the time limit
+they differ on every host. An unsandboxed LibreOffice was taken for a sandboxed one, wrote into the
+folder PHP was running in & used the shared profile in /tmp. sandboxWasBuilt() keeps the answer
+sandboxCommand() reached, because a third value would change what sandboxCommand() returns, & asking
+verifySandboxLauncher() again could answer otherwise on a loaded host, where its probe can time out.
+The command built again is limited as well, as every other command is.
+
+HRCONVERT2'S LIBREOFFICE MODULE ASKS IT TOO. v4.3.8.
+Its copy compared the two commands as canon's did, & from v4.3.5 every command is limited, so it took
+every command for a sandboxed one. The libreoffice profile requires a sandbox, so a host that cannot
+build one refuses a document with 2004, & no conversion ever ran the branch that builds the command
+again. It asks sandboxWasBuilt() now, & limits the command it builds again, so a profile that stops
+requiring a sandbox does not find the fault, & test_limits holds the module to it.
+
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -559,6 +578,54 @@ the day detection began. The own build reads & writes what build-assimp.sh check
 Model pipeline refuses any other, so the manifest asks it nothing, & the pipeline's declarations
 stand in every mode. ENGINE_RECONCILIATION_HRCONVERT2.txt leaves a subsystem two tools serve for the
 Engine's maintainer.
+
+EVERY PROGRAM THE APPLICATION RUNS IS A DECLARED DEPENDENCY, THE OPERATING SYSTEM'S INCLUDED. v4.3.4.
+A program nobody declared is one nobody approved, & the Engine ran more than thirty, from rm & find to
+systemctl & apt-get, while its half of the manifest named nine dependencies. Each is declared now, &
+the operating system's are Type system, which is reported like any entry & never installed, upgraded
+or removed. --uninstall-depends could otherwise ask the package manager to remove coreutils or python3,
+& --install-depends to install systemd into a container. Installing nothing for a missing one was
+weighed against installing it, & installing was refused, because the host's own package manager keeps
+those packages & a missing one is a host this application was not written for. procps is the
+exception, because a slim container lacks it & nothing else on a host depends on it being absent.
+An entry declares the other programs it runs from one dependency as Programs, so coreutils is one
+entry rather than twelve, & a host missing timeout is told so rather than failing a conversion. An
+item may be a group any one of which will do, as a pipeline's required dependencies are, because the
+Engine runs apachectl or apache2ctl, whichever is there. A missing optional system entry is no problem,
+because a host using apt has no dnf, & listing it as one would make every report on every host wrong.
+Pip, the program pip3, is not declared, because the Engine runs it only for an entry of Type pip & no
+entry is one. Tar moved to the Engine's half, whose update unpacks with it, & Git to the application's,
+because only ScanCore runs it. A pipeline declares what runs on its behalf, so the Curl that fetches a
+stream & the ps that watches its worker are the Stream pipeline's, & ScanCore's git, curl & php are the
+ScanCore pipeline's, while ScanCore's own source is unchanged. test_depends-cli.php holds each pipeline's
+declaration to what its code is seen to run, & its first run found the Document pipeline running xpstopdf,
+which nothing declared. It is GXPS Utils, manual until it is approved, as Xvfb is, because installing
+either is a decision the approval makes. The report under -v & --check-depends
+counts a problem with the same function the verdict does, because the two had drifted & a required
+program with an unreadable version was called missing beneath a verdict calling the host ready.
+
+LIBGL IS DECLARED, & PYMESHLAB WAITS ON IT. v4.3.8.
+HRConvert2's build of PyMeshLab links libGL.so.1, & its wheel does not carry it, as PyPI's does not.
+meshlab's package brought libgl1 until v4.3.7 retired it, so a host that installed 3D Models alone had
+none, & PyMeshLab read as absent with a line naming libGL.so.1. libGL is an apt entry for libgl1 in 3D
+Models, & PyMeshLab requires it, so --install-depends installs it first & --check-depends names it as
+what is missing. It is a library, so its version command is the whole of the evidence. It opens
+libGL.so.1 by its name with Python 3.14's ctypes, through the dynamic linker, as PyMeshLab's import
+does, so it finds what the import would. ldconfig's cache was weighed & refused, because it can
+disagree with the linker, & /sbin is not on every account's path.
+REMOVING 3D MODELS REMOVES MORE THAN 3D MODELS. --uninstall-depends hands libgl1 to the package manager,
+which removes every package that needs it as well. On a host carrying HRConvert2's dependencies that
+was 25 packages, Calibre's & OpenSCAD's among them, & on a desktop it is most of the desktop. Type system
+would never install it, & PyMeshLab would wait on libGL on every host without it, so libGL is apt, &
+ENGINE_RECONCILIATION_HRCONVERT2.txt leaves a removal the package manager would widen for the Engine's
+maintainer.
+
+GIT IS INSTALLED BEFORE ANYTHING THIS HALF BUILDS. v4.3.8.
+Git moved from the Engine's half, which is installed first, to HRConvert2's, as ScanCore's. ffmpeg-build.sh
+fetches FFMPEG's source with git at the commit it pins, & stops where git is missing, because it does not
+install git as build-assimp.sh & build-imagemagick-v7.sh do. Git is listed before everything this half
+builds, so --install-depends still installs it before FFMPEG. It stays in Virus Scanning, where
+test_depends looks for it.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -593,6 +660,15 @@ reported every file infected. No stream converted.
 A SCANNER CHANGES NOTHING & WRITES NOTHING A USER SEES.
 An earlier ScanCore wrote straight into the user facing report, so the scanner decided what a
 user saw, & the application could not filter, order or consolidate any of it.
+
+THE SCANCORE PROGRAM LIVES IN ITS PIPELINE'S FOLDER. v5.0.0.
+It was Resources/ScanCore, beside the Kernel & the Engine, though only the ScanCore pipeline runs it,
+so adopting the pipeline took a second folder an application had to be told about. It is ScanCore/
+in the pipeline's folder now, as OCR & Identify keep Policy/ in theirs, & the pipeline runs the copy
+beside it. It is still bundled. Fetching it at install time, as Dasel or yq are, waits for a ScanCore
+release with an asset a checksum can be pinned to, & for ScanCore's updater, which installs over its
+own folder, to stop rewriting a copy the Dependency Core would pin. The checkers know it by its new
+path, & an application names Resources/ScanCore in $EngineRetiredPaths so -fp takes an old copy away.
 
 ARCHIVING A SELECTION & SCANNING FOR A USER ARE OPERATION PIPELINES. v4.1.6.
 archiveFiles & the user scan helpers were the last operations left in convertCore.php. The
@@ -648,7 +724,29 @@ ScanCore refuses a path it cannot read before it scans, & exits 1, which is no v
 is reported as not scanned at all. Once a scan has begun it logs error 610 for a file it could not open
 & 600 for one whose read failed partway, writes Incomplete for neither & goes on. HRConvert2 reads
 both as Incomplete, because each would otherwise have been called clean.
-The minimum ScanCore is 1.9, so a copy an older ScanCore replaced is reported rather than trusted.
+The minimum ScanCore was 1.9, & is 2.0 from v4.3.8, so a copy an older ScanCore replaced is reported
+rather than trusted.
+
+SCANCORE v2.0.0 IS BUNDLED AS IT IS TAGGED. v5.0.1.
+ScanCore tagged v2.0.0 on GitHub, the first tag since v1.0, & its folder in the ScanCore pipeline is
+that tag's tree. The drop-in handed over held only what changed, so the tag's LICENSE & its definitions
+file, which is the one v1.9 was bundled with byte for byte, come from the tag. v1.9's Logs folder is
+gone, because v2.0.0 makes its report folder on first write. v2.0.0 holds still what a caller reads,
+in its Documentation/ABOUT_REPORTS.txt, & the pipeline already read a report its way, so the pipeline's
+code is unchanged. A file it cannot open or inspect now draws an Incomplete line, which the pipeline
+already read as incomplete, as it reads errors 600 & 610. It names zlib among what it needs, so PHP Zlib
+is declared. Its folders show its own protection pages, which canon replaced with the Engine's at
+v4.3.1, when the copy then bundled had a malformed meta tag. The folder is ScanCore's release as
+published, its pages are well formed, & its updater installs them again, so they stay. It carries a
+consistency check & a behaviour test of its own, which pass here, contained, with 98 cases. The test
+scans as nobody & makes its folder in /tmp, so contained.sh opens its /tmp to every account, as a real
+one is. How its code is written is still this project's linters' to check, because ScanCore has no
+linter of its own.
+It stays bundled rather than fetched at install time, as decided at v5.0.0. A tagged release is now
+there to pin to, & its updater still installs over its own folder.
+The copy of v1.9 that the move at v5.0.0 nested inside the folder is removed with git rm, & is not
+named in $EngineRetiredPaths. ScanCore downloads an update of itself into a folder of that name, & -fp
+would otherwise remove a folder another program owns, perhaps while it was in use.
 
 A SCANCORE LINE IS READ BY ITS EARLIEST WORD, BEFORE ITS PATH. v4.2.3.
 A line was a detection wherever it held Infected:, & ScanCore names a member of an archive as the
@@ -1498,6 +1596,14 @@ it, so a link swapped in at the right moment sent all three wherever it pointed.
 This & every web request were handed the session folder of the request making them rather than the
 DATA folder, so no expired session in DATA was ever removed.
 
+A THRESHOLD OF 0 KEEPS FILES FOREVER. v5.0.0.
+config.php has always said --File Deletion Age Threshold-- of 0 keeps files forever, & cleanDataLocation()
+expired every session at 0, because every session is older than nothing. Every request, a bare -c &
+the Resource Manager's sweep handed it the setting, so an administrator who set 0 lost every session
+on the next request, one being converted included. HRCloud3 found the two disagreeing. Its own suite
+set 0 to make every session expire. resolveDeleteThreshold() reads the setting for all three, & a 0
+sweeps nothing. cleanDataLocation() still expires everything at 0, because -c now & -c 0 ask for it.
+
 EVERY EXPENSIVE OPERATION TAKES A BUDGET, & EVERY FAILURE RETURNS IT.
 Only convertFiles() once asked permission. Archiving, OCR & the user virus scan ran unmetered, so
 a host saturated by them reported itself idle & kept approving conversions.
@@ -2199,6 +2305,14 @@ THE MODEL KNOWS EVERY SETTING A REPAIR MAY ADD.
 The Environment Manager settings were added to config.php alone at first, & --config --repair then
 reported that it would add nothing while the file was demonstrably short of them.
 
+A MODEL'S OWN DEFAULT IS ITS TEMPLATE'S VALUE. v5.0.1.
+collectConfigModel() writes each template's values over the defaults a model gives itself, so a
+model's own default is written only when its template cannot be read. A stale one shows nowhere
+else, & the Engine's for --Maximum Per Conversion Resources-- was found without Scan by reading it at
+v5.0.0. Both code checkers hold every one to its template from v5.0.1. Whitespace & comments outside a
+string do not decide a value, so they are not compared, & a difference inside a string is. The fifty
+three defaults the Example's two models hold all matched when the check was written.
+
 AN OUTPUT WHOSE NAME IS TAKEN IS GIVEN THE NEXT FREE ONE.
 Until v4.1.0 verifyFile() deleted the file holding the name, except for a document, an archive or
 one of a selection of files, which were not cleaned. Their converters skip an output that already
@@ -2304,6 +2418,23 @@ carried went with it. Until v4.0.6 a request found no MeshLab while -v run from 
 because meshlabserver aborts without a display, & every Model request warned. An earlier release
 routed Model conversions on the input extension alone, sent an obj to off conversion to Assimp, &
 retried a command that could never succeed until it timed out.
+
+STRICT CONTRACT MODE READS THE CONTRACT'S TEXT, & REQUIRES SIX VALUES. v4.3.4.
+--Engine Strict Contract-- was documented & nothing read it until v4.3.4. engineConfig.php gives most
+contract values a default before it loads the contract, so isset() finds every one set & cannot tell
+a value the contract gave from one it forgot. The contract's text is read instead, without executing
+it, as every version is read, & a value is set where a line begins by assigning it, unindented. An
+assignment inside a condition is reported, because the default still applies whenever the condition
+does not hold. Only a value whose default is wrong for every real application is required, so strict
+mode never asks for one an application may rightly leave out. Those are the name, the entry point, the
+managed locations, the layout, the pin sources & the setting defaults, & two applications left on the
+default name share their units, sandbox profiles & startup key on one host. The list is a function's
+rather than a setting's, so no contract can shorten it, & both checkers read it from engine.php, so
+neither can drift from the Engine. The checkers report the same six on every build whatever the
+setting says, because a released application ships it FALSE & a value left out is still a mistake.
+A value left out stops the Engine starting rather than ending the command, so -v & -h still answer &
+say where to look. ERROR 31027 names every value at once, because a developer told one at a time
+starts the application six times.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -3021,6 +3152,14 @@ functions & its settings. In an application nothing defines those names, so the 
 Engine distributes failed the Engine's own check before the application had written a line. The
 checker's REFERENCE_NAMES & REFERENCE_LABELS list each name with the reason it is cited. The other
 course was to rewrite the documents, which takes from them.
+
+A SETTING ONLY ONE APPLICATION LABELS IS NAMED BY ITS SHARED NAME. v5.0.0.
+HRCloud3 wrote the Page & Storage Cores' documents with the labels of its own settings, which no other
+application's config.php holds. The reference application's settings are examples of
+what a setting does, which is why they pass by a list. These are the settings the cores themselves
+read, & each is read by a shared name $EngineSettingNames maps to whatever an application calls it, so
+the documents name the shared name, as ABOUT_ENGINE_CONTRACT.txt already did. A message the Storage
+Core writes names its setting in plain words, because the Engine cannot know the label.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

@@ -8,7 +8,7 @@ so it cannot drift from either. Do not edit it by hand.
 
 ## What it declares
 
-- **Version** v4.3.0
+- **Version** v4.3.8
 - **Kind** conversion
 - **Family** Stream
 - **Entry point** convertStreams
@@ -25,7 +25,9 @@ so it cannot drift from either. Do not edit it by hand.
 ## Dependencies
 
 - **Bubblewrap** (required, 0.4 or newer, LGPL-2.0). Isolates every conversion from the host & the network.
+- **Curl** (required, 7.0 or newer, curl). Fetches update packages & remote streams.
 - **FFMPEG** (optional, 6.1 or newer, LGPL-2.1). Converts audio, video, subtitles & captures streams.
+- **Procps** (optional, GPL-2.0-or-later). Says whether a worker is still running & counts the web server's workers. Without it a stream is taken to have finished as it starts.
 
 ## Approval
 

@@ -8,7 +8,7 @@
 # / https://www.gnu.org/licenses/gpl-3.0.html
 # /
 # / FILE INFORMATION ...
-# / v4.2.4.
+# / v4.3.4.
 # / This file writes the two documents that ship beside every pipeline. The dependency
 # / approval record, & the README that introduces the pipeline & lists what it depends on.
 # /
@@ -22,6 +22,8 @@
 # / drift from it. Re-run this after changing the manifest. It has two halves from v4.2.4, the
 # / Engine's, Resources/Engine/depends.php, & the application's, Resources/Contract/depends.php,
 # / & both are read, the Engine's first, as the Engine reads them. Each record names its half.
+# / Programs, the other programs an entry says the application runs, is a fact from v4.3.4, because which programs
+# / run is what an audit approves as much as which package brings them.
 # /
 # / THIS TOOL NEVER ANSWERS AN AUDIT QUESTION.
 # / It writes the questions & leaves them unanswered. An answer is a judgement a person makes
@@ -48,7 +50,7 @@ import re
 import sys
 import datetime
 
-TOOL_VERSION = 'v4.2.4'
+TOOL_VERSION = 'v4.3.4'
 # / The rule every document in Documentation is drawn with.
 RULE = '-' * 160
 UNANSWERED = 'NOT YET ANSWERED'
@@ -163,12 +165,40 @@ def read_manifest_half(path):
                       'Subsystem', 'License', 'Source', 'Purpose'):
             found = re.search(r"'" + field + r"'\s*=>\s*'((?:[^'\\]|\\.)*)'", block)
             record[field] = found.group(1).replace("\\'", "'") if found else ''
+        record['Programs'] = read_programs(block)
         required = re.search(r"'Required'\s*=>\s*(TRUE|FALSE)", block)
         record['Required'] = 'YES' if (required and required.group(1) == 'TRUE') else 'NO'
         requires = re.search(r"'Requires'\s*=>\s*array\(([^)]*)\)", block)
         record['Requires'] = ', '.join(re.findall(r"'([^']+)'", requires.group(1))) if requires else ''
         entries[record['Name']] = record
     return entries
+
+
+# / -----------------------------------------------------------------------------------
+# / A function to read the Programs an entry declares, from v4.3.4.
+# / Accepts the text of one entry. Returns them as text, comma separated, with names any one of which will do
+# / joined by or, or an empty string where the entry declares none.
+# / An item is a name or an array of names, so the array is read by its brackets rather than to the first one that closes.
+# / -----------------------------------------------------------------------------------
+def read_programs(block):
+    found = re.search(r"'Programs'\s*=>\s*array\(", block)
+    if not found:
+        return ''
+    depth = 1
+    position = found.end()
+    while position < len(block) and depth > 0:
+        if block[position] == '(':
+            depth += 1
+        elif block[position] == ')':
+            depth -= 1
+        position += 1
+    inner = block[found.end():position - 1]
+    items = []
+    for group, name in re.findall(r"array\(([^)]*)\)|'([^']+)'", inner):
+        members = re.findall(r"'([^']+)'", group) if group else [name]
+        if members:
+            items.append(' or '.join(members))
+    return ', '.join(items)
 
 
 # / -----------------------------------------------------------------------------------
@@ -394,7 +424,7 @@ def render_dependency(record, answers):
         lines.extend(render_field(label, answers.get(label, default)))
     lines.append('')
     lines.append('  Manifest facts, read from ' + record.get('File', 'Resources/Contract/depends.php'))
-    for label, key in (('Binary', 'Binary'), ('Install type', 'Type'), ('Package', 'Package'),
+    for label, key in (('Binary', 'Binary'), ('Programs', 'Programs'), ('Install type', 'Type'), ('Package', 'Package'),
                        ('Minimum version', 'MinimumVersion'), ('Required', 'Required'),
                        ('Subsystem', 'Subsystem'), ('License', 'License'),
                        ('Depends on', 'Requires'), ('Source', 'Source'), ('Purpose', 'Purpose')):
@@ -473,9 +503,10 @@ def plan_records(root):
                          if record['Subsystem'] in APPLICATION_SUBSYSTEMS)
     planned.append((os.path.join(root, 'Documentation', 'DEPENDENCY_APPROVALS.txt'),
                     'the application itself',
-                    'These dependencies belong to HRConvert2 rather than to any one pipeline. Removing\n'
+                    'These dependencies belong to the application rather than to any one pipeline. Removing\n'
                     'one does not disable a conversion type. It stops the application running at all, or\n'
-                    'it removes a capability every pipeline relies on, such as the sandbox.',
+                    'it removes a capability every pipeline relies on, such as the sandbox. Each section names\n'
+                    'the half of the dependency manifest it is read from.',
                     application, manifest))
     pipelines = os.path.join(root, 'Resources', 'Pipelines')
     for folder in sorted(os.listdir(pipelines)):

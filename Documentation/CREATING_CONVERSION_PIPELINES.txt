@@ -264,7 +264,9 @@ Read these before writing code. They are preconditions, not steps.
   6i. It gives the same answer `--setup --check-depends` gives, including architecture
       rules, version windows & the licence gates.
   6j. Name every tool your pipeline needs in `$PipelineDependencies`, so
-      `--pipeline --check-depends` can report one the manifest does not have.
+      `--pipeline --check-depends` can report one the manifest does not have. From v4.3.4
+      that is everything that runs on its behalf, `pgrep` & `head` included, which are
+      Procps & Coreutils, & what a shared module or an Engine function it calls runs for it.
   6k. A pipeline that carries its own version check, or calls one living in the application,
       is not portable. It fails the first time it is copied into a different application.
   6l. A pipeline needing several tools asks for each by name & decides for itself which it
@@ -311,8 +313,11 @@ Read these before writing code. They are preconditions, not steps.
   8d. CONTRACT 6. A PIPELINE NEVER PRINTS. Not once. It returns & the core decides.
   8e. `sandboxCommand()` returns whether the command MAY RUN, not whether a sandbox exists.
       FALSE means the core refused it & it must not be executed. The case where sandboxing
-      is not required returns TRUE with the command unwrapped & warns from inside itself,
-      unless the profile sets RequireSandbox, from v4.2.7.
+      is not required returns TRUE with the command unsandboxed & warns from inside itself,
+      unless the profile sets RequireSandbox, from v4.2.7. Every command that may run is
+      limited, sandboxed or not, so never compare the command returned with the one handed
+      in. A pipeline that builds its command differently without a sandbox asks
+      `sandboxWasBuilt()` straight after, from v5.0.0, as the shared LibreOffice module does.
   8f. ROUTE ON WHAT A TOOL CAN WRITE, NOT ON WHAT IT CAN READ. Assimp reads more than it
       writes, & an input based route retried an impossible command until it timed out. From
       v4.3.2 the Model pipeline routes on both, so each upload is read by one program & each

@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 This application is designed to provide a web-interface for converting file formats on a server for users of any web browser without authentication.
 
 FILE INFORMATION ...
-v4.2.4.
+v4.3.4.
 This plain text file is the dependency approval record for the 3D Model pipeline.
 It is written by Documentation/Build/hrconvert2-approvals.py. Every factual field is read from the dependency manifest & is rewritten by that tool. Every audit answer & every note is written by a person & is kept across a refresh.
 The procedure these questions come from is in Documentation/ABOUT_DEPENDENCIES.txt.
@@ -49,6 +49,7 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        assimp
+    Programs                                      -
     Install type                                  apt
     Package                                       assimp-utils
     Minimum version                               6.0.6
@@ -152,6 +153,7 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Manifest facts, read from Resources/Engine/depends.php
     Binary                                        bwrap
+    Programs                                      -
     Install type                                  apt
     Package                                       bubblewrap
     Minimum version                               0.4
@@ -197,6 +199,52 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--Grep--
+
+  Approval record
+    Status                                        NOT YET AUDITED
+    Approved on                                   NOT YET AUDITED
+    Expires on                                    NOT YET AUDITED
+    Audited by                                    NOT YET AUDITED
+    Audit outcome                                 NOT YET AUDITED
+    Notes or Conditions                           NOT YET AUDITED
+
+  Manifest facts, read from Resources/Contract/depends.php
+    Binary                                        grep
+    Programs                                      -
+    Install type                                  system
+    Package                                       grep
+    Minimum version                               -
+    Required                                      NO
+    Subsystem                                     3D Models
+    License                                       GPL-3.0
+    Depends on                                    -
+    Source                                        https://www.gnu.org/software/grep
+    Purpose                                       Picks the versions a version source offers out of what it prints, for Python 3.14 & pip 3.14.
+
+  Audit answers. Every one is a judgement a person records here.
+    1a Security design is amenable to ours        NOT YET ANSWERED
+    1b Recent CVEs, issues or exploits            NOT YET ANSWERED
+    1c Development activity & breakage risk       NOT YET ANSWERED
+    1d What it needs to function                  NOT YET ANSWERED
+    1e Can it be sandboxed or isolated            NOT YET ANSWERED
+    1f Security options & hardened configuration  NOT YET ANSWERED
+    1g Could another dependency do this better    NOT YET ANSWERED
+    1h Origin & supply chain risk                 NOT YET ANSWERED
+    1i Dependency traps for existing installs     NOT YET ANSWERED
+    2a System package versus a source build       NOT YET ANSWERED
+    2b Build flags, libraries & features          NOT YET ANSWERED
+    2c Minimum version & version edge cases       NOT YET ANSWERED
+    2d Licensing implications of the build        NOT YET ANSWERED
+    3a Distribution method                        NOT YET ANSWERED
+    3b Download source used                       NOT YET ANSWERED
+    3c How an installer obtains this version      NOT YET ANSWERED
+    3d Inspection of any bundled binary or code   NOT YET ANSWERED
+    3e Sanity check of the build system           NOT YET ANSWERED
+    3f Build script provided                      NOT YET ANSWERED
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --NumPy 3.14--
 
   Approval record
@@ -209,6 +257,7 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        -
+    Programs                                      -
     Install type                                  source
     Package                                       -
     Minimum version                               -
@@ -285,13 +334,14 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        -
+    Programs                                      -
     Install type                                  source
     Package                                       -
     Minimum version                               1
     Required                                      NO
     Subsystem                                     3D Models
     License                                       GPL-3.0
-    Depends on                                    Assimp, Python 3.14, pip 3.14, NumPy 3.14
+    Depends on                                    Assimp, Python 3.14, pip 3.14, NumPy 3.14, libGL
     Source                                        https://github.com/zelon88/PyMeshLab
     Purpose                                       Reads stl, ply, off, 3ds & dae, & writes stl, ply, off, dxf, wrl & ctm, as HRConvert2's own build of MeshLab's readers & writers.
 
@@ -366,6 +416,7 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        python3.14
+    Programs                                      -
     Install type                                  source
     Package                                       -
     Minimum version                               3.14
@@ -429,6 +480,66 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--libGL--
+
+  Approval record
+    Status                                        NOT YET AUDITED
+    Approved on                                   NOT YET AUDITED
+    Expires on                                    NOT YET AUDITED
+    Audited by                                    NOT YET AUDITED
+    Audit outcome                                 NOT YET AUDITED
+    Notes or Conditions                           NOT YET AUDITED
+
+  Manifest facts, read from Resources/Contract/depends.php
+    Binary                                        -
+    Programs                                      -
+    Install type                                  apt
+    Package                                       libgl1
+    Minimum version                               -
+    Required                                      NO
+    Subsystem                                     3D Models
+    License                                       MIT
+    Depends on                                    Python 3.14
+    Source                                        https://gitlab.freedesktop.org/glvnd/libglvnd
+    Purpose                                       Gives HRConvert2's build of PyMeshLab the libGL.so.1 it links & does not carry.
+
+  Audit answers. Every one is a judgement a person records here.
+    1a Security design is amenable to ours        Yes. libGL.so.1 is libglvnd's GL dispatch library, which HRConvert2's build of PyMeshLab links & loads with
+                                                  every import. It reads nothing a user uploads, & HRConvert2 draws nothing, so nothing it runs asks it to draw.
+    1b Recent CVEs, issues or exploits            CVE-2023-45924, a crash in its GLX code where an X server an attacker runs answers it, is disputed, & Ubuntu finds
+                                                  24.04's package not affected. It was the CVE found against libglvnd in November 2026. HRConvert2 opens no display,
+                                                  so no GLX call is made.
+    1c Development activity & breakage risk       libglvnd is maintained & changes rarely. The package manager keeps it current, & PyMeshLab needs only its soname,
+                                                  libGL.so.1.
+    1d What it needs to function                  libGLX & libGLdispatch, which its package brings. No display, no GPU & no network.
+    1e Can it be sandboxed or isolated            It runs inside PyMeshLab's process, so the pymeshlab profile holds it as it holds PyMeshLab: in the sandbox, with no
+                                                  network, as the Engine's own account, & with the Model type's address space. Its version command opens it outside
+                                                  the sandbox & calls nothing in it.
+    1f Security options & hardened configuration  None. It is used as its package ships it.
+    1g Could another dependency do this better    Not without another build of PyMeshLab, which links it by name. meshlab's package brought the same library until
+                                                  v4.3.7.
+    1h Origin & supply chain risk                 Low. It comes from the distribution's signed archive, as every apt dependency does, & is updated with the host.
+    1i Dependency traps for existing installs     Two. A host that installed 3D Models without the meshlab package before v4.3.8 has PyMeshLab reading as absent until
+                                                  --setup --install-depends --subsystem="3D Models" installs libgl1. Removing 3D Models with --uninstall-depends
+                                                  removes libgl1, & the package manager removes every package that needs it with it. On a desktop that is most of
+                                                  the desktop, & on a server running HRConvert2 it includes Calibre & OpenSCAD. 3D Models is not removed from a host
+                                                  that runs anything else.
+    2a System package versus a source build       The system package, always. It is libgl1 on Debian & Ubuntu.
+    2b Build flags, libraries & features          As the distribution builds it.
+    2c Minimum version & version edge cases       None. The entry asks only that libGL.so.1 opens, by its name, through the dynamic linker, as PyMeshLab's import
+                                                  opens it. Any libglvnd that provides the soname serves.
+    2d Licensing implications of the build        MIT, with Khronos headers under Apache-2.0, as the package's copyright file says. Compatible with GPLv3.
+    3a Distribution method                        The distribution's package, & never bundled.
+    3b Download source used                       The host's package archive.
+    3c How an installer obtains this version      sudo php convertCore.php --setup --install-depends --subsystem="3D Models". Dependency Core installs Python 3.14
+                                                  first, then libgl1 with the package manager, & checks it as PyMeshLab's import would before it installs PyMeshLab.
+    3d Inspection of any bundled binary or code   Nothing is bundled.
+    3e Sanity check of the build system           The version command opens libGL.so.1 by its name with Python 3.14's ctypes, through the dynamic linker, & exits
+                                                  with the reason where it cannot.
+    3f Build script provided                      No, & none is needed, because it is the distribution's package.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --pip 3.14--
 
   Approval record
@@ -441,6 +552,7 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        -
+    Programs                                      -
     Install type                                  source
     Package                                       -
     Minimum version                               21.0

@@ -38,6 +38,8 @@ WHAT IS HERE.
                                      lifts real functions out of the tree under test.
   contained.sh                       Runs a command in bubblewrap, with everything this machine has mounted bound read only,
                                      two scratch filesystems in memory & no network. Root inside, because what is tested is root's.
+                                     From v5.0.1 its /tmp is open to every account, as a real one is, so ScanCore's own test,
+                                     which scans as nobody, runs inside it too.
   contained-install.sh               contained.sh with an installation's folders in memory as well, /DATA & /var/www/html, for
                                      a test that installs & runs a whole application. Both folders must exist on this machine,
                                      & an empty one is enough. Nothing is ever written to either.
@@ -58,21 +60,47 @@ WHAT IS HERE.
                                      made to happen where a check needs one.
   test_starter-cli.php               The Engine's acceptance test. It installs the Starter, the smallest application the Engine
                                      runs, & runs --config --repair, -v, -h, -fp & its command, its Environment Core gone as well.
+                                     From v4.3.4 it runs the Starter in strict contract mode, & with two values left out.
   test_identity-cli.php              How the kernel names the account running it, & what decides about root by that: the tree
                                      check, root's home, the folders root holds, the sweep, the Dependency Core's scratch folder &
                                      the loader -fp writes. A second PHP runs without posix & without /proc, & the tree's entry
                                      point is run as root that way. No whoami, id or getent may run.
+  test_depends-cli.php               The dependency manifest, read by the Dependency Core's own functions, & every program
+                                     the Engine runs by name, which its half must declare. Every program a pipeline runs,
+                                     itself, through a shared module, an Engine function or ScanCore, which it must declare.
+                                     Type system & Programs, through the Dependency Core's own functions, with a stand-in
+                                     saying what is installed. Nothing is installed or removed & no package manager runs.
+  test_contract-cli.php              Strict contract mode: the six values, what sets one in a contract's text, & an Engine that
+                                     does not start without one. Each code checker's check named strict, run as a program from
+                                     folders the suite writes, must name exactly what the Engine names.
+  test_pages-cli.php                 The Page Core, from v5.0.0, against interfaces it writes: names, the contract's pages &
+                                     assets, the interface, language & color ladders, inheritance from the base, exact versions,
+                                     building a page, the interfaces a page offers, the provenance log, component markers & what
+                                     -v reports.
+  test_storage-cli.php               The Storage Core, from v5.0.0, against libraries it makes:
+                                     names, folders, ranges, the libraries an administrator lists & every one refused, spaces &
+                                     who may write them, links that lead out of a space, nothing replaced, copies, the quota &
+                                     the reserve, the trash & a tampered record, who added what to a shared library & who
+                                     may delete it forever, sweeps, removals, a request's fields & -v.
+  test_limits-cli.php                The limits a command runs under, from v5.0.0: a command a user scope holds, run for real
+                                     through a stand-in systemd-run, & the time limit, whether sandboxCommand() built a
+                                     sandbox & what sandboxWasBuilt() keeps, the LibreOffice module's command with & without
+                                     one, the OCR page split refused, Identify's watchdog leaving nothing running, & the three
+                                     sweeps --File Deletion Age Threshold-- decides, which sweep nothing at 0.
 
 The library, both runners, test_events-cli.php & test_kernel-cli.php were HRProtect's, from its v0.0.7. test_events_load-cli.php
 is HRProtect's suite of that name for the Engine's copy of its functions. The rest are the Engine's own, from v4.3.1.
 test_install-cli.php is from v4.3.2. So are test_schedule-cli.php, the Engine's half of HRProtect's suite of that name, &
 test_quarantine-cli.php, HRProtect's suite of that name with a section of the Engine's own. test_starter-cli.php is the
-Engine's own, from v4.3.2. test_identity-cli.php is the Engine's own, from v4.3.3.
+Engine's own, from v4.3.2. test_identity-cli.php is the Engine's own, from v4.3.3. test_depends-cli.php &
+test_contract-cli.php are the Engine's own, from v4.3.4. test_pages-cli.php & test_storage-cli.php are the Engine's own, from
+v5.0.0, HRCloud3's suites for the Page & Storage Cores, & no example of the kit carries either core yet. test_limits-cli.php is
+the Engine's own, from v5.0.0.
 
 
 WHAT HAS BEEN RUN.
 
-Each has been run from the root of the Example, assembled from the v4.3.3 kit, inside contained.sh, with PHP 8.3.6.
+Each has been run from the root of the Example, assembled from the v5.0.1 kit, inside contained.sh, with PHP 8.3.6.
 
   test_events-cli.php                440 checks, every one passed.
   test_events_load-cli.php           27 checks, every one passed. Four planted faults in engine.php, each failed it.
@@ -83,12 +111,37 @@ Each has been run from the root of the Example, assembled from the v4.3.3 kit, i
   test_schedule-cli.php              185 checks, every one passed. Four planted faults in the timer functions, each failed it.
   test_quarantine-cli.php            176 checks, every one passed. Four planted faults in the pipeline, each failed it. Three
                                      survived HRProtect's checks, & its section 21 holds what kills each.
-  test_starter-cli.php               26 checks, every one passed, from the Starter's assembly inside contained-install.sh.
-                                     Three planted faults, two in the Engine & one in the Starter, each failed it.
+  test_starter-cli.php               34 checks, every one passed, from the Starter's assembly inside contained-install.sh.
+                                     Three planted faults, two in the Engine & one in the Starter, each failed it. Five more
+                                     in strict contract mode, from v4.3.4, each failed it. Its first run at v5.0.1 found
+                                     ScanCore v2.0.0's files writable by root's group, as GitHub's tarball of the tag holds
+                                     them, & root refused the copy with 28008 until each was given the mode the rest have.
   test_identity-cli.php              50 checks, every one passed, from the Example's assembly & from the Starter's. Twenty
                                      planted faults in the kernel, engine.php & the Setup, Dependency & Environment Cores, each
                                      failed it. Its Part 9, repeated by hand on v4.3.2, found root without posix running a tree
                                      another account could change.
+  test_depends-cli.php               47 checks, every one passed, from the Example's assembly, & 44 from the Starter's, which
+                                     ships no ScanCore. Twenty six planted faults in the Dependency Core, both halves of the
+                                     manifest, six pipelines & engine.php, each failed it. Its first run found the Document
+                                     pipeline running xpstopdf, which nothing declared. From v5.0.0 two more, the ScanCore
+                                     pipeline & the manifest each looking where ScanCore was, each failed it, & its first run
+                                     at v5.0.0 found Identify starting its command with exec, which the Shell's entry did not
+                                     name among its builtins. From v5.0.1 four more, ScanCore's pipeline leaving out Git &
+                                     then Curl, the manifest losing PHP Zlib, & the suite not knowing runShellCommand(), each
+                                     failed it. The last is how ScanCore v2.0.0 first failed it.
+  test_contract-cli.php              34 checks, every one passed, from the Example's assembly & from the Starter's. Nineteen
+                                     planted faults, ten in engine.php & nine in the two code checkers, each failed it.
+  test_pages-cli.php                 54 checks, every one passed, from the Example's assembly & from the Starter's.
+  test_storage-cli.php               72 checks, every one passed, from the Example's assembly & from the Starter's. One
+                                     planted fault, the trash lifetime's warning naming HRCloud3's label again, failed it.
+  test_limits-cli.php                31 checks, every one passed, from the Example's assembly & from the Starter's. Fifteen
+                                     planted faults in engine.php, the Resource Manager, the LibreOffice module & the OCR &
+                                     Identify pipelines, each failed it. The first, a user scope's variables written after
+                                     timeout, is the fault HRConvert2's copy carries, & it failed with 127.
+
+ScanCore's own scancore-check-cli.php & scancore-test-cli.php have been run from its folder in the Example's assembly,
+inside contained.sh, from v5.0.1. Every check passed, & all 98 cases. With /tmp writable by root alone, as contained.sh left it
+until v5.0.1, the test could not make its scratch folder & stopped.
 
 Run anywhere but inside contained.sh, each stops before it runs anything, & says why.
 

@@ -472,7 +472,24 @@ is what lets an Engine be newer than the application that bundles it without eit
 knowing.
 
 --Engine Strict Contract-- in the Engine configuration inverts this while developing. Set it
-TRUE & a missing contract value refuses to load rather than falling back. Ship it FALSE.
+TRUE, in the application's own contract, & an Engine whose contract does not set a value it
+cannot default correctly does not start, rather than running on its default. Ship it FALSE.
+
+STRICT CONTRACT MODE REQUIRES SIX VALUES, FROM v4.3.4.
+  $EngineApplicationName     It names the units, the sandbox profiles & the startup key.
+  $EngineEntryPoint          It is the file the managers & the listener start.
+  $EngineManagedLocations    Every location -fp creates, owns & holds.
+  $EngineApplicationLayout   What the installer copies.
+  $EnginePinSources          Where --build --pins reads each of the application's pins.
+  $EngineSettingDefaults     The title, the folders & the update source.
+Two applications left on the default name collide on one host, because every unit & profile is
+named from it. strictContractNames() in engine.php lists the six, so no contract can shorten the
+list. A value is set where a line of the contract begins by assigning it, unindented. The text
+is read, without executing it, because engineConfig.php gives most of these a default before
+the contract is loaded, & so nothing is missing by the time anything reads one. Until v4.3.4
+strict mode was documented here & nothing read it. ERROR 31027 names every value left out at
+once, & the kernel still answers -v & -h. Both code checkers report a contract that leaves one
+out, on every build & whatever --Engine Strict Contract-- says, under the check named strict.
 
 THE REPAIR IS THE ENGINE'S, FROM v4.2.4.
 -fp, --setup & an Environment Manager pass all run repairInstallation(), which was HRConvert2's
@@ -593,6 +610,38 @@ The Engine names the signed in user to the listener itself, through storageQuota
 workflow's worker through engineWorkerContext(), so the application changes nothing for a quota or a
 worker. An application also pins $RequiredAuthenticationCoreVersion & $RequiredEmailCoreVersion, as
 it pins every Engine core, & -v reports both. See ABOUT_AUTHENTICATION.txt.
+
+AN APPLICATION MAY HAVE THE ENGINE BUILD ITS PAGES, FROM v5.0.0.
+The Page Core builds a page for a browser from the components of an interface, & an application
+that uses it pins $RequiredPageCoreVersion, $RequiredInterfaceVersion & $RequiredLanguageVersion &
+names five values in its contract, each read with isset() & each with a default.
+  $EngineInterfaceFolder     The folder holding every interface, relative to the installation. UI.
+  $EngineBaseInterface       The interface every other inherits from & falls back to. Default.
+  $EnginePages               Each page by name, with the component files it is drawn from, in order.
+  $EngineInterfaceAssets     Each file a page links by name, such as Stylesheet, with its path inside
+                             an interface.
+  $EnginePageDataProvider    The function that gives a page the application's own values, which a
+                             component reads as $PageData. It accepts the page being drawn.
+The administrator's choice of interfaces, languages & colors is read through $EngineSettingNames,
+as SupportedInterfaces, DefaultInterface, AllowUserSelectableInterface, SupportedLanguages,
+DefaultLanguage, AllowUserSelectableLanguage, SupportedColors, DefaultColor, AllowUserSelectableColor
+& MarkPageComponents, so the application calls them what it likes. It makes three calls.
+  loadPageCore()               The Engine's. It loads the Page Core the application pins.
+  preparePages()               Chooses the interface, the language & the color a request is drawn with.
+  buildEnginePage()            Builds the page it is handed & sends it. Where the Engine's answer was
+                               page, the application hands it the page drawn from engineGui.php.
+-v reports every interface & language pack offered. See ABOUT_PAGES.txt. HRCloud3 is the first
+application that uses it, & names a provider of its own in $EnginePageDataProvider.
+
+AN APPLICATION MAY KEEP ITS USERS' FILES IN LIBRARIES, FROM v5.0.0.
+The Storage Core keeps what signed in users store in libraries an administrator lists. An application
+that offers them sets $EngineEnableStorage TRUE in its contract, pins $RequiredStorageCoreVersion,
+declares LibraryLoc with the web role in $EngineManagedLocations, & maps LibraryLocation to LibraryLoc,
+StorageLibraries & TrashLifetime to settings of its own, & StorageReserveMegabytes to StorageReserve, in
+$EngineSettingNames. It makes no call. The Engine answers a request that sends StorageAction, sweeps
+the libraries, removes an account's spaces with it & reports each library in -v. An application that
+keeps every file until its user deletes it names $EngineFileLifetimes = array(0); too, so a user is
+offered no other lifetime for the files in their own folder. See ABOUT_STORAGE.txt.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -671,6 +720,8 @@ A capability that is enabled still degrades the way everything else in this proj
 degrades. Enabling it says this application uses it, not that it must be present.
 
   $EngineEnableAuthentication         Accounts. Off unless the application's contract offers them.
+  $EngineEnableStorage                Libraries, from v5.0.0. Off unless the application's contract offers them,
+                                      & only where accounts are on.
 
 The list grows as applications need more. It does not grow speculatively. A gate with
 nothing behind it is a gate somebody will eventually turn on expecting something to happen.

@@ -13,7 +13,7 @@
 // / that carries it.
 // /
 // / File Information ...
-// / v4.3.3ur.
+// / v5.0.0r.
 // / The Engine. It provides the environment an application runs in.
 // / The application pins it exactly via $RequiredEngineVersion.
 // / Error block 35000 through 35019 is reserved. 35000 is the direct load guard every component shares, the kernel's included.
@@ -44,7 +44,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, The
 
 // / -----------------------------------------------------------------------------------
 // / The version of this Engine. Read by the application WITHOUT executing this file.
-$EngineVersion = 'v4.3.3ur';
+$EngineVersion = 'v5.0.0r';
 // / -----------------------------------------------------------------------------------
 
 
@@ -507,8 +507,9 @@ function printReportSections($reportSections) {
 // / It was the application's showVersionInfo until v4.2.4. Without an Engine, the kernel's showKernelVersionReport prints a short report instead.
 function showVersionReport() {
   // / Set variables.
-  global $EngineActive, $Verbose, $DependsManifest, $KernelVersion, $ApacheUser, $RequiredKernelVersion, $RequiredEngineVersion, $ManagerSocketDir, $InstLoc, $HostedLoc, $ApplicationLoc, $ServerRootDir, $EngineApplicationVersion, $ConfigVersion, $RequiredConfigVersion, $RequiredSetupCoreVersion, $RequiredDependencyCoreVersion, $RequiredDependsVersion, $RequiredPipelineCoreVersion, $PipelineCoreActive, $ApplicationName, $DirSep, $Lol, $RunningInContainer, $RunningAsRoot, $CurrentUser, $EnableMemoryProtection, $EnableResourceAwareness, $RequireResourceAwareness, $ResourceAwarenessActive, $TotalResourceBudget, $ReserveResourcePercentage, $MaxConcurrentWorkers, $MaxExpectedRuntime, $ConvertTemp, $MaintainHTAccess, $EngineVersion, $HostArchitecture, $HostMachineString, $EnvironmentManagerMayRepair, $EnablePerConversionLimits, $Pipelines, $RequiredWorkflowCoreVersion, $RequiredAuthenticationCoreVersion, $RequiredEmailCoreVersion, $EnableAutoUpdates, $EngineReportProvider, $EngineSettingNames;
+  global $EngineActive, $Verbose, $DependsManifest, $KernelVersion, $ApacheUser, $RequiredKernelVersion, $RequiredEngineVersion, $RequiredStorageCoreVersion, $ManagerSocketDir, $InstLoc, $HostedLoc, $ApplicationLoc, $ServerRootDir, $EngineApplicationVersion, $ConfigVersion, $RequiredConfigVersion, $RequiredSetupCoreVersion, $RequiredDependencyCoreVersion, $RequiredDependsVersion, $RequiredPipelineCoreVersion, $PipelineCoreActive, $ApplicationName, $DirSep, $Lol, $RunningInContainer, $RunningAsRoot, $CurrentUser, $EnableMemoryProtection, $EnableResourceAwareness, $RequireResourceAwareness, $ResourceAwarenessActive, $TotalResourceBudget, $ReserveResourcePercentage, $MaxConcurrentWorkers, $MaxExpectedRuntime, $ConvertTemp, $MaintainHTAccess, $EngineVersion, $HostArchitecture, $HostMachineString, $EnvironmentManagerMayRepair, $EnablePerConversionLimits, $Pipelines, $RequiredWorkflowCoreVersion, $RequiredAuthenticationCoreVersion, $RequiredEmailCoreVersion, $EnableAutoUpdates, $EngineReportProvider, $EngineSettingNames, $RequiredPageCoreVersion;
   $VersionInfoDisplayed = FALSE;
+  $pageCoreIsPinned = $pageCoreIsLoaded = $storageIsOffered = $storageCoreIsLoaded = FALSE;
   $reportFunction = $applicationVersion = $apacheConfigName = '';
   $reportSections = array();
   $pipelineIsOffered = FALSE;
@@ -545,6 +546,16 @@ function showVersionReport() {
   $reportFunction = (isset($EngineReportProvider) && is_string($EngineReportProvider)) ? trim($EngineReportProvider) : '';
   if ($reportFunction !== '' && function_exists($reportFunction)) $reportSections = array_merge($reportSections, (array)$reportFunction());
   else if ($reportFunction !== '') warningEntry('A report provider named '.$reportFunction.' was declared & does not exist. The report carries nothing of the application\'s own.');
+  // / An application that serves pages through the Page Core pins it, from v5.0.0, & the Engine reports its interfaces & their language packs.
+  // / They come before the application's own sections, so a report provider need not describe its interfaces.
+  // / An application that offers libraries has the Engine report each, from v5.0.0, after its interfaces. It is loaded where
+  // / accounts are off as well, so a library that is wrong is said before anybody signs in to it.
+  $storageIsOffered = storageIsOffered();
+  if ($storageIsOffered) list ($storageCoreIsLoaded) = loadStorageCore(TRUE);
+  if ($storageCoreIsLoaded && function_exists('storageReportSections')) $reportSections['SectionsAfterSwitchedOff'] = array_merge(storageReportSections(), (array)$reportSections['SectionsAfterSwitchedOff']);
+  $pageCoreIsPinned = (isset($RequiredPageCoreVersion) && is_string($RequiredPageCoreVersion) && trim($RequiredPageCoreVersion) !== '');
+  if ($pageCoreIsPinned) list ($pageCoreIsLoaded) = loadPageCore();
+  if ($pageCoreIsLoaded && function_exists('pageCoreReportSections')) $reportSections['SectionsAfterSwitchedOff'] = array_merge(pageCoreReportSections(), (array)$reportSections['SectionsAfterSwitchedOff']);
   // / The application handed the Engine its version as it started.
   $applicationVersion = ltrim((string)$EngineApplicationVersion, 'vV');
   // / The launcher says whether a sandbox runs the application's own copy of bubblewrap, which is how a kernel restricting unprivileged namespaces is kept restricted.
@@ -583,6 +594,10 @@ function showVersionReport() {
     'Workflow Core' => array(readComponentVersion('Engine'.$DirSep.'Cores'.$DirSep.'workflowCore.php', 'WorkflowCoreVersion'), $RequiredWorkflowCoreVersion),
     'Authentication Core' => array(readComponentVersion('Engine'.$DirSep.'Cores'.$DirSep.'authenticationCore.php', 'AuthenticationCoreVersion'), $RequiredAuthenticationCoreVersion),
     'Email Core' => array(readComponentVersion('Engine'.$DirSep.'Cores'.$DirSep.'emailCore.php', 'EmailCoreVersion'), $RequiredEmailCoreVersion));
+  // / The Page Core is reported only where the application pins it, because an application that serves no pages needs none.
+  if ($pageCoreIsPinned) $componentChecks['Page Core'] = array(readComponentVersion('Engine'.$DirSep.'Cores'.$DirSep.'pageCore.php', 'PageCoreVersion'), $RequiredPageCoreVersion);
+  // / The Storage Core is reported only where the application offers libraries, from v5.0.0.
+  if ($storageIsOffered) $componentChecks['Storage Core'] = array(readComponentVersion('Engine'.$DirSep.'Cores'.$DirSep.'storageCore.php', 'StorageCoreVersion'), $RequiredStorageCoreVersion);
   foreach ($componentChecks as $componentName => $componentPair) {
     if (ltrim((string)$componentPair[0], 'vV') === ltrim((string)$componentPair[1], 'vV')) print('  '.str_pad($componentName, 28).'OK, '.ltrim((string)$componentPair[0], 'vV').$Lol);
     else {
@@ -686,6 +701,8 @@ function showVersionReport() {
     else {
       if (isset($EngineSettingNames['EnableWorkflowBuilder']) && !applicationSetting('EnableWorkflowBuilder', FALSE)) $disabledFeatures[] = array('Workflow builder', 'Enable Workflow Builder');
       if (isset($EngineSettingNames['EnableWorkflowImportExport']) && !applicationSetting('EnableWorkflowImportExport', FALSE)) $disabledFeatures[] = array('Workflow import & export', 'Enable Workflow Import & Export'); } }
+  // / Libraries need accounts, so an application that offers them names them here while accounts are off, from v5.0.0.
+  if ($storageIsOffered && !authenticationIsOn()) $disabledFeatures[] = array('Libraries', 'Enable Authentication');
   if (!$EnvironmentManagerMayRepair) $disabledFeatures[] = array('Environment repair', 'Environment Manager May Repair');
   if (!$EnablePerConversionLimits) $disabledFeatures[] = array('Per conversion limits', 'Enable Per Conversion Limits');
   if (!$EnableAutoUpdates) $disabledFeatures[] = array('Automatic updates', 'Enable Automatic Updates');
@@ -805,7 +822,7 @@ function showVersionReport() {
   print($Lol);
   $VersionInfoDisplayed = TRUE;
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $engineManifestVersion, $acceptedEngineManifest, $reportFunction, $applicationVersion, $apacheConfigName, $reportSections, $listenerIsAsked, $secretRows, $secretRow, $secretGroupWasFound, $manifestEntry, $serviceEntry, $servicePath, $choiceIsPresent, $choiceVersion, $choiceStatus, $choiceOutput, $choicePath, $choiceOrigin, $sandboxLauncher, $treeIsServed, $pipelineKindCounts, $pipelineKindLabels, $pipelineKind, $pipelineKindCount, $pipelineRecord, $pipelineIsOffered, $pipelineName, $unmetRequirements, $manifestVersion, $disabledFeatures, $disabledFeature, $misplacedRoots, $hostedStatus, $hostedDetail, $setupVersion, $hostedWritten, $hostedRemoved, $setupIsAvailable, $scriptIsValid, $scriptStatus, $scriptDisplayStatus, $scriptDetail, $bwrapBinary, $listenerStatus, $listenerIsRunning, $socketMode, $componentChecks, $componentPair, $componentName, $failureCount, $maintainHtaccess, $apacheConfigIsInstalled, $dataIsProtected, $exposureStatus, $exposureDetail, $requiredProfiles, $launcherMakesUserNamespace, $identityIsOwn, $identityFlags, $identityReason, $eventCoreState, $eventCoreVersion, $eventCoreNotice, $acceptedEnvironmentCore, $environmentPinned, $environmentFound);
+  purgeSensitiveMemory($EnableMemoryProtection, $pageCoreIsPinned, $pageCoreIsLoaded, $storageIsOffered, $storageCoreIsLoaded, $engineManifestVersion, $acceptedEngineManifest, $reportFunction, $applicationVersion, $apacheConfigName, $reportSections, $listenerIsAsked, $secretRows, $secretRow, $secretGroupWasFound, $manifestEntry, $serviceEntry, $servicePath, $choiceIsPresent, $choiceVersion, $choiceStatus, $choiceOutput, $choicePath, $choiceOrigin, $sandboxLauncher, $treeIsServed, $pipelineKindCounts, $pipelineKindLabels, $pipelineKind, $pipelineKindCount, $pipelineRecord, $pipelineIsOffered, $pipelineName, $unmetRequirements, $manifestVersion, $disabledFeatures, $disabledFeature, $misplacedRoots, $hostedStatus, $hostedDetail, $setupVersion, $hostedWritten, $hostedRemoved, $setupIsAvailable, $scriptIsValid, $scriptStatus, $scriptDisplayStatus, $scriptDetail, $bwrapBinary, $listenerStatus, $listenerIsRunning, $socketMode, $componentChecks, $componentPair, $componentName, $failureCount, $maintainHtaccess, $apacheConfigIsInstalled, $dataIsProtected, $exposureStatus, $exposureDetail, $requiredProfiles, $launcherMakesUserNamespace, $identityIsOwn, $identityFlags, $identityReason, $eventCoreState, $eventCoreVersion, $eventCoreNotice, $acceptedEnvironmentCore, $environmentPinned, $environmentFound);
   return $VersionInfoDisplayed; }
 // / -----------------------------------------------------------------------------------
 // / A function to check that this host can actually do the work, without changing it.
@@ -1103,10 +1120,10 @@ function getAcceptedManagers() {
   $AcceptedManagers = array();
   $AcceptedManagers = array(
     'coreManager.php' => 'v4.1.3r',
-    'resourceManager.php' => 'v4.2.0r',
+    'resourceManager.php' => 'v5.0.0r',
     'workerManager.php' => 'v4.0.8r',
     'requestManager.php' => 'v4.1.3r',
-    'authenticationManager.php' => 'v4.2.3r');
+    'authenticationManager.php' => 'v5.0.0r');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $AcceptedManagers is not purged, because it is the return value.
   purgeSensitiveMemory($EnableMemoryProtection);
@@ -1124,7 +1141,7 @@ function getAcceptedEngineManifest() {
   global $EnableMemoryProtection;
   $AcceptedManifest = array();
   $AcceptedManifest = array(
-    'depends.php' => 'v4.2.4r');
+    'depends.php' => 'v5.0.0r');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $AcceptedManifest is not purged, because it is the return value.
   purgeSensitiveMemory($EnableMemoryProtection);
@@ -1682,6 +1699,8 @@ function resolveDataLocation($dailyHash, $sessionHash, $primaryPath, $activePath
 // / Only what the sweeping account owns is swept, so an account identifyRunningAccount cannot identify sweeps nothing.
 // / The sweep runs as the web server account, which made every session & cannot remove what another account put there.
 // / Such a folder is left, is not a failure, & -fp names it.
+// / --File Deletion Age Threshold-- reaches this through resolveDeleteThreshold(), from v5.0.0, which keeps files forever at 0 &
+// / never hands this a 0 of its own. A 0 handed here is a caller asking for every session, as -c now does.
 function cleanDataLocation($dataLoc, $locationName, $deleteThreshold, $protectedRootDirs, $authorizedPaths) {
   // / Set variables.
   global $DirSep, $Verbose, $EnableMemoryProtection;
@@ -1772,6 +1791,29 @@ function cleanDataLocation($dataLoc, $locationName, $deleteThreshold, $protected
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $authorizedPaths, $defaultApps, $protectedRootDirs, $dailyDirs, $dailyDir, $dailyPath, $sessionDirs, $sessionDir, $sessionPath, $entryStatus, $sweeperUid, $now, $dataLoc, $locationName, $deleteThreshold, $cleanAuthorized, $directoryIterator, $iterator, $fileObject, $realPath);
   return array($CleanedLocation, $LocationDeepCleaned); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to read the age past which a session is swept, from v5.0.0.
+// / Accepts nothing. Returns whether sessions are swept at all & that age in minutes, in that order.
+// / --File Deletion Age Threshold-- of 0 keeps files forever, as its template entry says, so nothing is swept.
+// / Until v5.0.0 a 0 reached cleanDataLocation(), where every session is older than nothing, so every request & every
+// / scheduled sweep removed every session, one still being converted included.
+// / A value that is not a whole number of minutes is warned of, & the default of 60 is used in its place.
+// / -c now hands cleanDataLocation() a 0 of its own & asks this nothing, because it asks for every session.
+function resolveDeleteThreshold() {
+  // / Set variables.
+  global $DeleteThreshold, $EnableMemoryProtection;
+  $SessionsAreSwept = TRUE;
+  $ThresholdMinutes = 60;
+  $thresholdIsWhole = FALSE;
+  $thresholdIsWhole = (isset($DeleteThreshold) && (is_int($DeleteThreshold) or (is_string($DeleteThreshold) && ctype_digit($DeleteThreshold))) && (int)$DeleteThreshold >= 0);
+  if (!$thresholdIsWhole) warningEntry('--File Deletion Age Threshold-- is not a whole number of minutes, so sessions older than '.$ThresholdMinutes.' minutes are swept. Set it in config.php, or set it to 0 to keep files forever.');
+  else if ((int)$DeleteThreshold === 0) $SessionsAreSwept = FALSE;
+  else $ThresholdMinutes = (int)$DeleteThreshold;
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $thresholdIsWhole);
+  return array($SessionsAreSwept, $ThresholdMinutes); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -2240,6 +2282,131 @@ function loadAuthenticationCores($loadWhenOff) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to load the Page Core, which builds a page for a browser from an interface's components, from v5.0.0.
+// / Accepts nothing. Returns whether it is loaded.
+// / An application that serves pages pins it via $RequiredPageCoreVersion, as every Engine core is pinned, & calls this as it
+// / decides to draw a page. It is loaded once, & verifyCoreComponent() names what was refused & why.
+// / An application that pins none serves no page through it, & asking is a warning, because the application asked for a page.
+function loadPageCore() {
+  // / Set variables.
+  global $RequiredPageCoreVersion, $PageCoreActive, $EnableMemoryProtection;
+  $pageCoreVersion = '';
+  if (!isset($PageCoreActive) or !is_bool($PageCoreActive)) $PageCoreActive = FALSE;
+  if (!$PageCoreActive && isset($RequiredPageCoreVersion) && is_string($RequiredPageCoreVersion) && trim($RequiredPageCoreVersion) !== '') list ($PageCoreActive, $pageCoreVersion) = verifyCoreComponent('Page Core', 'Engine'.DIRECTORY_SEPARATOR.'Cores'.DIRECTORY_SEPARATOR.'pageCore.php', 'PageCoreVersion', (string)$RequiredPageCoreVersion);
+  else if (!$PageCoreActive) warningEntry('A page was asked for & this application pins no Page Core, so no page can be drawn through it.');
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $pageCoreVersion);
+  return array($PageCoreActive); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether this application offers its users libraries to keep files in, from v5.0.0.
+// / Accepts nothing. Returns TRUE where its contract turns storage on & it pins a Storage Core.
+// / A capability a missing Engine configuration leaves unset counts as on, as every other capability does, & an application that pins
+// / no Storage Core offers none, whatever its contract says. Whether accounts are on is storageIsOn()'s to say.
+function storageIsOffered() {
+  // / Set variables.
+  global $EngineEnableStorage, $RequiredStorageCoreVersion;
+  $StorageIsOffered = ((!isset($EngineEnableStorage) or $EngineEnableStorage === TRUE) && isset($RequiredStorageCoreVersion) && is_string($RequiredStorageCoreVersion) && trim($RequiredStorageCoreVersion) !== '');
+  return $StorageIsOffered; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether this installation keeps its users' files in libraries, from v5.0.0.
+// / Accepts nothing. Returns TRUE where the application offers libraries & accounts are on, because a library is kept for a signed in user.
+function storageIsOn() {
+  // / Set variables.
+  $StorageIsOn = (storageIsOffered() && authenticationIsOn());
+  return $StorageIsOn; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to load the Storage Core, which keeps signed in users' files in libraries, from v5.0.0.
+// / Accepts whether to load it where accounts are off, as removing an account & -v do, so a library is never left unreached.
+// / Returns whether it is loaded. It is loaded once, at the version the application pins, as every Engine core is, & verifyCoreComponent()
+// / names what was refused & why. An application that offers no libraries never loads it.
+function loadStorageCore($loadWhenOff) {
+  // / Set variables.
+  global $RequiredStorageCoreVersion, $StorageCoreActive, $EnableMemoryProtection;
+  $storageCoreVersion = '';
+  if (!isset($StorageCoreActive) or !is_bool($StorageCoreActive)) $StorageCoreActive = FALSE;
+  if (!$StorageCoreActive && (storageIsOn() or ($loadWhenOff === TRUE && storageIsOffered()))) list ($StorageCoreActive, $storageCoreVersion) = verifyCoreComponent('Storage Core', 'Engine'.DIRECTORY_SEPARATOR.'Cores'.DIRECTORY_SEPARATOR.'storageCore.php', 'StorageCoreVersion', (string)$RequiredStorageCoreVersion);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $storageCoreVersion, $loadWhenOff);
+  return array($StorageCoreActive); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to name the folder libraries are kept in, from v5.0.0.
+// / Accepts nothing. Returns TRUE where it was named.
+// / It is Libraries in the data location, beside Accounts & Users, & is named whether or not storage is on, as the kernel names every
+// / data location. An application that offers libraries declares LibraryLoc in its contract with the web role, so -fp makes it & gives it
+// / to the web server account, & maps LibraryLocation to it, so the Storage Core reads it as it reads every setting.
+function establishStorageLocation() {
+  // / Set variables.
+  global $DataRootLoc, $LibraryLoc;
+  $LocationIsNamed = FALSE;
+  $LibraryLoc = ((string)$DataRootLoc !== '') ? rtrim((string)$DataRootLoc, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'Libraries' : '';
+  $LocationIsNamed = ($LibraryLoc !== '');
+  return $LocationIsNamed; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to answer a request that asks a library for something, from v5.0.0.
+// / Accepts nothing. Returns answered where it was answered, & an empty string where the request did not ask or libraries are off.
+// / A request asks by sending StorageAction, & is answered with what the library says & nothing drawn, signed in or not, so the script
+// / that asked can always read what happened. A Storage Core that could not be loaded answers nothing, & the page is drawn as it would
+// / have been, which the script reads as no answer.
+function answerStorageWhenAsked() {
+  // / Set variables.
+  global $RunningFromCLI, $EnableMemoryProtection;
+  $EngineAnswer = '';
+  $storageIsLoaded = FALSE;
+  if ($RunningFromCLI !== TRUE && isset($_POST['StorageAction']) && storageIsOn()) list ($storageIsLoaded) = loadStorageCore(FALSE);
+  if ($storageIsLoaded && function_exists('answerStorageRequest')) $EngineAnswer = answerStorageRequest();
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $storageIsLoaded);
+  return $EngineAnswer; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to sweep the trash & the unfinished uploads of every library, where libraries are on & a sweep is due, from v5.0.0.
+// / Accepts the fewest seconds since the last sweep. Returns how many entries were removed.
+// / Only a web request served as the web server account sweeps, because the libraries are that account's, as sweepAccountsWhenDue()
+// / says of accounts, & root never works by path inside a folder another account can change.
+function sweepStorageWhenDue($sweepInterval) {
+  // / Set variables.
+  global $CurrentUser, $ApacheUser, $RunningAsRoot, $RunningFromCLI, $EnableMemoryProtection;
+  $EntriesRemoved = 0;
+  $storageIsLoaded = $sweepRan = FALSE;
+  if (storageIsOn() && $RunningFromCLI !== TRUE && $RunningAsRoot !== TRUE && (string)$CurrentUser !== '' && (string)$CurrentUser === (string)$ApacheUser) list ($storageIsLoaded) = loadStorageCore(FALSE);
+  if ($storageIsLoaded && function_exists('sweepStorageIfDue')) list ($sweepRan, $EntriesRemoved) = sweepStorageIfDue((int)$sweepInterval);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $storageIsLoaded, $sweepRan, $sweepInterval);
+  return $EntriesRemoved; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to take away the space a removed account kept in every personal library, from v5.0.0.
+// / Accepts the account's folder, its random identifier. Returns TRUE when none is left, or where this application offers no libraries.
+// / The Authentication Manager calls it as an administrator removes the account, so what the user kept goes with them wherever accounts
+// / are now on or off. A Storage Core that could not be loaded leaves every space where it is, & that is a warning.
+function removeAccountLibraries($accountFolder) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $LibrariesWereRemoved = TRUE;
+  $storageIsLoaded = FALSE;
+  if (storageIsOffered()) list ($storageIsLoaded) = loadStorageCore(TRUE);
+  if ($storageIsLoaded && function_exists('removeAccountStorage')) $LibrariesWereRemoved = removeAccountStorage($accountFolder);
+  else if (storageIsOffered()) {
+    $LibrariesWereRemoved = FALSE;
+    warningEntry('What a removed account kept in its libraries was left where it is, because the Storage Core could not be loaded.'); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $storageIsLoaded, $accountFolder);
+  return $LibrariesWereRemoved; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to make sure a folder an application keeps to itself is there, & is root's alone, from v4.3.1.
 // / Accepts the folder. Returns whether it is & the reason it is not, in that order.
 // / -fp makes each folder the contract gives the root-only role. One that is missing is made here, 0700, so a command run before
@@ -2374,7 +2541,7 @@ function noteEvent($eventFacts) {
 function answerEngineRequest() {
   // / Set variables.
   global $RunningFromCLI, $TransportedWorkerIdentity, $EnginePageState, $EnableMemoryProtection;
-  $EngineAnswer = '';
+  $EngineAnswer = $storageAnswer = '';
   $authenticationIsLoaded = $emailIsLoaded = FALSE;
   $EnginePageState = array('Enabled' => FALSE, 'SignedIn' => FALSE, 'Username' => '', 'Role' => '', 'Page' => '');
   list ($authenticationIsLoaded, $emailIsLoaded) = loadAuthenticationCores(FALSE);
@@ -2390,8 +2557,14 @@ function answerEngineRequest() {
   else if (!$authenticationIsLoaded && $RunningFromCLI !== TRUE && authenticationIsOn() && applicationSetting('AllowAnonymousVisitors', TRUE) !== TRUE) {
     list ($EnginePageState['Enabled'], $EnginePageState['Page'], $EnginePageState['Available'], $EngineAnswer) = array(TRUE, 'signin', FALSE, 'page');
     errorEntry('A visitor must sign in & nobody can, because the Authentication Core could not be loaded!', 43002, FALSE); }
+  // / A page that asks a library for something is answered here, from v5.0.0, once the request is known to be signed in or not.
+  // / It is answered even where a visitor must sign in first, so its script reads signed-out rather than a page, & a request one of the
+  // / Authentication Core's actions answered never reaches a library. Libraries are swept from here as accounts are.
+  if ($authenticationIsLoaded && $EngineAnswer !== 'answered') $storageAnswer = answerStorageWhenAsked();
+  if ($storageAnswer !== '') $EngineAnswer = $storageAnswer;
+  if ($authenticationIsLoaded && $RunningFromCLI !== TRUE) sweepStorageWhenDue(600);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $authenticationIsLoaded, $emailIsLoaded);
+  purgeSensitiveMemory($EnableMemoryProtection, $authenticationIsLoaded, $emailIsLoaded, $storageAnswer);
   return $EngineAnswer; }
 // / -----------------------------------------------------------------------------------
 
@@ -2585,6 +2758,45 @@ function establishEngineSession() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to name the values strict contract mode requires an application's contract to set, from v4.3.4.
+// / Accepts nothing. Returns the names, without their dollar signs, in the order they are reported.
+// / Each is a value the Engine cannot default correctly for a real application. The name & the entry point name its units, its
+// / sandbox profiles, its startup key & the file its managers start, so two applications left on the defaults collide on one host.
+// / The managed locations, the layout & the pin sources are what -fp installs & holds, & the setting defaults are the title, the
+// / folders & the update source. The Starter sets all six, so the smallest application the Engine runs passes.
+// / The list is a function's rather than a setting's, so no contract can shorten it, & both code checkers read it from here, so
+// / the Engine & the checkers cannot disagree about it. Each name stays on the one line below for that reason.
+function strictContractNames() {
+  // / Set variables.
+  $StrictContractNames = array('EngineApplicationName', 'EngineEntryPoint', 'EngineManagedLocations', 'EngineApplicationLayout', 'EnginePinSources', 'EngineSettingDefaults');
+  return $StrictContractNames; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether the application's contract sets every value strict contract mode requires, from v4.3.4.
+// / Accepts nothing. Returns whether it does & the names it does not set, in that order. Where $EngineStrictContract is not TRUE
+// / nothing is read, & the contract is complete with nothing unset.
+// / engineConfig.php gives most contract values a default before it loads the contract, so a value the contract never set is
+// / present by the time anything reads it, & nothing can be missing at that point. The contract's text is read instead, without
+// / executing it, as every version is read. A name is set where a line of the contract begins by assigning it, unindented, as every
+// / contract is written. A comment that mentions it, a comparison & an assignment that is indented or inside a condition do not set it.
+// / A contract that cannot be read sets nothing.
+function verifyStrictContract() {
+  // / Set variables.
+  global $EngineStrictContract, $EnableMemoryProtection;
+  $ContractIsComplete = TRUE;
+  $UnsetContractNames = array();
+  $contractText = $contractName = '';
+  if (isset($EngineStrictContract) && $EngineStrictContract === TRUE) {
+    $contractText = (string)@file_get_contents(contractPath('app-engine-config.php'));
+    foreach (strictContractNames() as $contractName) if (preg_match('/^\$'.$contractName.'[ \t]*=(?!=)/m', $contractText) !== 1) $UnsetContractNames[] = $contractName;
+    $ContractIsComplete = (count($UnsetContractNames) === 0); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $contractText, $contractName);
+  return array($ContractIsComplete, $UnsetContractNames); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to verify & load the Environment Core, from v4.3.1.
 // / Accepts nothing. Returns whether it is loaded & why it is not, in that order.
 // / Its version is read first, without executing it, so a refusal is said in the Engine's words. The kernel's verifyCoreComponent()
@@ -2621,16 +2833,22 @@ function loadEnvironmentCore() {
 // / An Engine whose Environment Core was refused does not start, because nearly every step calls into it. The kernel then says the Engine
 // / is unavailable, answers -v & -h itself, refuses every other command & halts a web request with error 28005.
 // / Until v4.3.1 engine.php required its Environment Core as it was loaded, & a missing one ended even -v & -h with a PHP fatal error.
+// / Strict contract mode is asked first, from v4.3.4, & an Engine whose contract leaves out a value it requires does not start either,
+// / so nothing runs on a default the developer asked to be told about. ERROR 31027 names every value left out at once.
 function startEngine() {
   // / Set variables.
   global $EnableMemoryProtection;
-  $EngineIsStarted = $environmentIsLoaded = FALSE;
+  $EngineIsStarted = $environmentIsLoaded = $contractIsComplete = FALSE;
   $environmentNotice = '';
-  list ($environmentIsLoaded, $environmentNotice) = loadEnvironmentCore();
-  if ($environmentIsLoaded) $EngineIsStarted = startEngineSteps();
-  else warningEntry('The Engine did not start, because its Environment Core, Resources/Engine/Cores/environmentCore.php, was refused. '.$environmentNotice.' Put it back from the Engine\'s release.');
+  $unsetContractNames = array();
+  list ($contractIsComplete, $unsetContractNames) = verifyStrictContract();
+  if (!$contractIsComplete) errorEntry('The Engine did not start, because $EngineStrictContract is TRUE & the application contract at Resources/Contract/app-engine-config.php does not set $'.implode(', $', $unsetContractNames).'.', 31027, FALSE);
+  else {
+    list ($environmentIsLoaded, $environmentNotice) = loadEnvironmentCore();
+    if ($environmentIsLoaded) $EngineIsStarted = startEngineSteps();
+    else warningEntry('The Engine did not start, because its Environment Core, Resources/Engine/Cores/environmentCore.php, was refused. '.$environmentNotice.' Put it back from the Engine\'s release.'); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $environmentIsLoaded, $environmentNotice);
+  purgeSensitiveMemory($EnableMemoryProtection, $environmentIsLoaded, $environmentNotice, $contractIsComplete, $unsetContractNames);
   return $EngineIsStarted; }
 // / -----------------------------------------------------------------------------------
 
@@ -2652,7 +2870,7 @@ function startEngine() {
 function startEngineSteps() {
   // / Set variables.
   global $HostArchitecture, $HostMachineString, $EngineSandboxProfiles, $EngineSandboxProvider, $EnableResourceAwareness, $ResourceAwarenessActive, $EngineConfigVersion, $EngineManagedLocations, $EngineReportsItsOwnLoad, $EngineVersion, $EngineApplicationName, $ApplicationName, $WorkflowSessionAdopted, $EngineAnswer, $EnginePageState, $CapabilityCacheWasRead, $CapabilityRecords, $PipelineCoreActive, $PipelineCoreVersion, $PipelinesAreEnumerated, $Pipelines, $PipelineCount, $RequiredPipelineCoreVersion, $WorkflowCoreActive, $WorkflowCoreVersion, $RequiredWorkflowCoreVersion, $EnableWorkflows, $RunningFromCLI, $Verbose, $EnableMemoryProtection;
-  $EngineIsStarted = $sandboxPolicyIsValid = $resourceAwarenessIsSettled = $sessionIsEstablished = FALSE;
+  $EngineIsStarted = $sandboxPolicyIsValid = $resourceAwarenessIsSettled = $sessionIsEstablished = $storageLocationIsNamed = FALSE;
   $sandboxPolicyStatus = $sandboxProvider = '';
   // / The capability cache is read once per request & carried, so a conversion of ten files does not read the same file ten times.
   // / The Pipeline Core fills these on first use.
@@ -2688,6 +2906,8 @@ function startEngineSteps() {
   if ($RunningFromCLI && isset($_SERVER['argv'][1]) && $_SERVER['argv'][1] === '--run-workflow') $WorkflowSessionAdopted = adoptWorkflowSession();
   // / $EngineAnswer is empty for a request the application serves, page for one it draws the Engine's page for & runs no operation for,
   // / & answered for one the Engine wrote the whole answer to, which draws nothing & runs nothing. What a page may show is in $EnginePageState.
+  // / The folder libraries are kept in is named before anything may ask a library for something, & before -fp makes it, from v5.0.0.
+  $storageLocationIsNamed = establishStorageLocation();
   $EnginePageState = array();
   $EngineAnswer = answerEngineRequest();
   $sessionIsEstablished = establishEngineSession();
@@ -2716,7 +2936,7 @@ function startEngineSteps() {
   else if ($WorkflowCoreActive && $Verbose) logEntry('Verified the Workflow Core.');
   $EngineIsStarted = TRUE;
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $sandboxPolicyIsValid, $sandboxPolicyStatus, $sandboxProvider, $resourceAwarenessIsSettled, $sessionIsEstablished);
+  purgeSensitiveMemory($EnableMemoryProtection, $sandboxPolicyIsValid, $sandboxPolicyStatus, $sandboxProvider, $resourceAwarenessIsSettled, $sessionIsEstablished, $storageLocationIsNamed);
   return $EngineIsStarted; }
 // / -----------------------------------------------------------------------------------
 
@@ -2848,9 +3068,9 @@ function writeProtectionPage($folderPath) {
 // / It was the application's until v4.2.4.
 function verifyRequiredDirs() {
   // / Set variables.
-  global $ConvertLoc, $RequiredDirs, $RequiredIndexes, $RequiredCleanupFolders, $Verbose, $PermissionLevels, $DirSep, $InstLoc, $EnableMemoryProtection;
+  global $ConvertLoc, $RequiredDirs, $RequiredIndexes, $RequiredCleanupFolders, $Verbose, $PermissionLevels, $DirSep, $InstLoc, $EnableMemoryProtection, $EngineManagedLocations;
   $DirectoriesVerified = $directoriesProtected = 0;
-  $locationIsProtected = $protectionWasWritten = $indexIsProtected = $indexWasWritten = FALSE;
+  $locationIsProtected = $protectionWasWritten = $indexIsProtected = $indexWasWritten = $servedRoleIsDeclared = FALSE;
   $protectionIsCurrent = $RequiredDirsExist = TRUE;
   $cleanupContents = array();
   $requiredDir = $requiredIndex = $requiredCleanupFolder = $cleanupEntry = $cleanupPath = '';
@@ -2897,7 +3117,10 @@ function verifyRequiredDirs() {
   // / Keep the DATA protection file correct on every request, beside the index files.
   // / It is the Engine's, & a request without an Engine was refused long before this line.
   // / A file that is not current does not stop a request, because the Engine has said why & the exposure check establishes whether it matters.
-  if (function_exists('maintainDataProtection')) $protectionIsCurrent = maintainDataProtection();
+  // / A contract that gives no location the served role has nothing to keep current, so its application is not warned on every page it draws.
+  // / One that gives a location the role & has it refused is still asked, so maintainDataProtection() still warns about it.
+  $servedRoleIsDeclared = (isset($EngineManagedLocations) && is_array($EngineManagedLocations) && in_array('served', $EngineManagedLocations, TRUE));
+  if ($servedRoleIsDeclared && function_exists('maintainDataProtection')) $protectionIsCurrent = maintainDataProtection();
   if (!$protectionIsCurrent && $Verbose) logEntry('The DATA protection file is not current. Run the -fp argument as root & read what it reports for DATA.');
   // / Clear the contents of each maintenance folder, then delete the folder itself.
   foreach ($RequiredCleanupFolders as $requiredCleanupFolder) {
@@ -2911,7 +3134,7 @@ function verifyRequiredDirs() {
     // / The folder itself is removed only once its contents are gone.
     @rmdir($requiredCleanupFolder); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $directoriesProtected, $locationIsProtected, $protectionWasWritten, $indexIsProtected, $indexWasWritten, $protectionIsCurrent, $allowedCleanupRoots, $requiredDir, $requiredIndex, $requiredCleanupFolder, $cleanupEntry, $cleanupPath, $cleanupContents);
+  purgeSensitiveMemory($EnableMemoryProtection, $directoriesProtected, $locationIsProtected, $protectionWasWritten, $indexIsProtected, $indexWasWritten, $protectionIsCurrent, $servedRoleIsDeclared, $allowedCleanupRoots, $requiredDir, $requiredIndex, $requiredCleanupFolder, $cleanupEntry, $cleanupPath, $cleanupContents);
   return array($RequiredDirsExist, $RequiredDirs, $DirectoriesVerified); }
 // / -----------------------------------------------------------------------------------
 
@@ -2919,30 +3142,35 @@ function verifyRequiredDirs() {
 // / A function to make a web request ready to be served, once the kernel has admitted it.
 // / Accepts nothing. Returns TRUE once the request may be served.
 // / The folders it needs are made, & expired sessions are swept from the served folder & from the data location.
+// / A --File Deletion Age Threshold-- of 0 keeps files forever, so nothing is swept, from v5.0.0.
 // / A sweep that cannot finish does not stop a request, because a session it missed is retried by the next one.
 // / The build environment is removed by -fp as root, & an update runs -fp as it ends.
 // / It was the application's main logic until v4.2.4.
 function prepareWebRequest() {
   // / Set variables.
-  global $ConvertTemp, $ConvertLoc, $DeleteThreshold, $ProtectedRootDirs, $RequiredDirs, $Verbose, $EnableMemoryProtection;
-  $RequestIsPrepared = $requiredDirsExist = $temporaryFilesAreCleaned = $temporaryFilesAreDeepCleaned = $dataLocationIsCleaned = $dataLocationIsDeepCleaned = FALSE;
-  $requiredDirsVerified = 0;
+  global $ConvertTemp, $ConvertLoc, $ProtectedRootDirs, $RequiredDirs, $Verbose, $EnableMemoryProtection;
+  $RequestIsPrepared = $requiredDirsExist = $temporaryFilesAreCleaned = $temporaryFilesAreDeepCleaned = $dataLocationIsCleaned = $dataLocationIsDeepCleaned = $sessionsAreSwept = FALSE;
+  $requiredDirsVerified = $thresholdMinutes = 0;
   list ($requiredDirsExist, $RequiredDirs, $requiredDirsVerified) = verifyRequiredDirs();
   if (!$requiredDirsExist) errorEntry('Could not verify required directories!', 12, TRUE);
   // / One line rather than one per directory. It says how many, so a count that drops is
   // / visible without every path being printed on every request.
   else if ($Verbose) logEntry('Verified '.$requiredDirsVerified.' required directories.');
-  // / The following code removes old files from the whole DATA folder.
-  list ($temporaryFilesAreCleaned, $temporaryFilesAreDeepCleaned) = cleanDataLocation($ConvertTemp, 'Temporary files', $DeleteThreshold, $ProtectedRootDirs, array($ConvertTemp));
-  if (!$temporaryFilesAreCleaned) warningEntry('Could not fully clean the temporary location. Some expired sessions may remain & will be retried next request. Serving this request anyway.');
-  else if ($Verbose) logEntry('Cleaned temporary location.');
-  // / The following code removes old files from the $ConvertLoc.
-  list ($dataLocationIsCleaned, $dataLocationIsDeepCleaned) = cleanDataLocation($ConvertLoc, 'Data location', $DeleteThreshold, $ProtectedRootDirs, array($ConvertLoc));
-  if (!$dataLocationIsCleaned) warningEntry('Could not fully clean the data location. Some expired sessions may remain & will be retried next request. Serving this request anyway.');
-  else if ($Verbose) logEntry('Cleaned convert location.');
+  list ($sessionsAreSwept, $thresholdMinutes) = resolveDeleteThreshold();
+  if (!$sessionsAreSwept) {
+    if ($Verbose) logEntry('--File Deletion Age Threshold-- is 0, so files are kept forever & nothing was swept.'); }
+  else {
+    // / The following code removes old files from the whole DATA folder.
+    list ($temporaryFilesAreCleaned, $temporaryFilesAreDeepCleaned) = cleanDataLocation($ConvertTemp, 'Temporary files', $thresholdMinutes, $ProtectedRootDirs, array($ConvertTemp));
+    if (!$temporaryFilesAreCleaned) warningEntry('Could not fully clean the temporary location. Some expired sessions may remain & will be retried next request. Serving this request anyway.');
+    else if ($Verbose) logEntry('Cleaned temporary location.');
+    // / The following code removes old files from the $ConvertLoc.
+    list ($dataLocationIsCleaned, $dataLocationIsDeepCleaned) = cleanDataLocation($ConvertLoc, 'Data location', $thresholdMinutes, $ProtectedRootDirs, array($ConvertLoc));
+    if (!$dataLocationIsCleaned) warningEntry('Could not fully clean the data location. Some expired sessions may remain & will be retried next request. Serving this request anyway.');
+    else if ($Verbose) logEntry('Cleaned convert location.'); }
   $RequestIsPrepared = TRUE;
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $requiredDirsExist, $temporaryFilesAreCleaned, $temporaryFilesAreDeepCleaned, $dataLocationIsCleaned, $dataLocationIsDeepCleaned, $requiredDirsVerified);
+  purgeSensitiveMemory($EnableMemoryProtection, $requiredDirsExist, $temporaryFilesAreCleaned, $temporaryFilesAreDeepCleaned, $dataLocationIsCleaned, $dataLocationIsDeepCleaned, $requiredDirsVerified, $sessionsAreSwept, $thresholdMinutes);
   return $RequestIsPrepared; }
 // / -----------------------------------------------------------------------------------
 
@@ -4943,7 +5171,7 @@ function resolveConversionLimit($sandboxProfile) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to decide how long one conversion command may run, from v4.3.5.
+// / A function to decide how long one conversion command may run, from v5.0.0.
 // / Accepts the sandbox profile about to run.
 // / Returns whether a time limit applies & the seconds it allows, in that order.
 // / The figure is read under the profile's type from --Maximum Per Conversion Runtime--, & a type it does not name takes
@@ -5179,7 +5407,7 @@ function sandboxProfileFlags($sandboxProfile) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to say whether a sandbox profile turns one of its settings on, from v4.3.2.
+// / A function to say whether a sandbox profile turns one of its settings on, from v5.0.0.
 // / Accepts the profile name & the setting's name, in that order. Returns TRUE where the profile gives that setting a true value.
 // / A setting is read as sandboxProfileFlags() reads MapToRoot, so both answer alike. A profile this application does not declare
 // / turns nothing on, which leaves the base sandbox & the host's limits as they are.
@@ -5202,7 +5430,7 @@ function sandboxProfileAsks($sandboxProfile, $settingName) {
 // / Returns the wrapped command, or the command unchanged where nothing applies or nothing can be applied.
 // / Everything wraps the SANDBOX, not the tool inside it, so each limit covers bubblewrap
 // / & every process it goes on to create.
-// / The time limit is applied to every command, from v4.3.5, whatever --Enable Per Conversion Limits-- says, because a converter
+// / The time limit is applied to every command, from v5.0.0, whatever --Enable Per Conversion Limits-- says, because a converter
 // / that never finishes holds its worker for ever. resolveConversionRuntime() decides it, & timeout enforces it from outside
 // / everything else, so the scope, the niceness & the ceilings are stopped with the sandbox.
 // / timeout sends TERM & never KILL. Bubblewrap ends on TERM, & the sandbox ends with it. A command it stops exits 124, which
@@ -5210,19 +5438,21 @@ function sandboxProfileAsks($sandboxProfile, $settingName) {
 // / ends exits 137, which is attempted again, so KILL would have made one hang into as many hangs as attempts are allowed.
 // / The process a shell reports for the command is timeout. One that supervises it, as waitForStream() does, may kill it, because
 // / bubblewrap dies with its parent & takes everything in the sandbox with it. systemd-run, nice & prlimit each become the command
-// / they run, so bubblewrap's parent is timeout whichever of them is used.
+// / they run, so bubblewrap's parent is timeout whichever of them is used. env does too, & hands a user scope the variables its
+// / manager is found by, because timeout runs the word after its figure as a program. An assignment there names no program, so
+// / every command a user scope held failed with 127 until v5.0.0 put env in front of them.
 // / CPUQuota is a percentage of ONE processor. 200% is two whole cores.
 // / MemoryMax is a hard ceiling. A conversion that reaches it is killed by the kernel &
 // / will report a conversion failure rather than a memory error, which is why the
 // / configured ceilings should be generous.
 // / With no scope mechanism the command is deprioritized, which needs no permission at all & still keeps a conversion from starving
-// / the web server under contention. From v4.3.5 its memory is held as well, to the same figure, as a data limit on each process, set
+// / the web server under contention. From v5.0.0 its memory is held as well, to the same figure, as a data limit on each process, set
 // / by prlimit, which needs no permission either. A data limit counts the memory a process has allocated to write to, & not address
 // / space it has only reserved, so a tool that reserves far more than it uses still runs under one, as it would not under an address
 // / space limit. A tool that reaches it is refused the memory it asked for & fails at once. Each process has the whole figure, where
 // / a scope holds them all to it together.
 // / This never refuses. A ceiling or a time limit that cannot be applied is warned of, & the conversion runs without it.
-// / A profile setting AddressSpaceLimit is given an address space ceiling as well, from v4.3.2, of the memory its type is allowed.
+// / A profile setting AddressSpaceLimit is given an address space ceiling as well, from v5.0.0, of the memory its type is allowed.
 // / prlimit sets it on the command it runs, & every process beneath that inherits it, so the ceiling holds per process where no
 // / scope can be made, & with per conversion limits turned off, because the profile asked for it & the host did not.
 // / It goes nearest the command, inside any scope, so the scope's own processes are never limited by it. The data limit goes with it.
@@ -5644,6 +5874,11 @@ function engineConfigModel() {
       'EmailConfirmationBody' => array('Type' => 'string', 'Depends' => 'EnableAuthentication', 'NamedWhenChanged' => TRUE, 'Description' => 'Email Confirmation Body'),
       'EmailRecoverySubject' => array('Type' => 'string', 'Depends' => 'EnableAuthentication', 'NamedWhenChanged' => TRUE, 'Description' => 'Email Recovery Subject'),
       'EmailRecoveryBody' => array('Type' => 'string', 'Depends' => 'EnableAuthentication', 'NamedWhenChanged' => TRUE, 'Description' => 'Email Recovery Body'),
+      // / The emails a signed in user's own change of address or password sends, from v5.0.0.
+      'EmailAddressSubject' => array('Type' => 'string', 'Depends' => 'EnableAuthentication', 'NamedWhenChanged' => TRUE, 'Description' => 'Email Address Subject'),
+      'EmailAddressBody' => array('Type' => 'string', 'Depends' => 'EnableAuthentication', 'NamedWhenChanged' => TRUE, 'Description' => 'Email Address Body'),
+      'EmailNoticeSubject' => array('Type' => 'string', 'Depends' => 'EnableAuthentication', 'NamedWhenChanged' => TRUE, 'Description' => 'Email Notice Subject'),
+      'EmailNoticeBody' => array('Type' => 'string', 'Depends' => 'EnableAuthentication', 'NamedWhenChanged' => TRUE, 'Description' => 'Email Notice Body'),
       'ThrowSandboxWarning' => array('Type' => 'bool', 'Depends' => '', 'Description' => 'Throw Sandbox Warning'),
       'StreamWatchTimeout' => array('Type' => 'int', 'Depends' => '', 'Description' => 'Stream Duration Timeout'),
       'StreamConnectionTimeout' => array('Type' => 'int', 'Depends' => '', 'Description' => 'Stream Connection Timeout'),
@@ -5656,7 +5891,7 @@ function engineConfigModel() {
       'PermittedPrivateRanges' => array('Type' => 'array', 'Depends' => '', 'Description' => 'Permitted Private Ranges'))),
     'Resource Management Information' => array('Writable' => TRUE, 'Variables' => array(
       'EnablePerConversionLimits' => array('Type' => 'bool', 'Depends' => '', 'Description' => 'Enable Per Conversion Limits'),
-      'MaximumPerConversionResources' => array('Type' => 'array', 'Default' => 'array( \'Document\'     => \'50,512\', \'Spreadsheet\'  => \'50,512\', \'Presentation\' => \'50,768\', \'Image\'        => \'75,1024\', \'Video\'        => \'90,2048\', \'Audio\'        => \'50,512\', \'Archive\'      => \'50,512\', \'Model\'        => \'75,2048\', \'Scad\'         => \'75,1024\', \'Drawing\'      => \'50,512\', \'SVG\'          => \'50,512\', \'Subtitle\'     => \'25,256\', \'Stream\'       => \'90,2048\', \'OCR\'          => \'75,1024\', \'Ebook\'        => \'50,768\')', 'Depends' => 'EnablePerConversionLimits', 'Description' => 'Maximum Per Conversion Resources'),
+      'MaximumPerConversionResources' => array('Type' => 'array', 'Default' => 'array( \'Document\'     => \'50,512\', \'Spreadsheet\'  => \'50,512\', \'Presentation\' => \'50,768\', \'Image\'        => \'75,1024\', \'Video\'        => \'90,2048\', \'Audio\'        => \'50,512\', \'Archive\'      => \'50,512\', \'Model\'        => \'75,2048\', \'Scad\'         => \'75,1024\', \'Drawing\'      => \'50,512\', \'SVG\'          => \'50,512\', \'Subtitle\'     => \'25,256\', \'Stream\'       => \'90,2048\', \'OCR\'          => \'75,1024\', \'Ebook\'        => \'50,768\', \'Scan\'         => \'50,2048\')', 'Depends' => 'EnablePerConversionLimits', 'Description' => 'Maximum Per Conversion Resources'),
       'DefaultPerConversionResources' => array('Type' => 'string', 'Depends' => 'EnablePerConversionLimits', 'Description' => 'Default Per Conversion Resources'),
       'MinimumPerConversionResources' => array('Type' => 'string', 'Depends' => 'EnablePerConversionLimits', 'Description' => 'Minimum Per Conversion Resources'),
       'MaximumPerConversionRuntime' => array('Type' => 'array', 'Depends' => '', 'Description' => 'Maximum Per Conversion Runtime'),
@@ -5675,7 +5910,8 @@ function engineConfigModel() {
       'DefaultConversionCost' => array('Type' => 'int', 'Depends' => '', 'Description' => 'Default Conversion Cost'),
       'DefaultExpectedRuntime' => array('Type' => 'int', 'Depends' => '', 'Description' => 'Default Expected Runtime'),
       'LowStorageWarning' => array('Type' => 'int', 'Depends' => 'EnableResourceAwareness', 'Description' => 'Low Storage Warning'),
-      'StorageReserve' => array('Type' => 'int', 'Depends' => 'EnableResourceAwareness', 'Description' => 'Storage Reserve'),
+      // / An application that offers libraries keeps the reserve for every write to one, listener or not, from v5.0.0, so it depends on nothing there.
+      'StorageReserve' => array('Type' => 'int', 'Depends' => (storageIsOffered() ? '' : 'EnableResourceAwareness'), 'Description' => 'Storage Reserve'),
       'MaxWorkflowSteps' => array('Type' => 'int', 'Depends' => '', 'Description' => 'Maximum Workflow Steps'),
       'MaxWorkflowFiles' => array('Type' => 'int', 'Depends' => 'EnableWorkflows', 'Description' => 'Maximum Workflow Files'),
       'MaxWorkflowRuntime' => array('Type' => 'int', 'Depends' => 'EnableWorkflows', 'Description' => 'Maximum Workflow Runtime'),
@@ -6089,7 +6325,7 @@ function sandboxRequiredProfiles() {
 // / needs --unshare-user. Elsewhere a tool runs as the web server's account, which only the host's passwd names, so it is shown the
 // / host's passwd & group, as before, & -v says so. The machine-id & the host name are the Engine's either way.
 // / A file missing from Resources/Engine/Sandbox is warned of & the host's is shown in its place, so a conversion still runs.
-// / The account's flags are sandboxAccountFlags()'s, from v4.3.2, so sandboxCommand() can take them away for a profile mapping to root.
+// / The account's flags are sandboxAccountFlags()'s, from v5.0.0, so sandboxCommand() can take them away for a profile mapping to root.
 function sandboxIdentityFlags($launcherMakesUserNamespace) {
   // / Set variables.
   global $InstLoc, $DirSep, $ApacheUser, $EnableMemoryProtection;
@@ -6123,7 +6359,7 @@ function sandboxIdentityFlags($launcherMakesUserNamespace) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to name the account a sandbox runs its tool as, from v4.3.2.
+// / A function to name the account a sandbox runs its tool as, from v5.0.0.
 // / Accepts nothing. Returns the account's number & the bubblewrap flags choosing it, in that order.
 // / The number matches the one account Resources/Engine/Sandbox's passwd & group name besides root & nobody, sandbox, & is the only
 // / one the namespace maps. sandboxIdentityFlags() names it, & sandboxCommand() takes the flags away for a profile mapping to root,
@@ -6133,6 +6369,28 @@ function sandboxAccountFlags() {
   $AccountNumber = 1000;
   $AccountFlags = ' --uid '.$AccountNumber.' --gid '.$AccountNumber;
   return array($AccountNumber, $AccountFlags); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether the last command sandboxCommand() returned runs in a sandbox, from v5.0.0.
+// / Accepts the answer, which sandboxCommand() alone passes, or nothing, to ask. Returns the answer.
+// / sandboxCommand() limits every command it lets run, sandboxed or not, so the command it returns is never the one it was
+// / handed, & comparing the two says nothing. A caller that builds its command differently where no sandbox was built,
+// / as the shared LibreOffice module does, asks this straight after sandboxCommand() returns.
+// / A refused command is never a sandboxed one, & nothing is sandboxed until sandboxCommand() has said so.
+// / A sandbox a pipeline builds for itself, as Scad's does, is not sandboxCommand()'s, & this says nothing of it.
+function sandboxWasBuilt($builtAnswer = NULL) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  // / The answer survives the call, so a caller reads what sandboxCommand() set.
+  // / It is never purged, because purging a static empties it. It holds one boolean & nothing secret.
+  static $lastAnswer = FALSE;
+  $SandboxWasBuilt = FALSE;
+  if ($builtAnswer !== NULL) $lastAnswer = ($builtAnswer === TRUE);
+  $SandboxWasBuilt = $lastAnswer;
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $builtAnswer);
+  return $SandboxWasBuilt; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -6148,8 +6406,10 @@ function sandboxAccountFlags() {
 // / A sandbox that was built returns TRUE with a bwrap command.
 // / A sandbox that could not be built returns FALSE when sandboxing is required, so every
 // / caller refuses without any caller needing to know why.
-// / A sandbox that could not be built returns TRUE with the unwrapped command when
+// / A sandbox that could not be built returns TRUE with the command unsandboxed when
 // / sandboxing is not required, & writes a warning naming the conversion as unprotected.
+// / Every command that may run is limited by limitCommand(), sandboxed or not, so the command returned is never
+// / the one handed in. sandboxWasBuilt() says which a caller got, from v5.0.0.
 // / A profile setting RequireSandbox is refused whenever no sandbox could be built, whatever the settings say,
 // / because its tool reads a file an upload names, & a warning names the profile.
 // / A container blocks the namespaces bubblewrap needs unless it was started with
@@ -6198,7 +6458,7 @@ function sandboxCommand($command, $inputPath, $outputPath, $allowNetwork, $sandb
   list ($bwrapBinary, $sandboxLauncher, , $launcherMakesUserNamespace) = verifySandboxLauncher();
   // / The account, the machine & the host name a tool sees are the Engine's, from v4.3.0, & never the host's where the launcher allows it.
   list ($identityIsOwn, $identityFlags) = sandboxIdentityFlags($launcherMakesUserNamespace);
-  // / A profile mapping its tool to root chooses that account itself, so the Engine's own is not chosen as well, from v4.3.2.
+  // / A profile mapping its tool to root chooses that account itself, so the Engine's own is not chosen as well, from v5.0.0.
   // / Only the first occurrence is taken, which is where sandboxIdentityFlags() put it, ahead of every path it binds.
   if (sandboxProfileAsks($sandboxProfile, 'MapToRoot')) {
     list ($sandboxAccount, $accountFlags) = sandboxAccountFlags();
@@ -6338,6 +6598,8 @@ function sandboxCommand($command, $inputPath, $outputPath, $allowNetwork, $sandb
   // / An unsandboxed command is still limited, because the host deserves protection even
   // / when the administrator has turned the sandbox off.
   if ($CommandMayRun) $SandboxedCommand = limitCommand($SandboxedCommand, $sandboxProfile);
+  // / The answer is kept for a caller that builds its command differently where no sandbox was built.
+  sandboxWasBuilt($CommandMayRun && $bwrapBinary !== FALSE);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $pinnedHostsFile, $environmentFlags, $environmentPrefix, $environmentName, $environmentValue, $environmentVariables, $resourceFlags, $rewriteSearch, $rewriteReplace, $readOnlyResourcePath, $bwrapBinary, $sandboxLauncher, $launcherMakesUserNamespace, $identityIsOwn, $identityFlags, $accountFlags, $sandboxAccount, $accountAt, $overlayFlags, $sandboxIsRequired, $profileRequiresSandbox, $networkFlag, $mountFlags, $profileFlags, $workingDir, $inputDir, $outputDir, $sandboxInput, $sandboxOutput, $command, $inputPath, $outputPath, $allowNetwork, $sandboxProfile);
   return array($CommandMayRun, $SandboxedCommand); }
@@ -7233,15 +7495,18 @@ function runEngineRootCommand($cliCommand, $cliTarget) {
 // / Accepts the threshold the operator supplied, if any. Returns the exit status.
 // / The caller has already refused this to anybody but root & the web server account.
 // /
+// / A bare -c sweeps by --File Deletion Age Threshold--, & sweeps nothing where it is 0, which keeps files forever, from v5.0.0.
+// / -c now & -c with a number of minutes sweep by what they name, 0 included, because the operator named it.
 // / Root does not sweep, & hands the sweep to the web server account instead.
 // / Every name in a session folder belongs to that account, which could swap it for a link between examination & removal.
 // / Run through runAsAccount, the sweep can only remove what that account could already remove.
 // / The temporary location is swept whole, not one request's session folder.
 function runEngineCleanCommand($cliTarget) {
   // / Set variables.
-  global $Lol, $InstLoc, $DirSep, $DeleteThreshold, $ConvertTemp, $ConvertLoc, $ProtectedRootDirs, $RunningAsRoot, $ApacheUser, $EnableMemoryProtection;
+  global $Lol, $InstLoc, $DirSep, $ConvertTemp, $ConvertLoc, $ProtectedRootDirs, $RunningAsRoot, $ApacheUser, $EnableMemoryProtection;
   $CommandStatus = 0;
   $cliTempCleaned = $cliTempDeepCleaned = $cliDataCleaned = $cliDataDeepCleaned = FALSE;
+  $sessionsAreSwept = TRUE;
   $cliThreshold = 0;
   $accountOutput = array();
   $accountExitCode = 1;
@@ -7253,26 +7518,31 @@ function runEngineCleanCommand($cliTarget) {
     if ($accountExitCode !== 0) $CommandStatus = 1; }
   else {
     logEntry('Command line invocation. Performing a manual clean.');
-    $cliThreshold = $DeleteThreshold;
     // / A threshold of zero expires everything, because every session is older than nothing.
     if ($cliTarget === 'now') $cliThreshold = 0;
     // / ctype_digit rather than is_numeric, because is_numeric accepts a negative & a
     // / negative threshold would expire every session while looking like a normal number.
     else if ($cliTarget !== '' && ctype_digit($cliTarget)) $cliThreshold = (int)$cliTarget;
-    else if ($cliTarget !== '') {
-      warningEntry('An unrecognized clean threshold was supplied. Using the configured default.');
-      print($Lol.'Unrecognized threshold. Supply a whole number of minutes, or now.'.$Lol); }
-    print($Lol.'Cleaning sessions older than '.$cliThreshold.' minute(s).'.$Lol);
-    logEntry('Manual clean requested. Threshold set to '.$cliThreshold.' minute(s).');
-    list ($cliTempCleaned, $cliTempDeepCleaned) = cleanDataLocation($ConvertTemp, 'Temporary files', $cliThreshold, $ProtectedRootDirs, array($ConvertTemp));
-    print('  Temporary location   '.($cliTempCleaned ? 'OK' : 'FAILED').($cliTempDeepCleaned ? ', removed expired sessions' : ', nothing was expired').$Lol);
-    list ($cliDataCleaned, $cliDataDeepCleaned) = cleanDataLocation($ConvertLoc, 'Data location', $cliThreshold, $ProtectedRootDirs, array($ConvertLoc));
-    print('  Data location        '.($cliDataCleaned ? 'OK' : 'FAILED').($cliDataDeepCleaned ? ', removed expired sessions' : ', nothing was expired').$Lol);
-    if (!$cliTempCleaned or !$cliDataCleaned) print($Lol.'One or more locations could not be cleaned. See the log for the reason.'.$Lol);
-    if (!$cliTempCleaned or !$cliDataCleaned) $CommandStatus = 1;
-    print($Lol); }
+    else {
+      if ($cliTarget !== '') {
+        warningEntry('An unrecognized clean threshold was supplied. Using the configured default.');
+        print($Lol.'Unrecognized threshold. Supply a whole number of minutes, or now.'.$Lol); }
+      list ($sessionsAreSwept, $cliThreshold) = resolveDeleteThreshold(); }
+    if (!$sessionsAreSwept) {
+      print($Lol.'--File Deletion Age Threshold-- is 0, which keeps files forever, so nothing was swept. Supply a number of minutes, or now, to sweep anyway.'.$Lol.$Lol);
+      logEntry('Manual clean requested. --File Deletion Age Threshold-- is 0, which keeps files forever, so nothing was swept.'); }
+    else {
+      print($Lol.'Cleaning sessions older than '.$cliThreshold.' minute(s).'.$Lol);
+      logEntry('Manual clean requested. Threshold set to '.$cliThreshold.' minute(s).');
+      list ($cliTempCleaned, $cliTempDeepCleaned) = cleanDataLocation($ConvertTemp, 'Temporary files', $cliThreshold, $ProtectedRootDirs, array($ConvertTemp));
+      print('  Temporary location   '.($cliTempCleaned ? 'OK' : 'FAILED').($cliTempDeepCleaned ? ', removed expired sessions' : ', nothing was expired').$Lol);
+      list ($cliDataCleaned, $cliDataDeepCleaned) = cleanDataLocation($ConvertLoc, 'Data location', $cliThreshold, $ProtectedRootDirs, array($ConvertLoc));
+      print('  Data location        '.($cliDataCleaned ? 'OK' : 'FAILED').($cliDataDeepCleaned ? ', removed expired sessions' : ', nothing was expired').$Lol);
+      if (!$cliTempCleaned or !$cliDataCleaned) print($Lol.'One or more locations could not be cleaned. See the log for the reason.'.$Lol);
+      if (!$cliTempCleaned or !$cliDataCleaned) $CommandStatus = 1;
+      print($Lol); } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $cliTempCleaned, $cliTempDeepCleaned, $cliDataCleaned, $cliDataDeepCleaned, $cliThreshold, $accountOutput, $accountExitCode, $cliTarget);
+  purgeSensitiveMemory($EnableMemoryProtection, $cliTempCleaned, $cliTempDeepCleaned, $cliDataCleaned, $cliDataDeepCleaned, $cliThreshold, $sessionsAreSwept, $accountOutput, $accountExitCode, $cliTarget);
   return $CommandStatus; }
 // / -----------------------------------------------------------------------------------
 
@@ -7375,7 +7645,7 @@ function listEnginePins() {
   $engineSources = $pinSources = $pinMatches = $pinMatch = array();
   $entryPath = $entryContents = $enginePath = $contractFile = $pinKey = $pinVersion = '';
   $engineSources = array('KernelVersion' => 'Resources/Kernel/kernel.php', 'EngineVersion' => 'Resources/Engine/engine.php', 'SetupCoreVersion' => 'Resources/Engine/Cores/setupCore.php',
-    'DependencyCoreVersion' => 'Resources/Engine/Cores/dependencyCore.php', 'PipelineCoreVersion' => 'Resources/Engine/Cores/pipelineCore.php', 'WorkflowCoreVersion' => 'Resources/Engine/Cores/workflowCore.php', 'AuthenticationCoreVersion' => 'Resources/Engine/Cores/authenticationCore.php', 'EmailCoreVersion' => 'Resources/Engine/Cores/emailCore.php', 'EventCoreVersion' => 'Resources/Engine/Cores/eventCore.php', 'ConfigScript' => 'Documentation/Build/'.engineApplicationSlug().'-setup.sh');
+    'DependencyCoreVersion' => 'Resources/Engine/Cores/dependencyCore.php', 'PipelineCoreVersion' => 'Resources/Engine/Cores/pipelineCore.php', 'WorkflowCoreVersion' => 'Resources/Engine/Cores/workflowCore.php', 'AuthenticationCoreVersion' => 'Resources/Engine/Cores/authenticationCore.php', 'EmailCoreVersion' => 'Resources/Engine/Cores/emailCore.php', 'EventCoreVersion' => 'Resources/Engine/Cores/eventCore.php', 'PageCoreVersion' => 'Resources/Engine/Cores/pageCore.php', 'StorageCoreVersion' => 'Resources/Engine/Cores/storageCore.php', 'ConfigScript' => 'Documentation/Build/'.engineApplicationSlug().'-setup.sh');
   $pinSources = array_merge((isset($EnginePinSources) && is_array($EnginePinSources)) ? $EnginePinSources : array(), $engineSources);
   $entryPath = $InstLoc.$DirSep.engineApplicationEntryPoint();
   $enginePath = $InstLoc.$DirSep.'Resources'.$DirSep.'Engine'.$DirSep.'engine.php';

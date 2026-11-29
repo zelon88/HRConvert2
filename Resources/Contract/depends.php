@@ -12,12 +12,12 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / File information ...
-// / v4.3.7.
+// / v4.3.8.
 // / HRConvert2 Dependency Manifest, the application's half.
 // / This file is data. It defines nothing & does nothing.
 // / The Engine's verifyDependsManifest() reads it. Nothing else may.
-// / The manifest has two halves, as config.php does. What the Engine needs whatever application bundles it, PHP, its
-// / extensions, the web server, Curl, Git, Bubblewrap & AppArmor's tools, is the Engine's half, Resources/Engine/depends.php,
+// / The manifest has two halves, as config.php does. What the Engine needs whatever application bundles it, the parts of the
+// / operating system it runs, PHP, its extensions, the web server, Curl, Tar, Bubblewrap & AppArmor's tools, is the Engine's half, Resources/Engine/depends.php,
 // / & this half is what HRConvert2 needs. The two are read as one list, the Engine's first, so a name here may be
 // / Required of one there, as PHP Zip requires PHP. A name is in one half only, from v4.2.4.
 // /
@@ -31,7 +31,7 @@
 // / Each entry carries the following.
 // /   Name             Human readable name, used in every report.
 // /   Binary           The executable that proves it is installed. Empty for a library.
-// /   Type             apt, source, pip or manual.
+// /   Type             apt, php-extension, source, pip, manual, bundled or system.
 // /   Package          The package name for Type. Several may be space separated.
 // /   MinimumVersion   The oldest version this release accepts. Empty means any.
 // /   VersionCommand   A command that prints a version. Empty when there is nothing to ask.
@@ -45,6 +45,13 @@
 // /   BuildCommand     For a source Type. The shell command that builds & installs it.
 // /   Fallback         For an apt Type, optional. How this application builds its OWN copy
 // /                    where the package manager's is missing or outside the window.
+// /   Programs         Optional, from v4.3.8. The other programs HRConvert2 runs from the same dependency.
+// /                    Each is a name, or an array of names any one of which will do. An entry is
+// /                    present only where its Binary & all of these are.
+// /
+// / A system Type is part of the operating system, from v4.3.8. It is checked & reported like any other entry,
+// / & it is never installed, updated or removed, because the host's own package manager keeps it.
+// / Every program HRConvert2 runs is declared, from v4.3.8, the operating system's included.
 // /
 // / A Fallback holds a BuildCommand, & may hold the Version it builds, the Sha256 of what that
 // / command downloads, & the Source & License of what it builds. It is honoured only where Binary
@@ -70,7 +77,7 @@
 // / project installs. It is never installed, never updated & never removed.
 // / It is listed so --check-depends, -v & the supply chain audit can all see it, & so that
 // / anything needing it can name it in its own Requires list.
-// / PyMeshLab & ScanCore are both bundled.
+// / ScanCore is bundled. PyMeshLab was until v4.3.7, when HRConvert2's own build of it replaced the bundle.
 // /
 // / A build command runs as root, takes minutes & prints a great deal while it works.
 // / Only the tail of its output is kept, because a compiler log helps nobody in a report.
@@ -122,14 +129,14 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-2: Thi
 
 // / -----------------------------------------------------------------------------------
 // / The component version. convertCore.php reads this without executing the file.
-$DependsVersion = 'v4.3.7';
+$DependsVersion = 'v4.3.8';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
 $DependsManifest = array(
 
-  // / ---- Core. What the Engine needs, PHP, its extensions, the web server, Curl, Git & the sandbox, is the Engine's half,
-  // / Resources/Engine/depends.php, read before this one, so it is installed first. ----
+  // / ---- Core. What the Engine needs, the operating system's parts, PHP, its extensions, the web server, Curl, Tar & the sandbox,
+  // / is the Engine's half, Resources/Engine/depends.php, read before this one, so it is installed first. ----
   // / A PHP extension is not proved by the PHP binary being present. It is asked for by name, from PHP itself, & is
   // / its own entry for that reason. php-zip is this application's, & the Engine's PHP entry does not install it.
   // / php-zip is Required because it backs a security filter rather than a feature.
@@ -141,6 +148,15 @@ $DependsManifest = array(
     'MinimumVersion' => '', 'VersionCommand' => 'php -r "exit(extension_loaded(\'zip\') ? 0 : 1);"', 'VersionPattern' => '',
     'Required' => TRUE, 'Subsystem' => 'Documents', 'Requires' => array('PHP'),
     'License' => 'PHP-3.01', 'Source' => 'https://www.php.net/manual/en/book.zip.php', 'Purpose' => 'Opens OOXML documents so external references can be stripped before LibreOffice sees them. Without it the sandbox is the only protection.'),
+
+  // / ScanCore clones its update repository with git where its UpdateMethod is git, which is its default.
+  // / Git was the Engine's until v4.3.8, when the Engine was found running no git, so it is ScanCore's here.
+  // / It is listed before everything this half builds, because ffmpeg-build.sh fetches FFMPEG's source with git at the commit
+  // / it pins, & stops where git is missing. The Engine's half installed it before FFMPEG until v4.3.8, & this order keeps that.
+  array('Name' => 'Git', 'Binary' => 'git', 'Type' => 'apt', 'Package' => 'git',
+    'MinimumVersion' => '2.0', 'VersionCommand' => 'git --version', 'VersionPattern' => '/git version (\d+\.\d+)/',
+    'Required' => FALSE, 'Subsystem' => 'Virus Scanning', 'Requires' => array(),
+    'License' => 'GPL-2.0', 'Source' => 'https://git-scm.com', 'Purpose' => 'Clones ScanCore\'s update repository, where ScanCore\'s UpdateMethod is git.'),
 
   // / ---- Archives. Needed early because other dependencies arrive compressed. ----
   array('Name' => '7-Zip', 'Binary' => '7z', 'Type' => 'apt', 'Package' => 'p7zip-full p7zip-rar',
@@ -163,10 +179,7 @@ $DependsManifest = array(
     'MinimumVersion' => '3.0', 'VersionCommand' => 'zip -v', 'VersionPattern' => '/Zip (\d+\.\d+)/',
     'Required' => TRUE, 'Subsystem' => 'Archives', 'Requires' => array(),
     'License' => 'Info-ZIP', 'Source' => 'http://infozip.sourceforge.net', 'Purpose' => 'Creates zip archives.'),
-  array('Name' => 'Tar', 'Binary' => 'tar', 'Type' => 'apt', 'Package' => 'tar',
-    'MinimumVersion' => '1.30', 'VersionCommand' => 'tar --version', 'VersionPattern' => '/tar.*?(\d+\.\d+)/',
-    'Required' => TRUE, 'Subsystem' => 'Archives', 'Requires' => array(),
-    'License' => 'GPL-3.0', 'Source' => 'https://www.gnu.org/software/tar', 'Purpose' => 'Creates & extracts tar archives.'),
+  // / Tar is the Engine's from v4.3.8, because the Engine's update runs it, & the Archive & Archiver pipelines name it there.
   array('Name' => 'RAR', 'Binary' => 'rar', 'Type' => 'manual', 'Package' => 'rar',
     'MinimumVersion' => '5.0', 'VersionCommand' => 'rar', 'VersionPattern' => '/RAR (\d+\.\d+)/',
     'Required' => FALSE, 'Subsystem' => 'Archives', 'Requires' => array(),
@@ -228,7 +241,13 @@ $DependsManifest = array(
   array('Name' => 'Poppler Utils', 'Binary' => 'pdftotext', 'Type' => 'apt', 'Package' => 'poppler-utils',
     'MinimumVersion' => '20.09', 'VersionCommand' => 'pdftotext -v', 'VersionPattern' => '/pdftotext version (\d+\.\d+)/',
     'Required' => FALSE, 'Subsystem' => 'Documents & OCR', 'Requires' => array(),
-    'License' => 'GPL-2.0', 'Source' => 'https://poppler.freedesktop.org', 'Purpose' => 'Extracts text & converts XPS documents.'),
+    'License' => 'GPL-2.0', 'Source' => 'https://poppler.freedesktop.org', 'Purpose' => 'Extracts the text of a PDF.'),
+  // / The Document pipeline converts an XPS or OXPS file with xpstopdf, which it runs by name, in Poppler's sandbox profile.
+  // / Nothing declared it until v4.3.8, when test_depends found it. It is manual until it is approved.
+  array('Name' => 'GXPS Utils', 'Binary' => 'xpstopdf', 'Type' => 'manual', 'Package' => 'libgxps-utils',
+    'MinimumVersion' => '', 'VersionCommand' => '', 'VersionPattern' => '',
+    'Required' => FALSE, 'Subsystem' => 'Documents', 'Requires' => array('Bubblewrap'),
+    'License' => 'LGPL-2.1', 'Source' => 'https://gitlab.gnome.org/GNOME/libgxps', 'Purpose' => 'Converts an XPS or OXPS document to PDF.'),
   // / PDFInfo comes in the same package as Poppler Utils & is an entry of its own so that Identify asks for it by name.
   // / It shares Poppler Utils' subsystem & requirements, because it is the same package.
   // / Removing the Identification subsystem therefore never removes the package Documents & OCR need.
@@ -327,6 +346,12 @@ $DependsManifest = array(
     // / refuses any other, so the pipeline's declarations stand in every mode. Until v4.3.2 this entry asked listext & listexport.
     'Required' => FALSE, 'Subsystem' => '3D Models', 'Requires' => array('Bubblewrap'),
     'License' => 'BSD-3-Clause', 'Source' => 'https://github.com/assimp/assimp', 'Purpose' => 'Converts between 3D model formats.'),
+  // / grep picks the versions out of what the version sources of Python 3.14 & pip 3.14 print, from v4.3.8 on the record.
+  // / Without it a version source offers nothing, & the build command's own version is built.
+  array('Name' => 'Grep', 'Binary' => 'grep', 'Type' => 'system', 'Package' => 'grep',
+    'MinimumVersion' => '', 'VersionCommand' => 'grep --version', 'VersionPattern' => '/\(GNU grep\) (\d+\.\d+)/',
+    'Required' => FALSE, 'Subsystem' => '3D Models', 'Requires' => array(),
+    'License' => 'GPL-3.0', 'Source' => 'https://www.gnu.org/software/grep', 'Purpose' => 'Picks the versions a version source offers out of what it prints, for Python 3.14 & pip 3.14.'),
   // / The interpreter HRConvert2's build of PyMeshLab is compiled for, from v4.3.7, as PyPI's was before it.
   // / A compiled extension loads under one Python minor version & under no other, & both of the build's wheels are cp314.
   // / Type is source, because no mainstream distribution packages this version yet. Debian bookworm ships 3.11 & Ubuntu 24.04 3.12.
@@ -343,7 +368,8 @@ $DependsManifest = array(
     'MinimumVersion' => '3.14', 'MaximumVersion' => '3.15', 'VersionCommand' => 'python3.14 -V', 'VersionPattern' => '/Python (\d+\.\d+)/',
     // / The index lists every CPython release. The Engine filters it to the declared
     // / window & hands the highest back as DEPENDENCY_VERSION.
-    'VersionSource' => 'wget -qO- https://www.python.org/ftp/python/ 2>/dev/null | grep -oE [0-9]+[.][0-9]+[.][0-9]+/ | tr -d /',
+    // / The index is read with Curl, which the Engine's half declares, from v4.3.8. It was read with wget, which nothing declared.
+    'VersionSource' => 'curl -q -fsSL --proto =https --max-time 30 https://www.python.org/ftp/python/ 2>/dev/null | grep -oE [0-9]+[.][0-9]+[.][0-9]+/ | tr -d /',
     'BuildCommand' => 'bash '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Documentation'.DIRECTORY_SEPARATOR.'Build'.DIRECTORY_SEPARATOR.'hrconvert2-python-build.sh'),
     'Required' => FALSE, 'Subsystem' => '3D Models', 'Requires' => array(),
     'License' => 'PSF-2.0', 'Source' => 'https://www.python.org', 'Purpose' => 'Runs HRConvert2\'s build of PyMeshLab.'),
@@ -402,6 +428,19 @@ $DependsManifest = array(
         'Purpose' => 'Imported by PyMeshLab. On arm pip often has no wheel & compiles it, which takes a long time on a small board.')),
     'License' => 'BSD-3-Clause', 'Source' => 'https://numpy.org', 'Purpose' => 'Imported by PyMeshLab. Without it PyMeshLab cannot load at all.'),
 
+  // / libGL.so.1, the GL dispatch library libglvnd builds & libgl1 ships, is linked by HRConvert2's build of PyMeshLab & is not in
+  // / its wheel, from v4.3.8. MeshLab's package brought libgl1 with it until v4.3.7 retired that package, so a host that installs
+  // / 3D Models alone had none, & PyMeshLab read as absent with a line naming libGL.so.1.
+  // / It is a library, so its version command is the whole of the evidence. Python 3.14 opens it by its name, through the
+  // / dynamic linker, as PyMeshLab's import does, & fails where it is missing. It needs no version, so none is read.
+  // / --uninstall-depends --subsystem="3D Models" removes libgl1, & the package manager then removes every package that needs
+  // / it. On a desktop that is most of the desktop, & on a server running HRConvert2 it includes Calibre & OpenSCAD. See
+  // / INSTALLATION_INSTRUCTIONS.txt before removing 3D Models from a host that runs anything else.
+  array('Name' => 'libGL', 'Binary' => '', 'Type' => 'apt', 'Package' => 'libgl1',
+    'MinimumVersion' => '', 'VersionCommand' => 'python3.14 -I -c '.escapeshellarg('import ctypes; ctypes.CDLL("libGL.so.1")'), 'VersionPattern' => '',
+    'Required' => FALSE, 'Subsystem' => '3D Models', 'Requires' => array('Python 3.14'),
+    'License' => 'MIT', 'Source' => 'https://gitlab.freedesktop.org/glvnd/libglvnd', 'Purpose' => 'Gives HRConvert2\'s build of PyMeshLab the libGL.so.1 it links & does not carry.'),
+
   // / PYMESHLAB IS HRCONVERT2'S OWN BUILD, from v4.3.7: PyMeshLab 2025.7.post1 with patches to its readers, built by the workflow of
   // / the fork at https://github.com/zelon88/PyMeshLab, & published there as a release of one wheel for each architecture.
   // / pip installs the wheel this host's architecture names, by its address, & checks it against the SHA-256 pinned here before it
@@ -415,8 +454,7 @@ $DependsManifest = array(
   // / The wheels need glibc 2.35 or newer, which means Ubuntu 22.04, Debian 12 or later. An older host, or another architecture, has
   // / no PyMeshLab, & the Model pipeline converts only what Assimp reads & writes there, because meshlabserver is no longer run.
   // / The build needs no display & no Qt setting to load or to convert, so it is probed & run as it is, by an isolated interpreter.
-  // / libGL.so.1 is required at runtime & is not in the wheel, so a slim container needs libgl1, or the import fails with a message
-  // / that names a library rather than a cause.
+  // / libGL.so.1 is required at runtime & is not in the wheel. The libGL entry below gives it, from v4.3.8, so PyMeshLab requires it.
   array('Name' => 'PyMeshLab', 'Binary' => '', 'Type' => 'source', 'Package' => '',
     'MinimumVersion' => '1', 'VersionCommand' => 'python3.14 -I -c '.escapeshellarg('import os, sys, pymeshlab; marker = os.path.join(os.path.dirname(pymeshlab.__file__), "HRCONVERT2_BUILD.txt"); print(open(marker).readline().strip()) if os.path.isfile(marker) else sys.exit("This PyMeshLab carries no HRCONVERT2_BUILD.txt, so it is not the one HRConvert2 builds.")'),
     'VersionPattern' => '/HRConvert2\'s build (\d+) of PyMeshLab /',
@@ -424,7 +462,7 @@ $DependsManifest = array(
     'Architectures' => array('x86_64', 'arm64'),
     'ArchitectureOverrides' => array(
       'arm64' => array('BuildCommand' => 'python3.14 -m pip install --isolated --require-hashes --no-deps --force-reinstall '.escapeshellarg('https://github.com/zelon88/PyMeshLab/releases/download/hrconvert2-2025.7.post1-1/pymeshlab-2025.7.post1-cp314-cp314-manylinux_2_35_aarch64.whl#sha256=e3a5a940a481d25af8349283c0effb49d4012ccd552533f82c0484375fcc9c05'))),
-    'Required' => FALSE, 'Subsystem' => '3D Models', 'Requires' => array('Assimp', 'Python 3.14', 'pip 3.14', 'NumPy 3.14'),
+    'Required' => FALSE, 'Subsystem' => '3D Models', 'Requires' => array('Assimp', 'Python 3.14', 'pip 3.14', 'NumPy 3.14', 'libGL'),
     'License' => 'GPL-3.0', 'Source' => 'https://github.com/zelon88/PyMeshLab', 'Purpose' => 'Reads stl, ply, off, 3ds & dae, & writes stl, ply, off, dxf, wrl & ctm, as HRConvert2\'s own build of MeshLab\'s readers & writers.'),
 
   // / ---- Optical character recognition. ----
@@ -464,6 +502,12 @@ $DependsManifest = array(
     'License' => 'BSD-2-Clause', 'Source' => 'https://www.darwinsys.com/file', 'Purpose' => 'Tells what a file holds & its character set from its content for Identify.'),
 
   // / ---- Metadata. ----
+  // / The distribution's own Python 3 starts MAT2, from v4.3.8 on the record. It is part of the operating system's tooling, &
+  // / replacing or removing it breaks the package manager, so it is system.
+  array('Name' => 'Python 3', 'Binary' => 'python3', 'Type' => 'system', 'Package' => 'python3',
+    'MinimumVersion' => '', 'VersionCommand' => 'python3 --version', 'VersionPattern' => '/Python (\d+\.\d+)/',
+    'Required' => FALSE, 'Subsystem' => 'Metadata', 'Requires' => array(),
+    'License' => 'PSF-2.0', 'Source' => 'https://www.python.org', 'Purpose' => 'Starts MAT2, which is a Python program built for the distribution\'s own Python.'),
   // / mat2 removes the metadata a file carries, such as its author, the place a photo was taken & the software that made it.
   // / It is run in lightweight mode, which leaves what a file shows as it was. Its other mode turns every page of a PDF into a picture & encodes a photo again.
   // / It reads a photo's metadata through ExifTool, which its package depends on, & a video's through FFMPEG.
@@ -561,6 +605,11 @@ $DependsManifest = array(
     'License' => 'GPL-2.0', 'Source' => 'https://pandoc.org', 'Purpose' => 'Converts between markup & document formats.'),
 
   // / ---- Email. ----
+  // / Perl answers for msgconvert's version, from v4.3.8 on the record, & runs msgconvert, which is a Perl program.
+  array('Name' => 'Perl', 'Binary' => 'perl', 'Type' => 'system', 'Package' => 'perl',
+    'MinimumVersion' => '', 'VersionCommand' => 'perl --version', 'VersionPattern' => '/\(v(\d+\.\d+)\.\d+\)/',
+    'Required' => FALSE, 'Subsystem' => 'Email', 'Requires' => array(),
+    'License' => 'GPL-1.0-or-later', 'Source' => 'https://www.perl.org', 'Purpose' => 'Answers for the version of msgconvert, & runs it.'),
   // / msgconvert turns an Outlook message into a standard email for the Email pipeline, from v4.2.5. It is a Perl program, & it
   // / reports no version of its own, so the version asked is the version of the Perl module it is part of. Both come in one package,
   // / so the version asked is the version that runs. Debian 12 & Ubuntu 24.04 both carry 0.921.
@@ -580,7 +629,7 @@ $DependsManifest = array(
 
   // / ---- Optional scanning. ----
   // / ScanCore is a standalone virus scanner this project writes & distributes.
-  // / It ships inside the application & is a microservice rather than a package.
+  // / It ships inside the application, in the ScanCore pipeline's folder from v4.3.8, & is a microservice rather than a package.
   // / Presence is proved by asking it to report its own version, because a bundled file
   // / being on disk says nothing about whether it runs.
   // / ScanCore reports its own version with -version, & that is what is asked for here.
@@ -594,10 +643,17 @@ $DependsManifest = array(
   // / exists & asking the thing itself is the honest answer.
   // / The minimum is the release this one bundles & is tested with, so a copy an older ScanCore replaced is reported rather than trusted.
   // / v4.2.3 bundles ScanCore v1.9, which opens zip, gzip & tar containers, checks images & says when it could not read a file in full.
+  // / v4.3.8 bundles ScanCore v2.0.0, the release tagged on GitHub, which holds the report a caller reads still from one release to the next.
   array('Name' => 'ScanCore', 'Binary' => '', 'Type' => 'bundled', 'Package' => '',
-    'MinimumVersion' => '1.9', 'VersionCommand' => 'php '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'ScanCore'.DIRECTORY_SEPARATOR.'ScanCore.php').' -version', 'VersionPattern' => '/ScanCore v([0-9]+\\.[0-9]+)/',
+    'MinimumVersion' => '2.0', 'VersionCommand' => 'php '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'Pipelines'.DIRECTORY_SEPARATOR.'ScanCore'.DIRECTORY_SEPARATOR.'ScanCore'.DIRECTORY_SEPARATOR.'ScanCore.php').' -version', 'VersionPattern' => '/ScanCore v([0-9]+\\.[0-9]+)/',
     'Required' => FALSE, 'Subsystem' => 'Virus Scanning', 'Requires' => array('PHP'),
-    'License' => 'GPL-3.0', 'Source' => 'Bundled at Resources/ScanCore', 'Purpose' => 'Scans every uploaded file. Written & distributed by this project.'),
+    'License' => 'GPL-3.0', 'Source' => 'Bundled at Resources/Pipelines/ScanCore/ScanCore', 'Purpose' => 'Scans every uploaded file. Written & distributed by this project.'),
+  // / ScanCore reads compressed container members & png chunks with zlib, from v1.9, & reports them as incomplete without it.
+  // / It is declared from v4.3.8, because ScanCore v2.0.0 names it among what it needs. It scans without it.
+  array('Name' => 'PHP Zlib', 'Binary' => '', 'Type' => 'php-extension', 'Package' => 'zlib',
+    'MinimumVersion' => '', 'VersionCommand' => 'php -r "exit(extension_loaded(\'zlib\') ? 0 : 1);"', 'VersionPattern' => '',
+    'Required' => FALSE, 'Subsystem' => 'Virus Scanning', 'Requires' => array('PHP'),
+    'License' => 'PHP-3.01', 'Source' => 'https://www.php.net/manual/en/book.zlib.php', 'Purpose' => 'Lets ScanCore read compressed container members & png chunks, which it reports as incomplete without it.'),
   array('Name' => 'ClamAV', 'Binary' => 'clamscan', 'Type' => 'apt', 'Package' => 'clamav clamav-daemon',
     'MinimumVersion' => '0.103', 'VersionCommand' => 'clamscan --version', 'VersionPattern' => '/ClamAV (\d+\.\d+)/',
     'Required' => FALSE, 'Subsystem' => 'Virus Scanning', 'Requires' => array(),

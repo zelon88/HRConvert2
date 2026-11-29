@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.5.
+// / v4.3.8.
 // / This file declares what the Metadata pipeline is & what it can do.
 // / It is read by pipelineCore.php on every request & it must stay cheap.
 // / It assigns variables & does nothing else, with no functions, no logic & no output.
@@ -33,7 +33,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / The version of this pipeline folder. Read without executing this file, then matched
 // / exactly against the pin in getAcceptedPipelines(). This version covers the whole
 // / folder, so pipeline.php beside it ships & moves with this file.
-$PipelineVersion = 'v4.3.5';
+$PipelineVersion = 'v4.3.8';
 
 // / This is an operation pipeline, as the Extractor is.
 // / It takes a selection of files & makes a copy of each one, without the metadata it carries, beside it in the session.
@@ -83,7 +83,8 @@ $PipelineExclude = array();
 
 // / The tools this pipeline asks for, by their names in depends.php.
 // / mat2 strips every format above but a video, a WAV & an AIFF, FFMPEG strips those, from v4.3.1, & Bubblewrap is named because neither runs outside the sandbox.
-$PipelineDependencies = array('MAT2', 'FFMPEG', 'Bubblewrap');
+// / Python 3 is named from v4.3.8, because the Engine starts mat2 with the distribution's own Python.
+$PipelineDependencies = array('MAT2', 'Python 3', 'FFMPEG', 'Bubblewrap');
 
 // / The tools this pipeline cannot run without, by their names in depends.php, from v4.2.1.
 // / A pipeline is offered only where one tool of each entry is installed. An array in it names tools any one of which will do.

@@ -8,7 +8,7 @@ so it cannot drift from either. Do not edit it by hand.
 
 ## What it declares
 
-- **Version** v4.3.5
+- **Version** v4.3.8
 - **Kind** operation
 - **Family** OCR
 - **Entry point** ocrFiles
@@ -25,8 +25,12 @@ so it cannot drift from either. Do not edit it by hand.
 ## Dependencies
 
 - **Bubblewrap** (required, 0.4 or newer, LGPL-2.0). Isolates every conversion from the host & the network.
+- **Coreutils** (required, GPL-3.0). Removes & copies files, sets their owner & mode, bounds how long & how hard a command runs, & names the machine.
 - **ImageMagick** (optional, 7.1 or newer, ImageMagick). Converts raster images & splits pages for OCR.
-- **Poppler Utils** (optional, 20.09 or newer, GPL-2.0). Extracts text & converts XPS documents.
+- **LibreOffice** (optional, 7.0 or newer, MPL-2.0). Converts documents, spreadsheets & presentations.
+- **PHP Zip** (required, PHP-3.01). Opens OOXML documents so external references can be stripped before LibreOffice sees them. Without it the sandbox is the only protection.
+- **Poppler Utils** (optional, 20.09 or newer, GPL-2.0). Extracts the text of a PDF.
+- **Procps** (optional, GPL-2.0-or-later). Says whether a worker is still running & counts the web server's workers. Without it a stream is taken to have finished as it starts.
 - **Tesseract** (optional, 4.0 or newer, Apache-2.0). Reads text out of images & scanned documents.
 
 ## Approval

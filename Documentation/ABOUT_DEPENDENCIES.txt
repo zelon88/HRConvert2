@@ -31,6 +31,9 @@ LibreOffice, ImageMagick & 7-Zip are dependencies. They are what makes the appli
 useful & they are also the largest part of its attack surface, because every one of them
 parses a file a stranger uploaded.
 
+A program the application runs is a dependency whoever wrote it, from v4.3.4, the shell, rm &
+the package manager included. Each is software some host provides & this application trusts.
+
 Everything in this file follows from two decisions.
 
   THE MANIFEST IS THE ONLY PLACE A DEPENDENCY IS DECLARED.
@@ -47,10 +50,12 @@ Everything in this file follows from two decisions.
 
 The manifest holds one entry per dependency, in two halves from v4.2.4, as config.php has.
 
-  Resources/Engine/depends.php     The Engine's half. PHP & its OpenSSL, Pcntl & Posix
-                                   extensions, Apache, Curl, Git, Bubblewrap & AppArmor Utils,
+  Resources/Engine/depends.php     The Engine's half. The parts of the operating system the
+                                   Engine runs, from v4.3.4, PHP & its OpenSSL, Pcntl & Posix
+                                   extensions, Apache, Curl, Tar, Bubblewrap & AppArmor Utils,
                                    which the Engine runs whatever the application is. It is
-                                   replaced with the Engine, which pins it itself.
+                                   replaced with the Engine, which pins it itself. Git was the
+                                   Engine's until v4.3.4, & is the application's where ScanCore is.
   Resources/Contract/depends.php   The application's half. What its own pipelines run. It is in
                                    Contract because it belongs to the APPLICATION & is handed to
                                    the Engine, & it sits outside Resources/Engine so the Engine can
@@ -67,7 +72,8 @@ Each entry carries these fields.
 
   Name             What everything else calls this dependency. It is the key.
   Binary           The executable to look for on the path. Empty when there is nothing to run.
-  Type             How it is installed. apt, php-extension, source, manual or bundled.
+  Type             How it is installed. apt, php-extension, source, pip, manual, bundled or
+                   system. See below.
   Package          The package name the installer asks the package manager for.
   MinimumVersion   The oldest acceptable version. Empty means any version will do.
   VersionCommand   The command that makes it report its version.
@@ -78,6 +84,11 @@ Each entry carries these fields.
   License          The license it is distributed under.
   Source           Where it officially comes from.
   Purpose          Why this application needs it, in one sentence.
+  BuildCommand     For a source entry, the command that builds & installs it.
+  MaximumVersion   Optional. The first version refused, so 3.15 refuses the whole 3.15 line &
+                   accepts every 3.14 patch. A program past it is too-new, a state of its own.
+  VersionSource    Optional. A command that lists the versions available. The highest inside
+                   the window is handed to the build command as DEPENDENCY_VERSION.
   Fallback         For an apt entry, how this application builds its own copy where the
                    package manager's falls short. See When The Package Manager Is Behind.
   Architectures    The architectures the entry works on. On any other it is UNSUPPORTED, which
@@ -87,6 +98,39 @@ Each entry carries these fields.
                    Fallback. Only the fields named change, & everything else is inherited.
   Interpreter      python3 for a program the distribution packaged as a Python program, from
                    v4.2.0. It is started by the distribution's own Python 3. See below.
+  Programs         The other programs this application runs from the same dependency, from
+                   v4.3.4, as the Engine runs cp & timeout beside rm. Each is a name, or an array
+                   of names any one of which will do, as apachectl or apache2ctl. An entry is
+                   present only where its Binary & every one of these are, & -v names what is
+                   missing. They are looked up on the path, so an entry with a Fallback names none.
+
+THE TYPE SAYS WHO INSTALLS A DEPENDENCY.
+  apt              The package manager installs, upgrades & removes it.
+  php-extension    The package manager installs php-<Package>, or docker-php-ext-install builds it
+                   on the official PHP container image, which has no package for it.
+  source           Its BuildCommand builds & installs it.
+  pip              pip3 installs & upgrades it. No entry is of this Type. An application that adds
+                   one declares pip3 as an entry of its own & names that entry in Requires, because
+                   the Engine runs pip3 only for such an entry.
+  manual           Nothing installs it. Its licence forbids redistribution, or it needs a decision
+                   the installer is not entitled to make, such as one nobody has approved yet.
+  bundled          It ships inside the application & is never installed, upgraded or removed.
+  system           It is part of the operating system, from v4.3.4. It is checked & reported like
+                   any other entry & is never installed, upgraded or removed, because the host's
+                   own package manager keeps it & everything else on the host runs it. A required
+                   one that is missing fails --install-depends, which says what to install by hand.
+                   An optional one that is missing is a fact about the host rather than a problem,
+                   as dnf is missing from a host that uses apt, & the Engine uses it only where it is.
+Entries in the Core subsystem are never removed whatever their Type. procps is apt for that
+reason, so a slim container image that lacks it is given it & no host ever loses it.
+
+EVERY PROGRAM THE APPLICATION RUNS IS DECLARED, FROM v4.3.4.
+The Engine's half declares what the Engine runs, & the application's half what the application
+runs, its pipelines & its version sources included. A shell builtin is the Shell's. A program a
+dependency starts for itself, such as the interpreter of a script, is that dependency's & is
+the package manager's to bring, unless this application starts it itself, as the Engine starts
+mat2 with the distribution's Python. Until v4.3.4 the Engine ran more than thirty programs no
+entry named, & the Example ran wget, grep, perl, xvfb-run & xpstopdf the same way.
 
 THE MANIFEST OWNS EVERY MINIMUM VERSION & THERE IS NO OVERRIDE.
 Nineteen Minimum*Version settings were retired from config.php because they were a second
@@ -139,6 +183,15 @@ program's first line names python3. Its version is asked the same way. A program
 line names anything else, & every entry on a host that names no such Python, is started by its
 path. mat2 is the one entry that names an interpreter.
 
+A PIPELINE DECLARES EVERY DEPENDENCY THAT RUNS ON ITS BEHALF, FROM v4.3.4.
+$PipelineDependencies names, as the manifest names them, what the pipeline's own code runs,
+what a shared module it loads runs, what an Engine function it calls runs for it, as Curl
+fetches a stream & ps watches the worker capturing it, & what a bundled program it starts runs
+for itself, as ScanCore runs git. The Engine's own machinery is the Engine's half's & is not
+repeated, the shell & the limits every command runs under included, except Bubblewrap, which
+every pipeline that isolates a command names. --pipeline --check-depends names a declared
+dependency the manifest does not have.
+
 EVERY DEPENDENCY THAT PARSES AN UPLOADED FILE RUNS INSIDE A SANDBOX.
 sandboxCommand() wraps the command before it is run. A pipeline that isolates a command
 therefore depends on Bubblewrap as surely as it depends on the tool itself, which is why
@@ -173,6 +226,14 @@ A refusal caused by a gate is a warning carrying a reason, not an error. Nothing
   sudo php convertCore.php --setup --update-depends   Update what is installed.
   sudo php convertCore.php --setup --uninstall-depends  Remove what this application installed.
   sudo php convertCore.php --pipeline --check-depends   The same test, per pipeline.
+
+None of them installs, upgrades or removes an entry of Type system, from v4.3.4.
+--check-depends & -v count a problem exactly as the verdict beneath them does, from v4.3.4. A
+required dependency is a problem where it is missing, too old, too new, misconfigured, refused
+or unable to run on this architecture, & an optional one on the same terms but the last. A
+version that could not be read is not a problem, & neither is an optional system entry that is
+missing. Until v4.3.4 the count beneath the table called a required program with an unreadable
+version missing, while the verdict called the installation ready.
 
 A BUILD THAT FAILED IS NOT RUN AGAIN IN THE SAME INSTALL, from v4.1.7. FFMPEG & FFprobe come
 from one build, & FFprobe is skipped & named when the build already failed for FFMPEG, rather
@@ -367,7 +428,8 @@ covers, then holds a section for every dependency.
   An approval block        Status, approved on, expires on, audited by, the outcome, & any
                            notes or conditions the approval was given under.
   The manifest facts       Copied from the half of the manifest that holds the dependency, which
-                           the record names. License, source, minimum version & the rest.
+                           the record names. License, source, minimum version & the rest, & the
+                           programs it runs, from v4.3.4.
   The audit answers        One line per question the audit procedure below asks.
 
 A NOTE OR CONDITION MAY RUN OVER SEVERAL LINES. Write the first line beside the label & indent
@@ -405,7 +467,8 @@ that pipeline is offered, from v4.2.1.
 
 Dependencies the application needs in order to run at all, such as PHP, Apache & Curl, are
 recorded once in Documentation rather than repeated in every pipeline, because removing one
-does not disable a conversion type. It stops the application.
+does not disable a conversion type. It stops the application. That record is every entry in
+Core, Updates, Resource Awareness or Sandbox, & was first written in v4.3.4.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -514,12 +577,20 @@ rather than a broken tree.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --Where This Stands Today--
 
-NOT ONE DEPENDENCY HAS BEEN AUDITED YET & EVERY RECORD SAYS SO.
+THE FIRST AUDITS ARE RECORDED, & EVERY RECORD SAYS WHAT IS STILL OUTSTANDING.
 
-The records were scaffolded from the manifest. Every factual field is filled in & every audit
-answer reads NOT YET ANSWERED, because nobody has answered one. That is an honest starting
-position & it is more useful than a blank page, because the questions are now attached to the
-pipelines they belong to & --check can count what is outstanding.
+The records were scaffolded from the manifest, & the first audits were written into them in
+November 2026. Each of those approvals expires on 1 January 2027. Every other section reads NOT
+YET AUDITED, among them every dependency first declared in v4.3.4 & everything in
+Documentation/DEPENDENCY_APPROVALS.txt, which v4.3.4 wrote for the first time. --check counts
+what is outstanding.
+
+AN APPROVAL HOLDS FOR THE FACTS IT WAS GIVEN.
+A dependency is audited again when its entry changes in a way the approval did not see. That is
+a new minimum or maximum version, a new way of building or fetching it, a new build script or a
+changed one, a new Binary or Program, a new Type, Package, Source or License, a move to the other
+half of the manifest, & a pipeline that uses it for the first time. A Purpose reworded is not.
+--check does not compare facts, so the changelog & the record's own history say what changed.
 
 This project is maintained by one person & has collected more than thirty dependencies over
 ten years. These procedures are newer than most of those dependencies. The first full cycle

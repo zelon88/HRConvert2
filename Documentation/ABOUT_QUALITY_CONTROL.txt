@@ -89,6 +89,7 @@ one, believe the Python until proven otherwise.
   undefined   Every variable a function reads exists. PYTHON ONLY.
   duplicate   No function is defined twice.
   pins        Every version pin matches the file it points at.
+  strict      The contract sets every value strict contract mode requires.
   errno       Every error number raised is documented in ERROR_DESCRIPTIONS.txt.
   guard       Every component under Resources refuses to be loaded directly.
   contract    The Engine never calls application code.
@@ -97,6 +98,7 @@ one, believe the Python until proven otherwise.
   purge       Every cleanup at a return carries the comment that belongs with it.
   exit        Every function has one exit.
   config      Every setting a configuration template holds is modelled, & is held once.
+              From v5.0.1 a default a model holds itself is the template's value.
   locals      Every lowercase local is destroyed before the function returns. PYTHON ONLY.
   sentence    Every comment block ends a sentence. PYTHON ONLY.
   name        No function parameter has a generic name. PYTHON ONLY.
@@ -118,7 +120,7 @@ heading is a status sentence with nothing checking it, so there is no number.
 Each one is described at length above the function that performs it, & each description
 says what it CANNOT see as well as what it can. Read those before chasing a finding.
 
-EVERY CHECK BUT ONE WAS WRITTEN AFTER A FAULT REACHED A RUNNING INSTALLATION.
+EVERY CHECK BUT TWO WAS WRITTEN AFTER A FAULT REACHED A RUNNING INSTALLATION.
 None of them are hypothetical. Until v4.0.0 none of them were caught by reading the code.
 Two were, frame & globals, by a manual pass that read every line, & static was found by
 another at v4.2.4. Each exists so that the next fault of its kind does not wait for a pass.
@@ -159,6 +161,12 @@ another at v4.2.4. Each exists so that the next fault of its kind does not wait 
               from the two templates. Two settings had been in neither since they were added,
               so the Pipeline Core never saw the administrator's value. The check holds each
               template to its model instead.
+              At v5.0.1 it holds the default a model keeps for itself to the template too,
+              after the Engine's for --Maximum Per Conversion Resources-- was found without
+              Scan by reading it at v5.0.0. A model's own default is written only when its
+              template cannot be read, so no installation had shown it. Four differences
+              planted in both models & both templates were each reported once by both
+              checkers, & whitespace & comments planted in a template's value by neither.
   locals      Six locals found & purged by hand across three functions in one round, then
               one hundred & twenty more the moment the check existed. Convention five had
               been enforced by attention alone.
@@ -183,6 +191,11 @@ another at v4.2.4. Each exists so that the next fault of its kind does not wait 
               any file on the host over, & that was proven before it was fixed.
   static      verifySystemdRun purged the three statics holding its probe, so a probe its
               comments said ran once per request ran before every conversion.
+  strict      The second written first. --Engine Strict Contract-- was documented & nothing
+              read it until v4.3.4, & the Engine defaults every value a contract leaves out.
+              An application whose contract forgot its name would have run as Application,
+              & every unit & sandbox profile is named from that. A released application
+              ships the setting FALSE, so the check holds every build to the six values.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -471,12 +484,17 @@ it calls. Not a byte of the lifted code changes for it.
 --About The Standing Findings--
 
 A clean run is the goal & is not always the state.
-As of v4.0.0 all three checkers report nothing outside Resources/ScanCore.
+As of v4.0.0 all three checkers report nothing outside the ScanCore program, which is
+Resources/Pipelines/ScanCore/ScanCore from v4.3.8 & was Resources/ScanCore until then.
 From v4.2.3 both linters report nothing inside it either, because the ScanCore v1.9 it bundles was cleaned up to them.
+From v4.3.8 it bundles ScanCore v2.0.0, which both linters pass too. ScanCore carries a consistency check & a behaviour
+test of its own from v2.0.0, scancore-check-cli.php & scancore-test-cli.php in its Documentation/Build, & says how its code
+is written is still checked here, until it has a linter of its own.
 
 SCANCORE IS CHECKED HERE UNTIL IT HAS TOOLING OF ITS OWN.
 ScanCore is HRProprietary software, so it is held to the same standard as this application,
-& both linters check it by default. --no-scancore leaves Resources/ScanCore out of every check.
+& both linters check it by default. --no-scancore leaves Resources/Pipelines/ScanCore/ScanCore out of
+every check. The ScanCore pipeline's own files beside it are application code & are always checked.
 The summary counts ScanCore's findings apart from the application's, so a new finding in the
 application is never lost among the ones ScanCore is carrying.
 Two things are judged differently there, because ScanCore is a program of its own.

@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 This application is designed to provide a web-interface for converting file formats on a server for users of any web browser without authentication.
 
 FILE INFORMATION ...
-v4.2.4.
+v4.3.4.
 This plain text file is the dependency approval record for the ClamAV pipeline.
 It is written by Documentation/Build/hrconvert2-approvals.py. Every factual field is read from the dependency manifest & is rewritten by that tool. Every audit answer & every note is written by a person & is kept across a refresh.
 The procedure these questions come from is in Documentation/ABOUT_DEPENDENCIES.txt.
@@ -46,6 +46,7 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Manifest facts, read from Resources/Engine/depends.php
     Binary                                        bwrap
+    Programs                                      -
     Install type                                  apt
     Package                                       bubblewrap
     Minimum version                               0.4
@@ -103,6 +104,7 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        clamscan
+    Programs                                      -
     Install type                                  apt
     Package                                       clamav clamav-daemon
     Minimum version                               0.103

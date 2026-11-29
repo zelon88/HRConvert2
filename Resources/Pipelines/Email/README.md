@@ -25,6 +25,7 @@ so it cannot drift from either. Do not edit it by hand.
 ## Dependencies
 
 - **Bubblewrap** (required, 0.4 or newer, LGPL-2.0). Isolates every conversion from the host & the network.
+- **Perl** (optional, GPL-1.0-or-later). Answers for the version of msgconvert, & runs it.
 - **msgconvert** (optional, 0.921 or newer, GPL-1.0-or-later). Converts Outlook messages to EML & mbox.
 
 ## Approval

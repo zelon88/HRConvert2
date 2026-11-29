@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.2ur.
+// / v5.0.0r.
 // / The Pipeline Core, one of the Engine's cores.
 // / It verifies, describes & dispatches the pipelines under Resources/Pipelines, each at the exact version the application pins.
 // / Which pipelines are accepted is the application's decision, read from its contract, so this file names none of them.
@@ -37,7 +37,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A c
 
 // / -----------------------------------------------------------------------------------
 // / The version of this component. Read by convertCore.php WITHOUT executing this file.
-$PipelineCoreVersion = 'v4.3.2ur';
+$PipelineCoreVersion = 'v5.0.0r';
 // / -----------------------------------------------------------------------------------
 
 
@@ -827,22 +827,22 @@ function pipelineAttemptIsDue($outputPath, $attemptsMade) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to decide whether a pipeline asks its converter once more, from v4.3.1.
+// / A function to decide whether a pipeline asks its converter once more, from v5.0.0.
 // / Accepts the path the converter writes, how many attempts were made & the exit status of the last one, in that order.
 // / Returns TRUE before the first attempt, & after it only where something outside the converter stopped the last one &
 // / pipelineAttemptIsDue() allows another.
-// / A converter that ran to its end & left no file would leave none again, because it would be given the same file. Until v4.3.1 every
-// / pipeline but Document asked again anyway, as many times as --File Operation Retry Count-- allows, & waited a second longer before
-// / each attempt than the last, so a file a converter could not read was refused after five attempts & six seconds of waiting.
+// / A converter that ran to its end & left no file would leave none again, because it would be given the same file. A pipeline that
+// / asks pipelineAttemptIsDue() alone asks again anyway, as many times as --File Operation Retry Count-- allows, & waits a second longer
+// / before each attempt than the last, so a file a converter cannot read is refused after five attempts & six seconds of waiting.
 // / One a memory ceiling or a supervisor stopped was stopped from outside, which says nothing of the file, so that one is asked
-// / again. One that crashed is not, from v4.3.2, because it would crash again on the same file. pipelineCommandWasStopped() says which.
-// / One the time limit stopped is not either, from v4.3.5, because it would run out of time again. Whatever an attempt that ended before
+// / again. One that crashed is not, because it would crash again on the same file. pipelineCommandWasStopped() says which.
+// / One the time limit stopped is not either, because it would run out of time again. Whatever an attempt that ended before
 // / it finished left is removed before anything is decided, as discardInterruptedOutput() explains.
 function pipelineRetryIsDue($outputPath, $attemptsMade, $lastExitStatus) {
   // / Set variables.
   global $EnableMemoryProtection;
   $RetryIsDue = FALSE;
-  // / What an attempt that ended before it finished left is removed first, from v4.3.5, so it is never taken for a result, & a
+  // / What an attempt that ended before it finished left is removed first, so it is never taken for a result, & a
   // / converter a ceiling stopped part way through its file is asked again rather than having its part kept.
   if ((int)$attemptsMade > 0) discardInterruptedOutput($outputPath, $lastExitStatus);
   $RetryIsDue = (((int)$attemptsMade === 0 or pipelineCommandWasStopped($lastExitStatus)) && pipelineAttemptIsDue($outputPath, $attemptsMade));
@@ -852,14 +852,14 @@ function pipelineRetryIsDue($outputPath, $attemptsMade, $lastExitStatus) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to say whether something outside a command stopped it, from v4.3.1.
-// / Accepts the command's exit status. Returns TRUE where KILL or TERM stopped it, from v4.3.2.
+// / A function to say whether something outside a command stopped it, from v5.0.0.
+// / Accepts the command's exit status. Returns TRUE where KILL or TERM stopped it.
 // / A process a signal ended exits 128 plus the signal's number, as Bubblewrap & the shell both report one. A memory ceiling & a
 // / supervisor stop a converter with KILL, 9, or TERM, 15, so only 137 & 143 say something outside it stopped it, & an attempt made
 // / again may finish.
 // / A converter that crashed was stopped by a signal of its own making, SEGV, ABRT, BUS, FPE or ILL, & is given the same file again,
-// / so it would crash again. Its 139, 134, 135, 136 or 132 is not stopped, from v4.3.2. Until then 129 through 159 were, so a model
-// / that crashed Assimp was converted & crashed it again as many times as --File Operation Retry Count-- allows.
+// / so it would crash again. Its 139, 134, 135, 136 or 132 is not stopped. Were 129 through 159 counted, a model that crashed Assimp
+// / would be converted & would crash it again as many times as --File Operation Retry Count-- allows.
 // / A converter that ran to its end may exit with more. FFMPEG from 6.1 exits with 183 where it reads nothing it knows, 234 where it
 // / refuses an argument, 254 where it finds no file & 255 where it may not open one, & msgconvert's Perl exits with 255 where it dies.
 // / FFMPEG & 7-Zip exit with 255 after catching a signal too, which cannot be told from that failure, so neither is asked again.
@@ -876,7 +876,7 @@ function pipelineCommandWasStopped($exitStatus) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to say whether a command ended before it finished, from v4.3.5.
+// / A function to say whether a command ended before it finished, from v5.0.0.
 // / Accepts the command's exit status. Returns TRUE where the time limit stopped it or a signal ended it.
 // / timeout exits 124 where the time limit stopped a command, & limitCommand() gives every command one. A command a signal ended exits
 // / 128 plus the signal's number, 129 through 159, whether something outside stopped it or it crashed.
@@ -894,7 +894,7 @@ function pipelineCommandWasInterrupted($exitStatus) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to remove what a command left where it ended before it finished, from v4.3.5.
+// / A function to remove what a command left where it ended before it finished, from v5.0.0.
 // / Accepts the path the command writes & its exit status, in that order. Returns TRUE where a file was removed.
 // / A converter the time limit stopped, a ceiling killed or that crashed may have written part of its file, & a part is not the
 // / result. It must never be offered as one, & it must never stop pipelineAttemptIsDue() from asking again where it should.
@@ -922,7 +922,7 @@ function discardInterruptedOutput($outputPath, $exitStatus) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to run a converter's command once, from v4.3.1.
+// / A function to run a converter's command once, from v5.0.0.
 // / Accepts the command, ready to run. Returns what it printed on either stream & its exit status, in that order.
 // / A pipeline asks this rather than shell_exec(), which says nothing of how a command ended, so pipelineRetryIsDue() can tell a
 // / converter a signal stopped from one that ran to its end. Bubblewrap & the shell both report a signal as 128 plus its number.

@@ -26,7 +26,6 @@ so it cannot drift from either. Do not edit it by hand.
 - **7-Zip** (required, 26.02 or newer, LGPL-2.1). Extracts every archive format offered.
 - **Bubblewrap** (required, 0.4 or newer, LGPL-2.0). Isolates every conversion from the host & the network.
 - **RAR** (optional, 5.0 or newer, Proprietary). Creates RAR archives. Licence forbids redistribution. On arm64 fetch the arm64 build, not the package.
-- **Tar** (required, 1.30 or newer, GPL-3.0). Creates & extracts tar archives.
 - **Zip** (required, 3.0 or newer, Info-ZIP). Creates zip archives.
 
 ## Approval

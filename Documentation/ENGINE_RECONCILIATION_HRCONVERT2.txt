@@ -70,6 +70,11 @@ stay as the record. What differs from the v4.3.3 kit is what the v4.3.1, v4.3.2 
 
   diff -r HRProprietary/Resources/Kernel Resources/Kernel
   diff -r HRProprietary/Resources/Engine Resources/Engine
+
+FROM v4.3.8 THE BASELINE IS THE HRPROPRIETARY ENGINE v5.0.1 STARTER KIT, canon e30a92f. Canon's v5.0.0 took
+HRConvert2's changes through its v4.3.5, & the one line v4.3.6 changed was canon's already, so HRConvert2's
+copy differs from the kit by its lineage marks alone, as the v4.3.8 section says, & the two commands above
+print nothing else.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -821,4 +826,99 @@ retired in v4.3.7. DEVELOPMENT_NOTES.txt still cites it as history, so the entry
 its reason, a setting of the reference application's Model pipeline, is no longer true.
 pipelineCore.php's comment on a missing optional tool names MeshLab as optional to modelling under
 PyMeshLab, which was v4.3.6's arrangement.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--v4.3.8--
+
+HRCONVERT2 TAKES THE v5.0.1 STARTER KIT WHOLE. NO ENGINE FILE CARRIES A CHANGE OF HRCONVERT2'S, & EVERY STAMP SAYS SO.
+
+  Resources/Kernel/kernel.php                 v5.0.1r
+  Resources/Engine/engine.php                 v5.0.0r
+  Every other Kernel & Engine file            canon's stamp, with r
+
+HRConvert2 v4.3.8 took the kit's kernel, Engine, Cores & Managers whole, from canon e30a92f. Each file is canon's with
+r after the numbers of its stamp & of its version variable, as CODING_CONVENTIONS.txt asks of an application's copy that
+is canon's unchanged. engine.php carries r in the eight pins it holds for the managers, its half of the manifest & the
+Environment Core as well, because an exact match compares the whole stamp & those files carry r. Nothing else differs.
+The ur marks are gone, because canon's v5.0.0 reconciled everything they marked. HRConvert2 pins the kernel, the
+Engine & each Core it pins at the marked stamps, & pins neither the Page Core nor the Storage Core, as the Example does
+not, so neither is ever loaded. The new strict contract mode is off, & the contract sets all six values it requires.
+
+--What HRConvert2 did not take--
+
+THE NUMBERS & THE LIBRARY DESCRIPTIONS CANON GAVE HRCONVERT2'S OWN TEXT. The kit's documents call what HRConvert2 did
+in v4.3.2 to v4.3.6 v5.0.0, & describe the library's pipelines, which keep their own timeouts & retry rule, where
+HRConvert2's documents described its own. HRConvert2 keeps its numbers & its account of its own pipelines, so
+CODING_CONVENTIONS.txt & ABOUT_RESOURCE_RATE_LIMITING.txt are unchanged, & DEVELOPMENT_NOTES.txt keeps its own notes on
+the retry rule, on what an interrupted command leaves, on the data limit, on a user scope's env & on the OCR page split,
+each of which the kit rewrote or repeated. Everything the kit added of its own was taken, with the kit's numbers, as the
+v4.3.4 section did with the v4.3.3 kit's.
+
+THE EXAMPLE'S CONFIGURATION VERSION. The Example's template & $RequiredConfigVersion say v5.0.0. HRConvert2's
+config.php stays v4.2.8, & --config --repair adds the four email settings, as it added v4.3.5's two.
+
+THE LIBRARY'S PIPELINES. HRConvert2 keeps its own & took what canon fixed in the library that its own lacked. The shared
+LibreOffice module asks sandboxWasBuilt() & limits the command it builds again, & Stream's comments name timeout as the
+process it captures. Identify's exec & the OCR page split's refusal were HRConvert2's already, from its v4.3.5 & v4.3.1.
+Each pipeline changed is v4.3.8. Of canon v4.3.4's declarations, HRConvert2 took those test_depends found its pipelines
+needing: Stream, OCR, Document & Metadata declare what they run. Data, Email, Graph, LaTeX, Markup, SVG & Scad name
+Coreutils in the library for a timeout of their own, which HRConvert2's dropped at v4.3.5, so HRConvert2's declare no
+more than they did. The library's Model declaration names MeshLab, Xvfb & Python 3, which HRConvert2's v4.3.7 retired.
+The ScanCore pipeline's folder was taken whole, at v5.0.1, with ScanCore v2.0.0, because HRConvert2's was the kit's.
+
+THE EXAMPLE'S MANIFEST HALF. Its Assimp, MeshLab & Xvfb entries predate HRConvert2's v4.3.2 & v4.3.7. HRConvert2 took
+its v4.3.4 & v5.0.1 additions into its own half: Tar out, Git in, GXPS Utils, Grep, Python 3, Perl & PHP Zlib, ScanCore's
+new place & minimum, & Python 3.14's version source read with Curl.
+
+ENGINE_RECONCILIATION_HRPROTECT.txt & ENGINE_RECONCILIATION_HRCLOUD3.txt, the Quarantine pipeline, Example/, the kit's
+README files & Documentation/Logos, as before.
+
+--A Suite That Knows An Application's Pipelines--
+
+test_limits-cli.php lifts the shared LibreOffice module & the OCR pipeline out of the tree it tests, & stopped on
+HRConvert2's, because both call pipelineCommandWasStopped() or discardInterruptedOutput(), which the library's do not.
+It lifts those two & pipelineCommandWasInterrupted() from the tree's Pipeline Core now, each exactly as the tree has it.
+Every command it runs exits 0 or is refused, so discardInterruptedOutput() never meets one that was interrupted, &
+removes nothing. That is the only change.
+
+HOW TO TAKE IT. Copy the suite. It passes 31 of 31 from HRConvert2's root, & from the kit's own assemblies of the
+Example & the Starter, unchanged.
+
+--The Engine's Suites, Run From HRConvert2--
+
+From HRConvert2's root, inside contained.sh, or contained-install.sh for test_install-cli.php, every check passed:
+test_events 440, test_events_load 27, test_events_engine 17, test_kernel 170, test_kernel_without_engine 11,
+test_install 66, test_schedule 185, test_identity 50, test_depends 47, test_contract 34, test_limits 31,
+test_pages 54 & test_storage 72. test_quarantine-cli.php & test_starter-cli.php stop before they test anything, as at
+v4.3.4, because HRConvert2 carries neither the Quarantine pipeline nor the Starter. All four checkers pass.
+
+--What HRConvert2 now relies on, unchanged--
+
+Nothing below is a change to the Engine. Each is something the Engine already did that HRConvert2
+v4.3.8 depends on for the first time, so a reconciled Engine has to keep doing it.
+
+A LIBRARY OF TYPE apt IS JUDGED BY ITS VERSION COMMAND ALONE, & ONE WITH NO PATTERN IS ok WHERE THE COMMAND SUCCEEDS.
+HRConvert2's libGL entry installs libgl1, & asks Python 3.14 to open libGL.so.1, which exits non zero, naming why, where
+it cannot. PyMeshLab requires libGL, so --check-depends names libGL where it is missing, & PyMeshLab waits on it.
+
+A RETIRED PATH IS TAKEN OUT OF AN INSTALLATION AFTER THE TREE IS COPIED. Resources/ScanCore is retired, & a source
+tree that still holds it, because a drop in cannot remove a folder, still installs without it.
+
+--Seen, & left for the Engine's maintainer--
+
+--uninstall-depends REMOVES MORE THAN IT NAMES. It hands each package to the package manager with remove -y, & apt
+removes every package that depends on it as well. HRConvert2's libGL entry makes that plain: apt-get -s remove libgl1, on
+a host carrying HRConvert2's dependencies, removes 25 packages, Calibre's & OpenSCAD's among them, & on a desktop it takes
+most of the desktop. Others widen too: poppler-utils takes Calibre with it, & git takes git-lfs.
+A removal could be simulated first, as apt-get -s & dnf --assumeno simulate one, & refused where it would take a package
+the subsystem does not name, naming each. HRConvert2's documents tell an operator never to remove 3D Models from a host
+that runs anything else, until then.
+
+THE EXAMPLE'S BUILD SCRIPTS PREDATE HRCONVERT2'S v4.3.1. Its ffmpeg-build.sh & ffmpeg-build2.sh download FFMPEG's
+branch head as a tarball. HRConvert2's fetch a pinned commit with git, & stop where git is missing, so HRConvert2 lists
+Git before everything its half builds, now that Git is no longer the Engine's.
+
+The two lines the v4.3.7 section left, doccheck's REFERENCE_LABELS entry for Use PyMeshLab Python Bindings & the
+Pipeline Core's comment naming MeshLab, stand in v5.0.1, & each is still true of the library's Model pipeline.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

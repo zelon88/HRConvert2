@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.5.
+// / v4.3.8.
 // / This file declares what the Document conversion pipeline is & what it can do.
 // / It is read by pipelineCore.php on every request & it must stay cheap.
 // / It assigns variables & does nothing else, with no functions, no logic & no output.
@@ -33,7 +33,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / The version of this pipeline folder. Read without executing this file, then matched
 // / exactly against the pin in getAcceptedPipelines(). This version covers the whole
 // / folder, so pipeline.php beside it ships & moves with this file.
-$PipelineVersion = 'v4.3.5';
+$PipelineVersion = 'v4.3.8';
 
 // / What this pipeline is dispatched as. A conversion pipeline takes one file & returns
 // / the six value contract. An operation pipeline takes a selection & returns its own
@@ -98,6 +98,12 @@ $PipelineExclude = array(
   'doc>doc', 'docx>docx', 'odt>odt', 'ott>ott', 'fodt>fodt', 'rtf>rtf', 'txt>txt', 'pdf>pdf', 'pdf>txt',
   'html>html', 'xml>xml', 'xls>xls', 'xlsx>xlsx', 'ods>ods', 'csv>csv',
   'ppt>ppt', 'pptx>pptx', 'pot>pot', 'potx>potx', 'potm>potm', 'odp>odp');
+
+// / What this pipeline shells out to, from v4.3.8. Names must match the manifest exactly.
+// / Shared/libreOffice.php converts with LibreOffice, strips a document's external references with PHP Zip first, & finds
+// / a running LibreOffice with pgrep & head, which are Procps & Coreutils. xpstopdf, which is GXPS Utils, converts an XPS file.
+// / Bubblewrap is named because both converters run in the sandbox.
+$PipelineDependencies = array('LibreOffice', 'GXPS Utils', 'PHP Zip', 'Coreutils', 'Procps', 'Bubblewrap');
 
 // / The tools this pipeline cannot run without, by their names in depends.php, from v4.2.1.
 // / A pipeline is offered only where one tool of each entry is installed. An array in it names tools any one of which will do.

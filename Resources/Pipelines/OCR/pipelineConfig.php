@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.5.
+// / v4.3.8.
 // / This file declares what the OCR pipeline is & what it can do.
 // / It is read by pipelineCore.php on every request & it must stay cheap.
 // / It assigns variables & does nothing else, with no functions, no logic & no output.
@@ -33,7 +33,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / The version of this pipeline folder. Read without executing this file, then matched
 // / exactly against the pin in getAcceptedPipelines(). This version covers the whole
 // / folder, so pipeline.php beside it ships & moves with this file.
-$PipelineVersion = 'v4.3.5';
+$PipelineVersion = 'v4.3.8';
 
 // / This is an operation pipeline & it is the first one.
 // / A conversion pipeline takes one file, returns the six value contract, & is dispatched
@@ -103,6 +103,11 @@ $Capabilities = array(
 // / text file produced by a previous OCR run, are both legitimate things to read again.
 // / The output of OCR is not a re-encoding of the input, it is a reading of it.
 $PipelineExclude = array();
+
+// / What this pipeline shells out to, from v4.3.8. Names must match the manifest exactly.
+// / Tesseract reads the text, Poppler Utils reads a PDF's own text first, & ImageMagick splits a document into pages.
+// / A document is converted by Shared/libreOffice.php first, so LibreOffice, PHP Zip, Procps & Coreutils are this pipeline's too.
+$PipelineDependencies = array('Tesseract', 'Poppler Utils', 'ImageMagick', 'LibreOffice', 'PHP Zip', 'Coreutils', 'Procps', 'Bubblewrap');
 
 // / The tools this pipeline cannot run without, by their names in depends.php, from v4.2.1.
 // / A pipeline is offered only where one tool of each entry is installed. An array in it names tools any one of which will do.

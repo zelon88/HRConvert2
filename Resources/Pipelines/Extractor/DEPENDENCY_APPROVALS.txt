@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 This application is designed to provide a web-interface for converting file formats on a server for users of any web browser without authentication.
 
 FILE INFORMATION ...
-v4.2.4.
+v4.3.4.
 This plain text file is the dependency approval record for the Extractor pipeline.
 It is written by Documentation/Build/hrconvert2-approvals.py. Every factual field is read from the dependency manifest & is rewritten by that tool. Every audit answer & every note is written by a person & is kept across a refresh.
 The procedure these questions come from is in Documentation/ABOUT_DEPENDENCIES.txt.
@@ -46,6 +46,7 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        7z
+    Programs                                      -
     Install type                                  apt
     Package                                       p7zip-full p7zip-rar
     Minimum version                               26.02
@@ -91,6 +92,7 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Manifest facts, read from Resources/Engine/depends.php
     Binary                                        bwrap
+    Programs                                      -
     Install type                                  apt
     Package                                       bubblewrap
     Minimum version                               0.4
@@ -136,6 +138,7 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        rar
+    Programs                                      -
     Install type                                  manual
     Package                                       rar
     Minimum version                               5.0
@@ -145,51 +148,6 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     Depends on                                    -
     Source                                        https://www.rarlab.com/rar/rarlinux-arm64-7.01.tar.gz
     Purpose                                       Creates RAR archives. Licence forbids redistribution. On arm64 fetch the arm64 build, not the package.
-
-  Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        NOT YET ANSWERED
-    1b Recent CVEs, issues or exploits            NOT YET ANSWERED
-    1c Development activity & breakage risk       NOT YET ANSWERED
-    1d What it needs to function                  NOT YET ANSWERED
-    1e Can it be sandboxed or isolated            NOT YET ANSWERED
-    1f Security options & hardened configuration  NOT YET ANSWERED
-    1g Could another dependency do this better    NOT YET ANSWERED
-    1h Origin & supply chain risk                 NOT YET ANSWERED
-    1i Dependency traps for existing installs     NOT YET ANSWERED
-    2a System package versus a source build       NOT YET ANSWERED
-    2b Build flags, libraries & features          NOT YET ANSWERED
-    2c Minimum version & version edge cases       NOT YET ANSWERED
-    2d Licensing implications of the build        NOT YET ANSWERED
-    3a Distribution method                        NOT YET ANSWERED
-    3b Download source used                       NOT YET ANSWERED
-    3c How an installer obtains this version      NOT YET ANSWERED
-    3d Inspection of any bundled binary or code   NOT YET ANSWERED
-    3e Sanity check of the build system           NOT YET ANSWERED
-    3f Build script provided                      NOT YET ANSWERED
-----------------------------------------------------------------------------------------------------------------------------------------------------------------
-
-----------------------------------------------------------------------------------------------------------------------------------------------------------------
---Tar--
-
-  Approval record
-    Status                                        NOT YET AUDITED
-    Approved on                                   NOT YET AUDITED
-    Expires on                                    NOT YET AUDITED
-    Audited by                                    NOT YET AUDITED
-    Audit outcome                                 NOT YET AUDITED
-    Notes or Conditions                           NOT YET AUDITED
-
-  Manifest facts, read from Resources/Contract/depends.php
-    Binary                                        tar
-    Install type                                  apt
-    Package                                       tar
-    Minimum version                               1.30
-    Required                                      YES
-    Subsystem                                     Archives
-    License                                       GPL-3.0
-    Depends on                                    -
-    Source                                        https://www.gnu.org/software/tar
-    Purpose                                       Creates & extracts tar archives.
 
   Audit answers. Every one is a judgement a person records here.
     1a Security design is amenable to ours        NOT YET ANSWERED
@@ -226,6 +184,7 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        zip
+    Programs                                      -
     Install type                                  apt
     Package                                       zip unzip
     Minimum version                               3.0

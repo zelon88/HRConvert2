@@ -12,7 +12,7 @@
 # / on a server for users of any web browser without authentication.
 # /
 # / File Information ...
-# / v4.3.1.
+# / v5.0.0.
 # / This file checks the documentation the way hrconvert2-check.py checks the code.
 # /
 # / Run it from the installation root, beside the application's entry point, convertCore.php for HRConvert2.
@@ -40,8 +40,8 @@
 # / answers, five entries whose FATAL field said the opposite of the code, a list of contents
 # / naming a file that does not exist, & dozens of names of settings & functions that had
 # / been renamed or removed. None of it changes what the application does, which is exactly
-# / why nothing caught it. v4.3.0 found twenty messages the code raised that their entries did
-# / not document, which the messages check has caught since v4.3.1.
+# / why nothing caught it. HRConvert2's v4.3.0 found twenty messages the code raised that their
+# / entries did not document, which the messages check catches from v5.0.0.
 # / Each check below says what it CANNOT see as well as what it can.
 # /
 # / Hardware Requirements ...
@@ -98,6 +98,7 @@ REFERENCE_NAMES = {
     'deleteFiles': 'the reference application\'s file removal, cited to explain a decision',
     'findFreeOutputName': 'the reference application\'s output naming, cited to explain a decision',
     'getFiles': 'the reference application\'s session listing, cited to show what an operation reads',
+    'modelAttemptStatus': 'a function of the reference application\'s Model pipeline, cited to explain a decision',
     'placeSessionFile': 'the reference application\'s placing of a file in a session, cited as an example',
     'rectifySCAD': 'a function of the reference application\'s Scad pipeline, cited as an example',
     'renameFiles': 'the reference application\'s renaming, cited to explain a decision',
@@ -433,7 +434,7 @@ def raised_errors(sources, root):
 # / the code writes both as literals & raises the number one way only.
 # / A reservation names no number it calls unused that an entry documents, & where it
 # / says which of its numbers are raised, that range holds every one documented in its
-# / block, from v4.3.1. v4.3.1 documented 41009 & left its reservation calling it unused.
+# / block, from v5.0.0. HRConvert2's v4.3.1 documented 41009 & left its reservation calling it unused.
 # / It cannot tell whether a description is still true. Reading that is a person's job.
 def check_entries(root, report):
     path = os.path.join(root, 'Documentation', 'ERROR_DESCRIPTIONS.txt')
@@ -546,7 +547,7 @@ def check_entries(root, report):
 
 
 # / -----------------------------------------------------------------------------------
-# / A function to read the arguments of one call, from v4.3.1.
+# / A function to read the arguments of one call, from v5.0.0.
 # / Accepts the text of a PHP file & the index of the call's opening parenthesis.
 # / Returns the arguments as written, split where the call itself separates them, or None
 # / where the call never closes. A comma inside a string, a nested call or an array is not
@@ -587,7 +588,7 @@ def call_arguments(text, start):
 
 
 # / -----------------------------------------------------------------------------------
-# / A function to turn the message a call writes into a pattern, from v4.3.1.
+# / A function to turn the message a call writes into a pattern, from v5.0.0.
 # / Accepts the PHP expression a message is built from. Returns the message with WILDCARD
 # / in place of each part the code fills in, or None where no part of it is written out.
 # / The expression is split where the code joins parts with a full stop, outside every
@@ -639,7 +640,7 @@ def message_pattern(expression):
 
 
 # / -----------------------------------------------------------------------------------
-# / A function to make two patterns comparable, from v4.3.1.
+# / A function to make two patterns comparable, from v5.0.0.
 # / Accepts a pattern. Returns it with every run of whitespace one space & every run of
 # / wildcards one wildcard, because a message wrapped in a document is read as one line.
 def squeeze(pattern):
@@ -647,7 +648,7 @@ def squeeze(pattern):
 
 
 # / -----------------------------------------------------------------------------------
-# / A function to decide whether two patterns can describe one line of a log, from v4.3.1.
+# / A function to decide whether two patterns can describe one line of a log, from v5.0.0.
 # / Accepts two patterns. Returns TRUE where some text matches both. A wildcard matches any
 # / run of characters, none included, so a placeholder may stand for any part the code
 # / fills in, & a part the code fills in may hold any word the document writes out.
@@ -678,7 +679,7 @@ def patterns_meet(first, second):
 
 
 # / -----------------------------------------------------------------------------------
-# / A function to read the messages ERROR_DESCRIPTIONS.txt documents, from v4.3.1.
+# / A function to read the messages ERROR_DESCRIPTIONS.txt documents, from v5.0.0.
 # / Accepts the file's lines. Returns each number's messages, as written & as patterns.
 # / Each ERROR!!! line in an entry's ERROR MESSAGE field begins a message. It runs on to the
 # / next line until it ends in a full stop, an exclamation mark or a question mark, & a
@@ -705,12 +706,12 @@ def documented_messages(lines):
 
 
 # / -----------------------------------------------------------------------------------
-# / THE MESSAGES CHECK, from v4.3.1. Each message the code raises is one ERROR_DESCRIPTIONS.txt
+# / THE MESSAGES CHECK, from v5.0.0. Each message the code raises is one ERROR_DESCRIPTIONS.txt
 # / documents under its number, so an administrator who searches for a line of the log finds it.
 # / Every errorEntry() & quickDie() whose number is written as a literal is read, & its message
 # / is compared with each one documented under that number. The two agree where some line of a
 # / log could be written by the code & read as the documented message, with each <PLACEHOLDER>
-# / standing for a part the code fills in. v4.3.0 found twenty that did not agree.
+# / standing for a part the code fills in. HRConvert2's v4.3.0 found twenty that did not agree.
 # / It cannot see a message held whole in a variable, a number held in a variable, or a number
 # / no entry documents, which the entries check reports where it is raised & never documented.
 # / It cannot tell a placeholder that names the wrong thing, because any text may fill one.

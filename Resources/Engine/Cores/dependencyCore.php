@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.3ur.
+// / v5.0.0r.
 // / A detachable dependency management component. convertCore.php runs without it.
 // / This file defines functions only. setupCore.php & convertCore.php dispatch into them.
 // /
@@ -44,7 +44,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A c
 
 // / -----------------------------------------------------------------------------------
 // / The component version. convertCore.php reads this without executing the file.
-$DependencyCoreVersion = 'v4.3.3ur';
+$DependencyCoreVersion = 'v5.0.0r';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -524,6 +524,33 @@ function judgeDependencyEntry($dependencyEntry) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to name the programs an entry declares that this host does not have, from v4.3.4.
+// / Accepts one manifest entry. Returns the missing programs as text, in the order the entry declares them.
+// / Programs names the other programs this application runs from the same dependency, as the Engine runs cp & timeout beside rm.
+// / A dependency missing a program a command runs fails where that command runs, with a message about a command rather
+// / than a dependency, so an entry is present only where its Binary & every one of its Programs are.
+// / An item is a name, or an array of names any one of which will do, as a pipeline's required dependencies are.
+// / Apache's control program is apachectl on one host & apache2ctl on another, & the Engine runs whichever it finds.
+// / Each name is looked up by locateDependency(), which finds a program by name & refuses a path.
+function findMissingPrograms($dependencyEntry) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $MissingPrograms = array();
+  $programItem = $groupMembers = array();
+  $programName = '';
+  $itemIsSatisfied = FALSE;
+  foreach ((array)($dependencyEntry['Programs'] ?? array()) as $programItem) {
+    $groupMembers = array();
+    foreach ((array)$programItem as $programName) if (trim((string)$programName) !== '') $groupMembers[] = trim((string)$programName);
+    $itemIsSatisfied = FALSE;
+    foreach ($groupMembers as $programName) if (!$itemIsSatisfied && locateDependency($programName) !== '') $itemIsSatisfied = TRUE;
+    if (!$itemIsSatisfied && count($groupMembers) > 0) $MissingPrograms[] = implode(' or ', $groupMembers); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $programItem, $groupMembers, $programName, $itemIsSatisfied, $dependencyEntry);
+  return $MissingPrograms; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to read the installed version of one dependency.
 // / Accepts one manifest entry.
 // / Returns a presence boolean, the detected version & a status word, in that order.
@@ -536,6 +563,7 @@ function judgeDependencyEntry($dependencyEntry) {
 // / last line of a Python traceback, which is the line that says what went wrong.
 // / A program whose entry names an Interpreter is asked through dependencyVersionCommand(),
 // / so it is asked as a conversion starts it.
+// / An entry that declares Programs is absent while any of them is, from v4.3.4, & its output names which.
 function resolveDependencyState($dependencyEntry) {
   // / Set variables.
   global $HostArchitecture, $EnableMemoryProtection;
@@ -547,7 +575,7 @@ function resolveDependencyState($dependencyEntry) {
   $DependencyStatus = 'absent';
   $RawOutput = '';
   $binaryPath = $versionOutput = '';
-  $versionMatches = $commandOutput = array();
+  $versionMatches = $commandOutput = $missingPrograms = array();
   $commandExitCode = 1;
   $commandWasExecuted = FALSE;
   $architectureIsSupported = TRUE;
@@ -612,6 +640,15 @@ function resolveDependencyState($dependencyEntry) {
     // / & the reason is usually an import error naming exactly what is wrong.
     else $RawOutput = trim((string)(isset($commandOutput[count($commandOutput) - 1]) ? $commandOutput[count($commandOutput) - 1] : '')); }
   else $DependencyStatus = 'unverifiable';
+  // / An entry is present only where every program it declares is, from v4.3.4, & is absent naming what is missing.
+  // / A SEPARATE STATEMENT rather than another arm of the chain, as the gate above is, & before the version is asked,
+  // / because a dependency without the program a command runs is not one to ask anything.
+  if ($DependencyIsPresent) {
+    $missingPrograms = findMissingPrograms($dependencyEntry);
+    if (count($missingPrograms) > 0) {
+      $DependencyIsPresent = FALSE;
+      $DependencyStatus = 'absent';
+      $RawOutput = (count($missingPrograms) === 1 ? $missingPrograms[0].' is' : implode(', ', array_slice($missingPrograms, 0, -1)).' & '.$missingPrograms[count($missingPrograms) - 1].' are').' not installed.'; } }
   if ($DependencyIsPresent) {
     $DependencyStatus = 'unknown-version';
     if ((string)$dependencyEntry['VersionCommand'] === '') $DependencyStatus = 'ok';
@@ -643,7 +680,7 @@ function resolveDependencyState($dependencyEntry) {
   // / status already set & nothing having been executed on its behalf.
   }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $entryIsComplete, $entryIsLicenseClear, $entryWasRefused, $entryGateReason, $architectureIsSupported, $unsupportedReason, $binaryPath, $versionOutput, $versionMatches, $commandOutput, $commandExitCode, $commandWasExecuted, $dependencyEntry);
+  purgeSensitiveMemory($EnableMemoryProtection, $entryIsComplete, $entryIsLicenseClear, $entryWasRefused, $entryGateReason, $architectureIsSupported, $unsupportedReason, $binaryPath, $versionOutput, $versionMatches, $commandOutput, $missingPrograms, $commandExitCode, $commandWasExecuted, $dependencyEntry);
   return array($DependencyIsPresent, $DetectedVersion, $DependencyStatus, $RawOutput); }
 // / -----------------------------------------------------------------------------------
 
@@ -740,7 +777,7 @@ function ownBuildIsDeclaredHere($dependencyEntry) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to decide whether a dependency uses this application's own build always, from v4.3.2.
+// / A function to decide whether a dependency uses this application's own build always, from v5.0.0.
 // / Accepts one manifest entry, resolved for this architecture or not. Returns TRUE where this host can have the own build & the
 // / Fallback the entry resolves to says 'Always' => TRUE.
 // / Such an entry never uses the package manager's copy, whatever version it is, because what the own build leaves out is the point
@@ -896,7 +933,7 @@ function ownBuildInService($dependencyEntry) {
 // / Then the package manager's copy is used where it answers inside the window, & the warning says --update-depends removes the build.
 // / Where it does not, the entry is misconfigured & says why.
 // / resolveDependencyState() still reads the package manager's copy alone, because whether an own build is needed is about that copy.
-// / An entry whose own build is used always never falls back, from v4.3.2. ownBuildIsAlways() says which entries those are.
+// / An entry whose own build is used always never falls back, from v5.0.0. ownBuildIsAlways() says which entries those are.
 // / The package manager's copy is not asked at all, so an own build that is missing is absent, one that is not root's alone or not
 // / runnable is misconfigured, & one outside the window says so, whatever the package manager's copy is.
 function resolveDependencyChoice($dependencyEntry) {
@@ -927,7 +964,7 @@ function resolveDependencyChoice($dependencyEntry) {
     list ($DependencyIsPresent, $DetectedVersion, $DependencyStatus, $RawOutput) = array($ownIsPresent, $ownVersion, $ownStatus, $ownOutput);
     $BinaryPath = $ownPath;
     $BinaryOrigin = 'own'; }
-  // / An entry whose own build is used always reports the own build's state & nothing else, from v4.3.2.
+  // / An entry whose own build is used always reports the own build's state & nothing else, from v5.0.0.
   else if ($ownIsAlways) {
     if ($ownNotice !== '') {
       $DependencyStatus = 'misconfigured';
@@ -977,7 +1014,7 @@ function resolveDependencyChoice($dependencyEntry) {
 // / A page asks this for each tool a pipeline cannot run without, on every load, so it never runs the tool. It costs a few lookups,
 // / & a shell asking command -v for a program locateDependency() finds in none of the usual folders.
 // / Whether an installed program is too old is not asked, because only running it could say.
-// / An entry whose own build is used always is installed only where that build is in service, from v4.3.2, because the package
+// / An entry whose own build is used always is installed only where that build is in service, from v5.0.0, because the package
 // / manager's copy is never run for it.
 function dependencyIsInstalled($dependencyEntry) {
   // / Set variables.
@@ -1288,7 +1325,7 @@ function sweepOwnBuilds($dependsManifest) {
 // / A rebuild follows when it is missing, not root's alone, outside the window, older than pinned, or not runnable by the conversion account.
 // / An own build an entry no longer declares is taken away, so dropping a Fallback detaches it everywhere.
 // / A Fallback this release cannot use is warned about, because nothing else would say why it was never built.
-// / An entry whose own build is used always never asks the package manager's copy, from v4.3.2, & never has its own build taken
+// / An entry whose own build is used always never asks the package manager's copy, from v5.0.0, & never has its own build taken
 // / away for it. Its own build is built where it is missing, & built again for every reason above.
 function settleOwnBuild($dependencyEntry) {
   // / Set variables.
@@ -1373,6 +1410,30 @@ function believePackageInstall($dependencyEntry, $packageWasInstalled, $packageO
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to say whether one finding is a problem, & whose, from v4.3.4.
+// / Accepts one finding as checkDepends() builds it. Returns 'required', 'optional' or an empty string for no problem.
+// / A required dependency is a problem where it is absent, too old, too new, misconfigured, refused, or unable to run on
+// / this architecture. An optional one is a problem on the same terms less the architecture, which was never going to work here.
+// / An optional dependency of Type system that is absent is no problem. It is a fact about the host, as dnf is absent from a
+// / host that uses apt, & the Engine uses it only where the host has it.
+// / A version that could not be read is no problem, because the dependency is present & is used as it is.
+// / checkDepends() & showDependencyFindings() both ask this, so a report never counts differently from the check beneath it.
+function dependencyProblemWeight($dependencyFinding) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $ProblemWeight = '';
+  $findingStatus = $findingType = '';
+  $findingStatus = (string)($dependencyFinding['Status'] ?? '');
+  $findingType = (string)($dependencyFinding['Type'] ?? '');
+  if (!empty($dependencyFinding['Required'])) {
+    if (in_array($findingStatus, array('absent', 'outdated', 'unsupported', 'too-new', 'misconfigured', 'refused'), TRUE)) $ProblemWeight = 'required'; }
+  else if (in_array($findingStatus, array('absent', 'outdated', 'too-new', 'misconfigured', 'refused'), TRUE) && !($findingType === 'system' && $findingStatus === 'absent')) $ProblemWeight = 'optional';
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $findingStatus, $findingType, $dependencyFinding);
+  return $ProblemWeight; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to report the state of every dependency.
 // / Accepts a subsystem filter, which may be empty for all of them.
 // / Returns a readiness boolean, an array of findings & the count of optional problems,
@@ -1404,7 +1465,7 @@ function checkDepends($subsystemFilter) {
     // / program a conversion runs, & says whether the entry can have one. An own build in service is
     // / asked first wherever it is used, so the package manager's copy is asked here as well, & the
     // / report says when that one has caught up, because nothing else would.
-    // / An entry whose own build is used always is not, from v4.3.2, because no version that copy has would take the own build away.
+    // / An entry whose own build is used always is not, from v5.0.0, because no version that copy has would take the own build away.
     foreach ($dependsManifest as $dependencyEntry) {
       list ($dependencyIsPresent, $detectedVersion, $dependencyStatus, $rawOutput, $binaryPath, $binaryOrigin) = resolveDependencyChoice($dependencyEntry);
       list ($resolvedEntry, $architectureIsSupported, $unsupportedReason) = applyArchitectureRules($dependencyEntry, (string)$HostArchitecture);
@@ -1432,8 +1493,8 @@ function checkDepends($subsystemFilter) {
       // / Nothing shipped is both required & architecture limited today. The rule is here
       // / because the alternative is an installation that reports itself ready while a tool
       // / it cannot run without was quietly skipped.
-      if ($dependencyEntry['Required'] && in_array($dependencyStatus, array('absent', 'outdated', 'unsupported', 'too-new', 'misconfigured', 'refused'), TRUE)) $DependenciesAreReady = FALSE;
-      $DependencyFindings[] = array(
+      // / dependencyProblemWeight() decides, from v4.3.4, so the report printed beneath counts exactly what this does.
+      $finding = array(
         'Name' => (string)$dependencyEntry['Name'],
         'Status' => $dependencyStatus,
         // / n/a means nothing was asked for. unknown means it was asked for & not answered.
@@ -1449,12 +1510,14 @@ function checkDepends($subsystemFilter) {
         'Origin' => $stateMap[(string)$dependencyEntry['Name']][4],
         'Fallback' => $stateMap[(string)$dependencyEntry['Name']][5],
         'SystemVersion' => $stateMap[(string)$dependencyEntry['Name']][6],
-        'FetchesRelease' => $stateMap[(string)$dependencyEntry['Name']][7]); } }
+        'FetchesRelease' => $stateMap[(string)$dependencyEntry['Name']][7]);
+      if (dependencyProblemWeight($finding) === 'required') $DependenciesAreReady = FALSE;
+      $DependencyFindings[] = $finding; } }
   // / Count what is wrong but optional, so the summary can say so. A report that says
   // / every requirement is met, printed directly beneath two failures, invites an operator
   // / to believe the failures do not matter without ever saying that they do not.
   foreach ($DependencyFindings as $finding) {
-    if (!$finding['Required'] && (in_array($finding['Status'], array('absent', 'outdated', 'too-new', 'misconfigured', 'refused'), TRUE))) $OptionalProblems++; }
+    if (dependencyProblemWeight($finding) === 'optional') $OptionalProblems++; }
   if ($Verbose) logEntry('Dependency check completed across '.count($DependencyFindings).' dependenc(ies). Ready: '.($DependenciesAreReady ? 'YES' : 'NO').'. Optional problems: '.$OptionalProblems.'.');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $dependsManifest, $dependencyEntry, $missingRequirements, $resolvedEntry, $manifestIsAvailable, $dependencyIsPresent, $architectureIsSupported, $systemIsPresent, $detectedVersion, $dependencyStatus, $detectedDependsVersion, $requirementName, $rawOutput, $binaryPath, $binaryOrigin, $unsupportedReason, $systemVersion, $systemStatus, $systemOutput, $presenceMap, $stateMap, $finding, $subsystemFilter);
@@ -1495,16 +1558,20 @@ function showDependencyFindings($dependencyFindings) {
     // / An own build that is a release binary is said to be fetched rather than built, from v4.2.5, so an operator never expects a compile.
     if (isset($finding['Origin']) && $finding['Origin'] === 'own') print(str_pad('', 20).engineApplicationName().'\'s own build, '.(string)$finding['Path'].(!empty($finding['SystemVersion']) ? '. The package manager\'s '.(string)$finding['SystemVersion'].' qualifies too. --setup --update-depends, run as root, removes the own build.' : '').$Lol);
     else if (!empty($finding['Fallback']) && in_array($finding['Status'], array('absent', 'outdated', 'too-new', 'unknown-version', 'misconfigured'), TRUE)) print(str_pad('', 20).'--setup --install-depends, run as root, '.(!empty($finding['FetchesRelease']) ? 'fetches' : 'builds').' '.engineApplicationName().'\'s own'.$Lol);
-    // / A problem is anything that is not ok & not deliberately unverifiable.
-    if ($finding['Status'] !== 'ok' && $finding['Status'] !== 'unverifiable') {
-      if ($finding['Required']) $requiredProblems++;
-      else $optionalProblems++; }
+    // / A problem is what dependencyProblemWeight() says is one, from v4.3.4, so these counts agree with the check's verdict.
+    // / Until then every status but ok & unverifiable was counted here, so a required program that answered with no readable
+    // / version was called missing while the check called the installation ready, & an absent dnf on a host using apt would
+    // / have been called a missing optional dependency.
+    if (dependencyProblemWeight($finding) === 'required') $requiredProblems++;
+    else if (dependencyProblemWeight($finding) === 'optional') $optionalProblems++;
+    // / An optional dependency that is part of the operating system & absent says so, because nothing waits on it.
+    if ((string)($finding['Type'] ?? '') === 'system' && $finding['Status'] === 'absent' && !$finding['Required']) print(str_pad('', 20).'part of the operating system, & used only where this host has it'.$Lol);
     $LinesPrinted++; }
   // / Report both counts, because saying only that every required dependency is fine contradicts two broken optional ones.
   // / An empty table is not a clean bill of health, because it means nothing was checked.
   if ($LinesPrinted === 0) print($Lol.'No dependency was checked. Either no entry matches the subsystem named, or the manifest at '.contractPath('depends.php').' could not be loaded. Run -v to see which.'.$Lol);
-  else print($Lol.($requiredProblems === 0 ? 'Every required dependency is present & current.' : $requiredProblems.' REQUIRED dependenc(ies) are missing or too old. Their subsystems refuse.').$Lol);
-  if ($optionalProblems > 0) print($optionalProblems.' optional dependenc(ies) are missing or unverified. Their subsystems are unavailable.'.$Lol);
+  else print($Lol.($requiredProblems === 0 ? 'Every required dependency is present & usable.' : $requiredProblems.' REQUIRED dependenc(ies) are missing or cannot be used. Their subsystems refuse.').$Lol);
+  if ($optionalProblems > 0) print($optionalProblems.' optional dependenc(ies) are missing or cannot be used. Their subsystems are unavailable.'.$Lol);
   print($Lol);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $optionalProblems, $requiredProblems, $finding, $dependencyFindings);
@@ -1583,10 +1650,11 @@ function runInstallCommand($commandText, $displayName) {
 // / Returns a success boolean & whatever the package manager printed, in that order.
 // / A dependency of Type manual is NEVER installed. Its licence forbids redistribution or
 // / it needs a decision this utility is not entitled to make. It is reported instead.
+// / A dependency of Type system is NEVER installed either, from v4.3.4, because it is part of the operating system.
 // / A dependency of Type source runs the build command its entry carries.
 // / A package manager's install is believed once the entry answers inside its window, & an entry
 // / declaring a Fallback builds this application's own copy where the package manager's does not.
-// / An entry whose own build is used always installs nothing through the package manager, from v4.3.2. Its own build is made, & a
+// / An entry whose own build is used always installs nothing through the package manager, from v5.0.0. Its own build is made, & a
 // / package that would never run is not added to the host.
 function installOneDependency($dependencyEntry, $packageManager) {
   // / Set variables.
@@ -1635,6 +1703,9 @@ function installOneDependency($dependencyEntry, $packageManager) {
     $InstallSucceeded = TRUE;
     $ReturnData = 'This dependency ships with '.engineApplicationName().' & needs no installation.'; }
   else if ((string)$dependencyEntry['Type'] === 'manual') $ReturnData = 'This dependency is never installed automatically. Install it by hand from '.(string)$dependencyEntry['Source'].'.';
+  // / A dependency of Type system is part of the operating system, from v4.3.4. The host's own package manager keeps it,
+  // / so it is never installed, updated or removed by this component, & nothing is run for it here.
+  else if ((string)$dependencyEntry['Type'] === 'system') $ReturnData = 'This dependency is part of the operating system & is never installed by '.engineApplicationName().'. Install '.($packageList !== '' ? $packageList : (string)$dependencyEntry['Name']).' with the host\'s package manager.';
   // / A source built dependency runs the command its manifest entry carries.
   // / A build takes minutes & prints a great deal, so only the tail of its output is kept, & the log records that it ran.
   // / A build with no command is a manifest that has not said how, & says so.
@@ -1703,7 +1774,7 @@ function installOneDependency($dependencyEntry, $packageManager) {
     list ($commandStarted, $commandOutput, $commandExitCode) = runInstallCommand($installCommand, (string)$dependencyEntry['Name']);
     $ReturnData = implode(PHP_EOL, $commandOutput);
     if ($commandStarted && $commandExitCode === 0) $InstallSucceeded = TRUE; }
-  // / Nothing is asked of the package manager, & believePackageInstall() below makes the own build, from v4.3.2.
+  // / Nothing is asked of the package manager, & believePackageInstall() below makes the own build, from v5.0.0.
   else if ((string)$dependencyEntry['Type'] === 'apt' && ownBuildIsAlways($dependencyEntry)) $ReturnData = '';
   else if ($packageManager === '') $ReturnData = 'No package manager is available on this host.';
   else {
@@ -1921,6 +1992,12 @@ function installDepends($authorizationToken, $subsystemFilter, $operatorConfirme
             // / reason & is never installed by anything.
             print('  '.str_pad((string)$dependencyEntry['Name'], 20).'present'.$Lol);
             continue; }
+          // / A dependency that is part of the operating system is never installed, from v4.3.4.
+          // / An optional one that is not here is a fact about this host, & is named without a failure, as dnf is on a host using apt.
+          // / A required one goes to installOneDependency(), which runs nothing for it, so the run fails & says why.
+          if ((string)$dependencyEntry['Type'] === 'system' && !$dependencyEntry['Required']) {
+            print('  '.str_pad((string)$dependencyEntry['Name'], 20).$dependencyStatus.', part of the operating system & optional'.$Lol);
+            continue; }
           // / Refuse to attempt anything whose own requirements are not in place.
           // / Only the requirements actually missing are named. Printing the whole Requires
           // / list named requirements that were satisfied & sent an operator looking at them.
@@ -1955,7 +2032,7 @@ function installDepends($authorizationToken, $subsystemFilter, $operatorConfirme
             print('  '.str_pad((string)$dependencyEntry['Name'], 20).'installed'.$Lol);
             logEntry('Installed dependency '.(string)$dependencyEntry['Name'].'.'); }
           else {
-            print('  '.str_pad((string)$dependencyEntry['Name'], 20).'FAILED'.((string)$dependencyEntry['Type'] === 'manual' ? ', install by hand' : '').$Lol);
+            print('  '.str_pad((string)$dependencyEntry['Name'], 20).'FAILED'.((string)$dependencyEntry['Type'] === 'manual' ? ', install by hand' : '').((string)$dependencyEntry['Type'] === 'system' ? ', part of the operating system' : '').$Lol);
             if ($Verbose && trim($returnData) !== '') print('      '.str_replace(PHP_EOL, PHP_EOL.'      ', trim($returnData)).$Lol);
             if ($dependencyEntry['Required']) $InstallSucceeded = FALSE;
             if ((string)$dependencyEntry['Type'] === 'source' && isset($dependencyEntry['BuildCommand'])) $failedBuildCommands[(string)$dependencyEntry['BuildCommand']] = (string)$dependencyEntry['Name'];
@@ -1986,7 +2063,7 @@ function installDepends($authorizationToken, $subsystemFilter, $operatorConfirme
 // / This application's own build of a dependency is settled after the package manager, which takes
 // / it away where the package manager has caught up & builds it again where it is behind the
 // / version its Fallback pins.
-// / An entry whose own build is used always is not upgraded by the package manager, from v4.3.2. It counts as installed where its
+// / An entry whose own build is used always is not upgraded by the package manager, from v5.0.0. It counts as installed where its
 // / own build is or the package manager's copy is, because a release before it said Always installed that copy, & updating such a
 // / host builds the own copy that replaces it.
 function updateDepends($authorizationToken, $subsystemFilter, $operatorConfirmed) {
@@ -2023,6 +2100,7 @@ function updateDepends($authorizationToken, $subsystemFilter, $operatorConfirmed
           if (trim((string)$subsystemFilter) !== '' && stripos((string)$dependencyEntry['Subsystem'], trim((string)$subsystemFilter)) === FALSE) continue;
           // / A bundled dependency travels with the application & is upgraded by updating it.
           // / An extension travels with PHP & is upgraded by upgrading PHP.
+          // / A dependency of Type system travels with the operating system & is upgraded with it, from v4.3.4.
           if ((string)$dependencyEntry['Type'] !== 'apt' && (string)$dependencyEntry['Type'] !== 'pip') continue;
           list ($dependencyIsPresent, $detectedVersion, $dependencyStatus, $rawOutput) = resolveDependencyChoice($dependencyEntry);
           $buildIsAlways = ((string)$dependencyEntry['Type'] === 'apt' && ownBuildIsAlways($dependencyEntry));
@@ -2115,6 +2193,8 @@ function uninstallDepends($authorizationToken, $subsystemFilter, $operatorConfir
           if ((string)$dependencyEntry['Subsystem'] === 'Core' or ((string)$dependencyEntry['Subsystem'] === 'Sandbox' && $dependencyEntry['Required'])) {
             print('  '.str_pad((string)$dependencyEntry['Name'], 20).'REFUSED, this is core infrastructure'.$Lol);
             continue; }
+          // / What is part of the operating system is never removed, from v4.3.4, because the host & everything else on it run it.
+          if ((string)$dependencyEntry['Type'] === 'system') { print('  '.str_pad((string)$dependencyEntry['Name'], 20).'part of the operating system, skipped'.$Lol); continue; }
           if ((string)$dependencyEntry['Type'] !== 'apt') { print('  '.str_pad((string)$dependencyEntry['Name'], 20).'not managed by a package manager, skipped'.$Lol); continue; }
           // / An own build is taken away first, so removing a subsystem leaves nothing of this
           // / application's behind, whatever the package manager then does.
@@ -2440,6 +2520,28 @@ function readCapabilityCache() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to name every program an entry says this application runs, from v4.3.4.
+// / Accepts one manifest entry. Returns its Binary then its Programs, comma separated, with names any one of which
+// / will do joined by or, or 'none' for a library that declares neither.
+// / An audit asks what runs on the host, & a dependency's package name does not say, so the supply chain report says this.
+function describeDependencyPrograms($dependencyEntry) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $ProgramsText = '';
+  $programNames = $programItem = $groupMembers = array();
+  $programName = '';
+  if (trim((string)($dependencyEntry['Binary'] ?? '')) !== '') $programNames[] = trim((string)$dependencyEntry['Binary']);
+  foreach ((array)($dependencyEntry['Programs'] ?? array()) as $programItem) {
+    $groupMembers = array();
+    foreach ((array)$programItem as $programName) if (trim((string)$programName) !== '') $groupMembers[] = trim((string)$programName);
+    if (count($groupMembers) > 0) $programNames[] = implode(' or ', $groupMembers); }
+  $ProgramsText = (count($programNames) > 0 ? implode(', ', $programNames) : 'none');
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $programNames, $programItem, $groupMembers, $programName, $dependencyEntry);
+  return $ProgramsText; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to write a supply chain audit template.
 // / Accepts the destination path, which may be empty for a default beside the logs.
 // / Returns a success boolean & the path written, in that order.
@@ -2482,7 +2584,8 @@ function outputSupplyChain($outputPath) {
     $reportRows[] = array(engineApplicationName().' Supply Chain Audit');
     $reportRows[] = array('Application version', engineApplicationVersion(), 'Manifest version', $detectedDependsVersion, 'Generated', (string)$Date);
     $reportRows[] = array('');
-    $reportRows[] = array('Dependency', 'Package', 'Type', 'Installed Version', 'Minimum Required', 'Status', 'Required', 'Subsystem', 'Licence', 'Upstream Source', 'Purpose',
+    // / Programs Run is the last fact column, from v4.3.4, so every column a sheet already reads keeps its place before it.
+    $reportRows[] = array('Dependency', 'Package', 'Type', 'Installed Version', 'Minimum Required', 'Status', 'Required', 'Subsystem', 'Licence', 'Upstream Source', 'Purpose', 'Programs Run',
       'Reviewed By', 'Review Date', 'CVE Check Performed', 'Known Advisories', 'Licence Still Acceptable', 'Upstream Still Maintained', 'Action Required', 'Notes');
     foreach ($dependsManifest as $dependencyEntry) {
       list ($dependencyIsPresent, $detectedVersion, $dependencyStatus, $rawOutput, $binaryPath, $binaryOrigin) = resolveDependencyChoice($dependencyEntry);
@@ -2502,6 +2605,7 @@ function outputSupplyChain($outputPath) {
         (string)$auditEntry['License'],
         (string)$auditEntry['Source'],
         (string)$dependencyEntry['Purpose'],
+        describeDependencyPrograms($dependencyEntry),
         '', '', '', '', '', '', '', ''); }
     $reportContents = buildCsvContents($reportRows);
     // / Root writes its report in Engine/, the folder it owns inside the data root, through the kernel, which follows nothing.

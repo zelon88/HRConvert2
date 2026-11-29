@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v4.3.7.
+// / v4.3.8.
 // / This application's Engine settings, loaded after engineConfig.php, so anything it sets wins.
 // / A package ships a configuration with working defaults, & the thing being configured drops a file beside it that overrides what it needs, as Apache & PHP do.
 // / engineConfig.php belongs to the Engine & is replaced wholesale when a newer Engine arrives, while this file belongs to the application & survives that.
@@ -114,10 +114,10 @@ $EngineSessionFolders = array('ScadTemp');
 // / Accepting a pipeline, or moving one to a new version, is one line here, & no Engine version moves for it.
 // / The order is the order pipelines are enumerated & listed in.
 $EngineAcceptedPipelines = array(
-  'Stream' => 'v4.3.0',
+  'Stream' => 'v4.3.8',
   'Scad' => 'v4.3.5',
-  'OCR' => 'v4.3.5',
-  'Document' => 'v4.3.5',
+  'OCR' => 'v4.3.8',
+  'Document' => 'v4.3.8',
   'Subtitle' => 'v4.3.1',
   'SVG' => 'v4.3.5',
   'Drawing' => 'v4.3.1',
@@ -145,13 +145,13 @@ $EngineAcceptedPipelines = array(
   // / The fifth, from v4.1.7. The Extractor puts every file an archive holds into the session beside it.
   'Extractor' => 'v4.2.1',
   // / The sixth & seventh, from v4.1.8. The Metadata pipeline makes a copy of a file without its metadata, & the PDF pipeline merges PDFs & splits them into pages.
-  'Metadata' => 'v4.3.5',
+  'Metadata' => 'v4.3.8',
   'PDF' => 'v4.3.5',
   // / Scanner pipelines. They declare no formats & are chosen by name.
   'ClamAV' => 'v4.3.1',
   // / The first pipeline of kind file. Operations that do not care what is in a file.
   'Files' => 'v4.1.8',
-  'ScanCore' => 'v4.3.1');
+  'ScanCore' => 'v5.0.1');
 
 // / The shared modules a pipeline may load & the exact version each must report.
 // / libreOffice.php serves the Document & OCR pipelines alike, so neither of them owns it.
@@ -160,7 +160,7 @@ $EngineAcceptedPipelines = array(
 // / ffmpegDemuxers.php names the demuxers FFMPEG & FFprobe may read with, & serves the Video, Audio, Subtitle, Stream & Identify pipelines alike, from v4.3.0, & the Metadata pipeline from v4.3.1.
 // / imageMagickDecoders.php names the decoder ImageMagick reads an image with, & serves the Image & OCR pipelines alike, from v4.3.0.
 $EngineAcceptedSharedModules = array(
-  'libreOffice.php' => 'v4.3.5',
+  'libreOffice.php' => 'v4.3.8',
   'archiveExtraction.php' => 'v4.3.5',
   'workFolder.php' => 'v4.2.5',
   'ffmpegDemuxers.php' => 'v4.3.1',
@@ -246,8 +246,9 @@ $EngineApplicationLayout = array('convertCore.php', 'index.html', 'README.md', '
 // / So an installation an earlier release left one in is one root may run again.
 // / Each must stay inside the installation, & one that names . or .. is refused.
 // / Documentation/Build/ffmpeg-build is FFmpeg's whole build tree, links & files with more than one name included, which root refuses an installation for.
+// / Resources/ScanCore is where ScanCore was until v4.3.8, when it moved into the ScanCore pipeline's folder.
 // / See Documentation/ABOUT_MANAGED_LOCATIONS.txt.
-$EngineRetiredPaths = array('Documentation/Build/ffmpeg-build');
+$EngineRetiredPaths = array('Documentation/Build/ffmpeg-build', 'Resources/ScanCore');
 
 // / The folders of the application whose static files a browser fetches, & the types those are.
 // / The hosted location holds a copy of each beside the loader, written by -fp as root. Nothing

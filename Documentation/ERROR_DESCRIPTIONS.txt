@@ -71,6 +71,8 @@ The Data pipeline reserves 44000 through 44019, the LaTeX pipeline 45000 through
 the Email pipeline 47000 through 47019 & the Markup pipeline 48000 through 48019, from v4.2.5.
 The Graph pipeline reserves 49000 through 49019, from v4.2.6.
 The Model pipeline raises 9000 through 9008, from v4.3.2, where it raised 9000 through 9004.
+The Page Core reserves 51000 through 51019, from v5.0.0.
+The Storage Core reserves 52000 through 52019, from v5.0.0.
 
 <3 Open-Source
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -2428,13 +2430,15 @@ ERROR DESCRIPTION
   <REASON> says which was not usable, as Python 3.14 is <STATUS>, or PyMeshLab is <STATUS>, & said: <OUTPUT>, where the status
   is the Dependency Core's & the output is the last line PyMeshLab's version command printed. absent with No module named
   'pymeshlab' means none is installed for Python 3.14, absent with initialization failed usually means NumPy is missing, &
-  absent with a line naming libGL.so.1 means the host lacks the libgl1 package, which the wheel does not carry.
+  absent with a line naming libGL.so.1 means the host lacks the libgl1 package, which the wheel does not carry. From v4.3.8 the
+  manifest's libGL entry installs it, & PyMeshLab waits on it, so --check-depends names libGL as missing first.
   The build is installed from the release of HRConvert2's fork of PyMeshLab on GitHub, as the wheel for this machine, checked
   against the SHA-256 its entry in Resources/Contract/depends.php pins, & is told apart from every other PyMeshLab by the
   HRCONVERT2_BUILD.txt it carries. A PyMeshLab that carries none is absent, & says so, whatever version it is. PyPI's is one, &
   so is one bundled at Resources/PyMeshLab, & neither is ever run.
   Run  sudo php convertCore.php --setup --install-depends --subsystem="3D Models"  to install it, over any PyMeshLab Python 3.14
-  already imports. It builds Python 3.14 where there is none, & installs pip & NumPy into it from PyPI, & the build from GitHub.
+  already imports. It builds Python 3.14 where there is none, & installs pip & NumPy into it from PyPI, libgl1 from the package
+  manager, & the build from GitHub.
   The wheels need glibc 2.35 or later & an x86_64 or arm64 machine, & a host without them converts only what Assimp reads & writes.
   The minimum is the MinimumVersion of the entry, & is the number of HRConvert2's build, which the first line of
   HRCONVERT2_BUILD.txt names, & never PyMeshLab's own version, which PyPI's shares. A build that reports less is outdated, &
@@ -4311,6 +4315,8 @@ WARNINGS ABOUT SCANNING FILES FOR A USER
       & names it in its result. A file also found infected or suspicious is named only as that. A file ScanCore cannot read at all it
       refuses before it scans, & that is the first warning above, that it could not scan the file. Nothing needs to change unless
       every file is named so, which can mean the PHP zlib extension is missing, without which ScanCore reads no compressed member.
+      From v4.3.8 ScanCore v2.0.0 writes Incomplete for a file it could not open or inspect as well, & error 640 for one it could
+      not finish inspecting, & PHP Zlib is declared, so -v names it where it is missing.
     WARNING!!! A scan was asked to write a report under a name that is not a plain text file's name, so it was written as <FILE_NAME>.
       From v4.1.6. The report is always a txt file, & a name for it that is not one is replaced rather than trusted.
       The core names every report User_Consolidated_Virus_Scan_Report.txt, so this means something other than the core
@@ -6326,7 +6332,8 @@ ERROR DESCRIPTION
   Re-run the command with sudo.
   This error was previously reported as 31008 & was separated so the two conditions can be told apart.
   ERROR 31008 is raised when permissions cannot be corrected for the same reason.
-  This error is not fatal. Per conversion limits simply remain unavailable & fall back to scheduling priority.
+  This error is not fatal. Per conversion limits simply remain unavailable & fall back to scheduling priority & a data limit
+  on each process.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -6841,6 +6848,34 @@ ERROR DESCRIPTION
   A shorter threshold frees space sooner. Space held by anything else on the disk is the administrator's to free.
   This error only occurs if --Enable Resource Awareness-- is set to TRUE in config.php & the
   listener is running. It is never raised by -fp or by an installation, which measure nothing.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-31027, <SESSION_IDENTIFIER>: The Engine did not start, because $EngineStrictContract is TRUE & the application contract at Resources/Contract/app-engine-config.php does not set $<NAMES>.
+
+FILE
+  Resources/Engine/engine.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  --Engine Strict Contract-- is TRUE, & the application's contract does not set one or more of the six
+  values strict contract mode requires, from v4.3.4. They are $EngineApplicationName, $EngineEntryPoint,
+  $EngineManagedLocations, $EngineApplicationLayout, $EnginePinSources & $EngineSettingDefaults, & the
+  message names every one the contract leaves out. A value is set where a line of the contract begins
+  by assigning it, unindented, so one that is commented out, compared, indented or assigned inside a
+  condition is not.
+  The Engine does not start, so nothing runs on the default the Engine would have given it. The kernel
+  still answers -v & -h, refuses every other command & halts a web request with ERROR 28005.
+  Set each value in Resources/Contract/app-engine-config.php, as Example/Starter's contract does. Strict
+  mode is for developing an application. A released application sets --Engine Strict Contract-- to
+  FALSE, or leaves it unset, & the code checkers report the same six values on every build.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -9103,11 +9138,13 @@ LOGGED
 
 ERROR DESCRIPTION
   From v4.2.0. This host has the mail program that PHP's sendmail_path names, & PHP's mail function reported failure when it
-  was handed an email. <PURPOSE> is confirm or recover. The address is never logged.
+  was handed an email. <PURPOSE> is confirm, recover, address or notice. The address is never logged.
   The mail transfer agent's own log says why, & is usually /var/log/mail.log. A mail program that exits with an error for every
   message, such as one with no relay configured, is the usual cause.
   Registering tells the user their code could not be sent. Sending a code again & recovering an account answer as they always
   do, so nobody learns whether an account exists.
+  From v5.0.0, asking to change an address tells the user the code could not be sent, & the account keeps its address. A notice
+  that could not be sent changes nothing, because the password or the address it reports was already changed.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -9133,6 +9170,7 @@ WARNINGS ABOUT ACCOUNTS
       many addresses at once. The limit is --Sign In Attempt Limit-- & the window --Sign In Attempt Window--.
       A visitor who reached it is told there were too many attempts. Many of these in a short time is somebody guessing.
     WARNING!!! The <PURPOSE> email for <USERNAME> was not sent, because the Email Core is not loaded. Confirming an address & recovering an account are impossible until it is restored.
+      <PURPOSE> is confirm, recover or address. address is from v5.0.0, & carries the code that confirms a new address.
       The Email Core is missing or does not report the version this application pins. Signing in with a correct password still
       works. Run  php convertCore.php -v  & read the Email Core line, then restore Resources/Engine/Cores/emailCore.php from the
       matching release. --config names it as a setting that contradicts another.
@@ -9157,6 +9195,22 @@ WARNINGS ABOUT ACCOUNTS
       From v4.2.3. A signed in user chose how long their files are kept, & their account could not be changed. They are told it
       could not be saved, & their files are kept as long as before. Run  sudo php convertCore.php -fp , which gives Accounts to
       the web server account. A full disk refuses it too.
+    WARNING!!! The password of <USERNAME> could not be changed, because their account could not be written.
+      From v5.0.0. A signed in user gave the password they have & a new one, & their account could not be changed. They are
+      told it could not be done right now, & the password they had still signs in. Run -fp as root, which gives Accounts to the
+      web server account. A full disk refuses it too.
+    WARNING!!! A code to change the address of <USERNAME> could not be kept, because the accounts folder could not be written.
+      From v5.0.0. A signed in user asked to change their address, & the code that confirms the new one could not be kept, so
+      none was sent. They are told it could not be done right now, & the account keeps its address. Run -fp as root.
+    WARNING!!! The address of <USERNAME> could not be changed, because their account could not be written.
+      From v5.0.0. The code was right & is spent, & the account could not be changed, so it keeps its address. The user is
+      told it could not be done right now, & asks for another code once -fp has been run as root.
+    WARNING!!! The notice email for <USERNAME> was not sent, because the Email Core is not loaded. Its owner was not told their account was changed.
+      From v5.0.0. A password or an address changed with the account's own password is reported to the owner by email, so a
+      change they did not make is noticed. The change was made regardless. Restore the Email Core, which -v names.
+    WARNING!!! A change to an account answered with an outcome no page names, so it is answered unavailable.
+      From v5.0.0. A change a signed in user asked for ended in an outcome the Engine never hands a page, which is a fault in
+      the Engine rather than in the request. The user is told it could not be done right now, & the log lines before it say what ran.
     WARNING!!! This page was sent without Cross-Origin-Opener-Policy, because something was written before its headers. A page of another site could reach the key a signed in tab holds.
       From v4.2.1. While accounts are on, every response carries the policy, so a page of another site can neither name a
       tab with a key of its own nor hold a tab & read its key. Something was printed before the Engine judged the request,
@@ -10031,6 +10085,265 @@ ERROR NUMBER RESERVATION
 
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-51000, <SESSION_IDENTIFIER>: No interface could be used, not even <INTERFACE>, so no page can be drawn!
+
+FILE
+  Resources/Engine/Cores/pageCore.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v5.0.0. The Page Core tried the interface the request asked for, DefaultInterface & the base interface the
+  contract names, & none could be used. The warnings before this one say why each could not. The application answers the
+  request with status 503 & one sentence of plain text. Restore the base interface's folder from the release, then run -v &
+  read Installed interfaces. See Documentation/ABOUT_PAGES.txt.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-51001, <SESSION_IDENTIFIER>: No language pack could be used in the interface <INTERFACE>, not even en, so no page can be drawn!
+
+FILE
+  Resources/Engine/Cores/pageCore.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v5.0.0. Neither the interface chosen nor the base it inherits from carries a pack for the language asked for,
+  --Default Language-- or English. English is the last rung, so a base interface must carry Languages/en/languageStrings.php.
+  The application answers the request with status 503 & one sentence of plain text. Restore the pack from the release.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-51002, <SESSION_IDENTIFIER>: A page named <PAGE> was asked for & the contract declares none by that name!
+
+FILE
+  Resources/Engine/Cores/pageCore.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v5.0.0. The application asked the Page Core to build a page its contract's $EnginePages does not name, or names
+  with a component list the Page Core left out with a warning. The application chooses the page, so this is a fault in the
+  application rather than in the request. Nothing is drawn, & the application answers with status 503.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-51003, <SESSION_IDENTIFIER>: A page was asked to be drawn before an interface & a language were chosen!
+
+FILE
+  Resources/Engine/Cores/pageCore.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v5.0.0. buildEnginePage() was called before preparePages() chose an interface & a language, or after it could not.
+  preparePages() cannot choose them only after error 51000 or 51001, or a warning that the Page Core's settings could not be
+  read whole, which come first. Where none of them did, the application called the two out of order.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR NUMBER RESERVATION
+  51000 through 51019 are reserved for the Page Core, & 51004 through 51019 are currently unused.
+  51000 through 51003 are raised by the Page Core, & are documented above.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+WARNINGS ABOUT PAGES
+  A warning carries no error number & never halts anything. Each says what happened & what was done about it.
+  Every one of these is from v5.0.0. Documentation/ABOUT_PAGES.txt says how a page is built.
+  The Page Core raises these, from Resources/Engine/Cores/pageCore.php.
+    WARNING!!! The page <PAGE> the contract declares is not a page name with a list of components, so it was left out.
+      $EnginePages names each page, 1 to 32 lower case letters, digits, dashes & underscores beginning with a letter, with the
+      component files it is drawn from, in order. A component is a .php file at the top of an interface folder. A page with any
+      component that is not is left out whole, & asking for it is error 51002. It is a fault in the application's contract.
+    WARNING!!! The asset <ASSET> the contract declares is not a name with a path inside an interface, so it was left out.
+      $EngineInterfaceAssets names each file a page links, such as its stylesheet, by a name of letters & digits & a path that
+      stays inside the interface folder. An asset left out is neither looked for nor linked. It is a fault in the contract.
+    WARNING!!! The Page Core could not read its settings whole, so no page can be drawn.
+      The settings the Page Core builds from the contract & config.php lack the base interface or English, which they are
+      built to hold, so this is a fault in the Page Core. The application answers with status 503. Report it with the log.
+    WARNING!!! An interface was named that cannot be a folder name, so it was not used.
+    WARNING!!! The interface <INTERFACE> could not be used, because it has no folder in <FOLDER>.
+    WARNING!!! The interface <INTERFACE> could not be used, because its uiVersionInfo.php declares no $InterfaceVersion.
+    WARNING!!! The interface <INTERFACE> reports version <VERSION> & this application requires <VERSION>. It was not used.
+    WARNING!!! The interface <INTERFACE> could not be used, because the interface it inherits from, <INTERFACE>, does not report the version this application requires.
+    WARNING!!! The interface <INTERFACE> could not be used, because its component <FILE_NAME> is in neither it nor <INTERFACE>.
+    WARNING!!! The interface <INTERFACE> could not be used, because its asset <FILE_NAME> is in neither it nor <INTERFACE>.
+    WARNING!!! The interface <INTERFACE> could not be used, because its styleCore.php offers no color.
+    WARNING!!! The interface <INTERFACE> could not be judged, so it was not used.
+      An interface is checked before a page is drawn with it. One that cannot be used is passed over & the next is tried, which
+      is DefaultInterface, then the base interface the contract names. A user who asked for it is never told, because they
+      cannot choose their way out of a broken interface, & the page is drawn with the next one.
+      An interface must report exactly the version the application requires, because an older or newer one may draw its pages
+      wrongly. One that inherits from the base takes every file it lacks from the base, so the base must report it too. A name
+      is 1 to 64 letters, digits & underscores. Correct the folder or the setting that names it, & run -v, which judges every
+      interface SupportedInterfaces offers.
+    WARNING!!! The interface <INTERFACE> carries no <LANGUAGE> language pack, so the next language was tried.
+      SupportedLanguages offers a language that has no Languages/<LANGUAGE>/languageStrings.php in the interface or its base.
+      The page is drawn in DefaultLanguage, or else in English. -v counts the packs each interface carries.
+    WARNING!!! The language pack <LANGUAGE> reports version <VERSION> & this application requires <VERSION>. Any string it lacks is taken from the <LANGUAGE> pack.
+    WARNING!!! The language pack <LANGUAGE> reports version <VERSION> & this application requires <VERSION>, & no other pack is there to give a string it lacks.
+      A pack must report exactly the version the application requires. One that does not is used with this warning rather than
+      refused, because a page in the user's own language with a few strings missing is better than none. The next pack on the
+      ladder is loaded under it, so a string it lacks reads in that language. With no pack under it, a string it lacks is missing
+      from the page & PHP's own log names it.
+    WARNING!!! The default color <COLOR> is not one the interface <INTERFACE> offers, so <COLOR> is used.
+      DefaultColor names a color the interface's styleCore.php does not offer, so the first color it offers is used.
+    WARNING!!! A page data provider named <FUNCTION> was declared & does not exist. The page <PAGE> is drawn without the application's data.
+      $EnginePageDataProvider names a function the application does not define, so $PageData is empty & the page shows none of
+      the application's values. It is a fault in the application.
+  The Engine raises this, from Resources/Engine/engine.php.
+    WARNING!!! A page was asked for & this application pins no Page Core, so no page can be drawn through it.
+      The application called loadPageCore() without declaring $RequiredPageCoreVersion, so the Page Core is not loaded & every
+      page it asks for is refused. It is a fault in the application.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-52000, <SESSION_IDENTIFIER>: The libraries folder <FOLDER> is missing or cannot be written, so no library kept in the data location can be used. Run -fp as root!
+
+FILE
+  Resources/Engine/Cores/storageCore.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v5.0.0. A library StorageLibraries lists without a Location of its own is kept in Libraries
+  in the data location, which -fp makes & gives the web server account, because the application's contract declares LibraryLoc
+  with the web role. It is missing, is a link, or the web server account cannot write it, so every such library answers that it
+  is unavailable. A library given a Location of its own still works. Run  sudo php <ENTRY_POINT> -fp  & read Libraries in -v.
+  See Documentation/ABOUT_STORAGE.txt.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR NUMBER RESERVATION
+  52000 through 52019 are reserved for the Storage Core, & 52001 through 52019 are currently unused.
+  52000 is raised by the Storage Core, & is documented above.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+WARNINGS ABOUT LIBRARIES
+  A warning carries no error number & never halts anything. Each says what happened & what was done about it.
+  Every one of these is from v5.0.0. Documentation/ABOUT_STORAGE.txt says how a library is kept.
+  The Storage Core raises these, from Resources/Engine/Cores/storageCore.php.
+    WARNING!!! No library is listed, so the library this installation falls back to, Drive, is used.
+    WARNING!!! No library listed could be used, so the library this installation falls back to, Drive, is used.
+      The setting StorageLibraries names in $EngineSettingNames is missing, is not a list, lists nothing, or lists only libraries
+      that cannot be used, each of which is a warning of its own. Drive is a personal library kept in Libraries in the data
+      location, & no setting can change it, so a signed in user always has somewhere to keep their files. Correct the setting &
+      run -v, which names every library & why one cannot be used.
+    WARNING!!! The library <LIBRARY> could not be used, because <REASON>.
+      The library is left out, & every other is used. A page is never offered it. <REASON> is one of these.
+        its name is not 1 to 32 letters, digits, dashes & underscores beginning with a letter or a digit
+        it is not a list of settings
+        its Kind is neither personal nor shared
+        its Writers is not admins, everyone or none
+        it has no Location, & this installation keeps no Libraries folder in its data location
+        its location is not an absolute path without a part that is a dot, two dots or empty
+        its location <FOLDER> is in <FOLDER>, where the operating system keeps its own files
+        its location <FOLDER> is inside the data location or holds it. Leave its Location empty to keep it in the data location
+        its location <FOLDER> is inside the installation or holds it
+        its location <FOLDER> is inside the hosted location or holds it, where the web server would serve it
+        its location <FOLDER> is inside the document root or holds it, where the web server would serve it
+        its location <FOLDER> is not a folder
+        its location <FOLDER> leads to <FOLDER>, & a link is never followed
+        its location <FOLDER> is a folder the operating system needs
+        its location overlaps the library <LIBRARY>
+      A library given a Location of its own is never a folder whatever a user stores there could be served, run or taken for the
+      Engine's own or the host's from, so it is outside each of those & is a real folder that is there already.
+    WARNING!!! The trash lifetime is not a whole number of days from 0 to 3650, so the trash is emptied after <DAYS> days.
+      The setting TrashLifetime names in $EngineSettingNames is missing or holds something else. The default is used until it
+      is corrected. 0 keeps a trash until it is emptied.
+    WARNING!!! The library <LIBRARY> at <FOLDER> is missing or cannot be read by the web server account.
+      A library given a Location of its own is never made by the Engine. Make the folder, or mount what it is on, & let the web
+      server account read it, & write it unless its Writers is none. Every request to it answers unavailable until then.
+    WARNING!!! The library <LIBRARY> could not be made at <FOLDER>.
+    WARNING!!! The space of an account in the library <LIBRARY> could not be made in <FOLDER>. The web server account must be able to write it.
+      A library kept in the data location, & each user's space in a personal library, is made the first time it is used. It could
+      not be, usually because the folder above it is not the web server account's. Run  sudo php <ENTRY_POINT> -fp  for a library
+      kept in the data location, or give a folder of your own to the web server account.
+    WARNING!!! The shared library <LIBRARY> at <FOLDER> cannot be written by the web server account, so it is only read.
+      StorageLibraries lets the user write the library, & its own folder, named for the application, as .hrcloud3, which holds its trash,
+      what is being uploaded & who added what, could not be made at its top. Every user reads it until the web server account can
+      write it.
+    WARNING!!! An upload to the library <LIBRARY> could not be put in place from <PATH>.
+      The upload was whole & could not be given its name, though nothing had the name. The disk may keep no second name for a file
+      & refused a rename too, or something mounted inside the library stands between the two. The upload is taken away & the
+      user is told it did not finish.
+    WARNING!!! A file could not be sent, because something was written before its headers.
+      A download must be the first & only thing a request writes. Something the application or a PHP setting wrote came first, so
+      nothing was sent & the browser is answered in JSON instead. It is a fault in the application or in PHP's configuration.
+    WARNING!!! Something in the library <LIBRARY> was not copied, because it holds more than can be measured.
+      A folder must be measured against the quota & the storage reserve before it is copied, & one that holds more than 200,000
+      names, or cannot be read to its end, is not. Copy the folders inside it one at a time.
+    WARNING!!! A copy that did not finish could not be taken away from <PATH>. The next sweep takes it away.
+      A copy is written in the space's upload folder & put in place only once it is whole. One that failed is taken away, & one
+      that could not be is left for the sweep, which takes anything in an upload folder for a day.
+    WARNING!!! <COUNT> link(s) were left out of a copy in the library <LIBRARY>, because a link is never followed.
+      A link in a shared library that other software writes leads somewhere no user stored anything, so a copy never carries one.
+    WARNING!!! Something in the library <LIBRARY> could not be moved to its trash, so it was left where it was. Something mounted inside a library cannot be moved there.
+      Deleting moves what is deleted into the space's trash, which never copies, so it must be on the same disk. Something mounted
+      inside a shared library is on another, & is never deleted through a page.
+    WARNING!!! Who added something to the library <LIBRARY> could not be recorded, so only an administrator can delete it forever.
+      A shared library records which account added each file & folder, in Authors in its own folder, so that account may delete
+      it forever from the trash. The record could not be written, usually because the disk is full, the web server account
+      cannot write Authors, or something in what was added is a link or is on another disk. What was added is kept, & an
+      administrator can delete it forever.
+    WARNING!!! The trash of the library <LIBRARY> could not record who added something deleted there, so only an administrator can delete it forever.
+      Something deleted in a shared library was moved to its trash, & its record could not be rewritten to name the account that
+      added it, usually because the disk is full. It can still be put back, & an administrator can delete it forever.
+    WARNING!!! Something in the trash of the library <LIBRARY> could not be taken away.
+    WARNING!!! A sweep of the libraries did not finish, & what it left is swept next time.
+      A trash entry, or something left in an upload folder, could not be taken away, usually because something mounted inside it,
+      or a name the web server account cannot remove, is in it. A folder on another disk inside a tree stops the removal, because
+      it is not the tree's. Look inside the trash folder the log names.
+    WARNING!!! The space of a removed account in the library <LIBRARY> could not be taken away from <FOLDER>.
+      An administrator removed the account & its space in the library could not be taken away. The files are no longer reached
+      by anybody. Take the folder named for the account's identifier away by hand.
+    WARNING!!! A library answered <ACTION> with nothing a page can read, so it was answered unavailable.
+      The Storage Core answered an action without naming what happened, which is a fault in the Storage Core. Report it with the log.
+    The Storage Core also raises the Authentication Manager's warning that the files of a user could not be measured against
+    --User Storage Quota--, for a write to a personal library, & allows the write as the listener does.
+  The Engine raises this, from Resources/Engine/engine.php.
+    WARNING!!! What a removed account kept in its libraries was left where it is, because the Storage Core could not be loaded.
+      The application offers libraries & its Storage Core was refused, which verifyCoreComponent() named just before. Restore
+      Resources/Engine/Cores/storageCore.php from the release, & take the account's space in each personal library away by hand.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
 WARNINGS ABOUT THE CONVERSIONS ADDED IN V4.2.6
   A warning carries no error number & never halts anything. Each says what happened & what was done about it.
   The Graph pipeline raises this, from Resources/Pipelines/Graph/pipeline.php.
@@ -10539,6 +10852,9 @@ WARNINGS ABOUT DATA LOCATIONS
     WARNING!!! Could not fully clean the data location. Some expired sessions may remain & will be retried next request. Serving this request anyway.
       A web request sweeps expired sessions before it is served, & this sweep could not remove all of them. A session it missed is
       retried by the next request. One that is never removed belongs to another account, which -fp gives back.
+    WARNING!!! --File Deletion Age Threshold-- is not a whole number of minutes, so sessions older than <NUMBER> minutes are swept. Set it in config.php, or set it to 0 to keep files forever.
+      From v5.0.0. A web request, a bare -c & the Resource Manager's sweep read the setting this way, & it holds a negative number,
+      a fraction or something other than a number, so the default of 60 is used until it is corrected. 0 sweeps nothing.
     WARNING!!! The session folder <NAME> the application contract names is not a name a global can carry, or is the Engine's, so it is not made.
       $EngineSessionFolders names the folders each session holds, & each is kept in a global of its name. This one does not begin with
       a capital letter, holds a character a name cannot, or is StreamTemp, which the Engine makes itself. Correct it in the contract.
@@ -10663,8 +10979,8 @@ WARNINGS ABOUT PER CONVERSION LIMITS
       prlimit, & runs without it where prlimit is missing, because a limit never refuses a conversion. Install util-linux.
     WARNING!!! Per conversion resource limits could not be fully enabled. <NUMBER> step(s) completed.
       -fp gives the web server account a systemd manager of its own & the cgroup controllers a scope needs, & a step did not complete.
-      Root's log says which. Conversions fall back to scheduling priority until it does.
-    WARNING!!! This kernel delegates no cgroup controllers, so per conversion limits fall back to scheduling priority.
+      Root's log says which. Conversions fall back to scheduling priority & a data limit on each process until it does.
+    WARNING!!! This kernel delegates no cgroup controllers, so per conversion limits fall back to scheduling priority & a data limit on each process.
       -fp would give the web server account a systemd manager of its own, & this kernel gives it no controllers to limit with. Many
       NAS & appliance kernels do not, & nothing here can change that.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -10787,7 +11103,8 @@ WARNINGS ABOUT COMMANDS
     WARNING!!! The dependency manifest could not be read, so nothing could be compared against it.
       --pipeline compares the tools each pipeline requires with the manifest, which could not be loaded. The command exits 1.
     WARNING!!! An unrecognized clean threshold was supplied. Using the configured default.
-      -c takes a whole number of minutes, or now, & what followed it was neither. --File Deletion Age Threshold-- is used.
+      -c takes a whole number of minutes, or now, & what followed it was neither. --File Deletion Age Threshold-- is used, & from
+      v5.0.0 nothing is swept where it is 0, which keeps files forever.
     WARNING!!! Command line invocation with an unrecognized argument.
       Nothing recognized the command. Where it is an option of another command, the command it belongs to is named. It exits 2.
     WARNING!!! The Resource Manager could not be reached, so no tracked worker was ended.

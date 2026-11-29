@@ -27,6 +27,22 @@ The authoritative list of dependencies is Resources/Engine/depends.php & Resourc
 
 --------------------
 COMMIT 11/28/2026
+v4.3.8 - Take the HRProprietary Engine v5.0.1 starter kit, & declare libgl1.
+
+-v4.3.8.
+-Take the kit's kernel & Engine whole. Every Engine component is canon's & carries r. The kernel is v5.0.1r & the Engine v5.0.0r.
+-New from the kit: strict contract mode, Type system & Programs in the manifest, sandboxWasBuilt(), & the Page & Storage Cores, which HRConvert2 does not pin.
+-A --File Deletion Age Threshold-- of 0 keeps files forever, as config.php says. Until now it swept every session on every request.
+-config.php gains four email settings. Run --config --repair once after unpacking the drop in.
+-ScanCore v2.0.0 is bundled in the ScanCore pipeline's folder. Before unpacking, run git rm -r Resources/ScanCore/Logs, then git mv Resources/ScanCore Resources/Pipelines/ScanCore/ScanCore. -fp takes the old copy out of an installation.
+-The manifest declares libgl1 as libGL, which PyMeshLab requires & its wheel does not carry. --uninstall-depends --subsystem="3D Models" now removes libgl1, & everything that needs it.
+-Tar moves to the Engine's half & Git to HRConvert2's. GXPS Utils, Grep, Python 3, Perl & PHP Zlib are declared. ScanCore's minimum is 2.0. Python 3.14's version source reads with curl.
+-The LibreOffice module asks sandboxWasBuilt(), & limits the command it builds again where no sandbox was built. Stream, OCR, Document & Metadata declare everything they run.
+-Take the kit's checkers & tests. test_limits lifts the Pipeline Core functions HRConvert2's pipelines call.
+-ENGINE_RECONCILIATION_HRCONVERT2.txt says what was taken & what was not.
+
+--------------------
+COMMIT 11/28/2026
 v4.3.7 - Convert models with HRConvert2's own build of PyMeshLab.
 
 -v4.3.7.

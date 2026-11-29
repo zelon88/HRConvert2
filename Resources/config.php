@@ -381,6 +381,8 @@ $RequireEmailConfirmation = TRUE;
 // /   refused. Set it to 0 for no limit.
 // /   The listener keeps the quota, as it keeps the storage reserve, so it is kept only where
 // /   --Enable Resource Awareness-- is TRUE & the listener runs.
+// /   An application that offers libraries keeps it for every write to a user's own library
+// /   itself, listener or not, & counts their trash, because a trash still fills the disk.
 // /   Requires --Enable Authentication--.
 // /   Valid options are integers 0 and larger.
 // /   Default is 1024.
@@ -471,6 +473,32 @@ $EmailRecoverySubject = '';
 // /   Requires --Enable Authentication--.
 // /   Default is empty.
 $EmailRecoveryBody = '';
+// /  --Email Address Subject--
+// /   The subject of the email that confirms the new address a signed in user gave their
+// /   account. It is sent to the new address. Leave it empty for the one this release ships.
+// /   It may name the same five.
+// /   Requires --Enable Authentication--.
+// /   Default is empty.
+$EmailAddressSubject = '';
+// /  --Email Address Body--
+// /   The text of that email. Leave it empty for the one this release ships. It may name
+// /   the same five, & should name {CODE}.
+// /   Requires --Enable Authentication--.
+// /   Default is empty.
+$EmailAddressBody = '';
+// /  --Email Notice Subject--
+// /   The subject of the email that tells the owner of an account it was changed, sent when
+// /   a signed in user changes their password, & to the old address when they change their
+// /   address. Leave it empty for the one this release ships. It may name the same five.
+// /   Requires --Enable Authentication--.
+// /   Default is empty.
+$EmailNoticeSubject = '';
+// /  --Email Notice Body--
+// /   The text of that email. Leave it empty for the one this release ships. It may name
+// /   the same five & {CHANGE}, the sentence that says what was changed, & should name {CHANGE}.
+// /   Requires --Enable Authentication--.
+// /   Default is empty.
+$EmailNoticeBody = '';
 // /  --Virus Scanning--
 // /   Scan for viruses before performing file operations.
 // /   Requires ClamAV to be installed on the server.
@@ -1320,6 +1348,8 @@ $LowStorageWarning = 10;
 // /   before the reserve was reached may still finish.
 // /   It keeps a disk from filling to nothing, which would stop the logs & the operating system as well.
 // /   Requires a running listener. See --Enable Resource Awareness--.
+// /   An application that offers libraries keeps it for every write to one itself, on the disk the
+// /   library is on, listener or not.
 // /   Set to 0 to refuse nothing.
 // /   Valid options are integers 0 and larger.
 // /   Default is 1024.

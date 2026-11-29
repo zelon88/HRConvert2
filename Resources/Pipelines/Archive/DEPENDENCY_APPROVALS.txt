@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 This application is designed to provide a web-interface for converting file formats on a server for users of any web browser without authentication.
 
 FILE INFORMATION ...
-v4.2.4.
+v4.3.4.
 This plain text file is the dependency approval record for the Archive pipeline.
 It is written by Documentation/Build/hrconvert2-approvals.py. Every factual field is read from the dependency manifest & is rewritten by that tool. Every audit answer & every note is written by a person & is kept across a refresh.
 The procedure these questions come from is in Documentation/ABOUT_DEPENDENCIES.txt.
@@ -46,6 +46,7 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        7z
+    Programs                                      -
     Install type                                  apt
     Package                                       p7zip-full p7zip-rar
     Minimum version                               26.02
@@ -124,6 +125,7 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Manifest facts, read from Resources/Engine/depends.php
     Binary                                        bwrap
+    Programs                                      -
     Install type                                  apt
     Package                                       bubblewrap
     Minimum version                               0.4
@@ -182,6 +184,7 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        mkisofs
+    Programs                                      -
     Install type                                  apt
     Package                                       genisoimage
     Minimum version                               1.1
@@ -241,6 +244,7 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        rar
+    Programs                                      -
     Install type                                  manual
     Package                                       rar
     Minimum version                               5.0
@@ -308,6 +312,7 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        isohybrid
+    Programs                                      -
     Install type                                  apt
     Package                                       syslinux-utils
     Minimum version                               0.12
@@ -365,17 +370,18 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     Audit outcome                                 PASSED
     Notes or Conditions                           Core system component. Ensure it runs inside Bubblewrap to prevent path traversal vectors on unsafe extractions.
 
-  Manifest facts, read from Resources/Contract/depends.php
+  Manifest facts, read from Resources/Engine/depends.php
     Binary                                        tar
-    Install type                                  apt
+    Programs                                      -
+    Install type                                  system
     Package                                       tar
     Minimum version                               1.30
     Required                                      YES
-    Subsystem                                     Archives
+    Subsystem                                     Updates
     License                                       GPL-3.0
     Depends on                                    -
     Source                                        https://www.gnu.org/software/tar
-    Purpose                                       Creates & extracts tar archives.
+    Purpose                                       Unpacks the release an update fetches, & creates & extracts tar archives for an application that offers them.
 
   Audit answers. Every one is a judgement a person records here.
     1a Security design is amenable to ours        Yes. GNU Tar is an foundational, enterprise-grade utility developed and maintained by the Free Software Foundation.
@@ -432,6 +438,7 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        zip
+    Programs                                      -
     Install type                                  apt
     Package                                       zip unzip
     Minimum version                               3.0

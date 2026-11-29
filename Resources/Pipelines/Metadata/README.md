@@ -8,7 +8,7 @@ so it cannot drift from either. Do not edit it by hand.
 
 ## What it declares
 
-- **Version** v4.3.5
+- **Version** v4.3.8
 - **Kind** operation
 - **Family** Metadata
 - **Entry point** stripMetadata
@@ -26,6 +26,7 @@ so it cannot drift from either. Do not edit it by hand.
 - **Bubblewrap** (required, 0.4 or newer, LGPL-2.0). Isolates every conversion from the host & the network.
 - **FFMPEG** (optional, 6.1 or newer, LGPL-2.1). Converts audio, video, subtitles & captures streams.
 - **MAT2** (optional, 0.13 or newer, LGPL-3.0). Strips the metadata a file carries for Strip Metadata.
+- **Python 3** (optional, PSF-2.0). Starts MAT2, which is a Python program built for the distribution's own Python.
 
 ## Approval
 

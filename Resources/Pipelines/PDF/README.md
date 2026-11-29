@@ -28,7 +28,7 @@ so it cannot drift from either. Do not edit it by hand.
 - **PDFInfo** (optional, 20.09 or newer, GPL-2.0). Reads the page count, the version & the encryption of a PDF for Identify.
 - **PDFSeparate** (optional, 20.09 or newer, GPL-2.0). Makes a PDF of each page of a PDF for Split.
 - **PDFUnite** (optional, 20.09 or newer, GPL-2.0). Puts several PDFs into one for Merge.
-- **Poppler Utils** (optional, 20.09 or newer, GPL-2.0). Extracts text & converts XPS documents.
+- **Poppler Utils** (optional, 20.09 or newer, GPL-2.0). Extracts the text of a PDF.
 
 ## Approval
 

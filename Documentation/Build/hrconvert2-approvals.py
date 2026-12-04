@@ -8,7 +8,7 @@
 # / https://www.gnu.org/licenses/gpl-3.0.html
 # /
 # / FILE INFORMATION ...
-# / v4.3.4.
+# / v4.4.2.
 # / This file writes the two documents that ship beside every pipeline. The dependency
 # / approval record, & the README that introduces the pipeline & lists what it depends on.
 # /
@@ -35,11 +35,20 @@
 # / under. That field may run over several lines. A line indented to the value column with no
 # / label of its own continues the field above it, & a refresh keeps every line of it.
 # /
+# / THE ENGINE READS EVERY RECORD TOO, FROM HRConvert2 v4.4.2.
+# / Its Dependency Core reads Status & Expires on, & judges each approval current, lapsed, unaudited or invalid, for -v,
+# / --setup --check-depends, a pipeline that runs on a lapsed approval & --Require Current Dependency Approvals--.
+# / approval_state() below is that judgement, & --check reports from it. --states prints it for every section of every record named,
+# / so the Engine's reading can be held to this one. Two readers written in two languages that agree are probably both right.
+# /
 # / Usage.
 # /   python3 hrconvert2-approvals.py              Write any record that does not exist yet.
 # /   python3 hrconvert2-approvals.py --refresh    Rewrite the facts & keep the answers.
 # /   python3 hrconvert2-approvals.py --check      Report gaps & expiries. Exit 1 on a finding.
 # /   python3 hrconvert2-approvals.py --readme     Rewrite every pipeline README.md.
+# /   python3 hrconvert2-approvals.py --states [RECORD ...]
+# /                                                Print the state of every approval in each record named, or in every record
+# /                                                this tree should hold, as the Engine judges it, one JSON list a line.
 # /
 # / A README holds no judgement & nothing a person writes, so it is rewritten every time
 # / rather than merged. An approval record is the opposite & is merged.
@@ -48,8 +57,11 @@
 import os
 import re
 import sys
+import json
 import datetime
 
+# / The version every record is written with. It moves only when what this writes into a record does, so a release that changes
+# / how a record is read or checked & not how one is written leaves every record as it was.
 TOOL_VERSION = 'v4.3.4'
 # / The rule every document in Documentation is drawn with.
 RULE = '-' * 160
@@ -108,12 +120,14 @@ LABELS_LONGEST_FIRST = sorted(ANSWER_LABELS, key=len, reverse=True)
 # / The formats a date may be written in. M/D/YYYY is how the changelog writes a date, so a
 # / record may use it too. A date written with slashes is always read month first.
 DATE_FORMATS = ('%Y-%m-%d', '%m/%d/%Y')
-# / The fields an audited dependency must fill in, & the fields that hold a single line.
-# / Audit outcome & Notes or Conditions may be left empty or run across several lines.
-REQUIRED_FIELDS = ('Approved on', 'Expires on', 'Audited by')
-SINGLE_LINE_FIELDS = ('Status', 'Approved on', 'Expires on', 'Audited by')
+# / An audited dependency fills in Approved on, Expires on & Audited by, & each of them & Status holds a single line, from v4.4.2
+# / as approval_state() & check_approval() say. Audit outcome & Notes or Conditions may be left empty or run across several lines.
 # / An expiry that begins with this is exempt from the calendar. An owned dependency uses it.
 NO_EXPIRY = 'NOT APPLICABLE'
+# / The statuses that approve a dependency, from v4.4.2. Any other status a person writes approves nothing, & --check says so.
+APPROVING_STATUSES = ('ADOPTED', 'OWNED')
+# / The section every record opens with, which says what the record covers & is no dependency's.
+ABOUT_SECTION = 'About This Record'
 
 # / A subsystem that belongs to the application rather than to any single pipeline. These are
 # / recorded once in Documentation rather than repeated in every pipeline folder.
@@ -403,6 +417,33 @@ def read_existing_answers(path):
 
 
 # / -----------------------------------------------------------------------------------
+# / A function to read the sections a record holds, from v4.4.2.
+# / Accepts a path. Returns whether it is a record, & the name of each section but About This Record, once each, in the order written.
+# / A section is a heading, as read_existing_answers() finds one, whether or not anything is written beneath it. A file that holds
+# / no About This Record is not a record, because this tool writes that section first in every one, & the Engine reads it as one
+# / that approves nothing.
+# / -----------------------------------------------------------------------------------
+def read_sections(path):
+    names = []
+    found_about = False
+    if not os.path.exists(path):
+        return False, names
+    for line in open(path, encoding='utf-8', errors='replace').read().split('\n'):
+        stripped = line.strip()
+        if stripped and set(stripped) == set('-'):
+            continue
+        heading = re.match(r'^--(.+)--$', stripped)
+        if not heading:
+            continue
+        name = heading.group(1).strip()
+        if name == ABOUT_SECTION:
+            found_about = True
+        elif name not in names:
+            names.append(name)
+    return found_about, names
+
+
+# / -----------------------------------------------------------------------------------
 # / A function to render one labelled field, over as many lines as its value holds.
 # / Accepts the label & the value. Returns the lines.
 # / -----------------------------------------------------------------------------------
@@ -532,14 +573,55 @@ def plan_records(root):
 # / -----------------------------------------------------------------------------------
 # / A function to read a date written in any accepted format.
 # / Accepts the date as written. Returns the date, or None when no accepted format reads it.
+# / A date is written in the digits 0 to 9, from v4.4.2. strptime() reads a digit of any script, & the Engine reads those ten
+# / alone, so a date in another script's digits is one neither reads.
 # / -----------------------------------------------------------------------------------
 def read_date(written):
+    if not written.isascii():
+        return None
     for form in DATE_FORMATS:
         try:
             return datetime.datetime.strptime(written, form).date()
         except ValueError:
             continue
     return None
+
+
+# / -----------------------------------------------------------------------------------
+# / A function to judge one approval, from v4.4.2.
+# / Accepts its answers & today's date. Returns its state, the word --check reports it with & the reason, in that order.
+# / The state is one of four, & the Engine's approvalState() gives exactly the same one.
+# /   current     ADOPTED or OWNED, in any case, & an expiry of today or later, or one that begins NOT APPLICABLE on an OWNED
+# /               dependency. An approval holds through the day it expires on.
+# /   lapsed      Its expiry is a date before today.
+# /   unaudited   It has no status.
+# /   invalid     Anything else, a status that approves nothing, an expiry missing, unreadable or NOT APPLICABLE on a dependency
+# /               that is not OWNED, or either field written over more than one line.
+# / The first that applies is the one returned, so an approval wrong two ways is reported for the first & then for the second.
+# / -----------------------------------------------------------------------------------
+def approval_state(written, today):
+    status = written.get('Status', '')
+    expires = written.get('Expires on', '')
+    if not status:
+        return 'unaudited', 'UNAUDITED', 'has no declared status'
+    if '\n' in status:
+        return 'invalid', 'MALFORMED', 'writes Status on more than one line. Check for a deleted label.'
+    if status.upper() not in APPROVING_STATUSES:
+        return 'invalid', 'INVALID', 'has the status ' + status + ', which approves nothing. A status is ADOPTED or OWNED.'
+    if not expires:
+        return 'invalid', 'INCOMPLETE', 'has a status but no Expires on'
+    if '\n' in expires:
+        return 'invalid', 'MALFORMED', 'writes Expires on on more than one line. Check for a deleted label.'
+    if expires.upper().startswith(NO_EXPIRY):
+        if status.upper() != 'OWNED':
+            return 'invalid', 'OFFPOLICY', 'is ' + status + ' & says it never expires. Only an OWNED dependency is exempt from the calendar.'
+        return 'current', '', ''
+    when = read_date(expires)
+    if when is None:
+        return 'invalid', 'UNREADABLE', 'expires on "' + expires + '", which is neither YYYY-MM-DD nor M/D/YYYY'
+    if when < today:
+        return 'lapsed', 'EXPIRED', 'expired on ' + expires
+    return 'current', '', ''
 
 
 # / -----------------------------------------------------------------------------------
@@ -550,25 +632,23 @@ def read_date(written):
 # / -----------------------------------------------------------------------------------
 def check_approval(shown, name, written, today):
     findings = 0
-    for field in SINGLE_LINE_FIELDS:
+    # / Status & Expires on decide whether the approval is current, as the Engine reads it, so approval_state() judges both, from v4.4.2.
+    state, finding, reason = approval_state(written, today)
+    if state != 'current':
+        print('  ' + finding.ljust(9) + ' ' + shown + ' :: ' + name + ' ' + reason)
+        findings += 1
+    # / The rest is the record's bookkeeping, which the Engine does not read.
+    for field in ('Approved on', 'Audited by'):
         if '\n' in written.get(field, ''):
             print('  MALFORMED ' + shown + ' :: ' + name + ' writes ' + field + ' on more than one line. Check for a deleted label.')
             findings += 1
-    for field in REQUIRED_FIELDS:
-        if field not in written:
+        elif field not in written:
             print('  INCOMPLETE ' + shown + ' :: ' + name + ' has a status but no ' + field)
             findings += 1
-    for field in ('Approved on', 'Expires on'):
-        value = written.get(field, '')
-        if not value or (field == 'Expires on' and value.upper().startswith(NO_EXPIRY)):
-            continue
-        when = read_date(value)
-        if when is None:
-            print('  UNREADABLE ' + shown + ' :: ' + name + ' ' + field.lower() + ' "' + value + '", which is neither YYYY-MM-DD nor M/D/YYYY')
-            findings += 1
-        elif field == 'Expires on' and when < today:
-            print('  EXPIRED   ' + shown + ' :: ' + name + ' expired on ' + value)
-            findings += 1
+    value = written.get('Approved on', '')
+    if value and '\n' not in value and read_date(value) is None:
+        print('  UNREADABLE ' + shown + ' :: ' + name + ' approved on "' + value + '", which is neither YYYY-MM-DD nor M/D/YYYY')
+        findings += 1
     # / An approval expires on 1 January of the year after it was given, so every dependency
     # / comes up for audit together. An expiry on any other day is outside that policy.
     approved = read_date(written.get('Approved on', ''))
@@ -609,6 +689,22 @@ def check_records(planned):
 def main():
     root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
     planned = plan_records(root)
+    if '--states' in sys.argv:
+        # / The records named, or every record this tree should hold, & a line for each section of each, as a JSON list of the record,
+        # / the dependency, the state & the expiry as written, because a value may hold anything, a tab or a second line included.
+        # / A record that is not one is printed once, with no dependency & the state unread.
+        named = sys.argv[sys.argv.index('--states') + 1:]
+        today = datetime.date.today()
+        for path in (named or [record[0] for record in planned]):
+            is_record, names = read_sections(path)
+            if not is_record:
+                print(json.dumps([path, '', 'unread', '']))
+                continue
+            answers = read_existing_answers(path)
+            for name in names:
+                written = answers.get(name, {})
+                print(json.dumps([path, name, approval_state(written, today)[0], written.get('Expires on', '')]))
+        return 0
     if '--check' in sys.argv:
         print('Checking ' + str(len(planned)) + ' dependency approval record(s) under ' + root + '.')
         print()

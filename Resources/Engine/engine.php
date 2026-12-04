@@ -451,6 +451,34 @@ function toolRequirement($manifestName) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to say how a tool toolPath() refused falls short, for the line -v prints beside it, from HRConvert2 v4.4.0.
+// / Accepts the manifest name. Returns text such as not installed, or 7.6 found, requires 9.13 or later.
+// / It reads the verdict verifiedToolPath() kept, so a tool asked about says what was found, & one never asked says what is required,
+// / as every line did until then. A tool that was missing & one that was too old read alike that way, & an operator told only that
+// / 9.13 is required could not tell that the 7.6 a package manager installed had been found at all.
+function toolShortfall($manifestName) {
+  // / Set variables.
+  global $ToolVerdicts, $HostArchitecture, $EnableMemoryProtection;
+  $ShortfallText = '';
+  $verdictStatus = $foundVersion = $toolMinimum = $requirementText = '';
+  $toolMinimum = trim((string)toolRequirement($manifestName));
+  $requirementText = (($toolMinimum === '' or $toolMinimum === 'unknown') ? '' : 'requires '.$toolMinimum.' or later');
+  if (isset($ToolVerdicts) && is_array($ToolVerdicts) && isset($ToolVerdicts[(string)$manifestName]) && is_array($ToolVerdicts[(string)$manifestName])) {
+    $verdictStatus = (string)($ToolVerdicts[(string)$manifestName][0] ?? '');
+    $foundVersion = (string)($ToolVerdicts[(string)$manifestName][2] ?? ''); }
+  if ($verdictStatus === 'absent') $ShortfallText = 'not installed';
+  else if ($verdictStatus === 'outdated') $ShortfallText = ($foundVersion === '' ? 'too old' : $foundVersion.' found').($requirementText === '' ? '' : ', '.$requirementText);
+  else if ($verdictStatus === 'too-new') $ShortfallText = ($foundVersion === '' ? 'too new' : $foundVersion.' found').', newer than this release supports';
+  else if ($verdictStatus === 'unknown-version') $ShortfallText = 'its version cannot be read'.($requirementText === '' ? '' : ', '.$requirementText);
+  else if ($verdictStatus === 'unsupported') $ShortfallText = 'not supported on '.(string)$HostArchitecture;
+  else if ($verdictStatus === 'misconfigured' or $verdictStatus === 'refused') $ShortfallText = $verdictStatus.', --setup --check-depends says why';
+  else $ShortfallText = ($requirementText === '' ? 'not usable' : $requirementText);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $verdictStatus, $foundVersion, $toolMinimum, $requirementText, $manifestName);
+  return $ShortfallText; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to print the rows an application's report provider gives for one place in the report.
 // / Accepts the rows. Returns how many of them failed, which the report counts with its own.
 // / A row is a Label, a Text & whether it Failed. A row with no Label is a line of text on its own.
@@ -461,13 +489,18 @@ function printReportRows($reportRows) {
   $RowsFailed = 0;
   $reportRow = array();
   $rowLabel = '';
+  $rowText = '';
   foreach ((array)$reportRows as $reportRow) {
     if (!is_array($reportRow)) continue;
     $rowLabel = isset($reportRow['Label']) ? (string)$reportRow['Label'] : '';
-    print('  '.($rowLabel === '' ? '' : str_pad($rowLabel, 28)).(isset($reportRow['Text']) ? (string)$reportRow['Text'] : '').$Lol);
+    $rowText = isset($reportRow['Text']) ? (string)$reportRow['Text'] : '';
+    // / Every line the closing count includes says FAILED, from HRConvert2 v4.4.0, so the count is the number of such lines. A failed row
+    // / that does not begin with the word is given it, because the provider is the application's & the count is the report's.
+    if (!empty($reportRow['Failed']) && strpos($rowText, 'FAILED') !== 0) $rowText = 'FAILED, '.$rowText;
+    print('  '.($rowLabel === '' ? '' : str_pad($rowLabel, 28)).$rowText.$Lol);
     if (!empty($reportRow['Failed'])) $RowsFailed++; }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $reportRow, $rowLabel, $reportRows);
+  purgeSensitiveMemory($EnableMemoryProtection, $reportRow, $rowLabel, $rowText, $reportRows);
   return $RowsFailed; }
 // / -----------------------------------------------------------------------------------
 
@@ -489,6 +522,64 @@ function printReportSections($reportSections) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to name every dependency approval record the application uses, from HRConvert2 v4.4.2.
+// / Accepts nothing. Returns each record's path keyed by what it covers. The application's own record comes first, named as the
+// / application is, & then the record of each pipeline the Pipeline Core verified, named as the pipeline shows itself, in its order.
+// / A pipeline that was not verified is offered nowhere & runs nowhere, so its record decides nothing & is not named.
+function approvalRecordsInUse() {
+  // / Set variables.
+  global $Pipelines, $EnableMemoryProtection;
+  $RecordsInUse = array();
+  $pipelineName = $recordLabel = '';
+  $pipelineRecord = array();
+  if (function_exists('applicationApprovalRecordPath')) $RecordsInUse[engineApplicationName()] = applicationApprovalRecordPath();
+  if (is_array($Pipelines) && function_exists('pipelineApprovalRecordPath')) foreach ($Pipelines as $pipelineName => $pipelineRecord) {
+    $recordLabel = (is_array($pipelineRecord) && isset($pipelineRecord['DisplayName'])) ? (string)$pipelineRecord['DisplayName'] : (string)$pipelineName;
+    // / Two pipelines may show one name, & where they do the second is named by its folder as well.
+    if (isset($RecordsInUse[$recordLabel])) $recordLabel = $recordLabel.' ('.(string)$pipelineName.')';
+    $RecordsInUse[$recordLabel] = pipelineApprovalRecordPath($pipelineName); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $pipelineName, $recordLabel, $pipelineRecord);
+  return $RecordsInUse; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to print the section of -v that says where the dependency approvals stand, from HRConvert2 v4.4.2.
+// / Accepts nothing. Returns TRUE where it was printed, which is wherever the Dependency Core can read the records.
+// / One line counts what is current, & each record that holds an approval that is not names those approvals in a line of its own, by
+// / state. Every line is a fact & none is a failure, because an approval that is not current is work to do, as the approvals tool's
+// / --check says. What one costs where --Require Current Dependency Approvals-- is TRUE is said under Installed pipelines.
+function printApprovalSection() {
+  // / Set variables.
+  global $Lol, $EnableMemoryProtection;
+  $SectionWasPrinted = FALSE;
+  $approvalRecords = $approvalFindings = $approvalFinding = $recordStates = $recordState = $stateLabels = $stateTexts = array();
+  $recordLabel = $stateName = $stateLabel = '';
+  $approvalCount = $currentCount = 0;
+  if (function_exists('checkApprovals') && function_exists('namesInSentence')) {
+    $SectionWasPrinted = TRUE;
+    $approvalRecords = approvalRecordsInUse();
+    $approvalFindings = checkApprovals($approvalRecords, '');
+    $stateLabels = array('unread' => 'NO RECORD', 'lapsed' => 'LAPSED', 'invalid' => 'INVALID', 'unaudited' => 'NOT YET AUDITED');
+    foreach ($approvalFindings as $approvalFinding) {
+      if ((string)$approvalFinding['State'] !== 'unread') $approvalCount++;
+      if ((string)$approvalFinding['State'] === 'current') $currentCount++;
+      else if (isset($stateLabels[(string)$approvalFinding['State']])) $recordStates[(string)$approvalFinding['Record']][(string)$approvalFinding['State']][] = (string)$approvalFinding['Name']; }
+    print($Lol.'Dependency approvals'.$Lol);
+    print('  '.str_pad('Approvals', 28).$currentCount.' of '.$approvalCount.' current, in '.count($approvalRecords).' record'.(count($approvalRecords) === 1 ? '' : 's').$Lol);
+    foreach ($recordStates as $recordLabel => $recordState) {
+      redeclare($stateTexts, array());
+      foreach ($stateLabels as $stateName => $stateLabel) {
+        if (!isset($recordState[$stateName])) continue;
+        $stateTexts[] = $stateLabel.', '.($stateName === 'unread' ? 'its DEPENDENCY_APPROVALS.txt cannot be read' : namesInSentence($recordState[$stateName])); }
+      // / A name as long as the column is still followed by a space, as Optical Character Recognition is.
+      print('  '.str_pad((string)$recordLabel, 27).' '.implode('. ', $stateTexts).$Lol); } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $approvalRecords, $approvalFindings, $approvalFinding, $recordStates, $recordState, $stateLabels, $stateTexts, $recordLabel, $stateName, $stateLabel, $approvalCount, $currentCount);
+  return $SectionWasPrinted; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to display version information about this installation, which is what -v prints.
 // / Accepts nothing. Returns TRUE once the report has been printed.
 // / Reports the version of every component that carries one, & the state of every
@@ -507,14 +598,14 @@ function printReportSections($reportSections) {
 // / It was the application's showVersionInfo until v4.2.4. Without an Engine, the kernel's showKernelVersionReport prints a short report instead.
 function showVersionReport() {
   // / Set variables.
-  global $EngineActive, $Verbose, $DependsManifest, $KernelVersion, $ApacheUser, $RequiredKernelVersion, $RequiredEngineVersion, $RequiredStorageCoreVersion, $ManagerSocketDir, $InstLoc, $HostedLoc, $ApplicationLoc, $ServerRootDir, $EngineApplicationVersion, $ConfigVersion, $RequiredConfigVersion, $RequiredSetupCoreVersion, $RequiredDependencyCoreVersion, $RequiredDependsVersion, $RequiredPipelineCoreVersion, $PipelineCoreActive, $ApplicationName, $DirSep, $Lol, $RunningInContainer, $RunningAsRoot, $CurrentUser, $EnableMemoryProtection, $EnableResourceAwareness, $RequireResourceAwareness, $ResourceAwarenessActive, $TotalResourceBudget, $ReserveResourcePercentage, $MaxConcurrentWorkers, $MaxExpectedRuntime, $ConvertTemp, $MaintainHTAccess, $EngineVersion, $HostArchitecture, $HostMachineString, $EnvironmentManagerMayRepair, $EnablePerConversionLimits, $Pipelines, $RequiredWorkflowCoreVersion, $RequiredAuthenticationCoreVersion, $RequiredEmailCoreVersion, $EnableAutoUpdates, $EngineReportProvider, $EngineSettingNames, $RequiredPageCoreVersion, $RequiredGateCoreVersion, $GateCoreActive;
+  global $EngineActive, $Verbose, $DependsManifest, $KernelVersion, $ApacheUser, $RequiredKernelVersion, $RequiredEngineVersion, $RequiredStorageCoreVersion, $ManagerSocketDir, $InstLoc, $HostedLoc, $ApplicationLoc, $ServerRootDir, $EngineApplicationVersion, $ConfigVersion, $RequiredConfigVersion, $RequiredSetupCoreVersion, $RequiredDependencyCoreVersion, $RequiredDependsVersion, $RequiredPipelineCoreVersion, $PipelineCoreActive, $ApplicationName, $DirSep, $Lol, $RunningInContainer, $RunningAsRoot, $CurrentUser, $EnableMemoryProtection, $EnableResourceAwareness, $RequireResourceAwareness, $ResourceAwarenessActive, $TotalResourceBudget, $ReserveResourcePercentage, $MaxConcurrentWorkers, $MaxExpectedRuntime, $ConvertTemp, $MaintainHTAccess, $EngineVersion, $HostArchitecture, $HostMachineString, $EnvironmentManagerMayRepair, $EnablePerConversionLimits, $Pipelines, $RequiredWorkflowCoreVersion, $RequiredAuthenticationCoreVersion, $RequiredEmailCoreVersion, $EnableAutoUpdates, $EngineReportProvider, $EngineSettingNames, $RequiredPageCoreVersion, $RequiredGateCoreVersion, $GateCoreActive, $RequireCurrentDependencyApprovals;
   $VersionInfoDisplayed = FALSE;
   $pageCoreIsPinned = $pageCoreIsLoaded = $storageIsOffered = $storageCoreIsLoaded = FALSE;
   $reportFunction = $applicationVersion = $apacheConfigName = '';
   $reportSections = array();
-  $pipelineIsOffered = FALSE;
+  $pipelineIsOffered = $approvalRecordWasRead = FALSE;
   $pipelineName = '';
-  $unmetRequirements = array();
+  $unmetRequirements = $lackingApprovals = $offerReasons = array();
   $listenerIsRunning = $bwrapBinary = $listenerIsAsked = $launcherMakesUserNamespace = $identityIsOwn = FALSE;
   $sandboxLauncher = $identityFlags = $identityReason = '';
   $listenerStatus = array();
@@ -579,7 +670,8 @@ function showVersionReport() {
   $environmentPinned = isset($acceptedEnvironmentCore['environmentCore.php']) ? ltrim((string)$acceptedEnvironmentCore['environmentCore.php'], 'vV') : '';
   $environmentFound = ltrim((string)readComponentVersion('Engine'.$DirSep.'Cores'.$DirSep.'environmentCore.php', 'EnvironmentCoreVersion'), 'vV');
   if ($environmentFound !== $environmentPinned) $failureCount++;
-  print('             & its Environment Core '.$environmentFound.', requires '.$environmentPinned.$Lol);
+  // / A line the closing count includes says FAILED, from HRConvert2 v4.4.0, so the count is the number of such lines.
+  print('             & its Environment Core '.($environmentFound === $environmentPinned ? '' : 'FAILED, reports ').$environmentFound.', requires '.$environmentPinned.$Lol);
   print('  Config     '.$ConfigVersion.', requires '.$RequiredConfigVersion.' or later'.$Lol);
   // / The machine, because a dependency that is unsupported here is unsupported because
   // / of this line & an operator reading a report needs to see it before the reasons.
@@ -613,17 +705,17 @@ function showVersionReport() {
   else if ($eventCoreState === 'off') print('  '.str_pad('Event Core', 28).'SWITCHED OFF, so nothing is recorded'.$Lol);
   else {
     $failureCount++;
-    print('  '.str_pad('Event Core', 28).($eventCoreState === 'detached' ? 'NOT INSTALLED' : 'REFUSED').', so nothing is recorded. '.$eventCoreNotice.$Lol); }
+    print('  '.str_pad('Event Core', 28).'FAILED, '.($eventCoreState === 'detached' ? 'not installed' : 'refused').', so nothing is recorded. '.$eventCoreNotice.$Lol); }
   // / The bootstrap script is a component too, pinned exactly, though it is bash & the Engine judges it rather than reading it like a core.
   // / A script that needs attention is a failure, & one disabled because it does not match is the safe state & is not.
   if (!function_exists('findingIsBenign')) {
     $failureCount++;
-    print('  '.str_pad('Bootstrap script', 28).'UNKNOWN, the Engine environment is missing'.$Lol); }
+    print('  '.str_pad('Bootstrap script', 28).'FAILED, unknown, the Engine environment is missing'.$Lol); }
   else {
     list ($scriptIsValid, $scriptStatus) = verifyBootstrapScript();
     list ($scriptDisplayStatus, $scriptDetail) = describeBootstrapStatus($scriptStatus);
     if (!findingIsBenign($scriptDisplayStatus)) $failureCount++;
-    print('  '.str_pad('Bootstrap script', 28).strtoupper($scriptDisplayStatus).', '.$scriptDetail.$Lol); }
+    print('  '.str_pad('Bootstrap script', 28).(findingIsBenign($scriptDisplayStatus) ? strtoupper($scriptDisplayStatus) : 'FAILED, '.strtolower($scriptDisplayStatus)).', '.$scriptDetail.$Lol); }
   // / Pipelines are listed as a SECTION with a line per kind, the same shape the language
   // / packs use. One line saying thirteen verified hid that two of them scan rather than
   // / convert, & a scanner missing is a different problem from a converter missing.
@@ -647,9 +739,16 @@ function showVersionReport() {
     if (array_sum($pipelineKindCounts) === 0) print('  '.str_pad('Pipelines', 28).'NONE, this application accepts none'.$Lol);
     // / A pipeline whose tools are not installed is verified & still not offered, from v4.2.1, so it is named with the tool to install.
     // / It is not a failure, because an optional tool that is missing costs a feature rather than the application.
-    if (is_array($Pipelines) && function_exists('pipelineToolsAreInstalled')) foreach ($Pipelines as $pipelineName => $pipelineRecord) {
-      list ($pipelineIsOffered, $unmetRequirements) = pipelineToolsAreInstalled($pipelineName);
-      if (!$pipelineIsOffered) print('  '.str_pad((string)$pipelineRecord['DisplayName'], 28).'NOT OFFERED, '.implode(' & ', $unmetRequirements).' '.(count($unmetRequirements) === 1 ? 'is' : 'are').' not installed'.$Lol); } }
+    // / One whose record does not approve what it runs is not offered where --Require Current Dependency Approvals-- is TRUE, from
+    // / HRConvert2 v4.4.2, & is named with what its record does not approve, as pipelineMayBeOffered() decides.
+    if (is_array($Pipelines) && function_exists('pipelineMayBeOffered')) foreach ($Pipelines as $pipelineName => $pipelineRecord) {
+      list ($pipelineIsOffered, $unmetRequirements, $lackingApprovals, $approvalRecordWasRead) = pipelineMayBeOffered($pipelineName);
+      if ($pipelineIsOffered) continue;
+      redeclare($offerReasons, array());
+      if (count($unmetRequirements) > 0) $offerReasons[] = implode(' & ', $unmetRequirements).' '.(count($unmetRequirements) === 1 ? 'is' : 'are').' not installed';
+      if (!$approvalRecordWasRead) $offerReasons[] = 'its DEPENDENCY_APPROVALS.txt cannot be read';
+      else if (count($lackingApprovals) > 0 && function_exists('namesInSentence')) $offerReasons[] = namesInSentence(array_keys($lackingApprovals)).' '.(count($lackingApprovals) === 1 ? 'holds' : 'hold').' no current approval';
+      print('  '.str_pad((string)$pipelineRecord['DisplayName'], 27).' NOT OFFERED, '.implode(', & ', $offerReasons).$Lol); } }
   // / Each gate program the application accepts is listed where the Gate Core is loaded, from HRConvert2 v4.3.9, & one that would not
   // / load is a failure, because no file it judges is converted until it is repaired.
   if ($GateCoreActive && function_exists('reportGatePrograms')) {
@@ -694,6 +793,8 @@ function showVersionReport() {
     list ($identityIsOwn, $identityFlags, $identityReason) = sandboxIdentityFlags($launcherMakesUserNamespace);
     print('  '.str_pad('Sandbox identity', 28).($identityIsOwn ? 'OWN, '.$identityReason : 'HOST, '.$identityReason).$Lol); }
   $failureCount = $failureCount + printReportRows($reportSections['DependencyNotes']);
+  // / Where the dependency approvals stand follows the dependencies, from HRConvert2 v4.4.2. No line of it is a failure.
+  printApprovalSection();
 
   // / The application's own sections, its subsystems among them, follow its dependencies.
   $failureCount = $failureCount + printReportSections($reportSections['SectionsAfterDependencies']);
@@ -716,6 +817,8 @@ function showVersionReport() {
   if ($storageIsOffered && !authenticationIsOn()) $disabledFeatures[] = array('Libraries', 'Enable Authentication');
   if (!$EnvironmentManagerMayRepair) $disabledFeatures[] = array('Environment repair', 'Environment Manager May Repair');
   if (!$EnablePerConversionLimits) $disabledFeatures[] = array('Per conversion limits', 'Enable Per Conversion Limits');
+  // / Refusing a pipeline whose record does not approve what it runs is the Engine's, from HRConvert2 v4.4.2.
+  if (!isset($RequireCurrentDependencyApprovals) or $RequireCurrentDependencyApprovals !== TRUE) $disabledFeatures[] = array('Approval enforcement', 'Require Current Dependency Approvals');
   if (!$EnableAutoUpdates) $disabledFeatures[] = array('Automatic updates', 'Enable Automatic Updates');
   // / The event record is the Engine's from v4.3.1, & is named wherever --Record Events-- is FALSE.
   if ($eventCoreState === 'off') $disabledFeatures[] = array('Event record', 'Record Events');
@@ -752,8 +855,8 @@ function showVersionReport() {
   else {
     $failureCount++;
     $treeIsServed = (function_exists('pathHoldsPath') ? (pathHoldsPath($HostedLoc, $InstLoc) or (trim((string)$ServerRootDir) !== '' && pathHoldsPath($ServerRootDir, $InstLoc))) : ((string)@realpath($InstLoc) === (string)@realpath($HostedLoc)));
-    if ($treeIsServed) print('  '.str_pad('Installation', 28).'NOT MOVED, runs from '.$InstLoc.', which the web server serves. Run -fp as root'.$Lol);
-    else print('  '.str_pad('Installation', 28).'NOT INSTALLED, runs from '.$InstLoc.', which is not the installed copy. Run -fp as root'.$Lol); }
+    if ($treeIsServed) print('  '.str_pad('Installation', 28).'FAILED, not moved, runs from '.$InstLoc.', which the web server serves. Run -fp as root'.$Lol);
+    else print('  '.str_pad('Installation', 28).'FAILED, not installed, runs from '.$InstLoc.', which is not the installed copy. Run -fp as root'.$Lol); }
   // / Setup Core is an Engine core & calls the Engine's own functions, so without an Engine it is not loaded at all.
   if ((string)@realpath($InstLoc) === (string)@realpath($ApplicationLoc)) {
     if (isset($EngineActive) && $EngineActive) list ($setupIsAvailable, $setupVersion) = verifyCoreComponent('Setup Core', 'Engine'.$DirSep.'Cores'.$DirSep.'setupCore.php', 'SetupCoreVersion', $RequiredSetupCoreVersion);
@@ -763,7 +866,7 @@ function showVersionReport() {
       $hostedDetail = ((isset($EngineActive) && $EngineActive) ? 'The Setup Core is unavailable' : 'The Engine is unavailable').'.'; }
     // / A location in step that names what a release left beside it is kept, which is not a failure.
     if ($hostedStatus !== 'ok' && $hostedStatus !== 'kept') $failureCount++;
-    print('  '.str_pad('Hosted location', 28).strtoupper($hostedStatus).', '.$HostedLoc.'. '.$hostedDetail.$Lol); }
+    print('  '.str_pad('Hosted location', 28).(($hostedStatus === 'ok' or $hostedStatus === 'kept') ? strtoupper($hostedStatus) : 'FAILED, '.strtolower($hostedStatus)).', '.$HostedLoc.'. '.$hostedDetail.$Lol); }
   print('  '.str_pad('Current user', 28).$CurrentUser.($RunningAsRoot ? ', running as root' : '').$Lol);
   print('  '.str_pad('Container detected', 28).($RunningInContainer ? 'YES' : 'NO').$Lol);
   // / The Engine's rule is the one sandboxCommand() follows, so the line says what a conversion meets.
@@ -791,7 +894,7 @@ function showVersionReport() {
   if (function_exists('misplacedDataRoots')) {
     $misplacedRoots = misplacedDataRoots();
     if (count($misplacedRoots) > 0) $failureCount++;
-    print('  '.str_pad('Data location', 28).(count($misplacedRoots) === 0 ? 'OK, outside the document root' : 'MISPLACED, '.implode(' & ', $misplacedRoots).' inside '.$ServerRootDir.'. Move '.(count($misplacedRoots) === 1 ? 'it' : 'them').' outside the document root').$Lol); }
+    print('  '.str_pad('Data location', 28).(count($misplacedRoots) === 0 ? 'OK, outside the document root' : 'FAILED, misplaced, '.implode(' & ', $misplacedRoots).' inside '.$ServerRootDir.'. Move '.(count($misplacedRoots) === 1 ? 'it' : 'them').' outside the document root').$Lol); }
   else print('  '.str_pad('Data location', 28).'UNKNOWN, the Engine is unavailable'.$Lol);
   print('  '.str_pad('Maintain .htaccess', 28).($maintainHtaccess ? 'YES' : 'NO, disabled in config.php').$Lol);
   print('  '.str_pad('Apache configuration', 28).($apacheConfigIsInstalled ? 'INSTALLED' : 'NOT INSTALLED, run -fp as root').$Lol);
@@ -833,7 +936,7 @@ function showVersionReport() {
   print($Lol);
   $VersionInfoDisplayed = TRUE;
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $pageCoreIsPinned, $pageCoreIsLoaded, $storageIsOffered, $storageCoreIsLoaded, $engineManifestVersion, $acceptedEngineManifest, $reportFunction, $applicationVersion, $apacheConfigName, $reportSections, $listenerIsAsked, $secretRows, $secretRow, $secretGroupWasFound, $manifestEntry, $serviceEntry, $servicePath, $choiceIsPresent, $choiceVersion, $choiceStatus, $choiceOutput, $choicePath, $choiceOrigin, $sandboxLauncher, $treeIsServed, $pipelineKindCounts, $pipelineKindLabels, $pipelineKind, $pipelineKindCount, $pipelineRecord, $pipelineIsOffered, $pipelineName, $unmetRequirements, $manifestVersion, $disabledFeatures, $disabledFeature, $misplacedRoots, $hostedStatus, $hostedDetail, $setupVersion, $hostedWritten, $hostedRemoved, $setupIsAvailable, $scriptIsValid, $scriptStatus, $scriptDisplayStatus, $scriptDetail, $bwrapBinary, $listenerStatus, $listenerIsRunning, $socketMode, $componentChecks, $componentPair, $componentName, $failureCount, $maintainHtaccess, $apacheConfigIsInstalled, $dataIsProtected, $exposureStatus, $exposureDetail, $requiredProfiles, $launcherMakesUserNamespace, $identityIsOwn, $identityFlags, $identityReason, $eventCoreState, $eventCoreVersion, $eventCoreNotice, $acceptedEnvironmentCore, $environmentPinned, $environmentFound, $gateReports, $gateReport);
+  purgeSensitiveMemory($EnableMemoryProtection, $pageCoreIsPinned, $pageCoreIsLoaded, $storageIsOffered, $storageCoreIsLoaded, $engineManifestVersion, $acceptedEngineManifest, $reportFunction, $applicationVersion, $apacheConfigName, $reportSections, $listenerIsAsked, $secretRows, $secretRow, $secretGroupWasFound, $manifestEntry, $serviceEntry, $servicePath, $choiceIsPresent, $choiceVersion, $choiceStatus, $choiceOutput, $choicePath, $choiceOrigin, $sandboxLauncher, $treeIsServed, $pipelineKindCounts, $pipelineKindLabels, $pipelineKind, $pipelineKindCount, $pipelineRecord, $pipelineIsOffered, $pipelineName, $unmetRequirements, $lackingApprovals, $approvalRecordWasRead, $offerReasons, $manifestVersion, $disabledFeatures, $disabledFeature, $misplacedRoots, $hostedStatus, $hostedDetail, $setupVersion, $hostedWritten, $hostedRemoved, $setupIsAvailable, $scriptIsValid, $scriptStatus, $scriptDisplayStatus, $scriptDetail, $bwrapBinary, $listenerStatus, $listenerIsRunning, $socketMode, $componentChecks, $componentPair, $componentName, $failureCount, $maintainHtaccess, $apacheConfigIsInstalled, $dataIsProtected, $exposureStatus, $exposureDetail, $requiredProfiles, $launcherMakesUserNamespace, $identityIsOwn, $identityFlags, $identityReason, $eventCoreState, $eventCoreVersion, $eventCoreNotice, $acceptedEnvironmentCore, $environmentPinned, $environmentFound, $gateReports, $gateReport);
   return $VersionInfoDisplayed; }
 // / -----------------------------------------------------------------------------------
 // / A function to check that this host can actually do the work, without changing it.
@@ -1152,7 +1255,7 @@ function getAcceptedEngineManifest() {
   global $EnableMemoryProtection;
   $AcceptedManifest = array();
   $AcceptedManifest = array(
-    'depends.php' => 'v5.0.0r');
+    'depends.php' => 'v5.0.0ur');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $AcceptedManifest is not purged, because it is the return value.
   purgeSensitiveMemory($EnableMemoryProtection);
@@ -5827,6 +5930,9 @@ function repairInstallation() {
 // /   Depends           Another variable this one is meaningless without. Empty when free standing.
 // /   Conflict          Optional. What follows when this is on & the variable it depends on is off, for a variable that is not ignored then.
 // /   NamedWhenChanged  Optional. Named as having no effect only once it differs from its default.
+// /   ByHand            Optional. Changed only by editing config.php, from HRConvert2 v4.4.0. The configuration utility shows it &
+// /                     never sets or resets it, & a repair still adds it where it is missing. Each lets the application change
+// /                     itself or the host without a person, so turning one on is a decision made in the file, deliberately.
 // /   Description       The label config.php gives it. The comment block is shown alongside.
 function engineConfigModel() {
   // / Set variables.
@@ -5837,11 +5943,11 @@ function engineConfigModel() {
       'ApplicationName' => array('Type' => 'string', 'Depends' => '', 'Description' => 'Application Name String'),
       'ApplicationTitle' => array('Type' => 'string', 'Depends' => '', 'Description' => 'Application Title String'),
       // / Automatic updates are off by default from v4.2.3, so each setting that needs them is named as having no effect only once it differs from its default.
-      'EnableAutoUpdates' => array('Type' => 'bool', 'Depends' => '', 'Description' => 'Enable Automatic Updates'),
-      'AutoUpdateTargetVersion' => array('Type' => 'string', 'Depends' => 'EnableAutoUpdates', 'NamedWhenChanged' => TRUE, 'Description' => 'Automatic Update Target Version'),
-      'UpdateSourceRepository' => array('Type' => 'string', 'Depends' => 'EnableAutoUpdates', 'NamedWhenChanged' => TRUE, 'Description' => 'Update Source Repository'),
-      'MaxUpdatePackageSize' => array('Type' => 'int', 'Depends' => 'EnableAutoUpdates', 'NamedWhenChanged' => TRUE, 'Description' => 'Maximum Update Package Size'),
-      'UpdateConnectionTimeout' => array('Type' => 'int', 'Depends' => 'EnableAutoUpdates', 'NamedWhenChanged' => TRUE, 'Description' => 'Update Connection Timeout'),
+      'EnableAutoUpdates' => array('Type' => 'bool', 'Depends' => '', 'ByHand' => TRUE, 'Description' => 'Enable Automatic Updates'),
+      'AutoUpdateTargetVersion' => array('Type' => 'string', 'Depends' => 'EnableAutoUpdates', 'NamedWhenChanged' => TRUE, 'ByHand' => TRUE, 'Description' => 'Automatic Update Target Version'),
+      'UpdateSourceRepository' => array('Type' => 'string', 'Depends' => 'EnableAutoUpdates', 'NamedWhenChanged' => TRUE, 'ByHand' => TRUE, 'Description' => 'Update Source Repository'),
+      'MaxUpdatePackageSize' => array('Type' => 'int', 'Depends' => 'EnableAutoUpdates', 'NamedWhenChanged' => TRUE, 'ByHand' => TRUE, 'Description' => 'Maximum Update Package Size'),
+      'UpdateConnectionTimeout' => array('Type' => 'int', 'Depends' => 'EnableAutoUpdates', 'NamedWhenChanged' => TRUE, 'ByHand' => TRUE, 'Description' => 'Update Connection Timeout'),
       'EnableWorkflows' => array('Type' => 'bool', 'Depends' => '', 'Description' => 'Enable Workflows'),
       'EnableWorkflowBuilder' => array('Type' => 'bool', 'Depends' => 'EnableWorkflows', 'Description' => 'Enable Workflow Builder'),
       'EnableWorkflowImportExport' => array('Type' => 'bool', 'Depends' => 'EnableWorkflows', 'Description' => 'Enable Workflow Import & Export'),
@@ -5872,9 +5978,11 @@ function engineConfigModel() {
       'AllowUnprivilegedNamespaces' => array('Type' => 'bool', 'Depends' => '', 'Description' => 'Allow Unprivileged Namespaces'),
       'RequireSandbox' => array('Type' => 'bool', 'Depends' => '', 'Description' => 'Require Sandbox'),
       'RequireSandboxOnDocker' => array('Type' => 'bool', 'Depends' => '', 'Description' => 'Require Sandbox On Docker'),
+      // / Whether a pipeline is offered only while its record approves what it runs, from HRConvert2 v4.4.2.
+      'RequireCurrentDependencyApprovals' => array('Type' => 'bool', 'Depends' => '', 'Description' => 'Require Current Dependency Approvals'),
       // / The Environment Manager settings belong to the model as well as to config.php, because a repair can only add a setting this utility knows about.
-      'EnvironmentManagerMayRepair' => array('Type' => 'bool', 'Depends' => '', 'Description' => 'Environment Manager May Repair'),
-      'EnvironmentManagerMayRewriteConfigs' => array('Type' => 'bool', 'Depends' => 'EnvironmentManagerMayRepair', 'Description' => 'Environment Manager May Rewrite Configs'),
+      'EnvironmentManagerMayRepair' => array('Type' => 'bool', 'Depends' => '', 'ByHand' => TRUE, 'Description' => 'Environment Manager May Repair'),
+      'EnvironmentManagerMayRewriteConfigs' => array('Type' => 'bool', 'Depends' => 'EnvironmentManagerMayRepair', 'ByHand' => TRUE, 'Description' => 'Environment Manager May Rewrite Configs'),
       // / Accounts are the Engine's. These are what the Authentication Core & the Email Core read, through the names an application's contract maps.
       // / Each that needs accounts is named as having no effect only once it differs from its default, because most installations leave accounts off.
       'EnableAuthentication' => array('Type' => 'bool', 'Depends' => '', 'Description' => 'Enable Authentication'),
@@ -6576,7 +6684,7 @@ function sandboxCommand($command, $inputPath, $outputPath, $allowNetwork, $sandb
       .' --ro-bind-try /etc/ld.so.cache /etc/ld.so.cache'
       .' --ro-bind-try /etc/ssl/certs /etc/ssl/certs'
       // / /opt is not shown, from v4.3.0. Nothing every dependency needs is installed beneath it, & a profile names the folder of one
-      // / that is, as the calibre profile names /opt/calibre, where Calibre's own installer puts it.
+      // / that is.
       .' --proc /proc'
       .' --dev /dev'
       .' --tmpfs /tmp'
@@ -7203,6 +7311,8 @@ function runEngineSetupCommand($cliArguments, $cliTarget, $cliConfirmed) {
     if (!$cliDependenciesReady) $CommandStatus = 1;
     showDependencyFindings($cliDependencyFindings);
     // / The verdict is printed by showDependencyFindings(), because the component that owns the table owns its summary.
+    // / The approvals the records hold follow, from HRConvert2 v4.4.2, & none changes the exit status, because none is a fault.
+    if (function_exists('checkApprovals') && function_exists('showApprovalFindings')) showApprovalFindings(checkApprovals(approvalRecordsInUse(), $cliSubsystem));
     print($Lol); }
   else if (in_array('--output-supply-chain', $cliArguments, TRUE) or extractCliOption($cliArguments, '--output-supply-chain') !== '') {
     logEntry('Command line invocation. Writing a supply chain report.');
@@ -7291,7 +7401,7 @@ function runEngineSetupCommand($cliArguments, $cliTarget, $cliConfirmed) {
   // / --setup with no option is a request to see what --setup can do.
   else {
     print($Lol.'Setup options'.$Lol);
-    print('  --check-depends              Report the state of every dependency.'.$Lol);
+    print('  --check-depends              Report the state of every dependency & approval.'.$Lol);
     print('  --install-depends            Install everything absent or too old.'.$Lol);
     print('  --update-depends             Upgrade everything already installed.'.$Lol);
     print('  --uninstall-depends          Remove a subsystem. Requires --subsystem.'.$Lol);
@@ -7865,6 +7975,22 @@ function rotateInstallSecret($rotationConfirmed) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to move this process out of the folder the operator started it in, for a command that moves the installation.
+// / Accepts nothing. Returns whether the process now works from the filesystem root.
+// / -fp, -u & --setup --install-complete move the installation aside, & each run removes what the last one moved aside, so a
+// / shell that was inside the installation is left in the installation it replaced, & after another run in no folder at all.
+// / A process working in a folder that is gone hands it to every program it starts, & dash says getcwd() failed for each.
+// / The filesystem root is never moved, so each of these works from there, from HRConvert2 v4.4.0. None of them takes a path an
+// / operator names, so nothing is read from the folder that is left. The kernel keeps that folder in $OperatorFolder.
+function leaveOperatorFolder() {
+  // / Set variables.
+  $RootWasEntered = FALSE;
+  $RootWasEntered = @chdir(DIRECTORY_SEPARATOR);
+  if (!$RootWasEntered) warningEntry('The filesystem root could not be entered, so this command works in the folder it was started in.');
+  return $RootWasEntered; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to run one of the Engine's commands, or say that the command is not one.
 // / Accepts the argument list, the command, its target, a second target & whether the
 // / operator confirmed in advance, in that order.
@@ -7877,7 +8003,7 @@ function dispatchEngineCommand($cliArguments, $cliCommand, $cliTarget, $cliSecon
   global $RunningAsRoot, $CurrentUser, $ApacheUser, $EnableMemoryProtection;
   $CommandWasHandled = TRUE;
   $CommandStatus = 0;
-  $cliListenerAuthorized = $cliPinsMatch = FALSE;
+  $cliListenerAuthorized = $cliPinsMatch = $rootWasEntered = FALSE;
   $cliWhoami = $typedTarget = '';
   // / Every command the listener owns. Recognized for all users & refused for the wrong one.
   $listenerCommands = array('-l', '--listen', '-k', '--kill', '--kill-all-workers', '--kill-every-worker');
@@ -7918,14 +8044,21 @@ function dispatchEngineCommand($cliArguments, $cliCommand, $cliTarget, $cliSecon
   else if (in_array($cliCommand, $setupCommands, TRUE) && $cliCommand !== '--pipeline' && !$RunningAsRoot) $CommandStatus = refuseCommandForUser($cliCommand, $cliWhoami, 'A setup command was refused for an unauthorized user.');
   else if ($cliCommand === '--pipeline') $CommandStatus = runEnginePipelineCommand($cliTarget, $cliSecondTarget);
   else if ($cliCommand === '--config') $CommandStatus = runEngineConfigCommand($cliArguments, $cliConfirmed);
-  else if ($cliCommand === '--setup') $CommandStatus = runEngineSetupCommand($cliArguments, $cliTarget, $cliConfirmed);
+  // / --install-complete installs the tree that runs, as -fp does, so it works from the filesystem root too, from HRConvert2 v4.4.0.
+  else if ($cliCommand === '--setup') {
+    if (in_array('--install-complete', $cliArguments, TRUE)) $rootWasEntered = leaveOperatorFolder();
+    $CommandStatus = runEngineSetupCommand($cliArguments, $cliTarget, $cliConfirmed); }
   else if (in_array($cliCommand, $listenerCommands, TRUE)) $CommandStatus = runEngineListenerCommand($cliCommand, $cliTarget, $cliConfirmed, $cliWhoami, $cliListenerAuthorized);
   // / A root only command issued by a standard user is named rather than dismissed, & told
   // / it needs root rather than being allowed to run & quietly achieve nothing.
   else if (in_array($cliCommand, $cleanCommands, TRUE) && !$cliListenerAuthorized) $CommandStatus = refuseCommandForUser($cliCommand, $cliWhoami, 'A clean was refused for an unauthorized user.');
   else if (in_array($cliCommand, $cleanCommands, TRUE)) $CommandStatus = runEngineCleanCommand($cliTarget);
   else if (in_array($cliCommand, $rootCommands, TRUE) && !$RunningAsRoot) $CommandStatus = refuseCommandForUser($cliCommand, $cliWhoami, 'A root only command was refused for an unauthorized user.');
-  else if (in_array($cliCommand, $rootCommands, TRUE)) $CommandStatus = runEngineRootCommand($cliCommand, $cliTarget);
+  // / -fp installs the tree that runs where it is not the installation, & removes what an earlier run moved aside, so it works from the
+  // / filesystem root, from HRConvert2 v4.4.0. The Environment Manager's pass moves nothing.
+  else if (in_array($cliCommand, $rootCommands, TRUE)) {
+    if ($cliCommand !== '--run-environment-manager') $rootWasEntered = leaveOperatorFolder();
+    $CommandStatus = runEngineRootCommand($cliCommand, $cliTarget); }
   // / Rotating the install secret stops & starts the listener, so it is the Engine's command, & root's alone.
   // / The kernel rewrites the secret itself.
   // / Accounts are the web server account's, so --account is that account's & root's, & root hands it to that account.
@@ -7945,10 +8078,13 @@ function dispatchEngineCommand($cliArguments, $cliCommand, $cliTarget, $cliSecon
   else if (in_array($cliCommand, $workflowCommands, TRUE)) $CommandStatus = runEngineWorkflowCommand($cliArguments, $cliCommand, $cliTarget, $cliConfirmed);
   // / -u installs a release of the application from where its updates come from, & it is root's alone.
   else if (in_array($cliCommand, $updateCommands, TRUE) && !$RunningAsRoot) $CommandStatus = refuseCommandForUser($cliCommand, $cliWhoami, 'A root only command was refused for an unauthorized user.');
-  else if (in_array($cliCommand, $updateCommands, TRUE)) $CommandStatus = runEngineUpdateCommand($cliTarget);
+  // / An update moves the installation it replaces aside, so it works from the filesystem root, from HRConvert2 v4.4.0.
+  else if (in_array($cliCommand, $updateCommands, TRUE)) {
+    $rootWasEntered = leaveOperatorFolder();
+    $CommandStatus = runEngineUpdateCommand($cliTarget); }
   else $CommandWasHandled = FALSE;
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $cliListenerAuthorized, $cliPinsMatch, $cliWhoami, $typedTarget, $listenerCommands, $setupCommands, $rootCommands, $cleanCommands, $buildCommands, $managerCommands, $workflowCommands, $updateCommands, $cliArguments, $cliCommand, $cliTarget, $cliSecondTarget, $cliConfirmed);
+  purgeSensitiveMemory($EnableMemoryProtection, $rootWasEntered, $cliListenerAuthorized, $cliPinsMatch, $cliWhoami, $typedTarget, $listenerCommands, $setupCommands, $rootCommands, $cleanCommands, $buildCommands, $managerCommands, $workflowCommands, $updateCommands, $cliArguments, $cliCommand, $cliTarget, $cliSecondTarget, $cliConfirmed);
   return array($CommandWasHandled, $CommandStatus); }
 // / -----------------------------------------------------------------------------------
 

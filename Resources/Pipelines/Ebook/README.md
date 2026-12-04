@@ -8,7 +8,7 @@ so it cannot drift from either. Do not edit it by hand.
 
 ## What it declares
 
-- **Version** v4.3.1
+- **Version** v4.4.1
 - **Kind** conversion
 - **Family** Ebook
 - **Entry point** convertEbooks
@@ -26,6 +26,9 @@ so it cannot drift from either. Do not edit it by hand.
 
 - **Bubblewrap** (required, 0.4 or newer, LGPL-2.0). Isolates every conversion from the host & the network.
 - **Calibre** (optional, 9.13 or newer, GPL-3.0). Converts between ebook formats.
+- **XZ Utils** (optional, 0BSD). Unpacks the tar.xz Calibre publishes when this application fetches its own copy of Calibre.
+- **libEGL** (optional, MIT). Gives the Qt in Calibre's release the libEGL.so.1 it links & the release does not carry.
+- **libOpenGL** (optional, MIT). Gives PyMeshLab's readers & Calibre's Qt the libOpenGL.so.0 they link & do not carry.
 
 ## Approval
 

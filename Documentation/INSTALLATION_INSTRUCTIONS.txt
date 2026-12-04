@@ -403,6 +403,44 @@ on a desktop is most of the desktop, & on a server running HRConvert2 includes C
 Tar is the Engine's now & part of the operating system, so --install-depends never installs it &
 --uninstall-depends never removes it.
 
+RUN  'sudo php convertCore.php --config --repair'  ONCE AFTER UNPACKING THE v4.4.2 DROP IN, &
+BEFORE -fp. v4.4.2 adds the Engine's --Require Current Dependency Approvals--, & every other command
+refuses with error 28000 until it has run. -u adds it by itself. It is FALSE, so nothing is refused
+until it is set TRUE, which offers a pipeline only while the DEPENDENCY_APPROVALS.txt in its folder
+approves everything it runs. Either way -v & --setup --check-depends name every approval that has
+lapsed, is invalid or is not yet audited, & a pipeline that runs on a lapsed approval writes a
+warning, once a request. Every approval written into the records so far expires on 1 January 2027,
+& lapses the day after unless it is audited again. Where --Virus Scanning-- is TRUE, set the new
+setting TRUE only once -v names nothing under Dependency approvals for the scanner that
+--Default Virus Scanner-- names, because every upload & conversion is refused while its record does
+not approve what it runs. config.php stays v4.2.8.
+
+RUN  'sudo php convertCore.php --setup --install-depends --subsystem=Ebooks'  ONCE AFTER UNPACKING
+THE v4.4.1 DROP IN. v4.4.1 installs Calibre 9.13.0 as HRConvert2's own copy, the release Calibre's
+author publishes for x86_64 & arm64, checked against the SHA-256 the manifest pins for each, beneath
+/usr/local/libexec/hrconvert2/builds/calibre. It needs glibc 2.34 & libstdc++ 6.0.30 or later,
+which Ubuntu 22.04 & Debian 12 have, & a route to download.calibre-ebook.com. A host that has the
+file already hands it over by its absolute path, in DEPENDENCY_SOURCE.
+  sudo DEPENDENCY_SOURCE=/root/calibre-9.13.0-x86_64.txz php convertCore.php --setup --install-depends --subsystem=Ebooks
+The same run installs libegl1, & libopengl0, which 3D Models declares, where either is missing,
+because Calibre's Qt links both. A calibre an earlier release had APT install is left installed & is
+never run, & may be removed by hand where nothing else uses it. xz-utils, which unpacks the release,
+is part of the operating system & is never installed or removed. The drop in adds no setting, &
+config.php stays v4.2.8.
+NEVER RUN  --uninstall-depends --subsystem=Ebooks  ON A HOST THAT RUNS ANYTHING ELSE. From v4.4.1 it
+removes libegl1, & the package manager removes every package that needs it as well, which on a
+desktop is most of the desktop. It takes Calibre's own copy away, & leaves libopengl0, which 3D
+Models declares.
+
+RUN  'sudo php convertCore.php --setup --install-depends --subsystem=Documents'  ONCE AFTER
+UNPACKING THE v4.4.0 DROP IN. v4.4.0 installs GXPS Utils, which is libgxps-utils & converts an XPS or
+OXPS file, & runs it under a sandbox profile of its own that never runs it without a sandbox. Until
+it is installed an XPS conversion fails with error 7002. The drop in adds no setting, & config.php
+stays v4.2.8. --config shows the automatic update & Environment Manager settings as BY HAND & never
+changes them, so each is set in config.php itself. -fp, -u & --setup --install-complete work
+from the filesystem root, & a shell that was inside the installation is told the cd that leads back
+to it, because the run moves the folder it stood in.
+
 RUN  'sudo php convertCore.php --setup --install-depends --subsystem="3D Models"'  ONCE AFTER
 UNPACKING THE v4.3.9 DROP IN, & THEN RESTART THE WEB SERVER. v4.3.9 judges every model but an fbx
 before the reader that converts it opens it, & reads a dae with PHP's XML extension to do it, which
@@ -510,8 +548,8 @@ clear & share links are guessable over plain HTTP.
 -----UPDATING-----
 
 1. Run  'cd /var/www/html/HRProprietary/HRConvert2'
-2. Turn on --Enable Automatic Updates--, which is off by default. Run  'sudo php convertCore.php --config'
-   & enter  'set EnableAutoUpdates'  in General Information, or set it TRUE in config.php itself.
+2. Turn on --Enable Automatic Updates--, which is off by default, by setting it TRUE in config.php itself.
+   From v4.4.0 --config shows it & never changes it.
 3. Run  'sudo php convertCore.php -u'
 
 An update carries every setting over, except an array that differs from the new default. That

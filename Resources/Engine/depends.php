@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.0.0r.
+// / v5.0.0ur.
 // / THIS IS THE ENGINE'S HALF OF THE DEPENDENCY MANIFEST, & it lists what the Engine needs whatever application bundles it.
 // / This file is data. It defines nothing & does nothing.
 // / The Engine's verifyDependsManifest() reads it, & nothing else may.
@@ -50,7 +50,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, The
 
 // / -----------------------------------------------------------------------------------
 // / The version of this half. The Engine reads it without executing the file, & pins it exactly.
-$EngineDependsVersion = 'v5.0.0r';
+$EngineDependsVersion = 'v5.0.0ur';
 // / -----------------------------------------------------------------------------------
 
 
@@ -102,10 +102,11 @@ $EngineDependsManifest = array(
   // / ---- Package managers, from v4.3.4. ----
   // / The Dependency Core installs through whichever one the host has, & the Environment Core asks dpkg-query, or rpm where
   // / there is none, which package a file belongs to. A host has one of them at most.
-  array('Name' => 'APT', 'Binary' => 'apt-get', 'Programs' => array('dpkg-query'), 'Type' => 'system', 'Package' => 'apt dpkg',
+  // / apt-cache is APT's too, & the Dependency Core asks it which version APT would install, from HRConvert2 v4.4.0.
+  array('Name' => 'APT', 'Binary' => 'apt-get', 'Programs' => array('apt-cache', 'dpkg-query'), 'Type' => 'system', 'Package' => 'apt dpkg',
     'MinimumVersion' => '', 'VersionCommand' => 'apt-get --version', 'VersionPattern' => '/^apt (\d+\.\d+)/',
     'Required' => FALSE, 'Subsystem' => 'Core', 'Requires' => array(),
-    'License' => 'GPL-2.0-or-later', 'Source' => 'https://salsa.debian.org/apt-team/apt', 'Purpose' => 'Installs, upgrades & removes a dependency on Debian & Ubuntu, & dpkg-query says which package a file belongs to.'),
+    'License' => 'GPL-2.0-or-later', 'Source' => 'https://salsa.debian.org/apt-team/apt', 'Purpose' => 'Installs, upgrades & removes a dependency on Debian & Ubuntu. apt-cache says which version APT offers, & dpkg-query which package a file belongs to.'),
   array('Name' => 'DNF', 'Binary' => 'dnf', 'Programs' => array('rpm'), 'Type' => 'system', 'Package' => 'dnf rpm',
     'MinimumVersion' => '', 'VersionCommand' => '', 'VersionPattern' => '',
     'Required' => FALSE, 'Subsystem' => 'Core', 'Requires' => array(),

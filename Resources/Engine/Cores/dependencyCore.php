@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.0.0r.
+// / v5.0.0ur.
 // / A detachable dependency management component. convertCore.php runs without it.
 // / This file defines functions only. setupCore.php & convertCore.php dispatch into them.
 // /
@@ -20,6 +20,8 @@
 // / A separate process would need a startup key to prove who launched it, & a required component inherits the caller's authorization.
 // / A key is still required to change anything.
 // / checkDepends reads the machine & needs nothing.
+// / checkApprovals reads the dependency approval records & needs nothing either, from HRConvert2 v4.4.2. It reads a record as the
+// / approvals tool in Documentation/Build reads one, & judges each approval as the tool's --check does.
 // / installDepends, updateDepends & uninstallDepends refuse without a token convertCore.php derived from the install secret.
 // / A component reached some way nobody anticipated still cannot install a package.
 // /
@@ -44,7 +46,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A c
 
 // / -----------------------------------------------------------------------------------
 // / The component version. convertCore.php reads this without executing the file.
-$DependencyCoreVersion = 'v5.0.0r';
+$DependencyCoreVersion = 'v5.0.0ur';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -648,7 +650,7 @@ function resolveDependencyState($dependencyEntry) {
     if (count($missingPrograms) > 0) {
       $DependencyIsPresent = FALSE;
       $DependencyStatus = 'absent';
-      $RawOutput = (count($missingPrograms) === 1 ? $missingPrograms[0].' is' : implode(', ', array_slice($missingPrograms, 0, -1)).' & '.$missingPrograms[count($missingPrograms) - 1].' are').' not installed.'; } }
+      $RawOutput = namesInSentence($missingPrograms).(count($missingPrograms) === 1 ? ' is' : ' are').' not installed.'; } }
   if ($DependencyIsPresent) {
     $DependencyStatus = 'unknown-version';
     if ((string)$dependencyEntry['VersionCommand'] === '') $DependencyStatus = 'ok';
@@ -1434,6 +1436,64 @@ function dependencyProblemWeight($dependencyFinding) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to say why an optional dependency that is part of the operating system is not needed on this host, from HRConvert2 v4.4.0.
+// / Accepts a manifest entry. Returns the reason, or an empty string where it may be needed.
+// / A host installs through one package manager, the one detectPackageManager() names, so every other one the manifest declares is
+// / not needed, & is said to be in one line rather than called absent with a note beneath it. A host where none was found keeps the
+// / note, because each of them could be the one it lacks. The installer of PHP's container image is needed only on that image, which
+// / has no package for an extension.
+function systemEntryIsUnneeded($dependencyEntry) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $UnneededReason = '';
+  $packageManager = $entryBinary = '';
+  $managerNames = array('apt-get' => 'APT', 'dnf' => 'DNF', 'yum' => 'YUM', 'apk' => 'APK', 'pacman' => 'Pacman');
+  $entryBinary = (string)($dependencyEntry['Binary'] ?? '');
+  if ((string)($dependencyEntry['Type'] ?? '') === 'system' && empty($dependencyEntry['Required'])) {
+    if (isset($managerNames[$entryBinary])) {
+      $packageManager = detectPackageManager();
+      if ($packageManager !== '' && $packageManager !== $entryBinary && isset($managerNames[$packageManager])) $UnneededReason = 'this host uses '.$managerNames[$packageManager]; }
+    else if ($entryBinary === 'docker-php-ext-install') $UnneededReason = 'only PHP\'s container image uses it'; }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $packageManager, $entryBinary, $managerNames, $dependencyEntry);
+  return $UnneededReason; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to name a number of dependencies in a sentence, from HRConvert2 v4.4.0.
+// / Accepts the number. Returns text such as 1 dependency or 3 dependencies.
+function dependencyCountText($dependencyCount) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $CountText = '';
+  $CountText = (int)$dependencyCount.' '.((int)$dependencyCount === 1 ? 'dependency' : 'dependencies');
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $dependencyCount);
+  return $CountText; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to ask the package manager which version of a package it would install, from HRConvert2 v4.4.0.
+// / Accepts the package manager & the package. Returns the version's numbers, such as 7.6.0, or an empty string where it cannot say.
+// / Only APT is asked, through apt-cache policy, which changes nothing. Its candidate loses any epoch & everything after the numbers,
+// / so 4:24.2.7-0ubuntu0.24.04.4 is 24.2.7. Any other manager, & a package APT names no candidate for, is answered with nothing,
+// / & the install goes ahead as it always did.
+function packageCandidateVersion($packageManager, $packageName) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $CandidateVersion = '';
+  $commandOutput = $candidateMatch = $numberMatch = array();
+  $commandExitCode = 1;
+  if ($packageManager === 'apt-get' && preg_match('/^[a-z0-9][a-z0-9.+-]*$/', (string)$packageName) === 1) {
+    // / This runs unsandboxed, as every package manager call does, because it reads the host's own package index.
+    exec('apt-cache policy '.escapeshellarg((string)$packageName).' 2>/dev/null', $commandOutput, $commandExitCode);
+    if ($commandExitCode === 0 && preg_match('/^\s*Candidate:\s*(?:\d+:)?(\S+)/m', implode(PHP_EOL, $commandOutput), $candidateMatch) === 1 && preg_match('/^(\d+(?:\.\d+)*)/', $candidateMatch[1], $numberMatch) === 1) $CandidateVersion = $numberMatch[1]; }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $commandOutput, $candidateMatch, $numberMatch, $commandExitCode, $packageManager, $packageName);
+  return $CandidateVersion; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to report the state of every dependency.
 // / Accepts a subsystem filter, which may be empty for all of them.
 // / Returns a readiness boolean, an array of findings & the count of optional problems,
@@ -1510,7 +1570,9 @@ function checkDepends($subsystemFilter) {
         'Origin' => $stateMap[(string)$dependencyEntry['Name']][4],
         'Fallback' => $stateMap[(string)$dependencyEntry['Name']][5],
         'SystemVersion' => $stateMap[(string)$dependencyEntry['Name']][6],
-        'FetchesRelease' => $stateMap[(string)$dependencyEntry['Name']][7]);
+        'FetchesRelease' => $stateMap[(string)$dependencyEntry['Name']][7],
+        // / A package manager this host does not use is said to be not needed, from HRConvert2 v4.4.0.
+        'Unneeded' => ($dependencyStatus === 'absent' ? systemEntryIsUnneeded($dependencyEntry) : ''));
       if (dependencyProblemWeight($finding) === 'required') $DependenciesAreReady = FALSE;
       $DependencyFindings[] = $finding; } }
   // / Count what is wrong but optional, so the summary can say so. A report that says
@@ -1518,7 +1580,7 @@ function checkDepends($subsystemFilter) {
   // / to believe the failures do not matter without ever saying that they do not.
   foreach ($DependencyFindings as $finding) {
     if (dependencyProblemWeight($finding) === 'optional') $OptionalProblems++; }
-  if ($Verbose) logEntry('Dependency check completed across '.count($DependencyFindings).' dependenc(ies). Ready: '.($DependenciesAreReady ? 'YES' : 'NO').'. Optional problems: '.$OptionalProblems.'.');
+  if ($Verbose) logEntry('Dependency check completed across '.dependencyCountText(count($DependencyFindings)).'. Ready: '.($DependenciesAreReady ? 'YES' : 'NO').'. Optional problems: '.$OptionalProblems.'.');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $dependsManifest, $dependencyEntry, $missingRequirements, $resolvedEntry, $manifestIsAvailable, $dependencyIsPresent, $architectureIsSupported, $systemIsPresent, $detectedVersion, $dependencyStatus, $detectedDependsVersion, $requirementName, $rawOutput, $binaryPath, $binaryOrigin, $unsupportedReason, $systemVersion, $systemStatus, $systemOutput, $presenceMap, $stateMap, $finding, $subsystemFilter);
   return array($DependenciesAreReady, $DependencyFindings, $OptionalProblems); }
@@ -1539,13 +1601,20 @@ function showDependencyFindings($dependencyFindings) {
   // / 'unknown-version (optional)unknown'.
   print($Lol.str_pad('DEPENDENCY', 20).str_pad('STATUS', 17).str_pad('NEEDED', 10).str_pad('FOUND', 12).str_pad('MINIMUM', 12).'SUBSYSTEM'.$Lol);
   foreach ($dependencyFindings as $finding) {
+    // / A package manager this host does not use is not needed, & says so in one line, from HRConvert2 v4.4.0.
+    // / It is no problem, as dependencyProblemWeight() says, so nothing below needs to count it.
+    if (!empty($finding['Unneeded'])) {
+      print(str_pad($finding['Name'], 20).str_pad('not needed', 17).(string)$finding['Unneeded'].$Lol);
+      $LinesPrinted++;
+      continue; }
     print(str_pad($finding['Name'], 20)
       .str_pad($finding['Status'], 17)
       .str_pad($finding['Required'] ? 'required' : 'optional', 10)
       .str_pad($finding['Detected'], 12)
       .str_pad($finding['Minimum'], 12)
       .$finding['Subsystem'].$Lol);
-    if (!empty($finding['Missing'])) print(str_pad('', 20).'waiting on '.implode(', ', $finding['Missing']).$Lol);
+    // / What it waits on is said only where something waits, from HRConvert2 v4.4.0. One that is usable is installed already.
+    if (!empty($finding['Missing']) && $finding['Status'] !== 'ok' && $finding['Status'] !== 'unknown-version') print(str_pad('', 20).'waiting on '.implode(', ', $finding['Missing']).$Lol);
     // / A version command that ran & produced something the pattern did not match. Showing
     // / what it actually printed is the only way to correct the pattern in depends.php.
     if (($finding['Status'] === 'unknown-version' or $finding['Status'] === 'absent') && trim((string)$finding['Output']) !== '') print(str_pad('', 20).'reported: '.substr(trim((string)$finding['Output']), 0, 90).$Lol);
@@ -1557,7 +1626,7 @@ function showDependencyFindings($dependencyFindings) {
     // / says what takes it away. An entry that can have one & is not ready says what makes one.
     // / An own build that is a release binary is said to be fetched rather than built, from v4.2.5, so an operator never expects a compile.
     if (isset($finding['Origin']) && $finding['Origin'] === 'own') print(str_pad('', 20).engineApplicationName().'\'s own build, '.(string)$finding['Path'].(!empty($finding['SystemVersion']) ? '. The package manager\'s '.(string)$finding['SystemVersion'].' qualifies too. --setup --update-depends, run as root, removes the own build.' : '').$Lol);
-    else if (!empty($finding['Fallback']) && in_array($finding['Status'], array('absent', 'outdated', 'too-new', 'unknown-version', 'misconfigured'), TRUE)) print(str_pad('', 20).'--setup --install-depends, run as root, '.(!empty($finding['FetchesRelease']) ? 'fetches' : 'builds').' '.engineApplicationName().'\'s own'.$Lol);
+    else if (!empty($finding['Fallback']) && in_array($finding['Status'], array('absent', 'outdated', 'too-new', 'unknown-version', 'misconfigured'), TRUE)) print(str_pad('', 20).'--setup --install-depends '.(!empty($finding['FetchesRelease']) ? 'fetches' : 'builds').' '.engineApplicationName().'\'s own copy'.$Lol);
     // / A problem is what dependencyProblemWeight() says is one, from v4.3.4, so these counts agree with the check's verdict.
     // / Until then every status but ok & unverifiable was counted here, so a required program that answered with no readable
     // / version was called missing while the check called the installation ready, & an absent dnf on a host using apt would
@@ -1565,16 +1634,314 @@ function showDependencyFindings($dependencyFindings) {
     if (dependencyProblemWeight($finding) === 'required') $requiredProblems++;
     else if (dependencyProblemWeight($finding) === 'optional') $optionalProblems++;
     // / An optional dependency that is part of the operating system & absent says so, because nothing waits on it.
-    if ((string)($finding['Type'] ?? '') === 'system' && $finding['Status'] === 'absent' && !$finding['Required']) print(str_pad('', 20).'part of the operating system, & used only where this host has it'.$Lol);
+    if ((string)($finding['Type'] ?? '') === 'system' && $finding['Status'] === 'absent' && !$finding['Required']) print(str_pad('', 20).'part of the operating system, used only where present'.$Lol);
     $LinesPrinted++; }
   // / Report both counts, because saying only that every required dependency is fine contradicts two broken optional ones.
   // / An empty table is not a clean bill of health, because it means nothing was checked.
   if ($LinesPrinted === 0) print($Lol.'No dependency was checked. Either no entry matches the subsystem named, or the manifest at '.contractPath('depends.php').' could not be loaded. Run -v to see which.'.$Lol);
-  else print($Lol.($requiredProblems === 0 ? 'Every required dependency is present & usable.' : $requiredProblems.' REQUIRED dependenc(ies) are missing or cannot be used. Their subsystems refuse.').$Lol);
-  if ($optionalProblems > 0) print($optionalProblems.' optional dependenc(ies) are missing or cannot be used. Their subsystems are unavailable.'.$Lol);
+  else print($Lol.($requiredProblems === 0 ? 'Every required dependency is present & usable.' : ($requiredProblems === 1 ? '1 REQUIRED dependency is missing or cannot be used. Its subsystem refuses.' : $requiredProblems.' REQUIRED dependencies are missing or cannot be used. Their subsystems refuse.')).$Lol);
+  if ($optionalProblems > 0) print(($optionalProblems === 1 ? '1 optional dependency is missing or cannot be used. Its subsystem is unavailable.' : $optionalProblems.' optional dependencies are missing or cannot be used. Their subsystems are unavailable.').$Lol);
   print($Lol);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $optionalProblems, $requiredProblems, $finding, $dependencyFindings);
+  return $LinesPrinted; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to name a list of names in a sentence, from HRConvert2 v4.4.2.
+// / Accepts the names. Returns them as text such as Calibre, or Calibre & XZ Utils, or Calibre, libEGL & XZ Utils, or an empty string
+// / where there are none.
+function namesInSentence($nameList) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $NamesText = '';
+  $cleanNames = array();
+  $cleanNames = array_values(array_map('strval', (array)$nameList));
+  if (count($cleanNames) === 1) $NamesText = $cleanNames[0];
+  else if (count($cleanNames) > 1) $NamesText = implode(', ', array_slice($cleanNames, 0, -1)).' & '.$cleanNames[count($cleanNames) - 1];
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $cleanNames, $nameList);
+  return $NamesText; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to name the labels a dependency approval record writes a value beside, from HRConvert2 v4.4.2.
+// / Accepts nothing. Returns the labels, longest first, so a label is never taken for a shorter one it begins with.
+// / They are exactly the ANSWER_LABELS of the approvals tool, Documentation/Build/hrconvert2-approvals.py, which writes every record.
+// / The Engine reads Status & Expires on alone, & still needs every label, because a line that begins with one ends the field above it,
+// / & an indented line that follows a field continues it. A note whose second line begins Expires on is the note's, & read as a field
+// / of its own it would be an expiry nobody wrote. test_approvals-cli.php holds this list to the tool's.
+function approvalRecordLabels() {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $RecordLabels = array();
+  $labelLengths = array();
+  $RecordLabels = array('Status', 'Approved on', 'Expires on', 'Audited by', 'Audit outcome', 'Notes or Conditions',
+    '1a Security design is amenable to ours', '1b Recent CVEs, issues or exploits', '1c Development activity & breakage risk', '1d What it needs to function',
+    '1e Can it be sandboxed or isolated', '1f Security options & hardened configuration', '1g Could another dependency do this better', '1h Origin & supply chain risk',
+    '1i Dependency traps for existing installs', '2a System package versus a source build', '2b Build flags, libraries & features', '2c Minimum version & version edge cases',
+    '2d Licensing implications of the build', '3a Distribution method', '3b Download source used', '3c How an installer obtains this version',
+    '3d Inspection of any bundled binary or code', '3e Sanity check of the build system', '3f Build script provided');
+  // / Two labels of one length cannot both begin a line, so how a sort orders them does not matter.
+  $labelLengths = array_map('strlen', $RecordLabels);
+  array_multisort($labelLengths, SORT_DESC, SORT_NUMERIC, $RecordLabels);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $labelLengths);
+  return $RecordLabels; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to strip whitespace from both ends of a line of a dependency approval record, from HRConvert2 v4.4.2.
+// / Accepts the text. Returns it without the whitespace at either end, exactly as Python's str.strip() leaves it, because the approvals
+// / tool reads a record with that. Whitespace is what Python calls whitespace: the ASCII space, tab & breaks, the four separators 0x1C
+// / to 0x1F, & in UTF-8 the next line character, the no-break spaces & every separator Unicode calls a space. A NUL is not one.
+// / So a no-break space pasted from a web page beside ADOPTED is stripped by both readers, & the approval reads as it was meant.
+function stripApprovalText($approvalText) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $StrippedText = $textBefore = $spaceBytes = '';
+  $unicodeSpaces = array();
+  $unicodeSpaces = array("\xC2\x85", "\xC2\xA0", "\xE1\x9A\x80", "\xE2\x80\x80", "\xE2\x80\x81", "\xE2\x80\x82", "\xE2\x80\x83", "\xE2\x80\x84", "\xE2\x80\x85",
+    "\xE2\x80\x86", "\xE2\x80\x87", "\xE2\x80\x88", "\xE2\x80\x89", "\xE2\x80\x8A", "\xE2\x80\xA8", "\xE2\x80\xA9", "\xE2\x80\xAF", "\xE2\x81\x9F", "\xE3\x80\x80");
+  $StrippedText = (string)$approvalText;
+  // / Each pass strips what it can from both ends, & the passes go on while one strips anything, so the two kinds may be mixed.
+  // / A UTF-8 sequence for a space begins with a lead byte, which no other sequence ends with, so a match at an end is that space.
+  do {
+    $textBefore = $StrippedText;
+    $StrippedText = trim($StrippedText, " \t\n\r\x0B\x0C\x1C\x1D\x1E\x1F");
+    foreach ($unicodeSpaces as $spaceBytes) {
+      if (strncmp($StrippedText, $spaceBytes, strlen($spaceBytes)) === 0) $StrippedText = (string)substr($StrippedText, strlen($spaceBytes));
+      if (strlen($StrippedText) >= strlen($spaceBytes) && substr($StrippedText, -strlen($spaceBytes)) === $spaceBytes) $StrippedText = (string)substr($StrippedText, 0, -strlen($spaceBytes)); } }
+  while ($StrippedText !== $textBefore);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $textBefore, $spaceBytes, $unicodeSpaces, $approvalText);
+  return $StrippedText; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to read a date a dependency approval record writes, from HRConvert2 v4.4.2.
+// / Accepts the date as written. Returns it as YYYY-MM-DD, which sorts as the calendar does, or an empty string where it cannot be read.
+// / A date is YYYY-MM-DD, or M/D/YYYY read month first, as the approvals tool reads one with Python's strptime(), & each part takes what
+// / strptime() takes. A month or a day is one digit or two, a day of one digit may follow a space, a year is four, & the date must be
+// / one the calendar has. Nothing may come before it or after it.
+function readApprovalDate($writtenDate) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $ApprovalDate = '';
+  $dateParts = array();
+  $yearNumber = $monthNumber = $dayNumber = 0;
+  if (preg_match('/^([0-9]{4})-(1[0-2]|0[1-9]|[1-9])-(3[01]|[12][0-9]|0[1-9]|[1-9]| [1-9])$/D', (string)$writtenDate, $dateParts) === 1) list (, $yearNumber, $monthNumber, $dayNumber) = array_map('intval', $dateParts);
+  else if (preg_match('/^(1[0-2]|0[1-9]|[1-9])\/(3[01]|[12][0-9]|0[1-9]|[1-9]| [1-9])\/([0-9]{4})$/D', (string)$writtenDate, $dateParts) === 1) list (, $monthNumber, $dayNumber, $yearNumber) = array_map('intval', $dateParts);
+  if ($yearNumber > 0 && checkdate($monthNumber, $dayNumber, $yearNumber)) $ApprovalDate = sprintf('%04d-%02d-%02d', $yearNumber, $monthNumber, $dayNumber);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $dateParts, $yearNumber, $monthNumber, $dayNumber, $writtenDate);
+  return $ApprovalDate; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to read the approval of every dependency a dependency approval record holds, from HRConvert2 v4.4.2.
+// / Accepts the text of the record. Returns whether it reads as a record, & each dependency's Status & Expires on as written, keyed by
+// / its name, in the order the record holds them, in that order. A field a record leaves unanswered is not there.
+// / It reads a record exactly as the approvals tool's read_existing_answers() does, so the two never disagree about what one says.
+// /   A line of dashes alone is a rule. A line that is --Name-- once trimmed begins a section, & the first, About This Record, is no
+// /   dependency's.
+// /   A line indented two spaces or more that begins with a label, in any case, is that field, & the rest of the line is its value.
+// /   NOT YET ANSWERED & NOT YET AUDITED are no value.
+// /   A line indented twenty spaces or more straight after a field continues it, whatever it begins with.
+// /   A blank line, a rule, a heading & any other line end a field.
+// / A record is text the tool wrote & a person answered, so it is read for what it says & never run. One with no About This Record is
+// / not a record.
+function parseApprovalRecord($recordText) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $RecordWasParsed = FALSE;
+  $RecordSections = array();
+  $recordLabels = $recordLines = $headingMatch = $sectionFields = array();
+  $recordLine = $strippedLine = $currentSection = $continuingLabel = $foundLabel = $candidateLabel = $labelValue = $sectionName = '';
+  $lineIndent = 0;
+  $sectionIsOpen = FALSE;
+  $parsedSections = array();
+  $recordLabels = approvalRecordLabels();
+  $recordLines = explode("\n", str_replace(array("\r\n", "\r"), "\n", (string)$recordText));
+  foreach ($recordLines as $recordLine) {
+    $strippedLine = stripApprovalText($recordLine);
+    if ($strippedLine !== '' && trim($strippedLine, '-') === '') $continuingLabel = '';
+    else if (preg_match('/^--(.+)--$/D', $strippedLine, $headingMatch) === 1) {
+      $currentSection = stripApprovalText($headingMatch[1]);
+      if (!isset($parsedSections[$currentSection])) $parsedSections[$currentSection] = array();
+      $sectionIsOpen = TRUE;
+      $continuingLabel = ''; }
+    else if ($sectionIsOpen) {
+      $lineIndent = strlen($recordLine) - strlen(ltrim($recordLine, ' '));
+      if ($continuingLabel !== '' && $strippedLine !== '' && $lineIndent >= 20) $parsedSections[$currentSection][$continuingLabel] .= "\n".$strippedLine;
+      else {
+        $continuingLabel = $foundLabel = '';
+        if ($lineIndent >= 2 && $strippedLine !== '') foreach ($recordLabels as $candidateLabel) if ($foundLabel === '' && strncasecmp($strippedLine, $candidateLabel, strlen($candidateLabel)) === 0) $foundLabel = $candidateLabel;
+        $labelValue = ($foundLabel === '' ? '' : stripApprovalText(substr($strippedLine, strlen($foundLabel))));
+        if (!in_array($labelValue, array('', 'NOT YET ANSWERED', 'NOT YET AUDITED'), TRUE)) {
+          $parsedSections[$currentSection][$foundLabel] = $labelValue;
+          $continuingLabel = $foundLabel; } } } }
+  // / The tool writes About This Record first in every record, so a text without it is something else, which approves nothing.
+  if (isset($parsedSections['About This Record'])) {
+    $RecordWasParsed = TRUE;
+    foreach ($parsedSections as $sectionName => $sectionFields) {
+      if ((string)$sectionName === 'About This Record') continue;
+      $RecordSections[(string)$sectionName] = array();
+      if (isset($sectionFields['Status'])) $RecordSections[(string)$sectionName]['Status'] = $sectionFields['Status'];
+      if (isset($sectionFields['Expires on'])) $RecordSections[(string)$sectionName]['Expires on'] = $sectionFields['Expires on']; } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $recordLabels, $recordLines, $headingMatch, $sectionFields, $recordLine, $strippedLine, $currentSection, $continuingLabel, $foundLabel, $candidateLabel, $labelValue, $sectionName, $lineIndent, $sectionIsOpen, $parsedSections, $recordText);
+  return array($RecordWasParsed, $RecordSections); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to judge one dependency's approval, from HRConvert2 v4.4.2.
+// / Accepts its Status & Expires on as parseApprovalRecord() read them, & today's date as YYYY-MM-DD, in that order.
+// / Returns its state & the reason, in that order. The state is one of four, exactly as the approvals tool's approval_state() says.
+// /   current     ADOPTED or OWNED, in any case, & an expiry of today or later, or one that begins NOT APPLICABLE on an OWNED dependency.
+// /               An approval holds through the day it expires on, as --check has always read it.
+// /   lapsed      Its expiry is a date before today.
+// /   unaudited   It has no status.
+// /   invalid     Anything else. A status that is neither ADOPTED nor OWNED, an expiry missing or neither date nor NOT APPLICABLE,
+// /               NOT APPLICABLE on a dependency that is not OWNED, or either field written over more than one line, which usually
+// /               means the label beneath it was deleted.
+// / Approved on, Audited by & the policy that an approval expires on 1 January are --check's to report, & do not change the state.
+function approvalState($approvalFields, $todayDate) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $ApprovalState = 'current';
+  $StateReason = '';
+  $approvalStatus = $expiryWritten = $expiryDate = '';
+  $approvalStatus = (string)($approvalFields['Status'] ?? '');
+  $expiryWritten = (string)($approvalFields['Expires on'] ?? '');
+  if ($approvalStatus === '') list ($ApprovalState, $StateReason) = array('unaudited', 'has no status, so it is not yet audited');
+  else if (strpos($approvalStatus, "\n") !== FALSE) list ($ApprovalState, $StateReason) = array('invalid', 'writes Status on more than one line, which usually means the label beneath it was deleted');
+  else if (!in_array(strtoupper($approvalStatus), array('ADOPTED', 'OWNED'), TRUE)) list ($ApprovalState, $StateReason) = array('invalid', 'has the status '.$approvalStatus.', which approves nothing. A status is ADOPTED or OWNED');
+  else if ($expiryWritten === '') list ($ApprovalState, $StateReason) = array('invalid', 'has a status & no Expires on');
+  else if (strpos($expiryWritten, "\n") !== FALSE) list ($ApprovalState, $StateReason) = array('invalid', 'writes Expires on on more than one line, which usually means the label beneath it was deleted');
+  else if (strncmp(strtoupper($expiryWritten), 'NOT APPLICABLE', 14) === 0) {
+    if (strtoupper($approvalStatus) !== 'OWNED') list ($ApprovalState, $StateReason) = array('invalid', 'is '.$approvalStatus.' & says it never expires, which only an OWNED dependency may'); }
+  else {
+    $expiryDate = readApprovalDate($expiryWritten);
+    if ($expiryDate === '') list ($ApprovalState, $StateReason) = array('invalid', 'expires on '.$expiryWritten.', which is neither YYYY-MM-DD nor M/D/YYYY');
+    else if (strcmp($expiryDate, (string)$todayDate) < 0) list ($ApprovalState, $StateReason) = array('lapsed', 'expired on '.$expiryWritten); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $approvalStatus, $expiryWritten, $expiryDate, $approvalFields, $todayDate);
+  return array($ApprovalState, $StateReason); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to read a dependency approval record & judge every approval it holds, from HRConvert2 v4.4.2.
+// / Accepts the record's path & today's date as YYYY-MM-DD, in that order.
+// / Returns whether the record was read, & its approvals keyed by dependency name, in the order the record holds them, in that order.
+// / Each approval holds its State & Reason, as approvalState() gives them, & Expires, the expiry as written.
+// / A record that is missing, unreadable or not a record is not read, & approves nothing.
+// / A record is read once a request for each day it is asked about, & kept in $ApprovalRecordCache, because a page asks about every
+// / pipeline it offers, & every conversion asks about the pipeline that runs it.
+function readApprovalRecord($recordPath, $todayDate) {
+  // / Set variables.
+  global $ApprovalRecordCache, $EnableMemoryProtection;
+  $RecordWasRead = FALSE;
+  $RecordApprovals = array();
+  $cacheKey = $recordText = $sectionName = $approvalState = $stateReason = '';
+  $recordSections = $sectionFields = array();
+  $cacheKey = (string)$todayDate.' '.(string)$recordPath;
+  if (!isset($ApprovalRecordCache) or !is_array($ApprovalRecordCache)) $ApprovalRecordCache = array();
+  if (isset($ApprovalRecordCache[$cacheKey])) list ($RecordWasRead, $RecordApprovals) = $ApprovalRecordCache[$cacheKey];
+  else {
+    if (is_file((string)$recordPath)) $recordText = (string)@file_get_contents((string)$recordPath);
+    list ($RecordWasRead, $recordSections) = parseApprovalRecord($recordText);
+    foreach ($recordSections as $sectionName => $sectionFields) {
+      list ($approvalState, $stateReason) = approvalState($sectionFields, $todayDate);
+      $RecordApprovals[(string)$sectionName] = array('State' => $approvalState, 'Reason' => $stateReason, 'Expires' => (string)($sectionFields['Expires on'] ?? '')); }
+    $ApprovalRecordCache[$cacheKey] = array($RecordWasRead, $RecordApprovals); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $cacheKey, $recordText, $sectionName, $approvalState, $stateReason, $recordSections, $sectionFields, $recordPath, $todayDate);
+  return array($RecordWasRead, $RecordApprovals); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to name the dependency approval record of the application itself, from HRConvert2 v4.4.2.
+// / Accepts nothing. Returns the path of Documentation/DEPENDENCY_APPROVALS.txt, which holds the dependencies no single pipeline owns.
+function applicationApprovalRecordPath() {
+  // / Set variables.
+  global $InstLoc, $DirSep, $EnableMemoryProtection;
+  $RecordPath = '';
+  $RecordPath = rtrim((string)$InstLoc, DIRECTORY_SEPARATOR).$DirSep.'Documentation'.$DirSep.'DEPENDENCY_APPROVALS.txt';
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection);
+  return $RecordPath; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to report every approval the dependency approval records in use hold, from HRConvert2 v4.4.2.
+// / Accepts the records, each path keyed by what the record covers, & a subsystem filter, which may be empty for all of them, in that order.
+// / Returns the findings, one for every approval & one for every record that could not be read, each with Record, Path, Name, State,
+// / Reason & Expires. A record that could not be read has no Name & the State unread, & is reported only where nothing is filtered.
+// / A filter keeps the approvals of the dependencies whose Subsystem it matches, as --subsystem always matches.
+// / It changes nothing & needs no authorization, as checkDepends() does, & an approval that is not current is work to do, not a fault.
+function checkApprovals($approvalRecords, $subsystemFilter) {
+  // / Set variables.
+  global $RequiredDependsVersion, $EnableMemoryProtection;
+  $ApprovalFindings = array();
+  $cleanFilter = $todayDate = $recordLabel = $recordPath = $dependencyName = '';
+  $dependsManifest = $dependencyEntry = $subsystemNames = $recordApprovals = $approvalRecord = array();
+  $manifestIsAvailable = $recordWasRead = FALSE;
+  $cleanFilter = trim((string)$subsystemFilter);
+  $todayDate = date('Y-m-d');
+  if ($cleanFilter !== '') list ($manifestIsAvailable, $dependsManifest) = verifyDependsManifest($RequiredDependsVersion);
+  foreach ($dependsManifest as $dependencyEntry) if (is_array($dependencyEntry) && isset($dependencyEntry['Name'])) $subsystemNames[(string)$dependencyEntry['Name']] = (string)($dependencyEntry['Subsystem'] ?? '');
+  foreach ((array)$approvalRecords as $recordLabel => $recordPath) {
+    list ($recordWasRead, $recordApprovals) = readApprovalRecord($recordPath, $todayDate);
+    if (!$recordWasRead && $cleanFilter === '') $ApprovalFindings[] = array('Record' => (string)$recordLabel, 'Path' => (string)$recordPath, 'Name' => '', 'State' => 'unread', 'Reason' => 'cannot be read', 'Expires' => '');
+    foreach ($recordApprovals as $dependencyName => $approvalRecord) {
+      if ($cleanFilter !== '' && stripos((string)($subsystemNames[(string)$dependencyName] ?? ''), $cleanFilter) === FALSE) continue;
+      $ApprovalFindings[] = array('Record' => (string)$recordLabel, 'Path' => (string)$recordPath, 'Name' => (string)$dependencyName, 'State' => (string)$approvalRecord['State'], 'Reason' => (string)$approvalRecord['Reason'], 'Expires' => (string)$approvalRecord['Expires']); } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $cleanFilter, $todayDate, $recordLabel, $recordPath, $dependencyName, $dependsManifest, $dependencyEntry, $subsystemNames, $recordApprovals, $approvalRecord, $manifestIsAvailable, $recordWasRead, $approvalRecords, $subsystemFilter);
+  return $ApprovalFindings; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to print the approvals checkApprovals() found that are not current, after the dependency report, from HRConvert2 v4.4.2.
+// / Accepts the findings. Returns the number of lines printed in the table.
+// / One line is printed for each dependency, state & expiry, naming every record that holds it so, & an invalid approval says why
+// / beneath it. Then the counts, & what --Require Current Dependency Approvals-- does with them.
+function showApprovalFindings($approvalFindings) {
+  // / Set variables.
+  global $Lol, $RequireCurrentDependencyApprovals, $EnableMemoryProtection;
+  $LinesPrinted = 0;
+  $approvalFinding = $findingGroup = $groupedFindings = $stateCounts = $stateWords = array();
+  $groupKey = '';
+  $approvalCount = 0;
+  $stateWords = array('lapsed' => 'lapsed', 'invalid' => 'invalid', 'unaudited' => 'not yet audited', 'unread' => 'no record');
+  $stateCounts = array('current' => 0, 'lapsed' => 0, 'invalid' => 0, 'unaudited' => 0, 'unread' => 0);
+  foreach ((array)$approvalFindings as $approvalFinding) {
+    if (!isset($stateCounts[(string)$approvalFinding['State']])) continue;
+    $stateCounts[(string)$approvalFinding['State']]++;
+    if ((string)$approvalFinding['State'] === 'current') continue;
+    $groupKey = (string)$approvalFinding['Name']."\n".(string)$approvalFinding['State']."\n".(string)$approvalFinding['Expires']."\n".(string)$approvalFinding['Reason'];
+    if (!isset($groupedFindings[$groupKey])) $groupedFindings[$groupKey] = array('Finding' => $approvalFinding, 'Records' => array());
+    $groupedFindings[$groupKey]['Records'][] = (string)$approvalFinding['Record']; }
+  $approvalCount = $stateCounts['current'] + $stateCounts['lapsed'] + $stateCounts['invalid'] + $stateCounts['unaudited'];
+  if (count($groupedFindings) > 0) print(str_pad('APPROVAL', 20).str_pad('STATE', 17).str_pad('EXPIRES ON', 14).'RECORD'.$Lol);
+  foreach ($groupedFindings as $findingGroup) {
+    print(str_pad(((string)$findingGroup['Finding']['Name'] === '' ? '-' : (string)$findingGroup['Finding']['Name']), 20).str_pad($stateWords[(string)$findingGroup['Finding']['State']], 17)
+      .str_pad(((string)$findingGroup['Finding']['Expires'] === '' ? '-' : (string)$findingGroup['Finding']['Expires']), 14).implode(', ', $findingGroup['Records']).$Lol);
+    // / Why an approval is invalid is printed whole beneath it, because it is what a person corrects in the record.
+    if ((string)$findingGroup['Finding']['State'] === 'invalid') print(str_pad('', 20).'It '.(string)$findingGroup['Finding']['Reason'].'.'.$Lol);
+    else if ((string)$findingGroup['Finding']['State'] === 'unread') print(str_pad('', 20).(string)$findingGroup['Finding']['Path'].' cannot be read, so it approves nothing.'.$Lol);
+    $LinesPrinted++; }
+  // / The counts say what is current as well, because a table of what is not says nothing of how much there is.
+  if ($approvalCount === 0 && $stateCounts['unread'] === 0) print('No approval record names a dependency this checked.'.$Lol);
+  else if ($LinesPrinted === 0) print('Every approval the records hold is current, '.$approvalCount.' in all.'.$Lol);
+  else print($Lol.'Of '.$approvalCount.' approval(s), '.$stateCounts['current'].' current, '.$stateCounts['lapsed'].' lapsed, '.$stateCounts['invalid'].' invalid & '.$stateCounts['unaudited'].' not yet audited.'
+    .($stateCounts['unread'] > 0 ? ' '.$stateCounts['unread'].' record(s) could not be read.' : '').$Lol
+    .((isset($RequireCurrentDependencyApprovals) && $RequireCurrentDependencyApprovals === TRUE) ? '--Require Current Dependency Approvals-- is TRUE, so a pipeline whose record holds one that is not current is not offered.'
+      : '--Require Current Dependency Approvals-- is FALSE, so nothing is refused for them, & a pipeline that runs on a lapsed one says so in the log.').$Lol);
+  print($Lol);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $approvalFinding, $findingGroup, $groupedFindings, $stateCounts, $stateWords, $groupKey, $approvalCount, $approvalFindings);
   return $LinesPrinted; }
 // / -----------------------------------------------------------------------------------
 
@@ -1913,19 +2280,60 @@ function turnOffApacheConfsInstallEnabled($enabledBefore, $unwantedConfs) {
 // / Returns TRUE when nothing is left to do for the copy, as installSandboxBinary() decides, or
 // / where the filter does not cover it.
 // / A dependency install or update is one of the two times the copy changes, & an application
-// / update is the other. It runs when the filter covers the subsystem bubblewrap is listed in, &
+// / update is the other. It runs when the filter covers bubblewrap's entry, &
 // / installSandboxBinary() says what it did on a line of the dependency list.
+// / The filter covers it where it names the subsystem bubblewrap is listed in, & from HRConvert2 v4.4.1 where what it names requires
+// / bubblewrap, as subsystemInstallNames() says, because an install for such a subsystem installs bubblewrap too.
 function refreshSandboxBinary($dependsManifest, $subsystemFilter) {
   // / Set variables.
   global $EnableMemoryProtection;
   $BinaryIsReady = TRUE;
-  $sandboxSubsystem = $binaryStatus = $binaryDetail = '';
-  $dependencyEntry = array();
-  foreach ((array)$dependsManifest as $dependencyEntry) if (is_array($dependencyEntry) && isset($dependencyEntry['Binary'], $dependencyEntry['Subsystem']) && (string)$dependencyEntry['Binary'] === 'bwrap') $sandboxSubsystem = (string)$dependencyEntry['Subsystem'];
-  if (function_exists('installSandboxBinary') && $sandboxSubsystem !== '' && (trim((string)$subsystemFilter) === '' or stripos($sandboxSubsystem, trim((string)$subsystemFilter)) !== FALSE)) list ($BinaryIsReady, $binaryStatus, $binaryDetail) = installSandboxBinary(20);
+  $sandboxEntryName = $binaryStatus = $binaryDetail = '';
+  $dependencyEntry = $coveredNames = array();
+  foreach ((array)$dependsManifest as $dependencyEntry) if (is_array($dependencyEntry) && isset($dependencyEntry['Binary'], $dependencyEntry['Name']) && (string)$dependencyEntry['Binary'] === 'bwrap') $sandboxEntryName = (string)$dependencyEntry['Name'];
+  if ($sandboxEntryName !== '') $coveredNames = subsystemInstallNames($dependsManifest, $subsystemFilter);
+  if (function_exists('installSandboxBinary') && $sandboxEntryName !== '' && isset($coveredNames[$sandboxEntryName])) list ($BinaryIsReady, $binaryStatus, $binaryDetail) = installSandboxBinary(20);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $sandboxSubsystem, $binaryStatus, $binaryDetail, $dependencyEntry, $dependsManifest, $subsystemFilter);
+  purgeSensitiveMemory($EnableMemoryProtection, $sandboxEntryName, $binaryStatus, $binaryDetail, $dependencyEntry, $coveredNames, $dependsManifest, $subsystemFilter);
   return $BinaryIsReady; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to name every dependency an install for a subsystem covers, from HRConvert2 v4.4.1.
+// / Accepts the manifest & the subsystem filter, in that order. Returns an array keyed by the name of every entry covered, in the
+// / order each was found. The value is empty for an entry the filter names, & names the entry that requires it for one another
+// / subsystem declares.
+// / A subsystem cannot be used without what its entries require, wherever that is filed, so it is installed with the subsystem.
+// / Calibre requires libOpenGL, which 3D Models declares, & an install of Ebooks alone left Calibre waiting on it until v4.4.1.
+// / A requirement is followed to its own requirements, & each name is covered once. A name the manifest does not hold is left out,
+// / because there is nothing to install, & --check-depends names it.
+// / --uninstall-depends is not given this, so a subsystem removes only what it declares itself, & never what another one needs.
+// / An empty filter covers every entry.
+function subsystemInstallNames($dependsManifest, $subsystemFilter) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $CoveredNames = array();
+  $requirementsByName = $pendingNames = $dependencyEntry = array();
+  $cleanFilter = $requiringName = $requirementName = '';
+  $cleanFilter = trim((string)$subsystemFilter);
+  foreach ((array)$dependsManifest as $dependencyEntry) {
+    if (!is_array($dependencyEntry) or !isset($dependencyEntry['Name'])) continue;
+    $requirementsByName[(string)$dependencyEntry['Name']] = (isset($dependencyEntry['Requires']) ? (array)$dependencyEntry['Requires'] : array());
+    if ($cleanFilter !== '' && stripos((isset($dependencyEntry['Subsystem']) ? (string)$dependencyEntry['Subsystem'] : ''), $cleanFilter) === FALSE) continue;
+    $CoveredNames[(string)$dependencyEntry['Name']] = '';
+    $pendingNames[] = (string)$dependencyEntry['Name']; }
+  // / Each name is put on the list once, so a requirement two entries share, or a loop of requirements, ends.
+  while (count($pendingNames) > 0) {
+    $requiringName = (string)array_shift($pendingNames);
+    foreach ($requirementsByName[$requiringName] as $requirementName) {
+      $requirementName = (string)$requirementName;
+      if (isset($CoveredNames[$requirementName]) or !isset($requirementsByName[$requirementName])) continue;
+      $CoveredNames[$requirementName] = $requiringName;
+      $pendingNames[] = $requirementName; } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $CoveredNames is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $requirementsByName, $pendingNames, $dependencyEntry, $cleanFilter, $requiringName, $requirementName, $dependsManifest, $subsystemFilter);
+  return $CoveredNames; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -1935,17 +2343,19 @@ function refreshSandboxBinary($dependsManifest, $subsystemFilter) {
 // / The manifest order is the install order & is followed exactly.
 // / A dependency whose own requirements failed is skipped rather than attempted, because
 // / installing it would fail & would bury the reason under a second error.
+// / A subsystem's install covers what its entries require from another subsystem, from HRConvert2 v4.4.1, as subsystemInstallNames()
+// / says, & names those once before the list.
 function installDepends($authorizationToken, $subsystemFilter, $operatorConfirmed) {
   // / Set variables.
   global $RequiredDependsVersion, $Lol, $Verbose, $EnableMemoryProtection, $EngineUnwantedApacheConfs;
   $InstallSucceeded = TRUE;
   $DependenciesInstalled = 0;
-  $dependsManifest = $dependencyEntry = $installedNames = $missingRequirements = $commandOutput = array();
+  $dependsManifest = $dependencyEntry = $installedNames = $missingRequirements = $commandOutput = $coveredNames = $borrowedNames = array();
   $commandExitCode = 1;
   $confsBefore = $confsTurnedOff = $failedBuildCommands = array();
   $manifestIsAvailable = $dependencyIsPresent = $installOneSucceeded = $callerIsAuthorized = $sandboxBinaryIsReady = $sweepIsClean = FALSE;
   $itemsSwept = 0;
-  $rawOutput = $detectedVersion = $dependencyStatus = $detectedDependsVersion = $packageManager = $returnData = $requirementName = $operatorChoice = '';
+  $rawOutput = $detectedVersion = $dependencyStatus = $detectedDependsVersion = $packageManager = $returnData = $requirementName = $operatorChoice = $unneededReason = $candidateVersion = '';
   $callerIsAuthorized = validateDependencyAuthorization($authorizationToken);
   if (!$callerIsAuthorized) $InstallSucceeded = FALSE;
   else {
@@ -1977,9 +2387,14 @@ function installDepends($authorizationToken, $subsystemFilter, $operatorConfirme
         foreach ($dependsManifest as $dependencyEntry) {
           list ($dependencyIsPresent, $detectedVersion, $dependencyStatus, $rawOutput) = resolveDependencyChoice($dependencyEntry);
           if ($dependencyStatus === 'ok' or $dependencyStatus === 'unknown-version') $installedNames[(string)$dependencyEntry['Name']] = TRUE; }
+        // / What the filter names requires from another subsystem is covered too, from HRConvert2 v4.4.1, & said once here.
+        $coveredNames = subsystemInstallNames($dependsManifest, $subsystemFilter);
+        $borrowedNames = array_keys(array_filter($coveredNames, 'strlen'));
         print($Lol.'Installing dependencies in manifest order.'.$Lol);
+        if (count($borrowedNames) > 0) print('  '.namesInSentence($borrowedNames).(count($borrowedNames) === 1 ? ' is' : ' are')
+          .' filed under another subsystem & covered too, because what this subsystem installs requires '.(count($borrowedNames) === 1 ? 'it' : 'them').'.'.$Lol);
         foreach ($dependsManifest as $dependencyEntry) {
-          if (trim((string)$subsystemFilter) !== '' && stripos((string)$dependencyEntry['Subsystem'], trim((string)$subsystemFilter)) === FALSE) continue;
+          if (!isset($coveredNames[(string)$dependencyEntry['Name']])) continue;
           list ($dependencyIsPresent, $detectedVersion, $dependencyStatus, $rawOutput) = resolveDependencyChoice($dependencyEntry);
           // / A program that answers with no version this release can read is present & left as it is, unless the entry can have
           // / an own build, from v4.2.5. One is then made, as --check-depends says it will be & --update-depends already made it,
@@ -1995,8 +2410,10 @@ function installDepends($authorizationToken, $subsystemFilter, $operatorConfirme
           // / A dependency that is part of the operating system is never installed, from v4.3.4.
           // / An optional one that is not here is a fact about this host, & is named without a failure, as dnf is on a host using apt.
           // / A required one goes to installOneDependency(), which runs nothing for it, so the run fails & says why.
+          // / A package manager this host does not use is not needed, & says so, from HRConvert2 v4.4.0.
           if ((string)$dependencyEntry['Type'] === 'system' && !$dependencyEntry['Required']) {
-            print('  '.str_pad((string)$dependencyEntry['Name'], 20).$dependencyStatus.', part of the operating system & optional'.$Lol);
+            $unneededReason = ($dependencyStatus === 'absent' ? systemEntryIsUnneeded($dependencyEntry) : '');
+            print('  '.str_pad((string)$dependencyEntry['Name'], 20).($unneededReason !== '' ? 'not needed, '.$unneededReason : $dependencyStatus.', part of the operating system & optional').$Lol);
             continue; }
           // / Refuse to attempt anything whose own requirements are not in place.
           // / Only the requirements actually missing are named. Printing the whole Requires
@@ -2025,6 +2442,16 @@ function installDepends($authorizationToken, $subsystemFilter, $operatorConfirme
             if ($dependencyEntry['Required']) $InstallSucceeded = FALSE;
             warningEntry('Dependency '.(string)$dependencyEntry['Name'].' was not built, because the build that makes it failed for '.$failedBuildCommands[(string)$dependencyEntry['BuildCommand']].' in this run.');
             continue; }
+          // / A package manager with nothing new enough is not asked to install anything, from HRConvert2 v4.4.0. It reported success for
+          // / the version it had, the entry stayed outside its window, & every run installed it again & failed it again. An entry that
+          // / has an own build here is installed as before, because settling the own build is what follows the package manager.
+          $candidateVersion = '';
+          if ((string)$dependencyEntry['Type'] === 'apt' && ($dependencyStatus === 'absent' or $dependencyStatus === 'outdated') && trim((string)$dependencyEntry['MinimumVersion']) !== '' && trim((string)$dependencyEntry['Package']) !== '' && !ownBuildIsDeclaredHere($dependencyEntry)) $candidateVersion = packageCandidateVersion($packageManager, (string)(preg_split('/\s+/', trim((string)$dependencyEntry['Package']))[0] ?? ''));
+          if ($candidateVersion !== '' && !compareVersionMinimum($candidateVersion, (string)$dependencyEntry['MinimumVersion'])) {
+            print('  '.str_pad((string)$dependencyEntry['Name'], 20).($dependencyStatus === 'outdated' ? 'outdated'.($detectedVersion !== '' ? ', '.$detectedVersion : '') : 'absent').'. APT offers '.$candidateVersion.', & this release needs '.dependencyWindowText($dependencyEntry).'.'.$Lol);
+            warningEntry('Dependency '.(string)$dependencyEntry['Name'].' was not installed, because APT offers '.$candidateVersion.' & this release needs '.dependencyWindowText($dependencyEntry).'.');
+            if ($dependencyEntry['Required']) $InstallSucceeded = FALSE;
+            continue; }
           list ($installOneSucceeded, $returnData) = installOneDependency($dependencyEntry, $packageManager);
           if ($installOneSucceeded) {
             $DependenciesInstalled++;
@@ -2046,9 +2473,9 @@ function installDepends($authorizationToken, $subsystemFilter, $operatorConfirme
         // / warned where it is not ready, & the system's bubblewrap still builds every sandbox the
         // / kernel permits it to, so the dependencies themselves are not failed for it.
         $sandboxBinaryIsReady = refreshSandboxBinary($dependsManifest, $subsystemFilter);
-        print($Lol.'Installed '.$DependenciesInstalled.' dependenc(ies).'.(count($confsTurnedOff) > 0 ? ' Turned off '.count($confsTurnedOff).' Apache configuration(s) the install turned on.' : '').$Lol.$Lol); } } }
+        print($Lol.'Installed '.dependencyCountText($DependenciesInstalled).'.'.(count($confsTurnedOff) > 0 ? ' Turned off '.count($confsTurnedOff).' Apache configuration(s) the install turned on.' : '').$Lol.$Lol); } } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $confsBefore, $confsTurnedOff, $failedBuildCommands, $dependsManifest, $dependencyEntry, $installedNames, $manifestIsAvailable, $dependencyIsPresent, $installOneSucceeded, $callerIsAuthorized, $sandboxBinaryIsReady, $sweepIsClean, $itemsSwept, $detectedVersion, $dependencyStatus, $detectedDependsVersion, $packageManager, $returnData, $requirementName, $operatorChoice, $missingRequirements, $commandOutput, $commandExitCode, $authorizationToken, $subsystemFilter, $operatorConfirmed, $rawOutput);
+  purgeSensitiveMemory($EnableMemoryProtection, $coveredNames, $borrowedNames, $confsBefore, $confsTurnedOff, $failedBuildCommands, $dependsManifest, $dependencyEntry, $installedNames, $manifestIsAvailable, $dependencyIsPresent, $installOneSucceeded, $callerIsAuthorized, $sandboxBinaryIsReady, $sweepIsClean, $itemsSwept, $detectedVersion, $dependencyStatus, $detectedDependsVersion, $packageManager, $returnData, $requirementName, $operatorChoice, $unneededReason, $candidateVersion, $missingRequirements, $commandOutput, $commandExitCode, $authorizationToken, $subsystemFilter, $operatorConfirmed, $rawOutput);
   return array($InstallSucceeded, $DependenciesInstalled); }
 // / -----------------------------------------------------------------------------------
 
@@ -2140,7 +2567,7 @@ function updateDepends($authorizationToken, $subsystemFilter, $operatorConfirmed
         // / installSandboxBinary() has already printed the copy's line & warned where it is not
         // / ready, & the upgrade is not failed for it, as for an install.
         $sandboxBinaryIsReady = refreshSandboxBinary($dependsManifest, $subsystemFilter);
-        print($Lol.'Upgraded '.$DependenciesUpdated.' dependenc(ies).'.$Lol.$Lol); } } }
+        print($Lol.'Upgraded '.dependencyCountText($DependenciesUpdated).'.'.$Lol.$Lol); } } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $dependsManifest, $dependencyEntry, $manifestIsAvailable, $dependencyIsPresent, $callerIsAuthorized, $sandboxBinaryIsReady, $ownBuildIsSettled, $sweepIsClean, $buildIsAlways, $systemIsPresent, $itemsSwept, $detectedVersion, $dependencyStatus, $detectedDependsVersion, $packageManager, $updateCommand, $operatorChoice, $settleStatus, $settleDetail, $systemVersion, $systemStatus, $systemOutput, $commandOutput, $commandExitCode, $authorizationToken, $subsystemFilter, $operatorConfirmed, $rawOutput);
   return array($UpdateSucceeded, $DependenciesUpdated); }
@@ -2218,7 +2645,7 @@ function uninstallDepends($authorizationToken, $subsystemFilter, $operatorConfir
         // / Whatever an interrupted run left beside the builds just taken away goes with them. The answer
         // / is not acted on, because sweepOwnBuilds() has already warned about anything it left.
         list ($sweepIsClean, $itemsSwept) = sweepOwnBuilds($dependsManifest);
-        print($Lol.'Removed '.$DependenciesRemoved.' dependenc(ies).'.$Lol.$Lol); } } }
+        print($Lol.'Removed '.dependencyCountText($DependenciesRemoved).'.'.$Lol.$Lol); } } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $dependsManifest, $dependencyEntry, $manifestIsAvailable, $callerIsAuthorized, $ownBuildIsGone, $sweepIsClean, $itemsSwept, $detectedDependsVersion, $packageManager, $removeCommand, $operatorChoice, $detachDetail, $commandOutput, $commandExitCode, $authorizationToken, $subsystemFilter, $operatorConfirmed);
   return array($UninstallSucceeded, $DependenciesRemoved); }
@@ -2625,8 +3052,8 @@ function outputSupplyChain($outputPath) {
       errorEntry('A supply chain report could not be written!', 33001, FALSE); }
     else {
       $ReportWasWritten = TRUE;
-      logEntry('A supply chain report covering '.count($dependsManifest).' dependenc(ies) was written to '.$ReportPath.'.');
-      print($Lol.'Wrote a supply chain audit template covering '.count($dependsManifest).' dependenc(ies).'.$Lol);
+      logEntry('A supply chain report covering '.dependencyCountText(count($dependsManifest)).' was written to '.$ReportPath.'.');
+      print($Lol.'Wrote a supply chain audit template covering '.dependencyCountText(count($dependsManifest)).'.'.$Lol);
       print($ReportPath.$Lol);
       print($Lol.'The right hand columns are blank on purpose. They are the audit.'.$Lol.$Lol); } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.

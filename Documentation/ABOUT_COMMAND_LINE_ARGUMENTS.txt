@@ -235,6 +235,21 @@ It is reported as unaccounted, can be set by hand, & cannot be reset, because no
 model knows what it should be. This is how the utility survives a release that adds a setting
 before anybody updates the model.
 
+A SETTING MARKED BY HAND IS CHANGED ONLY IN config.php, FROM v4.4.0.
+Automatic updates & the four settings that go with them, & two more, each let the application
+change itself or the host without a person. The two are --Environment Manager May Repair-- & the
+setting --Environment Manager May Rewrite Configs--. The utility shows each with BY HAND beside
+its value, & set, reset, reset all, --reset-all-defaults, --reset-default-section & the option
+--reset-default-variable leave each alone & say so. --config --repair still adds one that is
+missing, at its default, because a file missing one cannot start.
+
+AN EXPRESSION IS TYPED AS config.php HOLDS IT, FROM v4.4.0.
+A setting of type expression, such as $LogDir or $SpinnerColor, takes a quoted value, such as
+'BLUE', or another setting, alone or joined to quoted values with a dot, such as $ButtonStyle or
+$ConvertLoc.'/Logs', & is written as typed. Anything else is refused. Until v4.4.0 an expression
+was written as quoted text, so a reset of Directory Information gave $LogDir, $HomeLoc & $BackupLoc
+paths no folder has.
+
 A RELEASE THAT ADDS A SETTING IS FOLLOWED BY  --config --repair.
 Every other command refuses with error 28000 while config.php lacks a setting the core reads,
 because a missing setting reads as nothing & silently changes what the application does.
@@ -280,7 +295,7 @@ Requires the Dependency Core component & the dependency manifest. The two option
 configure & repair additionally require Setup Core.
 
   --setup                                  List every option --setup accepts.
-  --setup --check-depends                  Report the state of every dependency. Needs root & no token.
+  --setup --check-depends                  Report the state of every dependency & approval. Needs root & no token.
   --setup --install-depends                Install everything absent or too old, in manifest order.
   --setup --update-depends                 Upgrade everything already installed. Installs nothing new.
   --setup --uninstall-depends              Remove a subsystem. REQUIRES --subsystem.
@@ -316,13 +331,29 @@ Removing every dependency in the manifest would take PHP, Apache & the package m
 & leave a host that cannot be recovered without physical access. A dependency belonging to the
 Core subsystem, or a required part of the Sandbox subsystem, is never removed at all.
 
+--check-depends & -v NAME EVERY DEPENDENCY APPROVAL THAT IS NOT CURRENT, FROM v4.4.2.
+The record of the application & the record of each pipeline say who approved each dependency &
+until when. -v counts the approvals that are current under Dependency approvals, & names in one line
+for each record those that have lapsed, are invalid or are not yet audited. --check-depends lists each
+after the dependencies, with its expiry & every record that holds it so, & says why one is invalid.
+--subsystem keeps the approvals of the dependencies it names. Neither changes an exit status for one,
+because an approval that is not current is work to do. Where --Require Current Dependency Approvals--
+is TRUE, -v names each pipeline that is not offered for one under Installed pipelines.
+See ABOUT_DEPENDENCIES.txt.
+
+AN INSTALL OF A SUBSYSTEM COVERS WHAT IT REQUIRES, FROM v4.4.1.
+--install-depends with --subsystem installs what the subsystem declares, & what its entries
+require from another subsystem, & that one's own requirements, & names those once before the
+list. Calibre requires libOpenGL, which 3D Models declares, so an install of Ebooks installs it.
+--uninstall-depends removes only what the subsystem declares, & never what it requires.
+
 --install-depends & --update-depends ALSO MAKE THE COPY OF BUBBLEWRAP EVERY SANDBOX RUNS.
 Where the kernel can restrict unprivileged namespaces, each copies the system's bubblewrap to
 /usr/local/libexec/hrconvert2/bwrap, which only root & the web server user's group may run,
 runs it as that user to prove it can, & installs the AppArmor profile attached to it, unless an
 account other than root could put a program at that path. --install-complete does the same, as
 it installs the dependencies first. A copy that already matches is left as it is, & a filter
-that does not cover the Sandbox subsystem leaves it alone. -fp never changes the copy, so run
+that covers neither the Sandbox subsystem nor anything that requires bubblewrap leaves it alone. -fp never changes the copy, so run
 --update-depends after the system's bubblewrap is upgraded. -v says when it is.
 
 --install-depends & --update-depends ALSO BUILD WHAT A PACKAGE MANAGER CARRIES TOO OLD.
@@ -595,9 +626,9 @@ implies & is the correct authorization for the operation. An HTTP endpoint prote
 secret would reduce that authorization to one guessable string.
 
 REQUIREMENTS.
-  $EnableAutoUpdates must be TRUE in config.php. The default is FALSE. Turn it on with --config,
-  by entering  set EnableAutoUpdates  in General Information, or in config.php itself. Until it
-  is on, -u changes nothing, exits 1 & names both ways, with this installation's own paths.
+  $EnableAutoUpdates must be TRUE in config.php. The default is FALSE. Turn it on in config.php
+  itself, because from v4.4.0 --config shows it & never changes it. Until it is on, -u changes
+  nothing, exits 1 & names this installation's own config.php.
   The server must be able to reach the update source. Many deliberately cannot.
   The update runs as root. The folder holding the installation & the --Proprietary
   Directory-- must belong to root & be writable by nobody else, or the update is refused

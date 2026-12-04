@@ -619,38 +619,42 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     Required                                      NO
     Subsystem                                     3D Models
     License                                       MIT
-    Depends on                                    Python 3.14
+    Depends on                                    PHP
     Source                                        https://gitlab.freedesktop.org/glvnd/libglvnd
-    Purpose                                       Gives the readers of HRConvert2's build of PyMeshLab the libOpenGL.so.0 they link & it does not carry.
+    Purpose                                       Gives PyMeshLab's readers & Calibre's Qt the libOpenGL.so.0 they link & do not carry.
 
   Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        Yes. libOpenGL.so.0 is libglvnd's OpenGL dispatch library, which the readers of HRConvert2's build of PyMeshLab link,
-                                                  & the dynamic linker loads with them. It reads nothing a user uploads, & HRConvert2 draws nothing, so nothing it runs asks it to draw.
-    1b Recent CVEs, issues or exploits            None of its own. It is libglvnd's, as libGL.so.1 is, & holds no GLX code, so the GLX CVE the libGL record names does not reach
-                                                  it. HRConvert2 opens no display & no GL context in any case.
-    1c Development activity & breakage risk       libglvnd is maintained & changes rarely. The package manager keeps it current, & PyMeshLab's readers need only its soname,
-                                                  libOpenGL.so.0.
+    1a Security design is amenable to ours        Yes. libOpenGL.so.0 is libglvnd's OpenGL dispatch library, which the readers of HRConvert2's build of
+                                                  PyMeshLab & the Qt in Calibre's release link, & the dynamic linker loads with them. It reads nothing a user
+                                                  uploads, & HRConvert2 draws nothing, so nothing it runs asks it to draw.
+    1b Recent CVEs, issues or exploits            None of its own. It is libglvnd's, as libGL.so.1 is, & holds no GLX code, so the GLX CVE the libGL record
+                                                  names does not reach it. HRConvert2 opens no display & no GL context in any case.
+    1c Development activity & breakage risk       libglvnd is maintained & changes rarely. The package manager keeps it current.
     1d What it needs to function                  libGLdispatch, which its package brings. No display, no GPU & no network.
-    1e Can it be sandboxed or isolated            It runs inside PyMeshLab's process, so the pymeshlab profile holds it as it holds PyMeshLab: in the sandbox, with no
-                                                  network, as the Engine's own account, & with the Model type's address space. Its version command opens it outside
-                                                  the sandbox & calls nothing in it.
+    1e Can it be sandboxed or isolated            It runs inside the process that links it, so the pymeshlab & calibre profiles hold it as they hold PyMeshLab &
+                                                  Calibre: in the sandbox, with no network, as the Engine's own account. Its version command reads the dynamic
+                                                  linker's cache with PHP, from v4.4.1, & loads nothing.
     1f Security options & hardened configuration  None. It is used as its package ships it.
-    1g Could another dependency do this better    Not without another build of PyMeshLab, whose reader plugins link it by name.
-    1h Origin & supply chain risk                 Low. It comes from the distribution's signed archive, as every apt dependency does, & is updated with the host.
-    1i Dependency traps for existing installs     Two. A host that installed 3D Models before v4.3.9 without libopengl0 imports PyMeshLab & reads no stl, ply or off with
-                                                  it, & -v says PyMeshLab is OK, until --setup --install-depends --subsystem="3D Models" installs libopengl0. Removing 3D
-                                                  Models with --uninstall-depends removes libopengl0, & the package manager removes every package that needs it with it.
+    1g Could another dependency do this better    Not without other builds of PyMeshLab & of Qt, each of which links it by name.
+    1h Origin & supply chain risk                 Low. It comes from the distribution's signed archive, as every apt dependency does, & is updated with the
+                                                  host.
+    1i Dependency traps for existing installs     Two. A host that installed 3D Models before v4.3.9 without libopengl0 imports PyMeshLab & reads no stl, ply or
+                                                  off with it until it is installed, & from v4.4.1 Calibre needs it too, so an install of Ebooks installs it.
+                                                  Removing 3D Models with --uninstall-depends removes libopengl0, & the package manager removes every package
+                                                  that needs it with it.
     2a System package versus a source build       The system package, always. It is libopengl0 on Debian & Ubuntu.
     2b Build flags, libraries & features          As the distribution builds it.
-    2c Minimum version & version edge cases       None. The entry asks only that libOpenGL.so.0 opens, by its name, through the dynamic linker, as the readers' loader
-                                                  opens it. Any libglvnd that provides the soname serves.
+    2c Minimum version & version edge cases       None. The entry asks only that the dynamic linker's cache names libOpenGL.so.0, alone or at the end of a path.
+                                                  Any libglvnd that provides the soname serves.
     2d Licensing implications of the build        MIT, with Khronos headers under Apache-2.0, as libglvnd's copyright file says. Compatible with GPLv3.
     3a Distribution method                        The distribution's package, & never bundled.
     3b Download source used                       The host's package archive.
-    3c How an installer obtains this version      sudo php convertCore.php --setup --install-depends --subsystem="3D Models". Dependency Core installs Python 3.14
-                                                  first, then libopengl0 with the package manager, & asks Python 3.14 to open libOpenGL.so.0.
+    3c How an installer obtains this version      sudo php convertCore.php --setup --install-depends --subsystem="3D Models", or --subsystem=Ebooks from v4.4.1,
+                                                  because Calibre requires it. The Dependency Core installs libopengl0 with the package manager, & looks for
+                                                  libOpenGL.so.0 in /etc/ld.so.cache.
     3d Inspection of any bundled binary or code   Nothing is bundled.
-    3e Sanity check of the build system           The version command opens libOpenGL.so.0 with Python 3.14's ctypes, & exits non zero, naming why, where it cannot.
+    3e Sanity check of the build system           The version command reads /etc/ld.so.cache with PHP, & exits non zero, naming why, where it holds no
+                                                  libOpenGL.so.0. Python 3.14's ctypes opened it until v4.4.1.
     3f Build script provided                      No, & none is needed, because it is the distribution's package.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 

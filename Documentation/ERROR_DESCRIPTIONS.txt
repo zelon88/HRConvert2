@@ -1529,7 +1529,10 @@ ERROR DESCRIPTION
   The sandbox removes the network namespace, which is what stops a linked resource being fetched.
   This error was previously reported as 2004 & was separated so the two conversions can be told apart.
   ERROR 2004 is the same condition raised for every other document conversion.
-  Install bubblewrap, or set the relevant setting to FALSE to run conversions unprotected.
+  From v4.4.0 xpstopdf runs under the gxps profile, which sets RequireSandbox, so it is refused wherever no sandbox
+  can be built, & --Require Sandbox-- & --Require Sandbox On Docker-- do not decide it. A WARNING!!! above it, from the
+  sandbox, names the profile. Install bubblewrap, or repair it. Until then Poppler's profile ran it, & setting the
+  relevant setting to FALSE ran it unprotected.
   This error is not fatal but the file that causes it will be skipped.
   From v4.2.8 the Document pipeline does not try a refused conversion again, so this is written once & 7001 does not follow it.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -2218,6 +2221,29 @@ ERROR DESCRIPTION
   refusal's own error, such as 2004, says why.
   From v4.0.6 a LibreOffice its ceiling killed is named in a warning above this, by the shared module.
   A converter its memory ceiling killed ends the same way. With --Enhanced Logging Verbosity-- on, the Conversion Limit entry names that ceiling, & --Maximum Per Conversion Resources-- in config.php sets the most each type may be given.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-7002, <SESSION_IDENTIFIER>: GXPS Utils is missing, unidentifiable, or unusable, so this XPS conversion cannot run!
+
+FILE
+  Resources/Pipelines/Document/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.4.0. An XPS or OXPS file is converted by xpstopdf, which is GXPS Utils, & the Document pipeline asks the Dependency
+  Core for it before the conversion, as every pipeline asks for its tools. The tool was not usable, so nothing was attempted,
+  & 7001 does not follow it. Until v4.4.0 xpstopdf was run by name, & a missing one ended in 7001.
+  Run  sudo php convertCore.php --setup --install-depends --subsystem=Documents  to install libgxps-utils, & then
+  php convertCore.php --setup --check-depends --subsystem=Documents  to see that GXPS Utils is ok.
+  This error is not fatal but the file that causes it will be skipped.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -5690,9 +5716,9 @@ ERROR DESCRIPTION
   An update was requested on a server where --Enable Automatic Updates-- is FALSE.
   This is the default. A server does not gain the ability to replace its own code unless an
   administrator has deliberately granted it.
-  Set $EnableAutoUpdates to TRUE to permit updates from the command line, with
-  sudo php convertCore.php --config  & then  set EnableAutoUpdates  in General Information,
-  or in config.php itself. The refusal names this installation's own paths for both.
+  Set $EnableAutoUpdates to TRUE in config.php to permit updates from the command line. The
+  refusal names this installation's own config.php. From v4.4.0 the configuration utility shows
+  the setting & never changes it, so turning updates on is an edit made in the file, deliberately.
   An update is NEVER reachable from the web interface & never will be. Replacing application
   code requires write access to the installation directory, which is what shell access
   already implies & is the correct authorization for the operation.
@@ -5982,6 +6008,8 @@ ERROR DESCRIPTION
   as many times as --File Operation Retry Count-- allows. Until then it was asked that many times whatever happened.
   Until v4.0.6 this read The e-book converter timed out! No time limit ever caused it, & one more attempt was made after it.
   With --Enhanced Logging Verbosity-- on, the entry immediately above this one carries what Calibre printed, which usually names the cause.
+  From v4.4.1 a library Calibre's Qt cannot load, libEGL.so.1 or libOpenGL.so.0, is named there. --setup --check-depends names
+  libEGL or libOpenGL absent, & --setup --install-depends --subsystem=Ebooks installs both.
   A book Calibre cannot read is the usual cause. A format it cannot write it names as No plugin to handle output format.
   Until v4.0.6 pml & oeb were offered. Calibre writes PML only zipped, as pmlz, & OEB as a folder, so neither ever reached a user.
   A converter its memory ceiling killed ends the same way. With --Enhanced Logging Verbosity-- on, the Conversion Limit entry names that ceiling, & --Maximum Per Conversion Resources-- in config.php sets the most each type may be given.
@@ -6005,6 +6033,9 @@ ERROR DESCRIPTION
   Calibre is absent, reports no version, or reports one older than this release requires.
   Every e-book conversion depends on it & none of them can run.
   Run -v & read the Calibre line, which names the version found & the version wanted.
+  From v4.4.1 Calibre is this application's own copy of the release Calibre publishes, beneath
+  /usr/local/libexec/hrconvert2/builds/calibre, & --setup --install-depends --subsystem=Ebooks
+  installs it. A package manager's Calibre is never used. It runs on x86_64 & arm64 alone.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -6942,6 +6973,9 @@ ERROR DESCRIPTION
   A backup NEVER overwrites. The whole purpose of the file is that it is the copy that survives,
   & silently replacing an earlier backup with a later one destroys the thing being protected.
   Choose a different destination, or move the existing file aside first.
+  The backup the utility takes before every write is named for the second it is taken in. From
+  v4.4.0 a second write in the same second adds -2 to its name, & so on to -99, where until then it
+  was refused with this error, & nothing was written.
   This error is not fatal. Nothing was copied & nothing was changed.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -7832,6 +7866,21 @@ WARNINGS ABOUT PIPELINES
     WARNING!!! Dispatch asked for the <PIPELINE> pipeline, which was never verified.
     WARNING!!! The <PIPELINE> pipeline permits <USAGE> & was asked for from <SURFACE>. It was refused.
       A caller asked for a pipeline that did not verify, or from a surface its $PipelineUsage does not permit. Nothing ran.
+    WARNING!!! The <PIPELINE> pipeline was refused, because --Require Current Dependency Approvals-- is TRUE & its record holds no current approval of <NAMES>.
+    WARNING!!! The <PIPELINE> pipeline was refused, because --Require Current Dependency Approvals-- is TRUE & its DEPENDENCY_APPROVALS.txt cannot be read.
+      From v4.4.2. The pipeline's folder holds the record of who approved what it runs, & with the setting TRUE a pipeline runs only
+      while every approval in it is current. No page offers such a pipeline, so this is a request made without a page, or by one
+      loaded before the setting changed. Nothing ran, & the conversion ends with what was refused rather than with 34003. Each is
+      written once a request for a pipeline. -v names under Installed pipelines each pipeline that is not offered & why, &
+      --setup --check-depends names each approval that is not current. Audit what it names, as ABOUT_DEPENDENCIES.txt says, & write
+      the approval into the record, or set the setting FALSE. A scanner is a pipeline too, so with --Virus Scanning-- TRUE, an upload
+      or a conversion the scanner --Default Virus Scanner-- names cannot scan is then refused, with 6003 or 5002.
+    WARNING!!! The <PIPELINE> pipeline runs on lapsed approvals of <NAMES>. Its DEPENDENCY_APPROVALS.txt is due a fresh audit.
+      From v4.4.2. An approval in the pipeline's record has expired, & --Require Current Dependency Approvals-- is FALSE, so the
+      pipeline runs. It is written once a request for a pipeline, & says a lapsed approval of <NAMES> where only one has lapsed.
+      An approval never given does not warn, because -v & --setup --check-depends report it & every conversion would otherwise
+      warn for an audit nobody has begun. Audit what it names, as ABOUT_DEPENDENCIES.txt says, & write the new dates into the
+      record.
     WARNING!!! The dependency manifest could not be read, so <NAME> could not be verified.
     WARNING!!! The Dependency Core is unavailable, so <NAME> could not be verified.
     WARNING!!! No manifest entry is named <NAME>, so it could not be verified.
@@ -8708,6 +8757,12 @@ WARNINGS ABOUT INSTALLING DEPENDENCIES
     WARNING!!! Dependency <NAME> was not built, because the build that makes it failed for <NAME> in this run.
       From v4.1.7. FFMPEG & FFprobe come from one build, & a build that has just failed is not run a second time.
       Correct whatever stopped the first build & run the install again.
+    WARNING!!! Dependency <NAME> was not installed, because APT offers <VERSION> & this release needs <WINDOW>.
+      From v4.4.0. APT is asked which version it would install before it is asked to install it, & a version older than the
+      entry's minimum is not installed, because the release would refuse it once it was. Until then APT installed it & said it
+      had succeeded, the entry stayed too old, & every run installed it again. An entry that has an own copy here is installed
+      as before, because the own copy is what follows the package manager. Install a version inside the window by hand, or
+      from where the dependency's own project publishes one.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -10458,7 +10513,8 @@ WARNINGS ABOUT THE SANDBOX & REFUSED FORMATS
       The pymeshlab profile took the meshlab profile's place from v4.3.7, & the assimp profile sets it too, from v4.3.2.
       From v4.3.1 the imagemagick, tesseract & mat2 profiles set it too, though a policy or a command stops what each would read,
       because ImageMagick's & Tesseract's approval records ask for a sandbox always. The warning's last sentence is the Engine's,
-      & gives the reason the first seven were traced for.
+      & gives the reason the first seven were traced for. From v4.4.0 the gxps profile sets it too, which xpstopdf runs under,
+      because it reads a ZIP of XML, fonts & images in C. It was traced, & reads no file an upload names.
     WARNING!!! Bubblewrap is unavailable & sandboxing is required, so a conversion was refused. Install bubblewrap, or set <SETTING> to FALSE in config.php to run conversions unprotected.
       No sandbox could be built & config.php requires one, so the conversion was not run. <SETTING> is $RequireSandbox, or
       $RequireSandboxOnDocker in a container. Setting it to FALSE runs every conversion unprotected but those whose profile sets
@@ -10684,6 +10740,11 @@ WARNINGS ABOUT THE COMMAND LINE
     WARNING!!! CLI user detected. File operations are disabled.
       Every command line raises it but a workflow's worker. A command line works on no visitor's files, so nothing that lists, converts
       or removes the files of a session runs from one.
+  The Engine raises this, from Resources/Engine/engine.php, as it starts a command that moves the installation.
+    WARNING!!! The filesystem root could not be entered, so this command works in the folder it was started in.
+      From v4.4.0. -fp, -u & --setup --install-complete work from the filesystem root, because each moves the installation aside &
+      removes what an earlier run moved aside, & a shell inside the installation would otherwise be left in a folder that is gone.
+      Every program the command starts would then say getcwd() failed. Entering the root cannot fail on a working host.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 

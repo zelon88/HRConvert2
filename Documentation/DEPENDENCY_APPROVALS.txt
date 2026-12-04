@@ -93,7 +93,7 @@ the half of the dependency manifest it is read from.
 
   Manifest facts, read from Resources/Engine/depends.php
     Binary                                        apt-get
-    Programs                                      dpkg-query
+    Programs                                      apt-cache, dpkg-query
     Install type                                  system
     Package                                       apt dpkg
     Minimum version                               -
@@ -102,7 +102,7 @@ the half of the dependency manifest it is read from.
     License                                       GPL-2.0-or-later
     Depends on                                    -
     Source                                        https://salsa.debian.org/apt-team/apt
-    Purpose                                       Installs, upgrades & removes a dependency on Debian & Ubuntu, & dpkg-query says which package a file belongs to.
+    Purpose                                       Installs, upgrades & removes a dependency on Debian & Ubuntu. apt-cache says which version APT offers, & dpkg-query which package a file belongs to.
 
   Audit answers. Every one is a judgement a person records here.
     1a Security design is amenable to ours        NOT YET ANSWERED

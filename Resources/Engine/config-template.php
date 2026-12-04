@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.0.0r.
+// / v5.0.0ur.
 // / THIS IS THE ENGINE'S HALF OF THE CONFIGURATION TEMPLATE, & everything below the marker is a
 // / real config.php fragment at the Engine's default values. Not a description of one.
 // / Every setting the kernel or the Engine reads is here, with its documentation, & nowhere else.
@@ -154,6 +154,22 @@ $RequireSandbox = TRUE;
 // /   Valid options are TRUE or FALSE.
 // /   Default is FALSE.
 $RequireSandboxOnDocker = FALSE;
+// /  --Require Current Dependency Approvals--
+// /   Whether a pipeline is offered only while its record approves everything it runs.
+// /   Each pipeline's folder holds a DEPENDENCY_APPROVALS.txt, a record of the dependencies it runs that says, for each one,
+// /   who audited it, when, & when that approval expires. See Documentation/ABOUT_DEPENDENCIES.txt.
+// /   An approval is current where its status is ADOPTED or OWNED & it has not expired. It holds through the day it
+// /   expires on, & an ADOPTED one expires on 1 January of the year after it was given.
+// /   If set to TRUE, a pipeline whose record holds an approval that is not current, or that cannot be read, is offered
+// /   nowhere, & a request for it is refused with a warning.
+// /   A virus scanner is a pipeline too. With --Virus Scanning-- TRUE, an upload or a conversion its scanner cannot scan is
+// /   refused, so the record of the scanner --Default Virus Scanner-- names must approve what it runs before this is TRUE.
+// /   If set to FALSE, every pipeline is offered whatever its record says, & one that runs on an approval that has lapsed
+// /   writes a warning, once a request.
+// /   Either way, -v & --setup --check-depends name every approval that is not current.
+// /   Valid options are TRUE or FALSE.
+// /   Default is FALSE.
+$RequireCurrentDependencyApprovals = FALSE;
 // /  --Throw Sandbox Warning--
 // /   Whether an unprotected conversion writes a warning to the log.
 // /   A conversion runs unprotected only when bubblewrap is unavailable & --Require Sandbox--

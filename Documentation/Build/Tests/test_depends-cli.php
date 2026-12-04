@@ -11,6 +11,13 @@
 // checkDepends(), showDependencyFindings(), installDepends() & uninstallDepends() are lifted out of the tree's own Dependency Core,
 // exactly as the tree has it, into a namespace where a stand-in answers for every function that would look at the host or change it.
 // A stand-in says what is installed. Each function a stand-in replaces stops the suite if it is ever reached for real.
+// From HRConvert2 v4.4.0 systemEntryIsUnneeded(), dependencyCountText(), dependencyWindowText() & ownBuildIsAlways() are lifted with
+// them, & packageCandidateVersion() has a stand-in, so a package manager the host does not use & what APT offers are tested too. The
+// real packageCandidateVersion() is lifted on its own, & asks a stand-in apt-cache this suite writes in its scratch folder.
+// From HRConvert2 v4.4.1 subsystemInstallNames() is lifted with them, & the real refreshSandboxBinary() is lifted on its own, with a
+// stand-in for installSandboxBinary(), so what a subsystem's install covers is tested too.
+// From HRConvert2 v4.4.2 namesInSentence() is lifted with them, because resolveDependencyState() & installDepends() name a list with it.
+// The dependency approval records are test_approvals-cli.php's.
 //
 // It installs, upgrades & removes nothing, runs no package manager, & writes & removes nothing.
 
@@ -48,7 +55,7 @@ function refuseRealCall($functionName) { testStop('The real '.$functionName.'() 
 foreach (array('locateDependency', 'runInstallCommand', 'dependencyEnvironmentPrefix', 'dependencyVersionCommand', 'resolveDependencyChoice', 'ownBuildIsDeclared',
   'ownBuildIsDeclaredHere', 'validateDependencyAuthorization', 'detectPackageManager', 'promptOperator', 'enabledApacheConfs', 'turnOffApacheConfsInstallEnabled',
   'sweepOwnBuilds', 'refreshSandboxBinary', 'detachOwnCopy', 'dependencyPackageCommand', 'dependencyInstallCommand', 'believePackageInstall', 'resolveTargetVersion',
-  'settleOwnBuild', 'verifyDependsManifest') as $placeholderName) eval('function '.$placeholderName.'(...$arguments) { refuseRealCall(\''.$placeholderName.'\'); }');
+  'settleOwnBuild', 'verifyDependsManifest', 'packageCandidateVersion') as $placeholderName) eval('function '.$placeholderName.'(...$arguments) { refuseRealCall(\''.$placeholderName.'\'); }');
 
 liftFunctions($tree.'/Resources/Kernel/kernel.php', array('getChildFunction', 'purgeSensitiveMemory', 'redeclare', 'contractPath'), array());
 liftFunctions($tree.'/Resources/Engine/engine.php', array('getAcceptedEngineManifest', 'compareVersionMinimum'), array());
@@ -58,9 +65,9 @@ liftFunctionsInto('real', $dependencyFile, array('verifyDependsManifest', 'readE
 standInFor('deps', array('locateDependency', 'runInstallCommand', 'dependencyEnvironmentPrefix', 'dependencyVersionCommand', 'resolveDependencyChoice', 'ownBuildIsDeclared',
   'ownBuildIsDeclaredHere', 'validateDependencyAuthorization', 'detectPackageManager', 'promptOperator', 'enabledApacheConfs', 'turnOffApacheConfsInstallEnabled',
   'sweepOwnBuilds', 'refreshSandboxBinary', 'detachOwnCopy', 'dependencyPackageCommand', 'dependencyInstallCommand', 'believePackageInstall', 'resolveTargetVersion',
-  'settleOwnBuild', 'verifyDependsManifest'));
+  'settleOwnBuild', 'verifyDependsManifest', 'packageCandidateVersion'));
 liftFunctionsInto('deps', $dependencyFile, array('findMissingPrograms', 'describeDependencyPrograms', 'dependencyProblemWeight', 'applyArchitectureRules', 'judgeDependencyEntry', 'probeOutputLine',
-  'checkDepends', 'showDependencyFindings'), array());
+  'checkDepends', 'showDependencyFindings', 'systemEntryIsUnneeded', 'dependencyCountText', 'dependencyWindowText', 'ownBuildIsAlways', 'subsystemInstallNames', 'namesInSentence'), array());
 liftFunctionsInto('deps', $dependencyFile, array('resolveDependencyState', 'installOneDependency', 'installDepends', 'uninstallDepends'), array('exec'));
 
 // Says a stand-in for locateDependency() finds exactly the programs named.
@@ -287,20 +294,21 @@ function fakeHooks($fakeManifest) {
     'sweepOwnBuilds' => function ($arguments) { return array('answer', array(TRUE, 0)); },
     'refreshSandboxBinary' => function ($arguments) { return array('answer', TRUE); },
     'detachOwnCopy' => function ($arguments) { return array('answer', array(TRUE, '')); },
-    'dependencyPackageCommand' => function ($arguments) { return array('answer', ''); }); }
+    'dependencyPackageCommand' => function ($arguments) { return array('answer', ''); },
+    'packageCandidateVersion' => function ($arguments) { return array('answer', ''); }); }
 $readyManifest = array(fakeEntry('Unreadable', 'apt', TRUE, 'unknown-version'), fakeEntry('NoDnf', 'system', FALSE, 'absent'), fakeEntry('NoTool', 'apt', FALSE, 'absent'), fakeEntry('Present', 'system', TRUE, 'ok'));
 setHooks(fakeHooks($readyManifest));
 list ($checked, $reportText) = printedBy(function () { return \deps\checkDepends(''); });
 check('a required program with an unreadable version leaves the installation ready, & only the optional apt entry is a problem', field($checked, 0) === TRUE && field($checked, 2) === 1, json_encode($checked));
 list ($linesPrinted, $reportText) = printedBy(function () use ($checked) { return \deps\showDependencyFindings(field($checked, 1)); });
 check('the report beneath agrees, & calls every required dependency usable', $linesPrinted === 4 && strpos($reportText, 'Every required dependency is present & usable.') !== FALSE
-  && strpos($reportText, '1 optional dependenc(ies) are missing or cannot be used.') !== FALSE, $reportText);
-check('& says once that an absent system entry is part of the operating system', substr_count($reportText, 'part of the operating system, & used only where this host has it') === 1, $reportText);
+  && strpos($reportText, '1 optional dependency is missing or cannot be used. Its subsystem is unavailable.') !== FALSE, $reportText);
+check('& says once that an absent system entry is part of the operating system', substr_count($reportText, 'part of the operating system, used only where present') === 1, $reportText);
 setHooks(fakeHooks(array_merge($readyManifest, array(fakeEntry('NoShell', 'system', TRUE, 'absent')))));
 list ($checked, $reportText) = printedBy(function () { return \deps\checkDepends(''); });
 list ($linesPrinted, $reportText) = printedBy(function () use ($checked) { return \deps\showDependencyFindings(field($checked, 1)); });
 check('a required system entry that is absent is a required problem, in the verdict & in the report', field($checked, 0) === FALSE
-  && strpos($reportText, '1 REQUIRED dependenc(ies) are missing or cannot be used.') !== FALSE, $reportText);
+  && strpos($reportText, '1 REQUIRED dependency is missing or cannot be used. Its subsystem refuses.') !== FALSE, $reportText);
 
 
 // Part 7. Nothing installs, upgrades or removes an entry of Type system.
@@ -327,6 +335,172 @@ setHooks(fakeHooks($systemOnly));
 list ($removeResult, $removeText) = printedBy(function () { return \deps\uninstallDepends('token', 'Testing', TRUE); });
 check('--uninstall-depends skips an entry of Type system, saying why, & asks no package manager to remove it', strpos($removeText, str_pad('Perl', 20).'part of the operating system, skipped') !== FALSE
   && field($TestHookCalls, 'dependencyPackageCommand') === 1 && field($TestHookCalls, 'detachOwnCopy') === 1, $removeText);
+setHooks(array());
+
+
+// Part 8. A package manager this host does not use, what is waited on, & the words a count is given, from HRConvert2 v4.4.0.
+$managerLike = array_merge(fakeEntry('DNF', 'system', FALSE, 'absent'), array('Binary' => 'dnf'));
+setHooks(array('detectPackageManager' => function ($arguments) { return array('answer', 'apt-get'); }));
+check('a package manager the host does not use is not needed, & the one it uses is named', \deps\systemEntryIsUnneeded($managerLike) === 'this host uses APT');
+check('& so is every other one, while the host\'s own is not called not needed', \deps\systemEntryIsUnneeded(array_merge($managerLike, array('Binary' => 'pacman'))) === 'this host uses APT'
+  && \deps\systemEntryIsUnneeded(array_merge($managerLike, array('Binary' => 'yum'))) === 'this host uses APT' && \deps\systemEntryIsUnneeded(array_merge($managerLike, array('Binary' => 'apk'))) === 'this host uses APT'
+  && \deps\systemEntryIsUnneeded(array_merge($managerLike, array('Binary' => 'apt-get'))) === '');
+check('a required one, or one of another Type, is never called not needed', \deps\systemEntryIsUnneeded(array_merge($managerLike, array('Required' => TRUE))) === ''
+  && \deps\systemEntryIsUnneeded(array_merge($managerLike, array('Type' => 'apt'))) === '');
+check('PHP\'s container installer is not needed anywhere but that image', \deps\systemEntryIsUnneeded(array_merge($managerLike, array('Binary' => 'docker-php-ext-install'))) === 'only PHP\'s container image uses it');
+check('& a system program that is not a package manager is never called not needed', \deps\systemEntryIsUnneeded(array_merge($managerLike, array('Binary' => 'perl'))) === '');
+setHooks(array('detectPackageManager' => function ($arguments) { return array('answer', ''); }));
+check('a host where no package manager was found calls none of them not needed', \deps\systemEntryIsUnneeded($managerLike) === '');
+setHooks(array('detectPackageManager' => function ($arguments) { return array('answer', 'dnf'); }));
+check('& a host using DNF calls APT not needed', \deps\systemEntryIsUnneeded(array_merge($managerLike, array('Binary' => 'apt-get'))) === 'this host uses DNF');
+check('a count of dependencies is singular only for one', \deps\dependencyCountText(0) === '0 dependencies' && \deps\dependencyCountText(1) === '1 dependency' && \deps\dependencyCountText('2') === '2 dependencies');
+$unneededManifest = array(fakeEntry('Present', 'system', TRUE, 'ok'), $managerLike, fakeEntry('NoTool', 'apt', FALSE, 'absent'));
+setHooks(array_merge(fakeHooks($unneededManifest), array('detectPackageManager' => function ($arguments) { return array('answer', 'apt-get'); })));
+list ($checked, $reportText) = printedBy(function () { return \deps\checkDepends(''); });
+check('checkDepends() keeps why a package manager is not needed, & nothing for the others', field(field(field($checked, 1), 1), 'Unneeded') === 'this host uses APT'
+  && field(field(field($checked, 1), 0), 'Unneeded') === '' && field(field(field($checked, 1), 2), 'Unneeded') === '', json_encode($checked));
+list ($linesPrinted, $reportText) = printedBy(function () use ($checked) { return \deps\showDependencyFindings(field($checked, 1)); });
+check('the report gives it one line, not needed, & counts it as no problem', strpos($reportText, str_pad('DNF', 20).str_pad('not needed', 17).'this host uses APT'.PHP_EOL) !== FALSE
+  && substr_count($reportText, 'DNF') === 1 && strpos($reportText, 'part of the operating system') === FALSE && $linesPrinted === 3
+  && strpos($reportText, '1 optional dependency is missing or cannot be used. Its subsystem is unavailable.') !== FALSE, $reportText);
+$waitingManifest = array(array_merge(fakeEntry('Usable', 'apt', FALSE, 'ok'), array('Requires' => array('Gone'))), array_merge(fakeEntry('Stuck', 'apt', FALSE, 'absent'), array('Requires' => array('Gone'))),
+  fakeEntry('Gone', 'apt', FALSE, 'absent'));
+setHooks(fakeHooks($waitingManifest));
+list ($checked, $reportText) = printedBy(function () { return \deps\checkDepends(''); });
+list ($linesPrinted, $reportText) = printedBy(function () use ($checked) { return \deps\showDependencyFindings(field($checked, 1)); });
+check('waiting on is said of a dependency that is not usable, & never of one that is', substr_count($reportText, 'waiting on Gone') === 1
+  && strpos($reportText, str_pad('Stuck', 20)) < strpos($reportText, 'waiting on Gone') && strpos($reportText, 'waiting on Gone') < strpos($reportText, str_pad('Gone', 20)), $reportText);
+check('& two optional problems are counted in the plural', strpos($reportText, '2 optional dependencies are missing or cannot be used. Their subsystems are unavailable.') !== FALSE, $reportText);
+// The host's package manager is DNF here, because with APT --install-depends would refresh APT's index for real.
+$aptLike = array_merge(fakeEntry('APT', 'system', FALSE, 'absent'), array('Binary' => 'apt-get'));
+setHooks(array_merge(fakeHooks(array($aptLike, fakeEntry('NoTool2', 'system', FALSE, 'absent'))), array('detectPackageManager' => function ($arguments) { return array('answer', 'dnf'); })));
+list ($installResult, $installText) = printedBy(function () { return \deps\installDepends('token', '', TRUE); });
+check('--install-depends says a package manager the host does not use is not needed', strpos($installText, str_pad('APT', 20).'not needed, this host uses DNF') !== FALSE
+  && strpos($installText, str_pad('NoTool2', 20).'absent, part of the operating system & optional') !== FALSE && field($installResult, 0) === TRUE, $installText);
+check('& its closing count is plural for none', strpos($installText, 'Installed 0 dependencies.') !== FALSE, $installText);
+
+
+// Part 9. APT is asked which version it offers before it is asked to install an entry that declares a floor, from HRConvert2 v4.4.0.
+// Each stand-in for an install says it worked, so an install that goes ahead is seen by the call it makes.
+$CandidateAsked = array();
+function candidateHooks($fakeManifest, $offeredVersion, $extraHooks) {
+  return array_merge(fakeHooks($fakeManifest), array(
+    'packageCandidateVersion' => function ($arguments) use ($offeredVersion) { global $CandidateAsked; $CandidateAsked[] = $arguments; return array('answer', $offeredVersion); },
+    'dependencyInstallCommand' => function ($arguments) { return array('answer', 'true'); },
+    'runInstallCommand' => function ($arguments) { return array('answer', array(TRUE, array(), 0)); },
+    'believePackageInstall' => function ($arguments) { return array('answer', array($arguments[1], $arguments[2])); }), $extraHooks); }
+function installWith($hooks) {
+  global $TestLog, $CandidateAsked;
+  $TestLog = $CandidateAsked = array();
+  setHooks($hooks);
+  return printedBy(function () { return \deps\installDepends('token', '', TRUE); }); }
+$floorLike = array_merge(fakeEntry('Floor', 'apt', FALSE, 'absent'), array('MinimumVersion' => '9.13', 'Package' => 'floor floor-extra'));
+list ($installResult, $installText) = installWith(candidateHooks(array($floorLike), '7.6.0', array()));
+check('an entry APT offers too old a version of is not installed, & the line says what APT offers', strpos($installText, str_pad('Floor', 20).'absent. APT offers 7.6.0, & this release needs 9.13 or later.'.PHP_EOL) !== FALSE
+  && !isset($TestHookCalls['runInstallCommand']) && field($installResult, 0) === TRUE && field($installResult, 1) === 0, $installText);
+check('& warns, once', array_values(preg_grep('/^WARNING!!! /', $TestLog)) === array('WARNING!!! Dependency Floor was not installed, because APT offers 7.6.0 & this release needs 9.13 or later.'), implode(' | ', $TestLog));
+check('& asks about the first package it names, through the host\'s package manager', $CandidateAsked === array(array('testpm', 'floor')), json_encode($CandidateAsked));
+list ($installResult, $installText) = installWith(candidateHooks(array(array_merge($floorLike, array('Required' => TRUE))), '7.6.0', array()));
+check('a required one fails the run', field($installResult, 0) === FALSE && !isset($TestHookCalls['runInstallCommand']), $installText);
+list ($installResult, $installText) = installWith(candidateHooks(array(array_merge($floorLike, array('Found' => 'outdated'))), '7.6.0', array(
+  'resolveDependencyChoice' => function ($arguments) { return array('answer', array(FALSE, '7.5.1', 'outdated', '', '', '')); })));
+check('one that is outdated says what it found', strpos($installText, str_pad('Floor', 20).'outdated, 7.5.1. APT offers 7.6.0, & this release needs 9.13 or later.') !== FALSE, $installText);
+list ($installResult, $installText) = installWith(candidateHooks(array(array_merge($floorLike, array('MinimumVersion' => '3.11', 'MaximumVersion' => '4.0'))), '3.10.1', array()));
+check('a window with a ceiling is named whole', strpos($installText, 'APT offers 3.10.1, & this release needs 3.11 or later & earlier than 4.0.') !== FALSE, $installText);
+foreach (array('9.14.0' => 'a newer one', '9.13' => 'exactly the floor', '10.0' => 'one whose number is longer, compared as a number', '' => 'nothing it can say') as $offered => $what) {
+  list ($installResult, $installText) = installWith(candidateHooks(array($floorLike), (string)$offered, array()));
+  check('APT offering '.$what.' installs as before', field($TestHookCalls, 'runInstallCommand') === 1 && strpos($installText, str_pad('Floor', 20).'installed') !== FALSE
+    && field($installResult, 1) === 1 && strpos($installText, 'Installed 1 dependency.') !== FALSE && strpos($installText, 'APT offers') === FALSE, $installText); }
+$notAsked = array('an entry with an own build here' => array($floorLike, array('ownBuildIsDeclaredHere' => function ($arguments) { return array('answer', TRUE); })),
+  'an entry with no floor' => array(array_merge($floorLike, array('MinimumVersion' => '')), array()),
+  'an entry that names no package' => array(array_merge($floorLike, array('Package' => '')), array()),
+  'an entry built from source' => array(array_merge($floorLike, array('Type' => 'source', 'BuildCommand' => 'true')), array(
+    'resolveTargetVersion' => function ($arguments) { return array('answer', array('', '')); }, 'dependencyEnvironmentPrefix' => function ($arguments) { return array('answer', ''); })),
+  'an entry that is present' => array(array_merge($floorLike, array('Found' => 'ok')), array()));
+foreach ($notAsked as $what => $case) {
+  installWith(candidateHooks(array($case[0]), '7.6.0', $case[1]));
+  check('APT is not asked about '.$what, $CandidateAsked === array() && !isset($TestHookCalls['packageCandidateVersion']), json_encode($CandidateAsked)); }
+
+
+// Part 10. packageCandidateVersion() itself, from HRConvert2 v4.4.0. It runs apt-cache policy, & a stand-in apt-cache written in the
+// scratch folder answers, on a PATH that finds it first. It records what it was asked & prints what the check put in policy.txt.
+liftFunctionsInto('cand', $dependencyFile, array('packageCandidateVersion'), array('exec'));
+$fakeBin = makeFolder(scratchPath('fake-apt'), 0700);
+writeScratchFile($fakeBin.'/apt-cache', "#!/bin/sh\nprintf '%s\\n' \"\$*\" >> '".$fakeBin."/asked.txt'\ncat '".$fakeBin."/policy.txt'\nexit \"\$(cat '".$fakeBin."/status.txt')\"\n", 0700);
+putenv('PATH='.$fakeBin.':'.(string)getenv('PATH'));
+function candidateFrom($policyText, $exitStatus, $packageManager, $packageName) {
+  global $fakeBin;
+  writeScratchFile($fakeBin.'/policy.txt', $policyText, 0600);
+  writeScratchFile($fakeBin.'/status.txt', (string)$exitStatus, 0600);
+  writeScratchFile($fakeBin.'/asked.txt', '', 0600);
+  $candidate = \cand\packageCandidateVersion($packageManager, $packageName);
+  return array($candidate, (string)file_get_contents($fakeBin.'/asked.txt')); }
+$policyOf = function ($candidateText) { return "calibre:\n  Installed: (none)\n  Candidate: ".$candidateText."\n  Version table:\n     7.6.0+ds-1build1 500\n"; };
+check('a candidate loses its epoch & everything after its numbers', candidateFrom($policyOf('4:24.2.7-0ubuntu0.24.04.4'), 0, 'apt-get', 'libreoffice') === array('24.2.7', "policy libreoffice\n"));
+check('& one with a suffix keeps its numbers', field(candidateFrom($policyOf('7.6.0+ds-1build1'), 0, 'apt-get', 'calibre'), 0) === '7.6.0' && field(candidateFrom($policyOf('1:0.97.3-1'), 0, 'apt-get', 'x'), 0) === '0.97.3');
+check('a package APT names no candidate for is answered with nothing', field(candidateFrom($policyOf('(none)'), 0, 'apt-get', 'calibre'), 0) === '' && field(candidateFrom("N: Unable to locate package calibre\n", 0, 'apt-get', 'calibre'), 0) === '');
+check('& so is one apt-cache fails for', field(candidateFrom($policyOf('7.6.0'), 100, 'apt-get', 'calibre'), 0) === '');
+check('a name that is not a package\'s is never handed to apt-cache', candidateFrom($policyOf('7.6.0'), 0, 'apt-get', 'calibre;id') === array('', '') && candidateFrom($policyOf('7.6.0'), 0, 'apt-get', 'Calibre') === array('', '')
+  && candidateFrom($policyOf('7.6.0'), 0, 'apt-get', '') === array('', '') && candidateFrom($policyOf('7.6.0'), 0, 'apt-get', '-o') === array('', ''));
+check('& no package manager but APT is asked', candidateFrom($policyOf('7.6.0'), 0, 'dnf', 'calibre') === array('', '') && candidateFrom($policyOf('7.6.0'), 0, '', 'calibre') === array('', ''));
+
+
+// Part 11. A subsystem's install covers what its entries require from another subsystem, from HRConvert2 v4.4.1, & its removal does not.
+// Calibre requires libOpenGL, which 3D Models declares, & an install of Ebooks alone left Calibre waiting on it until then.
+function subsystemEntry($entryName, $subsystemName, $foundStatus, $requiredNames) {
+  return array_merge(fakeEntry($entryName, 'apt', FALSE, $foundStatus), array('Subsystem' => $subsystemName, 'Requires' => $requiredNames)); }
+$coverManifest = array(subsystemEntry('Alpha', 'Sub One', 'absent', array('Beta')), subsystemEntry('Beta', 'Sub Two', 'absent', array('Gamma')),
+  subsystemEntry('Gamma', 'Sub Three', 'absent', array()), subsystemEntry('Delta', 'Sub Two', 'absent', array()),
+  subsystemEntry('Epsilon', 'Sub One', 'absent', array('Nowhere')), subsystemEntry('Zeta', 'Sub One', 'absent', array('Alpha')));
+check('a subsystem covers its own entries first, then what each requires, & what that requires, each naming what needs it, in that order',
+  \deps\subsystemInstallNames($coverManifest, 'Sub One') === array('Alpha' => '', 'Epsilon' => '', 'Zeta' => '', 'Beta' => 'Alpha', 'Gamma' => 'Beta'),
+  json_encode(\deps\subsystemInstallNames($coverManifest, 'Sub One')));
+check('& matches its name as --subsystem always has, by what the name holds, in any case', \deps\subsystemInstallNames($coverManifest, 'two') === array('Beta' => '', 'Delta' => '', 'Gamma' => 'Beta'));
+check('a filter that is empty covers every entry, & names nothing as borrowed', \deps\subsystemInstallNames($coverManifest, ' ') === array('Alpha' => '', 'Beta' => '', 'Gamma' => '', 'Delta' => '', 'Epsilon' => '', 'Zeta' => ''));
+check('a name the manifest does not hold is not covered, & one no entry holds covers nothing',
+  !array_key_exists('Nowhere', \deps\subsystemInstallNames($coverManifest, 'Sub One')) && \deps\subsystemInstallNames($coverManifest, 'Sub Nine') === array());
+$loopManifest = array(subsystemEntry('Left', 'Loop A', 'absent', array('Right')), subsystemEntry('Right', 'Loop B', 'absent', array('Left')),
+  array('Name' => 'Bare', 'Subsystem' => 'Loop A'), 'not an entry');
+check('requirements that lead round in a loop end, & an entry with no Requires, or a row that is no entry, is taken as it is',
+  \deps\subsystemInstallNames($loopManifest, 'Loop A') === array('Left' => '', 'Bare' => '', 'Right' => 'Left'));
+$installManifest = array(subsystemEntry('Bubble', 'Sandbox Testing', 'absent', array()), subsystemEntry('Gl', 'Models Testing', 'absent', array()),
+  subsystemEntry('Book', 'Books Testing', 'absent', array('Bubble', 'Gl')), subsystemEntry('Mesh', 'Models Testing', 'absent', array('Gl')));
+setHooks(candidateHooks($installManifest, '', array()));
+list ($installResult, $installText) = printedBy(function () { return \deps\installDepends('token', 'Books', TRUE); });
+check('an install of a subsystem installs what it requires from others first, & what they declare besides is left alone',
+  strpos($installText, str_pad('Bubble', 20).'installed') !== FALSE && strpos($installText, str_pad('Gl', 20).'installed') !== FALSE
+  && strpos($installText, str_pad('Book', 20).'installed') > strpos($installText, str_pad('Gl', 20).'installed') && strpos($installText, 'Mesh') === FALSE
+  && field($installResult, 0) === TRUE && field($installResult, 1) === 3 && field($TestHookCalls, 'runInstallCommand') === 3, $installText);
+check('& says once, before the list, which it covers from other subsystems & why', substr_count($installText, 'Bubble & Gl are filed under another subsystem & covered too, because what this subsystem installs requires them.'.PHP_EOL) === 1
+  && strpos($installText, 'filed under another subsystem') < strpos($installText, str_pad('Bubble', 20)) && strpos($installText, 'Mesh') === FALSE
+  && field($installResult, 1) === 3, $installText);
+setHooks(candidateHooks(array(subsystemEntry('Gl', 'Models Testing', 'ok', array()), subsystemEntry('Book', 'Books Testing', 'absent', array('Gl')),
+  subsystemEntry('Mesh', 'Models Testing', 'absent', array('Gl'))), '', array()));
+list ($installResult, $installText) = printedBy(function () { return \deps\installDepends('token', 'Books', TRUE); });
+check('one it covers that is there already is said to be present, & a lone one is named in the singular', strpos($installText, 'Gl is filed under another subsystem & covered too, because what this subsystem installs requires it.') !== FALSE
+  && strpos($installText, str_pad('Gl', 20).'present') !== FALSE && strpos($installText, str_pad('Book', 20).'installed') !== FALSE && field($installResult, 1) === 1, $installText);
+setHooks(candidateHooks($installManifest, '', array('runInstallCommand' => function ($arguments, $callCount) { return array('answer', $callCount === 2 ? array(FALSE, array('no package gl'), 100) : array(TRUE, array(), 0)); })));
+list ($installResult, $installText) = printedBy(function () { return \deps\installDepends('token', 'Books', TRUE); });
+check('one it covers that fails leaves what needs it waiting on it, as one in the same subsystem would', strpos($installText, str_pad('Gl', 20).'FAILED') !== FALSE
+  && strpos($installText, str_pad('Book', 20).'SKIPPED, waiting on Gl') !== FALSE && field($installResult, 1) === 1, $installText);
+setHooks(candidateHooks($installManifest, '', array()));
+list ($installResult, $installText) = printedBy(function () { return \deps\installDepends('token', '', TRUE); });
+check('an install of everything names nothing as covered from another subsystem', strpos($installText, 'filed under another subsystem') === FALSE && field($installResult, 1) === 4, $installText);
+setHooks(array_merge(fakeHooks(array(subsystemEntry('Gl', 'Models Testing', 'ok', array()), subsystemEntry('Book', 'Books Testing', 'ok', array('Gl')))),
+  array('dependencyPackageCommand' => function ($arguments) { return array('answer', 'true'); }, 'runInstallCommand' => function ($arguments) { return array('answer', array(TRUE, array(), 0)); })));
+list ($removeResult, $removeText) = printedBy(function () { return \deps\uninstallDepends('token', 'Books', TRUE); });
+check('--uninstall-depends removes only what the subsystem declares, & never what it requires from another', strpos($removeText, str_pad('Book', 20).'removed') !== FALSE
+  && strpos($removeText, 'Gl') === FALSE && field($TestHookCalls, 'dependencyPackageCommand') === 1, $removeText);
+// The real refreshSandboxBinary(), with a stand-in for the copy it makes, refreshes the copy wherever the install covers bubblewrap.
+function installSandboxBinary(...$arguments) { refuseRealCall('installSandboxBinary'); }
+standInFor('sbx', array('installSandboxBinary'));
+liftFunctionsInto('sbx', $dependencyFile, array('refreshSandboxBinary', 'subsystemInstallNames'), array());
+$sandboxManifest = array(array_merge(subsystemEntry('Wrap', 'Sandbox', 'ok', array()), array('Binary' => 'bwrap')), subsystemEntry('Book', 'Books', 'ok', array('Wrap')), subsystemEntry('Mesh', 'Models', 'ok', array()));
+foreach (array('' => 1, 'Sand' => 1, 'Books' => 1, 'Models' => 0) as $filterText => $refreshCount) {
+  setHooks(array('installSandboxBinary' => function ($arguments) { return array('answer', array(TRUE, 'ready', '')); }));
+  $refreshed = \sbx\refreshSandboxBinary($sandboxManifest, (string)$filterText);
+  check('the copy of bubblewrap is refreshed '.($refreshCount === 1 ? '' : 'not ').'for '.((string)$filterText === '' ? 'every subsystem' : (string)$filterText),
+    $refreshed === TRUE && (int)field(array_merge(array('installSandboxBinary' => 0), $TestHookCalls), 'installSandboxBinary') === $refreshCount, json_encode($TestHookCalls)); }
 setHooks(array());
 
 finish('test_depends');

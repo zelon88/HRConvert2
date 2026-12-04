@@ -1019,3 +1019,364 @@ so an upload decides both. HRConvert2's gate programs keep numbers & text rather
 gateCountJsonKeys() lets go of what it visited by setting it to NULL. One line for each call, naming how many objects it
 dropped, would keep the record & lose the flood. That is canon's to decide.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--v4.4.0--
+
+WHAT THE INSTALLER & -v SAY. FOUR ENGINE FILES CHANGED FOR THE FIRST TIME, TWO AGAIN, & ONE OF THE ENGINE'S SUITES. EACH
+CHANGE IS BACKWARD COMPATIBLE.
+
+  Resources/Kernel/kernel.php                       v5.0.1r to v5.0.1ur
+  Resources/Engine/Cores/setupCore.php              v5.0.0r to v5.0.0ur
+  Resources/Engine/Cores/dependencyCore.php         v5.0.0r to v5.0.0ur
+  Resources/Engine/depends.php                      v5.0.0r to v5.0.0ur
+  Resources/Engine/Cores/pipelineCore.php           v5.0.0ur, changed again
+  Resources/Engine/engine.php                       v5.0.0ur, changed again
+  Documentation/Build/Tests/test_depends-cli.php    changed
+
+Every other Engine file is as v4.3.9 left it. HRConvert2 pins the Kernel, the Setup Core & the Dependency Core at the
+new stamps, & engine.php pins the Engine's half of the manifest at v5.0.0ur.
+
+--The kernel keeps the folder a command was started in--
+
+WHAT CHANGED. verifyInstallationState() keeps, on the command line, the folder a command was started in, in two new
+globals, $OperatorFolder, its path, & $OperatorFolderStatus, its stat(). Where getcwd() gives nothing, because the
+folder was removed, the command works from the filesystem root before anything is started.
+
+WHY. A process whose folder is gone hands it to every program it starts, & dash prints getcwd() failed for each. -v run
+from a removed folder printed it 48 times.
+
+HOW TO TAKE IT. Copy the lines. Nothing reads the two globals but the Setup Core's handOverToApplication().
+
+--The Engine leaves that folder for a command that moves the installation--
+
+WHAT CHANGED. New leaveOperatorFolder() works from the filesystem root, & warns where it cannot. dispatchEngineCommand()
+calls it before every root command but --run-environment-manager, before -u, & before --setup with --install-complete.
+
+WHY. Each moves the installation aside, & each run removes what an earlier one moved aside, so a shell inside the
+installation is left in the copy it replaced, & after another run in no folder at all. A second -fp run from inside the
+installation printed getcwd() failed 27 times.
+
+HOW TO TAKE IT. Copy the function & the three calls. None of these commands takes a path an operator names, so nothing
+reads the folder they leave.
+
+--The Setup Core says where it left the operator's shell--
+
+WHAT CHANGED. After -fp, -u or --setup --install-complete, handOverToApplication() compares what the path of the
+operator's folder holds now with the device & inode the kernel kept. Where they differ it prints a Note naming the
+folder, & a cd to take, back to the folder where it still exists & is not where a run set an installation aside, & to
+the installation otherwise.
+
+HOW TO TAKE IT. Copy the lines. They do nothing where the kernel kept no folder.
+
+--The configuration utility writes an expression as it is typed, & leaves a BY HAND setting alone--
+
+WHAT CHANGED. formatConfigValue() accepts a value of type expression that is a quoted value, or a setting alone or
+joined to quoted values with a dot, the forms the templates use, & writes it as it is. Until then it wrote one as quoted
+text, so a reset of Directory Information wrote the text $ConvertLoc.'/Logs' as $LogDir, & a reset of $SpinnerColor the
+text $ButtonStyle as the colour.
+
+engineConfigModel() documents a new optional field, ByHand, & sets it on seven settings, EnableAutoUpdates & the four
+update settings that depend on it, EnvironmentManagerMayRepair & EnvironmentManagerMayRewriteConfigs. New
+configVariableIsByHand() reads it. showConfigSection() marks such a setting BY HAND. updateConfigSection() says once
+what the mark means, refuses set & reset for one, & skips it in reset all. runConfigUtility() skips it in
+--reset-all-defaults & --reset-default-section, & refuses it in --reset-default-variable. --config --repair still adds
+one that is missing, at its default. The 29009 refusal of -u names config.php alone, where it named --config too, &
+runCompleteInstall() says 1 OPTIONAL dependency where there is one.
+
+applyConfigChanges() names its backup with -2, & on to -99, where the name for the second it is taken in is taken. A
+second write in one second was refused with 32002 until then, because a backup never overwrites, so a script that reset
+two settings in a row lost the second.
+
+WHY. Each of the seven lets the application change itself or the host without a person, so turning one on is a decision
+made in the file. HRConvert2 chose the seven, & the field is read wherever a model sets it, so another application may
+choose others.
+
+HOW TO TAKE IT. Copy the function & the changes. A model that sets no ByHand behaves as before.
+
+LEFT FOR THE RECONCILIATION. AllowUnprivilegedNamespaces, RequireSandbox & RequireSandboxOnDocker decide what keeps a
+conversion off the host. A draft of v4.4.0 marked them ByHand too, & v4.4.0 leaves them changeable, so whether the model
+marks them is decided when the Engines are reconciled.
+
+--The Dependency Core says less, & asks APT before it installs--
+
+WHAT CHANGED. New systemEntryIsUnneeded() says why an optional system entry is not needed on this host, a package
+manager other than the one detectPackageManager() names, or docker-php-ext-install anywhere but PHP's container image.
+checkDepends() keeps the reason in a new field of each finding, Unneeded, & showDependencyFindings() & installDepends()
+print it as one line, not needed. showDependencyFindings() prints waiting on only for a dependency that is not usable, &
+says part of the operating system, used only where present. New dependencyCountText() makes every count of dependencies
+singular or plural.
+
+New packageCandidateVersion() asks apt-cache policy which version APT would install. installDepends() does not install
+an apt entry that is absent or outdated, declares a minimum & has no own build here, where APT offers less than that
+minimum. It says so on the entry's line, & warns.
+
+WHY. A package manager a host does not use was listed as absent, with a note beneath it. APT reported success for the
+version it had, the entry stayed outside its window, & every run installed it again.
+
+HOW TO TAKE IT. Copy the three functions & the changes. Only APT is asked, & any other package manager installs as
+before.
+
+--The Engine's half declares apt-cache--
+
+WHAT CHANGED. APT's entry in Resources/Engine/depends.php names apt-cache among its Programs, & its Purpose says what
+apt-cache is asked. getAcceptedEngineManifest() pins the half at v5.0.0ur. Documentation/DEPENDENCY_APPROVALS.txt,
+refreshed, carries both.
+
+WHY. packageCandidateVersion() runs apt-cache by name, & every program the Engine runs by name is declared in its half.
+test_depends found it undeclared on its first run at v4.4.0.
+
+HOW TO TAKE IT. Copy the entry & the pin.
+
+--The Pipeline Core keeps the version it found--
+
+WHAT CHANGED. verifiedToolPath() keeps the version it detected as a third element of each $ToolVerdicts entry.
+
+HOW TO TAKE IT. Copy the line. A reader of the first two elements is unaffected.
+
+--The Engine's report counts what says FAILED--
+
+WHAT CHANGED. showVersionReport() writes FAILED on every line its closing count includes, the Environment Core, the
+Event Core, the bootstrap script, the installation, the hosted location & the data location, where it wrote NOT
+INSTALLED, REFUSED, UNKNOWN, MISPLACED or a status alone. printReportRows() gives FAILED to a failed row an
+application's provider gave without it. New toolShortfall() says how a tool falls short, for a provider's row, from the
+verdict verifiedToolPath() kept, such as not installed, or 7.6 found, requires 9.13 or later.
+
+WHY. The count said more checks failed than lines said FAILED, & a tool that was missing & one that was too old read
+alike.
+
+HOW TO TAKE IT. Copy the function & the changes. A row that already says FAILED prints as before.
+
+--The Engine's documents--
+
+ERROR_DESCRIPTIONS.txt gains two warnings, the Dependency Core's for an APT candidate below an entry's window & the
+Engine's for a filesystem root it could not enter, 29009 names config.php alone, & 32002 says a second backup in one
+second takes the next name. ABOUT_COMMAND_LINE_ARGUMENTS.txt describes BY HAND & expressions, & ABOUT_DEPENDENCIES.txt
+the not needed line, the candidate check, & a release that runs only from its own folder, which HRConvert2's fetch
+script installs whole. Documentation/DEPENDENCY_APPROVALS.txt carries APT's new Programs, &
+Documentation/Build/Tests/README.txt what test_depends found.
+
+--The Engine's Suites, Run From HRConvert2--
+
+From HRConvert2's root, inside contained.sh, or contained-install.sh for test_install-cli.php, every check passed:
+test_events 440, test_events_load 27, test_events_engine 17, test_kernel 170, test_kernel_without_engine 11,
+test_install 66, test_schedule 185, test_identity 50, test_depends 82, test_contract 34, test_limits 31, test_pages 54 &
+test_storage 72. test_quarantine-cli.php & test_starter-cli.php stop before they test anything, as at v4.3.4. All four
+checkers pass.
+
+test_depends-cli.php stopped at first, because it lifted checkDepends() & installDepends() without the functions they
+call now, & expected the report's old words. It lifts systemEntryIsUnneeded(), dependencyCountText(),
+dependencyWindowText() & ownBuildIsAlways() now, stands in for packageCandidateVersion(), & expects v4.4.0's words, &
+its new Parts 8, 9 & 10 test the not needed line, waiting on, the plurals, the candidate check, &
+packageCandidateVersion() against a stand-in apt-cache. Its first run found apt-cache undeclared. Twenty planted faults
+in the Dependency Core & the Engine's half each failed it. No suite in the Engine's Tests folder reaches the kernel's
+operator folder, leaveOperatorFolder(), the configuration utility or the report's FAILED lines, & HRConvert2's own
+suites test those.
+
+--Seen, & left for the Engine's maintainer--
+
+THE LIST OF COMPATIBLE LICENSES WOULD REFUSE 26 ENTRIES. judgeDependencyEntry() compares an entry's License by name with
+a short list, & HRConvert2's two manifests declare 26 entries it does not hold, five of them the Engine's, Bubblewrap's
+LGPL-2.0, Curl's curl, & GPL-2.0 for E2fsprogs, APK & AppArmor Utils. GPL-2.0 alone is left off on purpose, & HRConvert2
+runs each of these as a program & links none. $EngineEnforceGPLCompliantDeps is FALSE in engineConfig.php, so nothing is
+refused today, but turning it on would refuse all 26, Bubblewrap among them. The list, or what it is meant to judge,
+wants deciding before the setting is used.
+
+engineSubOptionOwners() HOLDS --check-depends TWICE, for --setup & for --pipeline. PHP keeps the second, so
+--check-depends typed on its own is said to belong to --pipeline. HRConvert2 corrects it in the release that reworks its
+help.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--v4.4.1--
+
+CALIBRE AS HRCONVERT2'S OWN COPY. ONE ENGINE FILE CHANGED AGAIN, ONE IN A COMMENT, & ONE OF THE ENGINE'S SUITES. EACH
+CHANGE IS BACKWARD COMPATIBLE.
+
+  Resources/Engine/Cores/dependencyCore.php         v5.0.0ur, changed again
+  Resources/Engine/engine.php                       v5.0.0ur, a comment changed again
+  Documentation/Build/Tests/test_depends-cli.php    changed
+
+Every other Engine file is as v4.4.0 left it, & no pin moves.
+
+--An install of a subsystem covers what it requires--
+
+WHAT CHANGED. New subsystemInstallNames() names every entry an install for a subsystem filter covers: the entries the
+filter names, matched as --subsystem always matched them, & what each requires, & what that requires, wherever each is
+filed, each once, in the order found. installDepends() covers exactly those names, & prints one line before the list
+naming what it covers from another subsystem. refreshSandboxBinary() refreshes the copy of bubblewrap wherever the names
+cover bubblewrap's entry, where it did so only where the filter named bubblewrap's subsystem. checkDepends(),
+updateDepends() & uninstallDepends() are unchanged.
+
+WHY. HRConvert2's Calibre requires libOpenGL, which its 3D Models declares, because Calibre's Qt & PyMeshLab's readers
+both link libOpenGL.so.0, & an install of Ebooks alone left Calibre waiting on it. The comment in installDepends()
+already said a requirement usually lives in another subsystem.
+
+HOW TO TAKE IT. Copy the function & the changes to the two. A filter whose entries require nothing outside it installs
+exactly as before, & so does an install with no filter. uninstallDepends() is not given the function, so removing a
+subsystem still removes only what it declares.
+
+--The Engine's documents--
+
+ABOUT_DEPENDENCIES.txt says so of Requires, & ABOUT_COMMAND_LINE_ARGUMENTS.txt of --install-depends & of the copy of
+bubblewrap. Documentation/Build/Tests/README.txt names test_depends' new Part. engine.php's comment on /opt no longer
+names HRConvert2's calibre profile, which shows nothing beneath /opt from v4.4.1.
+
+--The Engine's Suites, Run From HRConvert2--
+
+test_depends-cli.php lifts subsystemInstallNames() with the functions it tested, & the real refreshSandboxBinary() on
+its own, with a stand-in for installSandboxBinary(). Its new Part 11 tests what a filter covers, through requirements of
+requirements, in order, round a loop & past a name the manifest lacks, the line the install prints for one & for many, a
+requirement whose install fails, an install with no filter, a removal, & when the copy of bubblewrap is refreshed. 97
+checks, every one passed, & nine planted faults in the two functions each failed it. Every other suite passes as at
+v4.4.0.
+
+--What HRConvert2 now relies on, unchanged--
+
+AN APT ENTRY THAT NAMES NO PACKAGE & USES ITS OWN COPY ALWAYS. Calibre names no package, & its Fallback, one per
+architecture, says Method release & 'Always' => TRUE, so no package manager's copy is asked about, run or upgraded, as
+Dasel's never is, & the copy is installed whole through hrconvert2-release-fetch.sh's tree mode.
+
+A LIBRARY'S VERSION COMMAND MAY BE PHP'S. libEGL & libOpenGL are read by php -r from /etc/ld.so.cache, which the base
+sandbox shows, & each requires PHP.
+
+--Seen, & left for the Engine's maintainer--
+
+A TOOL WHOSE REQUIREMENT IS MISSING READS OK. verifiedToolPath() & -v judge an entry by its own probe, & Requires
+decides the order of an install & what --check-depends says waits. Calibre answers its version without loading Qt, so
+with libOpenGL gone -v says Calibre is OK, & each e-book conversion fails with 30000, naming libOpenGL.so.0 in what
+Calibre printed. --check-depends names libOpenGL absent. Judging a tool not usable while a requirement it names is
+absent would have -v & the menu say what a conversion will meet.
+
+--uninstall-depends STILL REMOVES MORE THAN IT NAMES, as v4.3.8 left it. From v4.4.1 HRConvert2's Ebooks declares
+libegl1, & removing Ebooks takes most of a desktop with it.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--v4.4.2--
+
+THE ENGINE READS THE DEPENDENCY APPROVAL RECORDS. FOUR ENGINE FILES CHANGED, ONE ENGINE SUITE CHANGED & ONE IS NEW. ONE NEW
+SETTING, SO EVERY INSTALLATION RUNS --config --repair ONCE, AS AT v4.3.5 & v4.3.8.
+
+  Resources/Engine/Cores/dependencyCore.php         v5.0.0ur, changed again
+  Resources/Engine/Cores/pipelineCore.php           v5.0.0ur, changed again
+  Resources/Engine/engine.php                       v5.0.0ur, changed again
+  Resources/Engine/config-template.php              v5.0.0ur, canon's v5.0.0r until now
+  Documentation/Build/hrconvert2-approvals.py       v4.4.2, & the records it writes are still v4.3.4
+  Documentation/Build/Tests/test_depends-cli.php    changed
+  Documentation/Build/Tests/test_approvals-cli.php  new
+
+No pin moves.
+
+--The Dependency Core reads a record--
+
+WHAT CHANGED. Ten new functions.
+  namesInSentence() names a list as a sentence, Calibre, libEGL & XZ Utils. resolveDependencyState() & installDepends()
+  wrote that out by hand, & name their lists with it now, so the pattern is written once.
+  approvalRecordLabels() names the labels a record writes a value beside, exactly the approvals tool's ANSWER_LABELS,
+  longest first. stripApprovalText() strips a line exactly as Python's str.strip() does, the Unicode spaces included.
+  readApprovalDate() reads a date exactly as the tool's read_date() does. parseApprovalRecord() reads each dependency's
+  Status & Expires on line by line exactly as the tool's read_existing_answers() does, & a text with no About This Record
+  is no record. approvalState() judges an approval current, lapsed, unaudited or invalid, exactly as the tool's new
+  approval_state(). readApprovalRecord() reads & judges a record once a request for each day, & keeps it in
+  $ApprovalRecordCache. applicationApprovalRecordPath() names Documentation/DEPENDENCY_APPROVALS.txt. checkApprovals()
+  gives a finding for every approval in the records it is given, & one for each record it could not read, & keeps those of
+  a --subsystem filter. showApprovalFindings() prints them after --setup --check-depends' table, & the counts.
+
+WHY. Justin, 12/4: every approval written so far expires on 1 January 2027, & nothing an installation ran read a record,
+so a lapse would have changed nothing anybody saw outside the tool's --check. He chose to report every approval that is
+not current, to warn as a pipeline runs on a lapsed one, & to give an administrator a setting, off by default, that
+refuses a pipeline its record does not approve, at the cost of --config --repair once.
+
+TWO READERS OF ONE FORMAT. The tool is Python, & what runs on a server is PHP, so a record has two readers, which
+ABOUT_COMPONENTS.txt calls two implementations kept in step by hand. They are kept in step by a test instead.
+test_approvals-cli.php runs the tool's new --states & compares its judgement of every section with the Engine's, on every
+record in the tree & on records written to be hard to read, & holds the labels, the dates & the whitespace to the tool's.
+The Engine reads every label, & not the three it needs, because a line that begins with one ends the field above it.
+
+HOW TO TAKE IT. Copy the ten functions. Nothing calls them but what the sections below add, & the two lists
+namesInSentence() names, which read as they did.
+
+--The Pipeline Core offers & runs a pipeline by its record--
+
+WHAT CHANGED. New pipelineApprovalRecordPath() names the DEPENDENCY_APPROVALS.txt in a pipeline's folder.
+New pipelineApprovalsAreCurrent() says whether every section of it holds a current approval, & names those that do not. A
+record not read, or one the Dependency Core cannot be loaded to read, approves nothing. New pipelineMayBeOffered() is
+pipelineToolsAreInstalled() & then, only where --Require Current Dependency Approvals-- is TRUE, the record, so a page
+reads no record unless it decides something. New approvalsLetPipelineRun() refuses a pipeline the setting does not let
+run, & where the setting is FALSE lets every one run & warns of a lapsed approval. Each warning is written once a request
+for a pipeline, & $ApprovalWarningsGiven keeps which. loadPipelineCore() asks it after the surface check & before any
+shared module loads, so every conversion, operation & scan is held to it, & a request for a pipeline no page offered is
+refused. scannerIsInstalled() asks pipelineMayBeOffered().
+Fixed while here. runConversion() went on past a candidate that would not load without counting it as a reason given, so
+a conversion whose one pipeline refused ended with 34003, which says a pipeline failed & said nothing. loadPipelineCore()
+always says why, so the candidate now counts as an error with its reason given.
+
+HOW TO TAKE IT. Copy the four functions & the three changes. An application whose page asks pipelineToolsAreInstalled()
+offers as before, & should ask pipelineMayBeOffered() instead, as HRConvert2's pipelineIsOffered() does from v4.4.2.
+Either way loadPipelineCore() refuses what the setting does not let run.
+
+--engine.php reports it, & models the setting--
+
+WHAT CHANGED. New approvalRecordsInUse() names the application's record & the record of each verified pipeline, by display
+name, & by folder as well where two pipelines share one. New printApprovalSection() prints -v's Dependency approvals after
+the dependencies: a count of what is current, & a line for each record that holds anything else, by state. Nothing in it
+is a failure. Installed pipelines asks pipelineMayBeOffered(), & names what a record does not approve beside what is not
+installed. Available & switched off names Approval enforcement while the setting is FALSE. --setup --check-depends prints
+checkApprovals() through showApprovalFindings() after its table, & --setup's own list says it reports approvals too.
+engineConfigModel() models RequireCurrentDependencyApprovals in Security Informations, after RequireSandboxOnDocker.
+It is not ByHand, because it changes nothing on the host & only refuses. A name in -v as long as its column, as Optical
+Character Recognition is, is followed by a space in the two lines this release writes. printReportRows() pads to the same
+column & would run such a name into what follows it, & no name it is given today is that long.
+
+--The Engine's half of the configuration template--
+
+--Require Current Dependency Approvals--, FALSE, after --Require Sandbox On Docker--. The kernel takes the settings it
+requires from the templates, so from v4.4.2 a config.php without it is refused with 28000 until --config --repair adds it,
+which every installation & the kit's examples must run once.
+
+--The approvals tool--
+
+New approval_state() is the one judgement of an approval, & check_approval() reports Status & Expires on from it, with the
+words --check always used. It reports two things it passed before, a status that is neither ADOPTED nor OWNED, & NOT
+APPLICABLE on a dependency that is not OWNED, & reports an approval wrong two ways in those fields for the first, then the
+second. No record holds either, & --check's count on HRConvert2's records is unchanged.
+read_date() reads the digits 0 to 9 alone, as the Engine does. New read_sections() & --states print the judgement of
+every section of the records named, or of every record a tree should hold, one JSON list a line. TOOL_VERSION stays
+v4.3.4, because what the tool writes did not change, so no record is rewritten.
+
+--The Engine's documents--
+
+ABOUT_DEPENDENCIES.txt has a new section, What The Engine Does With The Records, & says what --check reports from v4.4.2.
+ABOUT_PIPELINE_COMPONENTS.txt says when a pipeline is offered under the setting, & CREATING_CONVERSION_PIPELINES.txt
+that a record shipped unanswered is offered nowhere under it. ABOUT_COMMAND_LINE_ARGUMENTS.txt names what -v &
+--check-depends report. ERROR_DESCRIPTIONS.txt documents the three warnings in its block of pipeline warnings.
+Documentation/Build/Tests/README.txt names the new suite.
+
+--The Engine's Suites, Run From HRConvert2--
+
+test_approvals-cli.php is new. Part 1 holds the labels, 42 dates, 14 texts' whitespace & namesInSentence() to the tool &
+to Python. Part 2 reads a record of 30 sections written to be hard to read, & records written with CRLF, with CR alone,
+with a byte order mark, with no About This Record, empty & missing. Part 3 runs the tool's --states on each & on every
+record in the tree, & the two must agree on every section. Part 4 is checkApprovals() & showApprovalFindings(), Part 5 the
+Pipeline Core's four functions, loadPipelineCore() & scannerIsInstalled(), Part 6 runConversion() past a candidate that
+would not load, & Part 7 -v's section. 99 checks, every one passed, & thirty seven planted faults each failed it.
+test_depends-cli.php lifts namesInSentence() with what it tested, & passes as at v4.4.1. Every other suite passes as at
+v4.4.1.
+
+--What HRConvert2 now relies on--
+
+A RECORD IN EVERY PIPELINE'S FOLDER, & ONE IN Documentation, THAT OPENS WITH About This Record, as the approvals tool has
+written every record since v4.0.0. A pipeline's dependencies are the sections of its own record, because working out what
+it runs again in PHP would be a third reader. A record the tool has not refreshed since its pipeline began running
+something new misses it, & --check reports it.
+
+--Seen, & left for the Engine's maintainer--
+
+THE APPLICATION'S OWN RECORD DECIDES NOTHING. What it holds runs for every pipeline or for none, & refusing a pipeline for it
+would refuse them all, so -v & --check-depends report it & nothing more. Prlimit & Coreutils run for every conversion &
+are in that record alone. A setting that refused the application itself would be a different control.
+
+A WARNING ONCE A REQUEST IS ONCE A WORKER. A workflow's worker is one request, so it warns once for each pipeline however
+many files it converts, & a page that converts files one request at a time warns for each.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------

@@ -12,10 +12,10 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.1.
+// / v4.4.1.
 // / The Ebook pipeline's converter. pipelineCore.php loads it only to dispatch an Ebook conversion.
 // / Error block 30000 through 30002 belongs to this pipeline.
-// / Calibre comes from verifiedToolPath().
+// / Calibre comes from verifiedToolPath(). It is this application's own copy of the release Calibre publishes, from v4.4.1.
 // / See Documentation/ABOUT_PIPELINE_COMPONENTS.txt for the contracts this file obeys.
 // /
 // / <3 Open-Source

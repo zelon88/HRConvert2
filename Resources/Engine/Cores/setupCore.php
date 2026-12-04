@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / Fileinformation ...
-// / v5.0.0r.
+// / v5.0.0ur.
 // / HRConvert2 Setup Core.
 // / A detachable installation & configuration component. convertCore.php runs without it.
 // / This file defines functions only. convertCore.php dispatches into them.
@@ -39,7 +39,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A c
 
 // / -----------------------------------------------------------------------------------
 // / The component version. convertCore.php reads this without executing the file.
-$SetupCoreVersion = 'v5.0.0r';
+$SetupCoreVersion = 'v5.0.0ur';
 // / -----------------------------------------------------------------------------------
 
 
@@ -516,6 +516,9 @@ function escapeConfigString($rawValue) {
 // / A default comes from the template as it is written there, so a quoted value arrives with its quotes, & '' is an empty one.
 // / A quoted value is read as the literal it is, & the value between the quotes is the one written, so it is never quoted twice.
 // / An administrator who types a value with quotes around it is read the same way.
+// / An expression is written as it is, from HRConvert2 v4.4.0, where it is a quoted value, or a setting the file holds alone or joined to
+// / quoted values with a dot, which are the forms the templates use. Until then it was written as a quoted value, so a reset of $LogDir
+// / wrote the text $ConvertLoc.'/Logs' as the folder, & a reset of $SpinnerColor the text $ButtonStyle as the colour.
 function formatConfigValue($valueType, $rawValue) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -534,12 +537,30 @@ function formatConfigValue($valueType, $rawValue) {
     if (strpos($cleanValue, 'array(') === 0 or strpos($cleanValue, '[') === 0) { $FormattedValue = $cleanValue; $ValueIsValid = TRUE; } }
   else if ($valueType === 'path') {
     if ($cleanValue !== '' && strpos($cleanValue, "\n") === FALSE) { $FormattedValue = "'".escapeConfigString(rtrim($cleanValue, '/'))."'"; $ValueIsValid = TRUE; } }
+  else if ($valueType === 'expression') {
+    if (strpos($cleanValue, "\n") === FALSE && preg_match('/^(?:\'(?:[^\'\\\\]|\\\\.)*\'|\$[A-Za-z_][A-Za-z0-9_]*(?:\s*\.\s*\'(?:[^\'\\\\]|\\\\.)*\')*)$/', $cleanValue) === 1) { $FormattedValue = $cleanValue; $ValueIsValid = TRUE; } }
   else {
     // / string, csv & version are all written as quoted strings.
     if (strpos($cleanValue, "\n") === FALSE) { $FormattedValue = "'".escapeConfigString($cleanValue)."'"; $ValueIsValid = TRUE; } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $cleanValue, $literalMatch, $valueType, $rawValue);
   return array($ValueIsValid, $FormattedValue); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether a setting is changed only by editing config.php, from HRConvert2 v4.4.0.
+// / Accepts the setting's model. Returns TRUE where the model marks it ByHand.
+// / The utility shows such a setting & never sets or resets it, & a repair still adds it where it is missing, as it adds a setting to a
+// / section the utility only displays. Each lets the application change itself or the host without a person, or decides what keeps a
+// / conversion off the host, so turning one on is a decision made in the file.
+function configVariableIsByHand($variableModel) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $VariableIsByHand = FALSE;
+  $VariableIsByHand = (is_array($variableModel) && isset($variableModel['ByHand']) && $variableModel['ByHand'] === TRUE);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $variableModel);
+  return $VariableIsByHand; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -564,7 +585,7 @@ function showConfigSection($sectionName, $sectionModel, $detectedVariables) {
     $statusNote = '  UNACCOUNTED';
     if (isset($sectionModel['Variables'][$variableName])) {
       $variableModel = $sectionModel['Variables'][$variableName];
-      $statusNote = '';
+      $statusNote = (configVariableIsByHand($variableModel) ? '  BY HAND' : '');
       if ((string)$variableModel['Default'] !== '') $defaultValue = (string)$variableModel['Default'];
       if ((string)$variableModel['Depends'] !== '') $dependsNote = ' [needs '.(isset($variableModel['Needs']) ? $variableModel['Needs'] : '$'.$variableModel['Depends']).']'; }
     print('   $'.str_pad($variableName, 36).$currentValue.$statusNote.$Lol);
@@ -587,7 +608,7 @@ function showConfigSection($sectionName, $sectionModel, $detectedVariables) {
 function updateConfigSection($sectionName, $sectionModel, $detectedVariables, &$pendingChanges) {
   // / Set variables.
   global $Lol, $EnableMemoryProtection;
-  $ChangesCollected = 0;
+  $ChangesCollected = $byHandCount = 0;
   $operatorChoice = $variableName = $newValue = $formattedValue = '';
   $variableModel = $variableRecord = array();
   $valueIsValid = FALSE;
@@ -600,6 +621,9 @@ function updateConfigSection($sectionName, $sectionModel, $detectedVariables, &$
     print('   reset <Variable>             Reset one variable to its default.'.$Lol);
     print('   set <Variable>               Enter a new value for one variable.'.$Lol);
     print('   done                         Keep everything as it is & move on.'.$Lol);
+    // / A setting marked BY HAND is named once, beneath the commands, so the mark above is never a puzzle.
+    foreach ($sectionModel['Variables'] as $variableName => $variableModel) if (configVariableIsByHand($variableModel)) $byHandCount++;
+    if ($byHandCount > 0) print('   A setting marked BY HAND is changed only by editing config.php.'.$Lol);
     $operatorChoice = 'start';
     while ($operatorChoice !== 'done' && $operatorChoice !== 'exit') {
       $operatorChoice = strtolower(promptOperator($Lol.'   '.$sectionName.' > '));
@@ -629,7 +653,7 @@ function updateConfigSection($sectionName, $sectionModel, $detectedVariables, &$
           else print('     No comment block was found above this variable.'.$Lol); } }
       else if ($operatorChoice === 'reset all') {
         foreach ($sectionModel['Variables'] as $variableName => $variableModel) {
-          if ((string)$variableModel['Default'] === '' or !isset($detectedVariables[$variableName])) continue;
+          if ((string)$variableModel['Default'] === '' or !isset($detectedVariables[$variableName]) or configVariableIsByHand($variableModel)) continue;
           list ($valueIsValid, $formattedValue) = formatConfigValue($variableModel['Type'], $variableModel['Default']);
           if ($valueIsValid) {
             $pendingChanges[$variableName] = array('Section' => $sectionName, 'Value' => $formattedValue, 'Record' => $detectedVariables[$variableName]);
@@ -639,6 +663,7 @@ function updateConfigSection($sectionName, $sectionModel, $detectedVariables, &$
         $variableName = trim(substr($operatorChoice, 6));
         $variableName = configVariableCase($variableName, $sectionModel, $detectedVariables);
         if (!isset($sectionModel['Variables'][$variableName])) print('   $'.$variableName.' has no default known to this utility. Use set instead.'.$Lol);
+        else if (configVariableIsByHand($sectionModel['Variables'][$variableName])) print('   $'.$variableName.' is changed only by editing config.php. Nothing queued.'.$Lol);
         else if (!isset($detectedVariables[$variableName])) print('   $'.$variableName.' is not present in this configuration file.'.$Lol);
         else {
           list ($valueIsValid, $formattedValue) = formatConfigValue($sectionModel['Variables'][$variableName]['Type'], $sectionModel['Variables'][$variableName]['Default']);
@@ -651,6 +676,7 @@ function updateConfigSection($sectionName, $sectionModel, $detectedVariables, &$
         $variableName = trim(substr($operatorChoice, 4));
         $variableName = configVariableCase($variableName, $sectionModel, $detectedVariables);
         if (!isset($detectedVariables[$variableName])) print('   $'.$variableName.' is not present in this configuration file.'.$Lol);
+        else if (isset($sectionModel['Variables'][$variableName]) && configVariableIsByHand($sectionModel['Variables'][$variableName])) print('   $'.$variableName.' is changed only by editing config.php. Nothing queued.'.$Lol);
         else {
           if (trim((string)$detectedVariables[$variableName]['Comment']) !== '') print('     '.str_replace(PHP_EOL, PHP_EOL.'     ', trim((string)$detectedVariables[$variableName]['Comment'])).$Lol);
           print('     current: '.$detectedVariables[$variableName]['Value'].$Lol);
@@ -662,14 +688,14 @@ function updateConfigSection($sectionName, $sectionModel, $detectedVariables, &$
           else {
             if (isset($sectionModel['Variables'][$variableName])) list ($valueIsValid, $formattedValue) = formatConfigValue($sectionModel['Variables'][$variableName]['Type'], $newValue);
             else { $valueIsValid = TRUE; $formattedValue = $newValue; }
-            if (!$valueIsValid) print('     That value does not suit the declared type. Nothing queued.'.$Lol);
+            if (!$valueIsValid) print('     That value does not suit the declared type'.($sectionModel['Variables'][$variableName]['Type'] === 'expression' ? '. Type a quoted value, such as \'BLUE\', or a setting, such as $ButtonStyle' : '').'. Nothing queued.'.$Lol);
             else {
               $pendingChanges[$variableName] = array('Section' => $sectionName, 'Value' => $formattedValue, 'Record' => $detectedVariables[$variableName]);
               $ChangesCollected++;
               print('     Queued $'.$variableName.' = '.$formattedValue.$Lol); } } } }
       else if ($operatorChoice !== 'done' && $operatorChoice !== 'exit') print('   Unrecognized. Type done to move on.'.$Lol); } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $operatorChoice, $variableName, $newValue, $formattedValue, $variableModel, $variableRecord, $valueIsValid, $sectionName, $sectionModel, $detectedVariables);
+  purgeSensitiveMemory($EnableMemoryProtection, $byHandCount, $operatorChoice, $variableName, $newValue, $formattedValue, $variableModel, $variableRecord, $valueIsValid, $sectionName, $sectionModel, $detectedVariables);
   return $ChangesCollected; }
 // / -----------------------------------------------------------------------------------
 
@@ -710,12 +736,17 @@ function applyConfigChanges($configPath, $detectedSections, $pendingChanges) {
   $ChangesApplied = 0;
   $insertIndex = $lineCount = 0;
   $configLines = array();
-  $variableName = $backupPath = $newContents = '';
+  $variableName = $backupPath = $backupStamp = $newContents = '';
   $changeRecord = array();
   $backupSucceeded = FALSE;
+  $backupNumber = 0;
   if (empty($pendingChanges)) print($Lol.'No changes were queued. Nothing was written.'.$Lol);
   else {
-    $backupPath = $configPath.'.'.engineApplicationSlug().'-'.date('Y-m-d-His').'.bak';
+    // / Two changes made in one second each keep a backup of their own, from HRConvert2 v4.4.0. Both were named for the second
+    // / until then, so the second was refused with 32002 & a script that made two changes in a row lost the second.
+    $backupStamp = $configPath.'.'.engineApplicationSlug().'-'.date('Y-m-d-His');
+    $backupPath = $backupStamp.'.bak';
+    for ($backupNumber = 2; $backupNumber <= 99 && (file_exists($backupPath) or is_link($backupPath)); $backupNumber++) $backupPath = $backupStamp.'-'.$backupNumber.'.bak';
     $backupSucceeded = backupConfigFile($configPath, $backupPath);
     if (!$backupSucceeded) print($Lol.'A backup could not be taken, so nothing was written.'.$Lol);
     else {
@@ -742,7 +773,7 @@ function applyConfigChanges($configPath, $detectedSections, $pendingChanges) {
         print('The previous configuration is at '.$backupPath.'.'.$Lol); }
       else print($Lol.'The configuration could not be written. The original is untouched.'.$Lol); } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $configLines, $variableName, $backupPath, $newContents, $changeRecord, $backupSucceeded, $insertIndex, $lineCount, $configPath, $detectedSections, $pendingChanges);
+  purgeSensitiveMemory($EnableMemoryProtection, $configLines, $variableName, $backupPath, $backupStamp, $backupNumber, $newContents, $changeRecord, $backupSucceeded, $insertIndex, $lineCount, $configPath, $detectedSections, $pendingChanges);
   return array($ChangesWereApplied, $ChangesApplied); }
 // / -----------------------------------------------------------------------------------
 
@@ -1551,7 +1582,7 @@ function runConfigUtility($suppliedPath, $utilityMode, $modeTarget, $operatorCon
   $configModel = $detectedSections = $validationFindings = $dependencyFindings = $engineFindings = $pendingChanges = array();
   $sectionModel = $variableModel = $finding = array();
   $targetWasResolved = $parseSucceeded = $configIsAuthentic = $sectionsAreTrusted = $configIsCoherent = FALSE;
-  $valueIsValid = $changesWereApplied = $stampIsRaised = FALSE;
+  $valueIsValid = $changesWereApplied = $stampIsRaised = $byHandRefused = FALSE;
   $formattedValue = '';
   $changesApplied = 0;
   $stampChange = $settingsLeftMissing = array();
@@ -1632,6 +1663,8 @@ function runConfigUtility($suppliedPath, $utilityMode, $modeTarget, $operatorCon
               if ($utilityMode === 'reset-section' && strtolower($sectionName) !== strtolower((string)$modeTarget)) continue;
               foreach ($sectionModel['Variables'] as $variableName => $variableModel) {
                 if ((string)$variableModel['Default'] === '') continue;
+                // / A setting changed only by hand is never reset, from HRConvert2 v4.4.0, & a repair still adds it where it is missing.
+                if ($utilityMode !== 'repair' && configVariableIsByHand($variableModel)) continue;
                 // / A repair touches only what is absent or unreadable, & a reset touches everything.
                 // / Adding what is missing is the point of a repair, so a coherent file crosses a release that added a required setting without one existing value changing.
                 // / Presence is looked for across the whole file, so a setting an administrator moved, or one filed under another heading, is present either way.
@@ -1687,9 +1720,13 @@ function runConfigUtility($suppliedPath, $utilityMode, $modeTarget, $operatorCon
             foreach ($configModel as $sectionName => $sectionModel) {
               if (!$sectionModel['Writable'] or !isset($sectionModel['Variables'][$variableName]) or !isset($detectedSections[$sectionName]['Variables'][$variableName])) continue;
               if ((string)$sectionModel['Variables'][$variableName]['Default'] === '') continue;
+              if (configVariableIsByHand($sectionModel['Variables'][$variableName])) {
+                $byHandRefused = TRUE;
+                continue; }
               list ($valueIsValid, $formattedValue) = formatConfigValue($sectionModel['Variables'][$variableName]['Type'], $sectionModel['Variables'][$variableName]['Default']);
               if ($valueIsValid) $pendingChanges[$variableName] = array('Section' => $sectionName, 'Value' => $formattedValue, 'Record' => $detectedSections[$sectionName]['Variables'][$variableName]); }
-            if (empty($pendingChanges)) print($Lol.'$'.$variableName.' is unknown to this utility, has no default, or is not in this file.'.$Lol.'Nothing was done.'.$Lol.$Lol);
+            if ($byHandRefused) print($Lol.'$'.$variableName.' is changed only by editing config.php.'.$Lol.'Nothing was done.'.$Lol.$Lol);
+            else if (empty($pendingChanges)) print($Lol.'$'.$variableName.' is unknown to this utility, has no default, or is not in this file.'.$Lol.'Nothing was done.'.$Lol.$Lol);
             else { list ($changesWereApplied, $changesApplied) = applyConfigChanges($configTarget, $detectedSections, $pendingChanges); $UtilityCompleted = $changesWereApplied; } }
           else {
             // / Interactive. Walk every section, collect changes, apply once at the end.
@@ -1705,7 +1742,7 @@ function runConfigUtility($suppliedPath, $utilityMode, $modeTarget, $operatorCon
               if ($operatorChoice !== 'YES') print($Lol.'Cancelled. Nothing was written.'.$Lol.$Lol);
               else { list ($changesWereApplied, $changesApplied) = applyConfigChanges($configTarget, $detectedSections, $pendingChanges); $UtilityCompleted = $changesWereApplied; } } } } } } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $generatedOk, $generatedCount, $foundSection, $foundRecord, $changeName, $changeRecord, $configTarget, $detectedConfigVersion, $sectionName, $variableName, $operatorChoice, $configModel, $detectedSections, $validationFindings, $dependencyFindings, $engineFindings, $pendingChanges, $sectionModel, $variableModel, $finding, $targetWasResolved, $parseSucceeded, $configIsAuthentic, $sectionsAreTrusted, $configIsCoherent, $valueIsValid, $changesWereApplied, $formattedValue, $changesApplied, $stampIsRaised, $stampChange, $settingsLeftMissing, $conflictLines, $inertLines, $suppliedPath, $utilityMode, $modeTarget, $operatorConfirmed);
+  purgeSensitiveMemory($EnableMemoryProtection, $generatedOk, $generatedCount, $foundSection, $foundRecord, $changeName, $changeRecord, $configTarget, $detectedConfigVersion, $sectionName, $variableName, $operatorChoice, $configModel, $detectedSections, $validationFindings, $dependencyFindings, $engineFindings, $pendingChanges, $sectionModel, $variableModel, $finding, $targetWasResolved, $parseSucceeded, $configIsAuthentic, $sectionsAreTrusted, $configIsCoherent, $valueIsValid, $changesWereApplied, $byHandRefused, $formattedValue, $changesApplied, $stampIsRaised, $stampChange, $settingsLeftMissing, $conflictLines, $inertLines, $suppliedPath, $utilityMode, $modeTarget, $operatorConfirmed);
   return $UtilityCompleted; }
 // / -----------------------------------------------------------------------------------
 // / A function to find a setting anywhere in a configuration file.
@@ -2808,7 +2845,7 @@ function runCompleteInstall($authorizationToken, $operatorConfirmed) {
           logEntry('A complete installation finished '.$StagesCompleted.' of '.$stageTotal.' stages.');
           print($Lol.'Installation complete. '.$StagesCompleted.' of '.$stageTotal.' stages finished.'.$Lol);
           if (!$dependenciesReady) print($Lol.'One or more REQUIRED dependencies are still missing. Conversions using them will refuse.'.$Lol);
-          if ($optionalProblems > 0) print($Lol.$optionalProblems.' OPTIONAL dependenc(ies) are missing. Their subsystems refuse until installed.'.$Lol);
+          if ($optionalProblems > 0) print($Lol.($optionalProblems === 1 ? '1 OPTIONAL dependency is missing. Its subsystem refuses until it is installed.' : $optionalProblems.' OPTIONAL dependencies are missing. Their subsystems refuse until they are installed.').$Lol);
           print($Lol.'  php '.$InstLoc.$DirSep.engineApplicationEntryPoint().' -v          Confirm every dependency & subsystem.'.$Lol);
           print('  php '.$InstLoc.$DirSep.engineApplicationEntryPoint().' --status    Confirm the listener.'.$Lol);
           print('  sudo php '.$InstLoc.$DirSep.engineApplicationEntryPoint().' --config    Change any setting.'.$Lol);
@@ -3998,13 +4035,13 @@ function updateApplication($requestedVersion) {
   $resolvedParent = $trustNotice = $resolvedBackupParent = $backupNotice = '';
   $backupStatus = array();
   // / An update must be explicitly enabled. A server that does not want this cannot get it.
-  // / It is off by default from v4.2.3, so the refusal names both ways to turn it on, with this installation's own paths.
+  // / It is off by default from v4.2.3, so the refusal says how to turn it on, with this installation's own path.
+  // / --config named it too until HRConvert2 v4.4.0, from which the setting is changed only by editing config.php.
   if (!$EnableAutoUpdates) {
     errorEntry('Automatic updates are disabled in config.php!', 29009, FALSE);
     print($Lol.'Automatic updates are off on this server. Nothing was downloaded or changed.'.$Lol
-      .'Turn them on with  sudo php '.$InstLoc.$DirSep.engineApplicationEntryPoint().' --config'.$Lol
-      .'& enter  set EnableAutoUpdates  in General Information, or set  $EnableAutoUpdates = TRUE;'.$Lol
-      .'in '.$InstLoc.$DirSep.'Resources'.$DirSep.'config.php. Then run -u again.'.$Lol
+      .'Turn them on by setting  $EnableAutoUpdates = TRUE;  in'.$Lol
+      .$InstLoc.$DirSep.'Resources'.$DirSep.'config.php. Then run -u again.'.$Lol
       .'See error 29009 in Documentation/ERROR_DESCRIPTIONS.txt.'.$Lol.$Lol); }
   else {
     // / The command line argument overrides the configured default when one is supplied.
@@ -4313,18 +4350,23 @@ function refreshEnvironmentTimer() {
 // / A listener running as the tree is installed still runs the release it started with, & is said to.
 // / The installed copy's -fp says so only when it changes the unit, & the unit names the installed copy either way, so it is said here when the unit did not change.
 // / It is not restarted, for the reason installListenerService() gives.
+// / A command that moves the installation, which -u does as well, says where it left the operator's shell, from HRConvert2 v4.4.0.
+// / The folder the shell was in is the kernel's $OperatorFolder, & is named where what is at that path is no longer the folder the
+// / shell holds, by device & inode. A shell inside the installation holds the installation it replaced, or no folder at all once a
+// / later run has removed that, & the prompt still names the old path either way.
 function handOverToApplication($commandStatus) {
   // / Set variables.
-  global $RunningAsRoot, $RunningFromCLI, $InstLoc, $ApplicationLoc, $BackupLoc, $Lol, $EnableMemoryProtection;
+  global $RunningAsRoot, $RunningFromCLI, $InstLoc, $ApplicationLoc, $BackupLoc, $OperatorFolder, $OperatorFolderStatus, $Lol, $EnableMemoryProtection;
   $ExitStatus = (int)$commandStatus;
-  $cliArguments = $commandOutput = array();
+  $cliArguments = $commandOutput = $folderNow = array();
   $cliArgumentCount = $childStatus = 0;
   $commandExitCode = 1;
   $cliCommand = $cliTarget = $cliSecondTarget = $installNotice = $phpBinary = $listenerUnitPath = $listenerUnitBefore = $binaryStatus = $binaryDetail = '';
-  $cliConfirmed = $cliVectorParsed = $commandInstalls = $treeWasInstalled = $listenerWasRunning = $binaryIsReady = FALSE;
+  $cliConfirmed = $cliVectorParsed = $commandInstalls = $commandMoves = $folderWasMoved = $folderIsSetAside = $treeWasInstalled = $listenerWasRunning = $binaryIsReady = FALSE;
   if ($RunningAsRoot && $RunningFromCLI) {
     list ($cliArguments, $cliArgumentCount, $cliCommand, $cliTarget, $cliSecondTarget, $cliConfirmed, $cliVectorParsed) = parseArgumentVector(isset($_SERVER['argv']) ? $_SERVER['argv'] : array());
-    $commandInstalls = ($cliCommand === '-fp' or $cliCommand === '--fix-permissions' or ($cliCommand === '--setup' && $cliTarget === '--install-complete')); }
+    $commandInstalls = ($cliCommand === '-fp' or $cliCommand === '--fix-permissions' or ($cliCommand === '--setup' && $cliTarget === '--install-complete'));
+    $commandMoves = ($commandInstalls or $cliCommand === '-u' or $cliCommand === '--update'); }
   if ($commandInstalls && (string)@realpath($InstLoc) !== (string)@realpath($ApplicationLoc) && function_exists('installApplicationTree')) {
     print($Lol.'Installation'.$Lol);
     list ($treeWasInstalled, $installNotice) = installApplicationTree($InstLoc, $ApplicationLoc, $BackupLoc);
@@ -4347,7 +4389,15 @@ function handOverToApplication($commandStatus) {
       passthru(escapeshellarg($phpBinary).' '.escapeshellarg($ApplicationLoc.DIRECTORY_SEPARATOR.engineApplicationEntryPoint()).' -fp', $childStatus);
       $ExitStatus = (int)$childStatus;
       if ($listenerWasRunning && (string)@file_get_contents($listenerUnitPath) === $listenerUnitBefore) print($Lol.'  '.str_pad('Note', 12).'The listener still runs the release it started with. Restart it.'.$Lol.'  '.str_pad('', 12).'systemctl restart '.engineApplicationSlug().'-listener'.$Lol); } }
+  // / The shell's folder is compared with what its path holds now. A folder that is gone, or one where the installation a run moved
+  // / aside is kept, sends the operator to the installation, & any other is entered again by its own path.
+  if ($commandMoves && is_string($OperatorFolder) && $OperatorFolder !== '' && is_array($OperatorFolderStatus) && isset($OperatorFolderStatus['dev'], $OperatorFolderStatus['ino'])) {
+    clearstatcache(TRUE, $OperatorFolder);
+    $folderNow = @stat($OperatorFolder);
+    $folderWasMoved = (!is_array($folderNow) or $folderNow['dev'] !== $OperatorFolderStatus['dev'] or $folderNow['ino'] !== $OperatorFolderStatus['ino']);
+    $folderIsSetAside = ((trim((string)$BackupLoc) !== '' && pathHoldsPath((string)$BackupLoc, $OperatorFolder)) or pathHoldsPath(oldInstallationPath((string)$ApplicationLoc), $OperatorFolder));
+    if ($folderWasMoved) print($Lol.'  '.str_pad('Note', 12).'This shell\'s folder, '.$OperatorFolder.', was moved or removed by this run.'.$Lol.'  '.str_pad('', 12).'cd '.((is_dir($OperatorFolder) && !$folderIsSetAside) ? $OperatorFolder : $ApplicationLoc).$Lol.$Lol); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $cliArguments, $commandOutput, $cliArgumentCount, $childStatus, $commandExitCode, $cliCommand, $cliTarget, $cliSecondTarget, $installNotice, $phpBinary, $listenerUnitPath, $listenerUnitBefore, $binaryStatus, $binaryDetail, $cliConfirmed, $cliVectorParsed, $commandInstalls, $treeWasInstalled, $listenerWasRunning, $binaryIsReady, $commandStatus);
+  purgeSensitiveMemory($EnableMemoryProtection, $cliArguments, $commandOutput, $folderNow, $cliArgumentCount, $childStatus, $commandExitCode, $cliCommand, $cliTarget, $cliSecondTarget, $installNotice, $phpBinary, $listenerUnitPath, $listenerUnitBefore, $binaryStatus, $binaryDetail, $cliConfirmed, $cliVectorParsed, $commandInstalls, $commandMoves, $folderWasMoved, $folderIsSetAside, $treeWasInstalled, $listenerWasRunning, $binaryIsReady, $commandStatus);
   return $ExitStatus; }
 // / -----------------------------------------------------------------------------------

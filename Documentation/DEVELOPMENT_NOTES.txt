@@ -60,6 +60,22 @@ of a summary line. The word & the opening may not.
 LOG ENTRIES ARE NOT COMMAND LINE OUTPUT.
 Root repeats its warnings & errors on a terminal, so they appear among the output. Their text
 is the log's & did not change in v4.0.6.
+
+THE -v COUNT IS THE NUMBER OF LINES THAT SAY FAILED. v4.4.0.
+It counted lines that said NOT READY, NOT INSTALLED, MISPLACED & more, so an operator counting
+FAILED found one or two fewer than the summary named. A subsystem's NOT READY repeats a dependency
+line above it that says FAILED, so it no longer counts, & every other line the count includes says
+FAILED first. A failed row an application's provider gives without the word is given it.
+
+A TOOL THAT FAILS SAYS HOW. v4.4.0.
+Every failed dependency line said requires 9.13 or later, whether the tool was missing or too old,
+so an operator whose package manager had installed Calibre 7.6 read that Calibre had not been
+found. The line says not installed, the version found, or that the version cannot be read.
+
+A PACKAGE MANAGER A HOST DOES NOT USE IS NOT NEEDED. v4.4.0.
+--check-depends called DNF, YUM, APK & Pacman absent, each with a line beneath it saying it was part
+of the operating system, on every host using APT. Each is one line now, not needed, naming the
+package manager the host uses, & --install-depends says the same.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -396,6 +412,16 @@ is inside it or holds it is not used, because emptying it would empty the instal
 A LISTENER RUNNING DURING AN INSTALLATION KEEPS RUNNING THE RELEASE IT STARTED WITH.
 It is reported, & the administrator restarts it.
 
+A COMMAND THAT MOVES THE INSTALLATION WORKS FROM /. v4.4.0.
+A shell inside Application that ran -fp from another tree was left in the installation that run
+moved to the backup, while its prompt still named Application. The next -fp removed the backup it
+stood in, & the installed copy's -fp, which inherited the folder, printed sh: 0: getcwd() failed
+for every command it ran, 27 times here. -fp, -u & --setup --install-complete now start their work
+from the filesystem root, which nothing moves, & none of them reads a path an operator names, so
+nothing is lost. The kernel keeps the folder the shell was in, with its device & inode, & where
+what that path holds is no longer the folder the shell holds, the command ends by saying so, with
+the cd that leads back to the installation.
+
 A DROP-IN HOLDS ONLY THE FILES THAT CHANGED.
 Unpacked beside the loader, it finds no Engine, because the Engine lives in the installation.
 The remedy is to unpack it into the installation & run -fp there.
@@ -519,6 +545,14 @@ server for one program. Resvg 0.50.0 was not pinned, because its binary needs gl
 supported distribution carries, & 0.49.0 needs 2.35, which all of them but Debian 11 do. Dasel, Resvg
 & Pandoc publish no checksum, so the pin is the checksum this release took, & the manifest says so.
 
+A RELEASE THAT RUNS ONLY FROM ITS OWN FOLDER IS INSTALLED WHOLE. v4.4.0.
+Calibre's release is a tree: each program is started by a launcher beside bin/, which points the
+library path at the folder the launcher is in. hrconvert2-release-fetch.sh installs such a release
+whole, beneath tree/ in the prefix, with bin/<program> a script that starts it wherever the prefix is
+renamed to, & it unpacks a tar.xz as well as a tar.gz. Every link in the tree is replaced by a copy
+of what it names, because Dependency Core runs an own copy only where it holds no link. A member
+that climbs out, a link that leads out, a device, a pipe & a socket each refuse the install.
+
 THE DATA SUBSYSTEM IS NAMED STRUCTURED DATA. v4.2.5.
 --subsystem matches any subsystem whose name holds what was typed, so --subsystem=Data would have
 installed, & removed, Metadata's MAT2 as well.
@@ -635,6 +669,106 @@ fetches FFMPEG's source with git at the commit it pins, & stops where git is mis
 install git as build-assimp.sh & build-imagemagick-v7.sh do. Git is listed before everything this half
 builds, so --install-depends still installs it before FFMPEG. It stays in Virus Scanning, where
 test_depends looks for it.
+
+GXPS UTILS IS APPROVED & INSTALLED WITH DOCUMENTS. v4.4.0.
+It was manual from v4.3.8 because its approval record was blank, & not for its license, LGPL-2.1,
+which the Engine's list already allows. Justin approved it for v4.4.0. xpstopdf reads an XPS or OXPS
+file, which is a ZIP of XML, fonts & images, with C libraries, so it runs under a profile of its own,
+gxps, that never runs it without a sandbox, & the Document pipeline runs the program the Dependency
+Core verified, where it ran xpstopdf by name. It was traced as v4.2.7 traced the others. libgxps
+read every image, font, resource dictionary, document & page a package named as a part of the
+package, whether by an absolute path, a file URL or a path climbing out with .., & opened no file
+outside it.
+
+A PACKAGE MANAGER WITH NOTHING NEW ENOUGH IS NOT ASKED. v4.4.0.
+--install-depends ran apt-get install for an entry the host's APT can only offer too old. APT said
+it had succeeded, the entry stayed outside its window, & the next run did the same, which is how
+Calibre looked on a host whose APT offers 8.5 or older against a floor of 9.13. APT is asked first,
+with apt-cache policy, which changes nothing, & a candidate below the minimum is not installed. An
+entry with an own copy is installed as before, because the own copy is what follows. Only APT is
+asked, because its candidate is a version the manifest's numbers can be compared with once its epoch
+& everything after the numbers are taken away, & any other manager installs as it always did.
+apt-cache is declared in the Engine's half, among APT's programs, because the Dependency Core runs it
+by name. The Engine's test_depends found it undeclared on its first run at v4.4.0.
+
+CALIBRE IS THIS APPLICATION'S OWN COPY. v4.4.1.
+APT offers 7.6 on Ubuntu 24.04 & 8.5 on Debian 13 against a floor of 9.13, so from v4.4.0 such a
+host installed no Calibre & offered no E-Book conversion. The release Calibre's author publishes is
+fetched instead, 9.13.0 for x86_64 & arm64, pinned by the SHA-256 of each file, & installed whole
+beneath /usr/local/libexec/hrconvert2/builds/calibre by the release fetch script's tree mode. The
+entry names no package & uses its own copy always, so no package manager's Calibre is run, whatever
+version one offers later. The release needs glibc 2.34 & libstdc++ 6.0.30 or later. Its Qt links
+libEGL.so.1 & libOpenGL.so.0, which it does not carry & a server rarely has, so Calibre requires
+libEGL, new in Ebooks as libegl1, & libOpenGL, which 3D Models declared at v4.3.9. The calibre
+profile shows nothing beyond the base sandbox, which shows the own copy with the rest of /usr.
+
+AN INSTALL OF A SUBSYSTEM COVERS WHAT IT REQUIRES. v4.4.1.
+--install-depends --subsystem=Ebooks installed only what Ebooks declares, & a requirement another
+subsystem declares was left for that subsystem's install, so Calibre waited on libOpenGL on a host
+that never installed 3D Models. The Dependency Core's new subsystemInstallNames() follows each
+entry's Requires, & theirs, wherever each is filed. The install covers those too, says so in one
+line before the list, & refreshes the copy of bubblewrap where it covers bubblewrap.
+--uninstall-depends removes only what a subsystem declares, so removing Ebooks never takes libOpenGL
+from 3D Models.
+
+A LIBRARY IS LOOKED FOR IN THE DYNAMIC LINKER'S CACHE. v4.4.1.
+libOpenGL was opened by Python 3.14, which 3D Models builds, as PyMeshLab's readers open it. Calibre
+needs it too, & a host converting e-books alone has no Python 3.14, so libOpenGL & libEGL are read
+by PHP, which every installation has, from /etc/ld.so.cache, where the dynamic linker finds every
+library it loads by name. A name counts alone or at the end of a path, so a longer name holding the
+soname does not.
+
+XZ UTILS IS PART OF THE OPERATING SYSTEM. v4.4.1.
+Calibre's release is a tar.xz, & tar unpacks one with xz. xz-utils is declared as system, so it is
+never installed or removed. Removing it with APT on Ubuntu 24.04 takes build-essential & dpkg-dev
+with it. The fetch says where xz is missing.
+
+THE ENGINE READS THE APPROVAL RECORDS. v4.4.2.
+Until v4.4.2 only the approvals tool read a record, & nothing an installation ran read one, so an
+approval that lapsed changed nothing anybody saw outside --check. The Dependency Core reads them now,
+for -v, for --setup --check-depends & for each pipeline it loads, &
+--Require Current Dependency Approvals-- can refuse a pipeline its record does not approve. The
+setting is FALSE by default, because every approval written so far lapses on 2 January 2027, & a
+default that stopped every pipeline that morning would be a fault nobody chose.
+
+TWO READERS OF ONE FORMAT, HELD TO EACH OTHER. v4.4.2.
+The tool is Python, which builds & checks, & what runs on a server is PHP, so a record has two
+readers. The Dependency Core reads one line by line exactly as the tool's read_existing_answers()
+does, with every label the tool writes, because a note whose second line begins Expires on is the
+note's, & read alone it would be an expiry nobody wrote. Its approvalState() judges an approval as
+the tool's approval_state() does, & --check reports from approval_state(). test_approvals-cli.php
+runs the tool's --states & compares the two on every record in the tree & on records written to be
+hard to read, & holds the Engine's labels & its reading of a date to the tool's.
+
+AN APPROVAL HOLDS THROUGH THE DAY IT EXPIRES ON. v4.4.2.
+--check reports an expiry only once it is before today, & the Engine reads it the same, so an
+approval that expires on 1 January 2027 is current that day & lapsed the next. Two readers that
+disagreed by a day would report one approval two ways.
+
+A STATUS APPROVES ONLY WHERE IT IS ADOPTED OR OWNED. v4.4.2.
+--check judged any status a person wrote as an approval, so REJECTED beside a good date passed, &
+exempted NOT APPLICABLE from the calendar whatever the status. ABOUT_DEPENDENCIES.txt names two
+statuses & gives NOT APPLICABLE to an owned dependency alone, so both readers now hold a record to
+that. No record wrote either.
+
+ONLY A LAPSED APPROVAL WARNS AS A PIPELINE RUNS. v4.4.2.
+Most sections have never been audited, & a warning for each on every conversion would bury the log
+& everything else in it. A lapsed approval was given & has run out, which is new & is something to
+act on, so it warns, once a request for each pipeline. -v & --check-depends name the rest.
+
+A PIPELINE'S DEPENDENCIES ARE THE SECTIONS OF ITS RECORD. v4.4.2.
+The tool works out what a pipeline runs from its code, its declarations & its subsystem. Doing that
+again in PHP would be a third reader, so the Engine takes the record's sections, which the tool wrote
+from the same work. A record not refreshed since its pipeline began running something new misses it,
+& --check reports that as not yet audited.
+
+A REFUSED PIPELINE IS REFUSED WHERE IT LOADS AS WELL AS WHERE IT IS OFFERED. v4.4.2.
+A page offers what pipelineMayBeOffered() allows, & a request can name a pipeline no page offered,
+so loadPipelineCore() asks as well, & every conversion, operation & scan loads its pipeline there.
+A fault in finding out which tools are installed never hides a pipeline, but an administrator who
+sets --Require Current Dependency Approvals-- TRUE has asked that nothing unapproved run, so a record
+nobody can read approves nothing. runConversion() takes a candidate that would not load as a reason given, so a conversion
+ends with the refusal rather than with 34003, which says a pipeline failed & said nothing.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -1561,6 +1695,13 @@ forget every path. lstat(), stat(), scandir(), unlink() & rename() go where the 
 The comment says so now. What it concluded is unchanged. A caller compares the open handle with
 what lstat showed it, & creates no file by name in a folder held only by entering it.
 No line of code changed.
+
+A COMMAND LINE STARTED IN A FOLDER THAT IS GONE WORKS FROM /. v4.4.0.
+A command line keeps the folder it was started in, because an operator names files from it. One that
+no longer exists names nothing, & dash says getcwd() failed for every program a command starts from
+it, 48 times for -v. The kernel enters the filesystem root before anything is started, & keeps the
+folder it was started in, with its device & inode, in $OperatorFolder & $OperatorFolderStatus, which
+a command that moves the installation reads to say where it left the shell.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -2170,6 +2311,27 @@ handed it. Only KILL & TERM, 137 & 143, are asked again, which a memory ceiling,
 supervisor send, & after which an attempt may finish. An address space limit makes a tool fail
 rather than be killed, so the attempt that reaches one is not made again either, & the next would
 reach it too.
+
+THE CONFIGURATION UTILITY WRITES AN EXPRESSION AS IT IS. v4.4.0.
+A setting of type expression was formatted as a quoted value, so a reset wrote the text of the
+expression as the setting. Resetting Directory Information made $LogDir the text $ConvertLoc.'/Logs',
+& with it $HomeLoc & $BackupLoc, & a reset of $SpinnerColor made the colour the text $ButtonStyle.
+An expression is written as it is typed now, where it is a quoted value, or a setting alone or joined
+to quoted values with a dot, which are the forms the templates use, & anything else is refused.
+
+SOME SETTINGS ARE CHANGED ONLY IN config.php. v4.4.0.
+Automatic updates & their source, & the Environment Manager's leave to repair & to rewrite the
+configuration, each let the application change itself or the host without a person. The model marks
+them ByHand, & the configuration utility shows them as BY HAND & never sets or resets them. A repair
+still adds one that is missing, at its default, as it adds a setting to a section the utility only
+displays, because a file missing one cannot start. Turning one on is an edit made in the file,
+deliberately, as Justin asked for v4.4.0. The three sandbox switches were BY HAND in a draft of
+v4.4.0 & are not. Whether they become BY HAND waits for the next reconciliation of the Engine.
+
+TWO CHANGES IN ONE SECOND EACH KEEP A BACKUP. v4.4.0.
+The backup taken before every write is named for the second it is taken in, & a backup never
+overwrites, so a second write in the same second was refused with 32002 & nothing was written. A
+script resetting two settings in a row lost the second. The next name is taken now, -2 & on to -99.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

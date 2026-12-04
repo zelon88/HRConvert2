@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.9.
+// / v4.4.2.
 // / HRConvert2 Convert Core.
 // / This file contains the core logic of the application.
 // /
@@ -45,7 +45,7 @@ function verifyInstallation() {
   // / Define what version of HRConvert2 this core file represents.
   // / Note that this number does not have to match the version numbers of individual components listed below.
   // / The version of the core is typically several versions ahead of individual component versions. This is normal.
-  $HRConvertVersion = 'v4.3.9';
+  $HRConvertVersion = 'v4.4.2';
   $HRConvertVersion = ltrim($HRConvertVersion, 'vV');
   // / Handed to the Engine here, where it is defined, so there is only ever one copy.
   $EngineApplicationVersion = $HRConvertVersion;
@@ -73,16 +73,16 @@ function verifyInstallation() {
   // / This is an exact match. A component built for another core may not be called safely.
   // / Raise this when the Setup Core itself changes.
   // / The configuration model is the Engine's engineConfigModel() & applicationConfigModel() in this file, & their defaults are the two templates, so a new setting raises nothing here.
-  $RequiredSetupCoreVersion = 'v5.0.0r';
+  $RequiredSetupCoreVersion = 'v5.0.0ur';
   $RequiredSetupCoreVersion = ltrim($RequiredSetupCoreVersion, 'vV');
   // / The Dependency Core component version this core requires.
   // / This is an EXACT match. A component built for another core may not be called safely.
-  $RequiredDependencyCoreVersion = 'v5.0.0r';
+  $RequiredDependencyCoreVersion = 'v5.0.0ur';
   $RequiredDependencyCoreVersion = ltrim($RequiredDependencyCoreVersion, 'vV');
   // / The dependency manifest version this core requires.
   // / Raise this whenever a dependency is added, removed, or its minimum version moves.
   // / A manifest from another release may name a package that no longer exists.
-  $RequiredDependsVersion = 'v4.3.9';
+  $RequiredDependsVersion = 'v4.4.1';
   $RequiredDependsVersion = ltrim($RequiredDependsVersion, 'vV');
   // / The Pipeline Core component version this core requires.
   // / This is an exact match, because a component built for another core may declare an entry point whose arguments have moved, or capabilities this core cannot honour.
@@ -826,9 +826,9 @@ function applicationVersionReport() {
   $modelsAreValid = $ocrToolsAreValid = $archiveToolsAreValid = $libreOfficeIsValid = $subsystemIsReady = FALSE;
   $ffmpegBinary = $inkscapeBinary = $diaBinary = $scadBinary = $imageBinary = $ebookBinary = FALSE;
   $assimpBinary = $pythonBinary = $pyMeshLabPath = $pyMeshLabIsValid = $tesseractBinary = $pdftotextBinary = FALSE;
-  $pyMeshLabStatus = $pyMeshLabOutput = '';
+  $pyMeshLabStatus = $pyMeshLabOutput = $pyMeshLabShortfall = '';
   $sevenZipBinary = $rarBinary = $zipBinary = $tarBinary = $mkisofsBinary = $isoHybridBinary = FALSE;
-  $fileBinary = $probeBinary = $pdfInfoBinary = FALSE;
+  $fileBinary = $probeBinary = $pdfInfoBinary = $gxpsBinary = FALSE;
   $pdfUniteBinary = $pdfSeparateBinary = $mat2Binary = FALSE;
   $daselBinary = $yqBinary = $latexBinary = $potraceBinary = $emailBinary = $pandocBinary = $resvgBinary = $graphvizBinary = FALSE;
   $dependencyChecks = $dependencyState = $subsystemChecks = $sectionRows = $guiMatches = $langMatches = array();
@@ -853,6 +853,8 @@ function applicationVersionReport() {
   $modelsAreValid = ($assimpBinary !== FALSE && $pyMeshLabIsValid);
   $tesseractBinary = toolPath('Tesseract');
   $pdftotextBinary = toolPath('Poppler Utils');
+  // / XPS & OXPS are converted by GXPS Utils' xpstopdf, which --install-depends installs from v4.4.0.
+  $gxpsBinary = toolPath('GXPS Utils');
   $ocrToolsAreValid = ($tesseractBinary !== FALSE && $pdftotextBinary !== FALSE);
   $sevenZipBinary = toolPath('7-Zip');
   $rarBinary = toolPath('RAR');
@@ -882,49 +884,55 @@ function applicationVersionReport() {
   // / The Graph family added in v4.2.6 runs one tool.
   $graphvizBinary = toolPath('Graphviz');
   // / Dependencies. An optional one says so, because losing it costs a feature rather than a subsystem.
+  // / A tool that fails says how it falls short, from v4.4.0, so a tool that is missing & one that is too old no longer read alike.
+  // / PyMeshLab is asked only where the Python that loads it answers, so where that Python does not, the line says so instead.
+  $pyMeshLabShortfall = ($pythonBinary === FALSE ? 'Python 3.14 '.toolShortfall('Python 3.14') : ($pyMeshLabStatus === 'absent' ? 'HRConvert2\'s build is not installed' : 'HRConvert2\'s build, '.toolShortfall('PyMeshLab')));
   $dependencyChecks = array(
-    'FFMPEG, media & streams' => array($ffmpegBinary !== FALSE, toolRequirement('FFMPEG'), TRUE),
-    'LibreOffice, documents' => array($libreOfficeIsValid, toolRequirement('LibreOffice'), TRUE),
-    'ImageMagick, images' => array($imageBinary !== FALSE, toolRequirement('ImageMagick'), TRUE),
-    'Inkscape, SVG' => array($inkscapeBinary !== FALSE, toolRequirement('Inkscape'), TRUE),
-    'Dia, drawings' => array($diaBinary !== FALSE, toolRequirement('Dia'), TRUE),
-    'OpenSCAD, scad' => array($scadBinary !== FALSE, toolRequirement('OpenSCAD'), TRUE),
-    'Assimp, models' => array($assimpBinary !== FALSE, toolRequirement('Assimp'), TRUE),
-    'PyMeshLab, models' => array($pyMeshLabIsValid, 'HRConvert2\'s build '.toolRequirement('PyMeshLab'), FALSE),
-    'Tesseract, OCR' => array($tesseractBinary !== FALSE, toolRequirement('Tesseract'), TRUE),
-    'Pdftotext, OCR' => array($pdftotextBinary !== FALSE, toolRequirement('Poppler Utils'), TRUE),
-    '7-Zip, all extraction' => array($sevenZipBinary !== FALSE, toolRequirement('7-Zip'), TRUE),
-    'Zip, archives' => array($zipBinary !== FALSE, toolRequirement('Zip'), TRUE),
-    'Tar, archives' => array($tarBinary !== FALSE, toolRequirement('Tar'), TRUE),
-    'Mkisofs, iso' => array($mkisofsBinary !== FALSE, toolRequirement('Genisoimage'), TRUE),
-    'Rar, archives' => array($rarBinary !== FALSE, toolRequirement('RAR'), FALSE),
-    'Isohybrid, iso' => array($isoHybridBinary !== FALSE, toolRequirement('Syslinux Utils'), FALSE),
-    'Calibre, e-books' => array($ebookBinary !== FALSE, toolRequirement('Calibre'), TRUE),
-    'File, identification' => array($fileBinary !== FALSE, toolRequirement('File'), FALSE),
-    'FFprobe, identification' => array($probeBinary !== FALSE, toolRequirement('FFprobe'), FALSE),
-    'PDFInfo, identification' => array($pdfInfoBinary !== FALSE, toolRequirement('PDFInfo'), FALSE),
-    'PDFUnite, merging' => array($pdfUniteBinary !== FALSE, toolRequirement('PDFUnite'), FALSE),
-    'PDFSeparate, splitting' => array($pdfSeparateBinary !== FALSE, toolRequirement('PDFSeparate'), FALSE),
-    'MAT2, metadata' => array($mat2Binary !== FALSE, toolRequirement('MAT2'), FALSE),
-    'Dasel, data' => array($daselBinary !== FALSE, toolRequirement('Dasel'), TRUE),
-    'yq, XML data' => array($yqBinary !== FALSE, toolRequirement('yq'), FALSE),
-    'XeLaTeX, LaTeX' => array($latexBinary !== FALSE, toolRequirement('XeLaTeX'), TRUE),
-    'Potrace, tracing' => array($potraceBinary !== FALSE, toolRequirement('Potrace'), TRUE),
-    'msgconvert, email' => array($emailBinary !== FALSE, toolRequirement('msgconvert'), TRUE),
-    'Pandoc, markup' => array($pandocBinary !== FALSE, toolRequirement('Pandoc'), TRUE),
-    'Resvg, SVG to PNG' => array($resvgBinary !== FALSE, toolRequirement('Resvg'), FALSE),
-    'Graphviz, graphs' => array($graphvizBinary !== FALSE, toolRequirement('Graphviz'), TRUE));
+    'FFMPEG, media & streams' => array($ffmpegBinary !== FALSE, toolShortfall('FFMPEG'), TRUE),
+    'LibreOffice, documents' => array($libreOfficeIsValid, toolShortfall('LibreOffice'), TRUE),
+    'GXPS Utils, XPS' => array($gxpsBinary !== FALSE, toolShortfall('GXPS Utils'), FALSE),
+    'ImageMagick, images' => array($imageBinary !== FALSE, toolShortfall('ImageMagick'), TRUE),
+    'Inkscape, SVG' => array($inkscapeBinary !== FALSE, toolShortfall('Inkscape'), TRUE),
+    'Dia, drawings' => array($diaBinary !== FALSE, toolShortfall('Dia'), TRUE),
+    'OpenSCAD, scad' => array($scadBinary !== FALSE, toolShortfall('OpenSCAD'), TRUE),
+    'Assimp, models' => array($assimpBinary !== FALSE, toolShortfall('Assimp'), TRUE),
+    'PyMeshLab, models' => array($pyMeshLabIsValid, $pyMeshLabShortfall, FALSE),
+    'Tesseract, OCR' => array($tesseractBinary !== FALSE, toolShortfall('Tesseract'), TRUE),
+    'Pdftotext, OCR' => array($pdftotextBinary !== FALSE, toolShortfall('Poppler Utils'), TRUE),
+    '7-Zip, all extraction' => array($sevenZipBinary !== FALSE, toolShortfall('7-Zip'), TRUE),
+    'Zip, archives' => array($zipBinary !== FALSE, toolShortfall('Zip'), TRUE),
+    'Tar, archives' => array($tarBinary !== FALSE, toolShortfall('Tar'), TRUE),
+    'Mkisofs, iso' => array($mkisofsBinary !== FALSE, toolShortfall('Genisoimage'), TRUE),
+    'Rar, archives' => array($rarBinary !== FALSE, toolShortfall('RAR'), FALSE),
+    'Isohybrid, iso' => array($isoHybridBinary !== FALSE, toolShortfall('Syslinux Utils'), FALSE),
+    'Calibre, e-books' => array($ebookBinary !== FALSE, toolShortfall('Calibre'), TRUE),
+    'File, identification' => array($fileBinary !== FALSE, toolShortfall('File'), FALSE),
+    'FFprobe, identification' => array($probeBinary !== FALSE, toolShortfall('FFprobe'), FALSE),
+    'PDFInfo, identification' => array($pdfInfoBinary !== FALSE, toolShortfall('PDFInfo'), FALSE),
+    'PDFUnite, merging' => array($pdfUniteBinary !== FALSE, toolShortfall('PDFUnite'), FALSE),
+    'PDFSeparate, splitting' => array($pdfSeparateBinary !== FALSE, toolShortfall('PDFSeparate'), FALSE),
+    'MAT2, metadata' => array($mat2Binary !== FALSE, toolShortfall('MAT2'), FALSE),
+    'Dasel, data' => array($daselBinary !== FALSE, toolShortfall('Dasel'), TRUE),
+    'yq, XML data' => array($yqBinary !== FALSE, toolShortfall('yq'), FALSE),
+    'XeLaTeX, LaTeX' => array($latexBinary !== FALSE, toolShortfall('XeLaTeX'), TRUE),
+    'Potrace, tracing' => array($potraceBinary !== FALSE, toolShortfall('Potrace'), TRUE),
+    'msgconvert, email' => array($emailBinary !== FALSE, toolShortfall('msgconvert'), TRUE),
+    'Pandoc, markup' => array($pandocBinary !== FALSE, toolShortfall('Pandoc'), TRUE),
+    'Resvg, SVG to PNG' => array($resvgBinary !== FALSE, toolShortfall('Resvg'), FALSE),
+    'Graphviz, graphs' => array($graphvizBinary !== FALSE, toolShortfall('Graphviz'), TRUE));
   foreach ($dependencyChecks as $dependencyName => $dependencyState) {
     if ($dependencyState[0]) $ReportSections['Dependencies'][] = array('Label' => $dependencyName, 'Text' => 'OK'.($dependencyState[2] ? '' : ', optional'), 'Failed' => FALSE);
-    else $ReportSections['Dependencies'][] = array('Label' => $dependencyName, 'Text' => 'FAILED, requires '.$dependencyState[1].' or later'.($dependencyState[2] ? '' : ', optional'), 'Failed' => TRUE); }
+    else $ReportSections['Dependencies'][] = array('Label' => $dependencyName, 'Text' => 'FAILED, '.$dependencyState[1].($dependencyState[2] ? '' : ', optional'), 'Failed' => TRUE); }
   // / A subsystem is ready only when every dependency it needs is.
+  // / Its line is not counted as a failure, from v4.4.0, because the dependency line above it that says FAILED already is, & the
+  // / closing count is the number of lines that say FAILED.
   $subsystemChecks = array(
     '3D models' => $modelsAreValid,
     'OCR' => $ocrToolsAreValid,
     'Archives' => $archiveToolsAreValid);
-  foreach ($subsystemChecks as $subsystemName => $subsystemIsReady) $sectionRows[] = array('Label' => $subsystemName, 'Text' => ($subsystemIsReady ? 'READY' : 'NOT READY'), 'Failed' => !$subsystemIsReady);
+  foreach ($subsystemChecks as $subsystemName => $subsystemIsReady) $sectionRows[] = array('Label' => $subsystemName, 'Text' => ($subsystemIsReady ? 'READY' : 'NOT READY'), 'Failed' => FALSE);
   if (!$AllowBootableIsoImage) $sectionRows[] = array('Label' => 'Bootable disk images', 'Text' => 'DISABLED in config.php', 'Failed' => FALSE);
-  else $sectionRows[] = array('Label' => 'Bootable disk images', 'Text' => ($mkisofsBinary === FALSE ? 'NOT READY' : 'READY'), 'Failed' => ($mkisofsBinary === FALSE));
+  else $sectionRows[] = array('Label' => 'Bootable disk images', 'Text' => ($mkisofsBinary === FALSE ? 'NOT READY' : 'READY'), 'Failed' => FALSE);
   $ReportSections['SectionsAfterDependencies']['Subsystem readiness'] = $sectionRows;
   // / Features that are installed & switched off, each with the setting that switches it on.
   if (!$AllowUserURLDownload) $ReportSections['SwitchedOff'][] = array('Fetch from a URL', 'Allow User URL Download');
@@ -938,7 +946,7 @@ function applicationVersionReport() {
     $checkDir = $InstLoc.$DirSep.'UI'.$DirSep.$installedGui;
     $checkFile = $checkDir.$DirSep.'uiVersionInfo.php';
     $foundVersion = '';
-    if (!is_dir($checkDir)) $sectionRows[] = array('Label' => $installedGui, 'Text' => 'MISSING, no folder', 'Failed' => TRUE);
+    if (!is_dir($checkDir)) $sectionRows[] = array('Label' => $installedGui, 'Text' => 'FAILED, no folder', 'Failed' => TRUE);
     else if (!file_exists($checkFile)) $sectionRows[] = array('Label' => $installedGui, 'Text' => 'FAILED, no uiVersionInfo.php', 'Failed' => TRUE);
     else {
       // / The literal is read & then stripped of its leading v, because the file strips it
@@ -960,12 +968,12 @@ function applicationVersionReport() {
         if (preg_match('/\$LanguageVersion\s*=\s*[\'"]([^\'"]+)[\'"]/', (string)@file_get_contents($checkFile), $langMatches)) $foundVersion = ltrim($langMatches[1], 'vV'); }
       if ($foundVersion === $RequiredLanguageVersion) $langOk++;
       else $langLine .= ' '.$installedLang; }
-    $sectionRows[] = array('Label' => $installedGui, 'Text' => $langOk.' of '.$langTotal.' OK'.($langLine === '' ? '' : ', failed:'.$langLine), 'Failed' => ($langLine !== '')); }
+    $sectionRows[] = array('Label' => $installedGui, 'Text' => ($langLine === '' ? '' : 'FAILED, ').$langOk.' of '.$langTotal.' OK'.($langLine === '' ? '' : ', not matching:'.$langLine), 'Failed' => ($langLine !== '')); }
   $ReportSections['SectionsAfterSwitchedOff']['Installed language packs'] = $sectionRows;
   // / What this installation converts ends the report.
   $ReportSections['SectionsAfterResources']['Enabled conversion types'] = array(array('Label' => '', 'Text' => implode(', ', $SupportedConversionTypes), 'Failed' => FALSE));
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $modelsAreValid, $ocrToolsAreValid, $archiveToolsAreValid, $libreOfficeIsValid, $subsystemIsReady, $ffmpegBinary, $inkscapeBinary, $diaBinary, $scadBinary, $imageBinary, $ebookBinary, $assimpBinary, $pythonBinary, $pyMeshLabPath, $pyMeshLabIsValid, $pyMeshLabStatus, $pyMeshLabOutput, $tesseractBinary, $pdftotextBinary, $sevenZipBinary, $rarBinary, $zipBinary, $tarBinary, $mkisofsBinary, $isoHybridBinary, $fileBinary, $probeBinary, $pdfInfoBinary, $pdfUniteBinary, $pdfSeparateBinary, $mat2Binary, $daselBinary, $yqBinary, $latexBinary, $potraceBinary, $emailBinary, $pandocBinary, $resvgBinary, $graphvizBinary, $dependencyChecks, $dependencyState, $subsystemChecks, $sectionRows, $guiMatches, $langMatches, $dependencyName, $subsystemName, $installedGui, $installedLang, $installedEndonym, $checkDir, $checkFile, $foundVersion, $langLine, $langOk, $langTotal);
+  purgeSensitiveMemory($EnableMemoryProtection, $modelsAreValid, $ocrToolsAreValid, $archiveToolsAreValid, $libreOfficeIsValid, $subsystemIsReady, $ffmpegBinary, $inkscapeBinary, $diaBinary, $scadBinary, $imageBinary, $ebookBinary, $assimpBinary, $pythonBinary, $pyMeshLabPath, $pyMeshLabIsValid, $pyMeshLabStatus, $pyMeshLabOutput, $pyMeshLabShortfall, $gxpsBinary, $tesseractBinary, $pdftotextBinary, $sevenZipBinary, $rarBinary, $zipBinary, $tarBinary, $mkisofsBinary, $isoHybridBinary, $fileBinary, $probeBinary, $pdfInfoBinary, $pdfUniteBinary, $pdfSeparateBinary, $mat2Binary, $daselBinary, $yqBinary, $latexBinary, $potraceBinary, $emailBinary, $pandocBinary, $resvgBinary, $graphvizBinary, $dependencyChecks, $dependencyState, $subsystemChecks, $sectionRows, $guiMatches, $langMatches, $dependencyName, $subsystemName, $installedGui, $installedLang, $installedEndonym, $checkDir, $checkFile, $foundVersion, $langLine, $langOk, $langTotal);
   return $ReportSections; }
 // / -----------------------------------------------------------------------------------
 
@@ -1263,15 +1271,18 @@ function applicationFileTypes() {
 // / A function to say whether a verified pipeline may be offered to a user.
 // / Accepts the pipeline's folder name. Returns TRUE where the tools it cannot run without are installed, from v4.2.1.
 // / The Pipeline Core answers, from what the pipeline declares in $PipelineRequiredDependencies, & never runs a tool to answer.
+// / From v4.4.2 it answers through pipelineMayBeOffered(), so where --Require Current Dependency Approvals-- is TRUE a pipeline is
+// / offered only while its record approves everything it runs as well.
 // / A pipeline is offered wherever the Pipeline Core cannot be asked, as every pipeline was before v4.2.1, so a fault in finding out never hides one that works.
 function pipelineIsOffered($pipelineFolderName) {
   // / Set variables.
   global $EnableMemoryProtection;
   $PipelineIsOffered = TRUE;
-  $unmetRequirements = array();
-  if (function_exists('pipelineToolsAreInstalled')) list ($PipelineIsOffered, $unmetRequirements) = pipelineToolsAreInstalled($pipelineFolderName);
+  $recordWasRead = FALSE;
+  $unmetRequirements = $lackingApprovals = array();
+  if (function_exists('pipelineMayBeOffered')) list ($PipelineIsOffered, $unmetRequirements, $lackingApprovals, $recordWasRead) = pipelineMayBeOffered($pipelineFolderName);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $unmetRequirements, $pipelineFolderName);
+  purgeSensitiveMemory($EnableMemoryProtection, $unmetRequirements, $lackingApprovals, $recordWasRead, $pipelineFolderName);
   return $PipelineIsOffered; }
 // / -----------------------------------------------------------------------------------
 
@@ -1939,11 +1950,12 @@ function getSandboxProfiles() {
 
     // / calibre runs the Python a recipe carries, & copies into the book it writes any file an OPF or an EPUB's own manifest names.
     // / A recipe & an OPF are refused before they reach it, & an EPUB cannot be.
+    // / From v4.4.1 calibre is this application's own copy, the whole of it beneath /usr/local/libexec, which the base sandbox shows
+    // / with the rest of /usr, so the profile shows nothing more. /usr/share/calibre & /opt/calibre, where a distribution's & Calibre's
+    // / own installer put it, are no longer shown, because nothing run from either is this application's.
     'calibre' => array(
       'OperationType' => 'Ebook',
-      'RequireSandbox' => TRUE,
-      'ReadOnlyPaths' => array('/usr/share/calibre', '/opt/calibre'),
-      'Reason' => 'Conversion recipes are read from /usr/share/calibre. Calibre\'s own installer puts the whole of it in /opt/calibre, which the base sandbox no longer shows from v4.3.0.'),
+      'RequireSandbox' => TRUE),
 
     // / TeX Live keeps its configuration in /etc/texmf, & its formats, font maps & file database in /var/lib/texmf, & XeLaTeX cannot start
     // / without either. A document that names a system font has fontconfig find it, & with no cache fontconfig reads every font on the
@@ -2041,6 +2053,12 @@ function getSandboxProfiles() {
     'ffmpeg' => array('OperationType' => 'Video', 'RequireSandbox' => TRUE),
     'archive' => array('OperationType' => 'Archive'),
     'poppler' => array('OperationType' => 'Document'),
+    // / xpstopdf reads an XPS or OXPS file, a ZIP of XML, fonts & images, in C, under a profile of its own from v4.4.0 that never runs
+    // / it without a sandbox, as GXPS Utils became a dependency --install-depends installs. It ran under Poppler's profile until then.
+    'gxps' => array(
+      'OperationType' => 'Document',
+      'RequireSandbox' => TRUE,
+      'Reason' => 'An XPS or OXPS file read by GXPS Utils, which is never run without a sandbox.'),
     'resvg' => array('OperationType' => 'SVG', 'RequireSandbox' => TRUE),
     'potrace' => array('OperationType' => 'Trace'),
     'dasel' => array('OperationType' => 'Data'),
@@ -3100,7 +3118,7 @@ function userVirusScan($FilesToScan, $type) {
 // / by hand, with the version each file declares.
 // / The name this application goes by until config.php names it. The kernel labels whatever it reports with it before config.php is read.
 $DefaultApplicationName = 'HRConvert2';
-$RequiredKernelVersion = 'v5.0.1r';
+$RequiredKernelVersion = 'v5.0.1ur';
 $KernelFile = dirname(__FILE__).DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'Kernel'.DIRECTORY_SEPARATOR.'kernel.php';
 $KernelVersionMatch = array();
 if (!is_readable($KernelFile)) {

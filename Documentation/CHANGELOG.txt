@@ -26,6 +26,47 @@ The authoritative list of dependencies is Resources/Engine/depends.php & Resourc
 
 
 --------------------
+COMMIT 12/4/2026
+v4.4.2 - Report every dependency approval that is not current, & refuse what a record does not approve where asked to.
+
+-v4.4.2.
+-The Engine reads every dependency approval record. -v names each approval that has lapsed, is invalid or is not yet audited, by record, & --setup --check-depends lists each with its expiry. Neither is a failure.
+-A pipeline that runs on a lapsed approval writes one warning a request.
+-New --Require Current Dependency Approvals--, FALSE by default. TRUE offers & runs a pipeline only while its record approves everything it runs. Run --config --repair once after unpacking the drop in.
+-An approval is current where its status is ADOPTED or OWNED & it has not expired. The approvals tool's --check also reports any other status, & NOT APPLICABLE on a dependency that is not OWNED. Its new --states prints how the Engine judges each approval.
+-A conversion whose pipeline would not load no longer ends with 34003.
+-The Dependency Core, the Pipeline Core, engine.php & the Engine's half of the configuration template change again. New test_approvals holds the Engine's reading to the tool's. ENGINE_RECONCILIATION_HRCONVERT2.txt says what changed.
+-ERROR_DESCRIPTIONS, DEVELOPMENT_NOTES, ABOUT_DEPENDENCIES, ABOUT_PIPELINE_COMPONENTS, CREATING_CONVERSION_PIPELINES, ABOUT_COMMAND_LINE_ARGUMENTS & INSTALLATION_INSTRUCTIONS describe it.
+
+--------------------
+COMMIT 12/4/2026
+v4.4.1 - Install Calibre 9.13.0 as HRConvert2's own copy.
+
+-v4.4.1.
+-Calibre is HRConvert2's own copy of the release Calibre publishes, 9.13.0 for x86_64 & arm64, pinned by SHA-256 & installed whole beneath /usr/local/libexec/hrconvert2/builds/calibre. A package manager's Calibre is never used. Run --setup --install-depends --subsystem=Ebooks once after unpacking the drop in.
+-Calibre requires libEGL & libOpenGL, which its Qt links. libEGL is new, as libegl1, & XZ Utils, which unpacks the release, is declared as part of the operating system.
+-libOpenGL is looked for in the dynamic linker's cache, where Python 3.14 opened it.
+-An install of a subsystem installs what its entries require from another subsystem too, & says so. Removing a subsystem removes only what it declares.
+-The calibre sandbox profile shows nothing beyond the base sandbox, which shows the own copy.
+-The Dependency Core changes again, & the Engine's test_depends tests the install. ENGINE_RECONCILIATION_HRCONVERT2.txt says what changed.
+-ERROR_DESCRIPTIONS, DEVELOPMENT_NOTES, ABOUT_COMMAND_LINE_ARGUMENTS, ABOUT_DEPENDENCIES, INSTALLATION_INSTRUCTIONS, the E-Book pipeline's README & approval record, & the Model pipeline's approval record describe it.
+
+--------------------
+COMMIT 12/3/2026
+v4.4.0 - Install GXPS Utils, & tidy what the installer & -v say.
+
+-v4.4.0.
+-GXPS Utils is installed with Documents, as libgxps-utils. xpstopdf runs under a new gxps profile that never runs it without a sandbox, so a host that cannot build one refuses an XPS conversion with 2005. The Document pipeline verifies it first, & refuses with 7002 where it is missing. -v lists it.
+-The number of checks -v says failed is the number of lines that say FAILED. A tool's line says why it failed, such as not installed, or 7.6 found, requires 9.13 or later.
+-A command that moves the installation, -fp, -u & --setup --install-complete, works from /, as does any command started in a folder that no longer exists, so the console is no longer filled with getcwd() failed. Where the shell's folder was moved or removed, the command says where to cd.
+-A package manager the host does not use is one line, not needed, this host uses APT.
+-Before installing an APT dependency that declares a minimum version, the installer asks APT which version it offers, & skips it with a warning where that is too old, rather than installing it again on every run.
+-The configuration utility writes an expression such as $ButtonStyle as it is typed, where a reset wrote it as quoted text. The automatic update & Environment Manager settings are marked BY HAND, & are changed only by editing config.php. Two changes made in one second each keep a backup, where the second was refused with 32002.
+-hrconvert2-release-fetch.sh installs a release that runs only from its own folder whole, & unpacks a tar.xz. A link leading out of the release, a device or a pipe refuses the install.
+-The Kernel is v5.0.1ur, & the Setup Core, the Dependency Core & the Engine's half of the manifest, which declares apt-cache, v5.0.0ur. engine.php & the Pipeline Core change again, & the Engine's test_depends tests what the Dependency Core does now. ENGINE_RECONCILIATION_HRCONVERT2.txt says what changed.
+-ERROR_DESCRIPTIONS, DEVELOPMENT_NOTES, ABOUT_COMMAND_LINE_ARGUMENTS, ABOUT_DEPENDENCIES, ABOUT_ENGINE_CONTRACT, ABOUT_NETWORK_ISOLATION, INSTALLATION_INSTRUCTIONS, the Document pipeline's README & its approval record describe it.
+
+--------------------
 COMMIT 11/28/2026
 v4.3.9 - Judge every model before the reader that converts it opens it.
 

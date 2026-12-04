@@ -80,7 +80,8 @@ Each entry carries these fields.
   VersionPattern   The expression that lifts the version out of that output.
   Required         Whether the application refuses to run without it.
   Subsystem        The capability it belongs to, such as Archives or 3D Models.
-  Requires         Other manifest entries this one needs first.
+  Requires         Other manifest entries this one needs first. An install of a subsystem
+                   installs what its entries require from another subsystem too, from v4.4.1.
   License          The license it is distributed under.
   Source           Where it officially comes from.
   Purpose          Why this application needs it, in one sentence.
@@ -234,6 +235,10 @@ or unable to run on this architecture, & an optional one on the same terms but t
 version that could not be read is not a problem, & neither is an optional system entry that is
 missing. Until v4.3.4 the count beneath the table called a required program with an unreadable
 version missing, while the verdict called the installation ready.
+A package manager the host does not use is not needed, & each command says so in one line naming
+the one the host uses, from v4.4.0, as  DNF  not needed  this host uses APT. The installer of PHP's
+container image is not needed anywhere else. Until v4.4.0 each was called absent, with a note
+beneath it.
 
 A BUILD THAT FAILED IS NOT RUN AGAIN IN THE SAME INSTALL, from v4.1.7. FFMPEG & FFprobe come
 from one build, & FFprobe is skipped & named when the build already failed for FFMPEG, rather
@@ -299,14 +304,22 @@ Documentation/Build/hrconvert2-release-fetch.sh is handed the program's name, th
 of its release with {version} where the version goes, & the program's path inside a tar.gz where
 it is packed in one. It refuses anything but https, checks the file against DEPENDENCY_SHA256
 before anything is unpacked, takes only the one program named, & installs it at bin/ beneath
-DEPENDENCY_PREFIX. Dasel, yq, Pandoc & Resvg are fetched this way. Where a project publishes no
-checksum, the checksum is the one this release took, & the manifest says so beside it.
+DEPENDENCY_PREFIX. Dasel, yq, Pandoc, Resvg & Calibre are fetched this way. Where a project
+publishes no checksum, the checksum is the one this release took, & the manifest says so beside it.
+
+A RELEASE THAT RUNS ONLY FROM ITS OWN FOLDER IS INSTALLED WHOLE, from v4.4.0.
+The script is handed tree as a fourth argument for such a release, & a tar.xz as well as a
+tar.gz. The archive goes to tree/ beneath DEPENDENCY_PREFIX, & bin/<program> is a script that
+starts the program the third argument names inside it, wherever the prefix is renamed to. A member
+that is absolute or climbs out with .., a link that leads out of the tree, & anything that is not
+a file, a folder or a link each refuse the install. Every link inside is replaced by a copy of
+what it names, because an own copy holds no link. Calibre is installed this way, from v4.4.1.
 
 AN ENTRY THAT NAMES NO PACKAGE HAS ONLY ITS OWN COPY, from v4.2.5.
 Where no distribution this application supports carries a version inside the window, or one
 carries another program of the same name, Package is left empty. --install-depends asks no
-package manager for it, & fetches or builds the own copy, which is then the only copy. Dasel, yq
-& Pandoc are such entries. Resvg names its package, which recent distributions carry, & has an
+package manager for it, & fetches or builds the own copy, which is then the only copy. Dasel, yq,
+Pandoc & Calibre are such entries. Resvg names its package, which recent distributions carry, & has an
 own copy on x86-64 & ARM64 alone, through ArchitectureOverrides, because those are the
 architectures its project publishes a binary for.
 
@@ -368,6 +381,14 @@ A PACKAGE MANAGER IS BELIEVED ONLY INSIDE THE WINDOW.
 It reports success for whatever version it has, & until v4.0.6 that was printed as installed
 above a report refusing it. An entry with no Fallback is now reported FAILED where what the
 package manager installed does not answer inside the window, with the version it got.
+
+A PACKAGE MANAGER WITH NOTHING NEW ENOUGH IS NOT ASKED TO INSTALL, from v4.4.0.
+For an entry with a minimum & no own copy on this host, --install-depends asks APT which version
+it would install, with apt-cache policy, which changes nothing, & installs nothing where that is
+older than the minimum, & says what APT offers. Until v4.4.0 APT installed it, said it had
+succeeded, & the entry stayed too old, so every run installed it again. APT's candidate loses its
+epoch & everything after its numbers, so 4:24.2.7-0ubuntu0.24.04.4 is 24.2.7. Any other package
+manager installs as it always did, & so does a package APT names no candidate for.
 
 A host that cannot reach GitHub or 7-zip.org may hand the 7-Zip source archive over by its path,
 & it is checked exactly as a download is.
@@ -455,7 +476,9 @@ nobody can parse cannot be checked, so an unparseable date is reported rather th
 --check also reports an audited dependency that leaves Approved on, Expires on or Audited by
 empty, & a single line field that runs onto a second line, which usually means a label below
 it was deleted. An expiry on any day but 1 January of the year after approval is reported
-too, because every dependency comes up for audit together.
+too, because every dependency comes up for audit together. From v4.4.2 it reports a status that
+is neither ADOPTED nor OWNED, which approves nothing, & an expiry of NOT APPLICABLE on a
+dependency that is not OWNED, which only an owned one may write.
 
 WHICH DEPENDENCIES A PIPELINE'S RECORD COVERS.
 The tool works it out from three places, because no single one is complete. It reads the names
@@ -469,6 +492,62 @@ Dependencies the application needs in order to run at all, such as PHP, Apache &
 recorded once in Documentation rather than repeated in every pipeline, because removing one
 does not disable a conversion type. It stops the application. That record is every entry in
 Core, Updates, Resource Awareness or Sandbox, & was first written in v4.3.4.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--What The Engine Does With The Records--
+
+THE ENGINE READS EVERY RECORD, FROM v4.4.2.
+Its Dependency Core reads the record of the application & the record of every pipeline it
+verified, & judges each approval in them one of four ways.
+
+  current           The status is ADOPTED or OWNED, & it expires today or later, or it is
+                    OWNED & its Expires on begins NOT APPLICABLE. An approval holds through
+                    the day it expires on, as --check has always read one.
+  lapsed            It expires on a day before today.
+  not yet audited   It has no status. NOT YET AUDITED is no status.
+  invalid           Anything else. A status that approves nothing, an expiry missing or
+                    neither a date nor NOT APPLICABLE, NOT APPLICABLE on a dependency that is
+                    not OWNED, or either field written over more than one line.
+
+A record that is missing, that cannot be read, or that does not open with About This Record, as
+every record the tool writes does, approves nothing. A pipeline's dependencies are the sections
+its own record holds, so a record the tool has not refreshed since the pipeline began running
+something new does not name it, & --check reports it as not yet audited.
+
+WHAT AN INSTALLATION SAYS ABOUT THEM.
+  -v                        Dependency approvals counts what is current, & names in one line for
+                            each record what is lapsed, invalid or not yet audited.
+  --setup --check-depends   Lists each approval that is not current after the dependencies, with
+                            its expiry & every record that holds it so, & says why one is invalid.
+                            --subsystem keeps the approvals of the dependencies it names.
+  A conversion              A pipeline whose record holds an approval that has lapsed runs on it,
+                            & writes a warning saying so, once a request. One never given does not
+                            warn, because every conversion would otherwise warn for an audit
+                            nobody has begun.
+None of them is a failure, & none changes an exit status. An approval that is not current is
+work to do, as --check says, rather than a broken installation.
+
+A SETTING REFUSES WHAT A RECORD DOES NOT APPROVE, --Require Current Dependency Approvals--.
+It is the Engine's, in Security Informations, & is FALSE unless an administrator sets it. With it
+TRUE a pipeline is offered nowhere while its record holds an approval that is not current, or
+cannot be read, & a request for it is refused with a warning. -v names each pipeline it costs,
+& why, under Installed pipelines. A virus scanner is a pipeline too, so with --Virus Scanning--
+TRUE, the record of the scanner --Default Virus Scanner-- names must approve what it runs, or
+every upload & conversion is refused. The application's own record decides nothing for a
+pipeline. What it holds runs for every pipeline or for none, & refusing one pipeline for it
+would mean refusing them all, so -v & --check-depends report it & nothing more.
+
+THE ENGINE & THE TOOL READ A RECORD THE SAME WAY, & A TEST HOLDS THEM TO IT.
+A record is read by the tool, which is Python & writes the records, & by the Dependency Core,
+which is PHP & runs on every server, so two readers read one format. Each reads every label the
+tool writes, because a line that begins with one ends the field above it, & a note whose second
+line happens to begin Expires on is the note's. The tool's approval_state() & the Dependency
+Core's approvalState() judge an approval alike, & the tool's --states prints the judgement of
+every section of every record. test_approvals-cli.php holds the Engine's reading to it, on every
+record in the tree & on records made to be hard to read.
+
+  python3 Documentation/Build/hrconvert2-approvals.py --states
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -571,7 +650,8 @@ The supply chain audit schedule begins on 1 January each year.
 
 That command is the whole status report. It names every dependency with no declared status &
 every approval that has expired, & exits 1 if it found anything. A finding is work to do
-rather than a broken tree.
+rather than a broken tree. From v4.4.2 an installation reports the same of the records it holds,
+in -v & --setup --check-depends, as --What The Engine Does With The Records-- says.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -580,10 +660,10 @@ rather than a broken tree.
 THE FIRST AUDITS ARE RECORDED, & EVERY RECORD SAYS WHAT IS STILL OUTSTANDING.
 
 The records were scaffolded from the manifest, & the first audits were written into them in
-November 2026. Each of those approvals expires on 1 January 2027. Every other section reads NOT
-YET AUDITED, among them every dependency first declared in v4.3.4 & everything in
-Documentation/DEPENDENCY_APPROVALS.txt, which v4.3.4 wrote for the first time. --check counts
-what is outstanding.
+November 2026. Each of those approvals expires on 1 January 2027, & lapses the day after unless
+it is audited again. Every other section reads NOT YET AUDITED, among them every dependency first
+declared in v4.3.4 & everything in Documentation/DEPENDENCY_APPROVALS.txt, which v4.3.4 wrote for
+the first time. --check counts what is outstanding.
 
 AN APPROVAL HOLDS FOR THE FACTS IT WAS GIVEN.
 A dependency is audited again when its entry changes in a way the approval did not see. That is

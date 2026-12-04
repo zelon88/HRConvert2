@@ -70,6 +70,12 @@ WHAT IS HERE.
                                      itself, through a shared module, an Engine function or ScanCore, which it must declare.
                                      Type system & Programs, through the Dependency Core's own functions, with a stand-in
                                      saying what is installed. Nothing is installed or removed & no package manager runs.
+                                     From HRConvert2 v4.4.1, what an install of a subsystem covers from another.
+  test_approvals-cli.php             The dependency approval records, from HRConvert2 v4.4.2, as the Dependency Core reads &
+                                     judges each, held to the approvals tool's --states on records written to be hard to read
+                                     & on every record in the tree, & to its labels, its dates & Python's whitespace. What a
+                                     record lets the Pipeline Core offer & run, with --Require Current Dependency Approvals--
+                                     TRUE & FALSE, the warnings, --setup --check-depends' table & -v's section.
   test_contract-cli.php              Strict contract mode: the six values, what sets one in a contract's text, & an Engine that
                                      does not start without one. Each code checker's check named strict, run as a program from
                                      folders the suite writes, must name exactly what the Engine names.
@@ -95,7 +101,7 @@ test_quarantine-cli.php, HRProtect's suite of that name with a section of the En
 Engine's own, from v4.3.2. test_identity-cli.php is the Engine's own, from v4.3.3. test_depends-cli.php &
 test_contract-cli.php are the Engine's own, from v4.3.4. test_pages-cli.php & test_storage-cli.php are the Engine's own, from
 v5.0.0, HRCloud3's suites for the Page & Storage Cores, & no example of the kit carries either core yet. test_limits-cli.php is
-the Engine's own, from v5.0.0.
+the Engine's own, from v5.0.0. test_approvals-cli.php is the Engine's own, from HRConvert2 v4.4.2.
 
 
 WHAT HAS BEEN RUN.
@@ -128,7 +134,13 @@ Each has been run from the root of the Example, assembled from the v5.0.1 kit, i
                                      at v5.0.0 found Identify starting its command with exec, which the Shell's entry did not
                                      name among its builtins. From v5.0.1 four more, ScanCore's pipeline leaving out Git &
                                      then Curl, the manifest losing PHP Zlib, & the suite not knowing runShellCommand(), each
-                                     failed it. The last is how ScanCore v2.0.0 first failed it.
+                                     failed it. The last is how ScanCore v2.0.0 first failed it. From HRConvert2 v4.4.0, run
+                                     from HRConvert2's root, 82 checks, every one passed, & twenty planted faults in the
+                                     Dependency Core & the Engine's half each failed it. Its first run at v4.4.0 found the
+                                     Dependency Core running apt-cache, which the Engine's half did not declare. From
+                                     HRConvert2 v4.4.1, 97 checks, every one passed, & nine planted faults in what an install
+                                     of a subsystem covers each failed it. From HRConvert2 v4.4.2 it lifts namesInSentence(),
+                                     & 97 checks pass, & a list of missing programs named as before v4.4.0 failed it.
   test_contract-cli.php              34 checks, every one passed, from the Example's assembly & from the Starter's. Nineteen
                                      planted faults, ten in engine.php & nine in the two code checkers, each failed it.
   test_pages-cli.php                 54 checks, every one passed, from the Example's assembly & from the Starter's.
@@ -138,6 +150,12 @@ Each has been run from the root of the Example, assembled from the v5.0.1 kit, i
                                      planted faults in engine.php, the Resource Manager, the LibreOffice module & the OCR &
                                      Identify pipelines, each failed it. The first, a user scope's variables written after
                                      timeout, is the fault HRConvert2's copy carries, & it failed with 127.
+  test_approvals-cli.php             99 checks, every one passed, from HRConvert2's root at v4.4.2, with Python 3.13 running
+                                     the approvals tool. Thirty seven planted faults, in the Dependency Core, the Pipeline
+                                     Core, engine.php & the approvals tool, each failed it, three of them the tool's. A short
+                                     year read as a date survived its first run, because no date it tried was short, & one now
+                                     is. -v, read by eye, showed a name as long as its column run into what followed it, & the
+                                     suite holds that too.
 
 ScanCore's own scancore-check-cli.php & scancore-test-cli.php have been run from its folder in the Example's assembly,
 inside contained.sh, from v5.0.1. Every check passed, & all 98 cases. With /tmp writable by root alone, as contained.sh left it

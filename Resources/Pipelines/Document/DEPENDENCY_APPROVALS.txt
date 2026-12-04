@@ -151,7 +151,7 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        xpstopdf
     Programs                                      -
-    Install type                                  manual
+    Install type                                  apt
     Package                                       libgxps-utils
     Minimum version                               -
     Required                                      NO
@@ -162,25 +162,45 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     Purpose                                       Converts an XPS or OXPS document to PDF.
 
   Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        NOT YET ANSWERED
-    1b Recent CVEs, issues or exploits            NOT YET ANSWERED
-    1c Development activity & breakage risk       NOT YET ANSWERED
-    1d What it needs to function                  NOT YET ANSWERED
-    1e Can it be sandboxed or isolated            NOT YET ANSWERED
-    1f Security options & hardened configuration  NOT YET ANSWERED
-    1g Could another dependency do this better    NOT YET ANSWERED
-    1h Origin & supply chain risk                 NOT YET ANSWERED
-    1i Dependency traps for existing installs     NOT YET ANSWERED
-    2a System package versus a source build       NOT YET ANSWERED
-    2b Build flags, libraries & features          NOT YET ANSWERED
-    2c Minimum version & version edge cases       NOT YET ANSWERED
-    2d Licensing implications of the build        NOT YET ANSWERED
-    3a Distribution method                        NOT YET ANSWERED
-    3b Download source used                       NOT YET ANSWERED
-    3c How an installer obtains this version      NOT YET ANSWERED
-    3d Inspection of any bundled binary or code   NOT YET ANSWERED
-    3e Sanity check of the build system           NOT YET ANSWERED
-    3f Build script provided                      NOT YET ANSWERED
+    1a Security design is amenable to ours        Yes, under a sandbox of its own. xpstopdf is the converter libgxps ships, GNOME's library for XPS & OXPS documents.
+                                                  It reads a ZIP package of XML parts, fonts & images with libarchive & draws it with cairo into a PDF. It has no
+                                                  network code of its own. From v4.4.0 the gxps profile never runs it without a sandbox, which shows it the folder
+                                                  holding a copy of the upload, read only, the folder it writes the PDF to, & the system's programs & libraries, read
+                                                  only, with no network.
+    1b Recent CVEs, issues or exploits            libgxps has had memory safety faults in what it reads, such as CVE-2018-10733, a heap over-read in
+                                                  ft_font_face_hash() of gxps-fonts.c in 0.3.0 & earlier. Debian 12 carries 0.3.2-2, Debian 13 0.3.2-4 & Ubuntu 24.04
+                                                  0.3.2-4build3, each fixed. The libraries it calls, libarchive, FreeType, cairo, libpng, libjpeg & libtiff among
+                                                  them, have records of their own, which the distribution's security updates carry. Any fault they have is met inside
+                                                  the sandbox.
+    1c Development activity & breakage risk       Low on both counts. Debian's newest package is still 0.3.2, & the pipeline passes xpstopdf the input path & the
+                                                  output path & nothing else.
+    1d What it needs to function                  libgxps & the libraries its package brings. No network, no display & no home folder.
+    1e Can it be sandboxed or isolated            Yes. It reads one file & writes one, & the gxps profile requires a sandbox, so a host that cannot build one refuses
+                                                  an XPS conversion with error 2005 rather than run it unprotected.
+    1f Security options & hardened configuration  It has none of its own. The sandbox, the Document pipeline's time limit & the empty network namespace are the
+                                                  hardening. Traced with strace for v4.4.0, the xpstopdf of libgxps-utils 0.3.2-4build3 on Ubuntu 24.04 read every
+                                                  image, font, resource dictionary, document & page a package named, by an absolute path, a file URL or a path
+                                                  climbing out with .., as a part of the package, & opened no file outside it. Where a part it names is missing, it
+                                                  leaves that page blank or writes no PDF, & exits 0 either way, so the pipeline judges it by what it wrote.
+    1g Could another dependency do this better    Perhaps MuPDF's mutool, which Debian & Ubuntu package & which reads XPS too. It was not weighed for v4.4.0, which
+                                                  keeps the converter HRConvert2 already ran.
+    1h Origin & supply chain risk                 Low. It comes from the distribution's signed archive, as every apt dependency does, & is updated with the host.
+    1i Dependency traps for existing installs     None found. It is optional, so a host without it refuses only XPS & OXPS conversions, with error 7002. Until v4.4.0
+                                                  the installer left it to the administrator, so an existing host may already have it.
+    2a System package versus a source build       The system package, libgxps-utils on Debian & Ubuntu.
+    2b Build flags, libraries & features          As the distribution builds it.
+    2c Minimum version & version edge cases       None declared, so the entry asks only that xpstopdf is present. Debian 12 & 13 & Ubuntu 24.04 carry 0.3.2, which
+                                                  has the fix 1b names.
+    2d Licensing implications of the build        LGPL-2.1, which the Dependency Core's list of compatible licenses holds. HRConvert2 only runs the program, & links
+                                                  nothing.
+    3a Distribution method                        The distribution's package, & never bundled.
+    3b Download source used                       The host's package archive.
+    3c How an installer obtains this version      sudo php convertCore.php --setup --install-depends --subsystem=Documents. Dependency Core installs libgxps-utils
+                                                  with the package manager.
+    3d Inspection of any bundled binary or code   Nothing is bundled.
+    3e Sanity check of the build system           None is needed for a distribution package. verifiedToolPath() checks xpstopdf before the Document pipeline runs it,
+                                                  & the pipeline refuses an XPS conversion with error 7002 where it is missing or unusable.
+    3f Build script provided                      No, & none is needed, because it is the distribution's package.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

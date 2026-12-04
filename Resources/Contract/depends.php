@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / File information ...
-// / v4.3.8.
+// / v4.4.1.
 // / HRConvert2 Dependency Manifest, the application's half.
 // / This file is data. It defines nothing & does nothing.
 // / The Engine's verifyDependsManifest() reads it. Nothing else may.
@@ -129,7 +129,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-2: Thi
 
 // / -----------------------------------------------------------------------------------
 // / The component version. convertCore.php reads this without executing the file.
-$DependsVersion = 'v4.3.9';
+$DependsVersion = 'v4.4.1';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -242,9 +242,10 @@ $DependsManifest = array(
     'MinimumVersion' => '20.09', 'VersionCommand' => 'pdftotext -v', 'VersionPattern' => '/pdftotext version (\d+\.\d+)/',
     'Required' => FALSE, 'Subsystem' => 'Documents & OCR', 'Requires' => array(),
     'License' => 'GPL-2.0', 'Source' => 'https://poppler.freedesktop.org', 'Purpose' => 'Extracts the text of a PDF.'),
-  // / The Document pipeline converts an XPS or OXPS file with xpstopdf, which it runs by name, in Poppler's sandbox profile.
-  // / Nothing declared it until v4.3.8, when test_depends found it. It is manual until it is approved.
-  array('Name' => 'GXPS Utils', 'Binary' => 'xpstopdf', 'Type' => 'manual', 'Package' => 'libgxps-utils',
+  // / The Document pipeline converts an XPS or OXPS file with xpstopdf. Nothing declared it until v4.3.8, when test_depends found it,
+  // / & it was manual until it was approved. From v4.4.0 it is approved & installed with Documents, & the pipeline runs the program
+  // / verified here, under a sandbox profile of its own that never runs it unsandboxed. xpstopdf reports no version of its own.
+  array('Name' => 'GXPS Utils', 'Binary' => 'xpstopdf', 'Type' => 'apt', 'Package' => 'libgxps-utils',
     'MinimumVersion' => '', 'VersionCommand' => '', 'VersionPattern' => '',
     'Required' => FALSE, 'Subsystem' => 'Documents', 'Requires' => array('Bubblewrap'),
     'License' => 'LGPL-2.1', 'Source' => 'https://gitlab.gnome.org/GNOME/libgxps', 'Purpose' => 'Converts an XPS or OXPS document to PDF.'),
@@ -450,13 +451,16 @@ $DependsManifest = array(
   // / libOpenGL.so.0, which libglvnd builds & libopengl0 ships, is linked by the readers of HRConvert2's build of PyMeshLab & is not
   // / in its wheel, from v4.3.9. libgl1 does not bring it, so a host with libGL alone imports PyMeshLab, & then reads no stl, ply or
   // / off, because the plugin that reads them is not loaded, & PyMeshLab says the format is unknown.
-  // / It is a library, so its version command is the whole of the evidence. Python 3.14 opens it by its name, through the dynamic
-  // / linker, as the plugins' loader does, & fails where it is missing. It needs no version, so none is read.
-  // / --uninstall-depends --subsystem="3D Models" removes libopengl0, & the package manager then removes every package that needs it.
+  // / The Qt in Calibre's release links it too, from v4.4.1. Calibre requires it, so an install of Ebooks installs it as well.
+  // / It is a library, so its version command is the whole of the evidence. PHP looks for it in the dynamic linker's cache, which
+  // / names every library the linker finds by name, by its soname alone or at the end of a path, from v4.4.1. Python 3.14 opened it
+  // / until then, which would have tied Calibre to 3D Models' own Python. It needs no version, so none is read.
+  // / --uninstall-depends --subsystem="3D Models" removes libopengl0, & the package manager then removes every package that needs it,
+  // / & Calibre waits on it until it is installed again.
   array('Name' => 'libOpenGL', 'Binary' => '', 'Type' => 'apt', 'Package' => 'libopengl0',
-    'MinimumVersion' => '', 'VersionCommand' => 'python3.14 -I -c '.escapeshellarg('import ctypes; ctypes.CDLL("libOpenGL.so.0")'), 'VersionPattern' => '',
-    'Required' => FALSE, 'Subsystem' => '3D Models', 'Requires' => array('Python 3.14'),
-    'License' => 'MIT', 'Source' => 'https://gitlab.freedesktop.org/glvnd/libglvnd', 'Purpose' => 'Gives the readers of HRConvert2\'s build of PyMeshLab the libOpenGL.so.0 they link & it does not carry.'),
+    'MinimumVersion' => '', 'VersionCommand' => 'php -r '.escapeshellarg('if (preg_match("#[\x00/]libOpenGL\.so\.0\x00#", (string)@file_get_contents("/etc/ld.so.cache")) === 1) exit(0); echo "The dynamic linker knows no libOpenGL.so.0 on this host.", PHP_EOL; exit(1);'), 'VersionPattern' => '',
+    'Required' => FALSE, 'Subsystem' => '3D Models', 'Requires' => array('PHP'),
+    'License' => 'MIT', 'Source' => 'https://gitlab.freedesktop.org/glvnd/libglvnd', 'Purpose' => 'Gives PyMeshLab\'s readers & Calibre\'s Qt the libOpenGL.so.0 they link & do not carry.'),
 
   // / PYMESHLAB IS HRCONVERT2'S OWN BUILD, from v4.3.7: PyMeshLab 2025.7.post1 with patches to its readers, built by the workflow of
   // / the fork at https://github.com/zelon88/PyMeshLab, & published there as a release of one wheel for each architecture.
@@ -540,9 +544,42 @@ $DependsManifest = array(
     'License' => 'LGPL-3.0', 'Source' => 'https://0xacab.org/jvoisin/mat2', 'Purpose' => 'Strips the metadata a file carries for Strip Metadata.'),
 
   // / ---- Ebooks. ----
-  array('Name' => 'Calibre', 'Binary' => 'ebook-convert', 'Type' => 'apt', 'Package' => 'calibre',
-    'MinimumVersion' => '9.13', 'VersionCommand' => 'ebook-convert --version', 'VersionPattern' => '/calibre (\d+\.\d+)/',
-    'Required' => FALSE, 'Subsystem' => 'Ebooks', 'Requires' => array('Bubblewrap'),
+  // / XZ Utils unpacks the tar.xz Calibre publishes, through tar, when hrconvert2-release-fetch.sh fetches Calibre, from v4.4.1. Nothing
+  // / runs it once Calibre is in service. It is part of the operating system on every distribution this application supports, & APT
+  // / removes the build tools with it, so it is system, & never installed or removed. The fetch says so where it is missing.
+  array('Name' => 'XZ Utils', 'Binary' => 'xz', 'Type' => 'system', 'Package' => 'xz-utils',
+    'MinimumVersion' => '', 'VersionCommand' => 'xz --version', 'VersionPattern' => '/xz \(XZ Utils\) (\d+\.\d+\.\d+)/',
+    'Required' => FALSE, 'Subsystem' => 'Ebooks', 'Requires' => array(),
+    'License' => '0BSD', 'Source' => 'https://tukaani.org/xz', 'Purpose' => 'Unpacks the tar.xz Calibre publishes when this application fetches its own copy of Calibre.'),
+  // / libEGL.so.1, which libglvnd builds & libegl1 ships, is linked by the Qt in Calibre's release & is not in the release, from
+  // / v4.4.1. A server rarely has it, & Calibre's own guide names it, with libOpenGL, which 3D Models declares.
+  // / It is a library, so its version command is the whole of the evidence, read as libOpenGL's is.
+  // / --uninstall-depends --subsystem=Ebooks removes libegl1, & the package manager then removes every package that needs it. On a
+  // / desktop that is most of the desktop. See INSTALLATION_INSTRUCTIONS.txt before removing Ebooks from a host that runs anything else.
+  array('Name' => 'libEGL', 'Binary' => '', 'Type' => 'apt', 'Package' => 'libegl1',
+    'MinimumVersion' => '', 'VersionCommand' => 'php -r '.escapeshellarg('if (preg_match("#[\x00/]libEGL\.so\.1\x00#", (string)@file_get_contents("/etc/ld.so.cache")) === 1) exit(0); echo "The dynamic linker knows no libEGL.so.1 on this host.", PHP_EOL; exit(1);'), 'VersionPattern' => '',
+    'Required' => FALSE, 'Subsystem' => 'Ebooks', 'Requires' => array('PHP'),
+    'License' => 'MIT', 'Source' => 'https://gitlab.freedesktop.org/glvnd/libglvnd', 'Purpose' => 'Gives the Qt in Calibre\'s release the libEGL.so.1 it links & the release does not carry.'),
+  // / CALIBRE IS THIS APPLICATION'S OWN COPY, from v4.4.1: the release Calibre's author publishes, pinned by version & by the SHA-256 of
+  // / each architecture's file, & installed whole, because it runs only from the folder it unpacks into. 9.13 is the floor, & no LTS
+  // / release carries it. Ubuntu 24.04 carries 7.6 & Debian 13 8.5, so the package manager is never asked, & 'Always' keeps the pinned
+  // / copy in service whatever version a package manager offers later. The calibre an earlier release had APT install is left as it
+  // / is & never run.
+  // / The release runs on glibc 2.34 & libstdc++ 6.0.30 or later, on x86_64 & arm64 alone. Its Qt links libEGL.so.1 & libOpenGL.so.0,
+  // / which it does not carry & a server rarely has, so it requires both.
+  // / Calibre publishes a GPG signature & a SHA-512 for each file at https://calibre-ebook.com/signatures, & no SHA-256, so each pin is
+  // / the checksum this release took on 12/4/2026.
+  array('Name' => 'Calibre', 'Binary' => 'ebook-convert', 'Type' => 'apt', 'Package' => '',
+    'MinimumVersion' => '9.13', 'VersionCommand' => 'ebook-convert --version', 'VersionPattern' => '/calibre (\d+\.\d+(?:\.\d+)?)/',
+    'Architectures' => array('x86_64', 'arm64'),
+    'ArchitectureOverrides' => array(
+      'x86_64' => array('Fallback' => array('Method' => 'release', 'Version' => '9.13.0', 'Sha256' => 'd664fe74953463f1b679945a5460234b61cbf539da48fc78f2111ff8d9503cc0', 'Always' => TRUE,
+        'BuildCommand' => 'bash '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Documentation'.DIRECTORY_SEPARATOR.'Build'.DIRECTORY_SEPARATOR.'hrconvert2-release-fetch.sh').' ebook-convert '.escapeshellarg('https://download.calibre-ebook.com/{version}/calibre-{version}-x86_64.txz').' ebook-convert tree',
+        'Source' => 'https://calibre-ebook.com', 'License' => 'GPL-3.0')),
+      'arm64' => array('Fallback' => array('Method' => 'release', 'Version' => '9.13.0', 'Sha256' => 'a700fd765309b5b0fe5725ad907159fe77832f4a78fee59e34eeb31b8002cb7a', 'Always' => TRUE,
+        'BuildCommand' => 'bash '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Documentation'.DIRECTORY_SEPARATOR.'Build'.DIRECTORY_SEPARATOR.'hrconvert2-release-fetch.sh').' ebook-convert '.escapeshellarg('https://download.calibre-ebook.com/{version}/calibre-{version}-arm64.txz').' ebook-convert tree',
+        'Source' => 'https://calibre-ebook.com', 'License' => 'GPL-3.0'))),
+    'Required' => FALSE, 'Subsystem' => 'Ebooks', 'Requires' => array('Bubblewrap', 'libEGL', 'libOpenGL'),
     'License' => 'GPL-3.0', 'Source' => 'https://calibre-ebook.com', 'Purpose' => 'Converts between ebook formats.'),
 
   // / ---- Structured data. ----

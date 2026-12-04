@@ -99,71 +99,242 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     Approved on                                   11/04/2026
     Expires on                                    01/01/2027
     Audited by                                    Justin Grimes (@zelon88)
-    Audit outcome                                 PASSED WITH CONDITIONS
-    Notes or Conditions                           Massive Python/C extension footprint. Must strictly run in headless mode and always run encapsulated inside Bubblewrap.
+    Audit outcome                                 PASSED WITH CONDITIONS, for the distribution's package, on 11/04/2026. The answers below were rewritten for
+                                                  v4.4.1, when Calibre became HRConvert2's own copy of the release Calibre publishes, & await Justin's
+                                                  signature.
+    Notes or Conditions                           Massive Python/C extension footprint. Must strictly run in headless mode and always run encapsulated inside
+                                                  Bubblewrap. From v4.4.1 only HRConvert2's own copy of Calibre's release is used, pinned by SHA-256, & the
+                                                  calibre profile holds it. A fresh audit is due when the pin moves.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        ebook-convert
     Programs                                      -
     Install type                                  apt
-    Package                                       calibre
+    Package                                       -
     Minimum version                               9.13
     Required                                      NO
     Subsystem                                     Ebooks
     License                                       GPL-3.0
-    Depends on                                    Bubblewrap
+    Depends on                                    Bubblewrap, libEGL, libOpenGL
     Source                                        https://calibre-ebook.com
     Purpose                                       Converts between ebook formats.
 
   Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        Yes, procedurally. Calibre is actively maintained by Kovid Goyal and a dedicated community.
-                                                  It has a transparent development lifecycle, utilizes public bug trackers on GitHub/Launchpad,
-                                                  and actively resolves reported software vulnerabilities. However, because it relies on rendering
-                                                  untrusted user-uploaded markup languages (HTML, CSS, SVG) embedded inside compressed e-book formats,
-                                                  it presents an expansive architectural attack surface.
-    1b Recent CVEs, issues or exploits            High Risk. E-books are inherently packaged web code (HTML/CSS), making Calibre a frequent target for injection flaws.
-                                                  Vulnerabilities such as CVE-2024-6782 and CVE-2023-45136 allowed arbitrary file reads and server-side request
-                                                  forgery (SSRF) via malicious XML External Entity (XXE) configurations and unhardened path processing inside
-                                                  the EPUB metadata parser. If unmitigated, a user upload can leak local system environment variables or file contents.
-    1c Development activity & breakage risk       Highly Active / Moderate Breakage Risk. The codebase receives aggressive updates, feature additions,
-                                                  and bug fixes. While the `ebook-convert` CLI syntax is exceptionally stable, layout rendering behaviors
-                                                  and modern CSS parsing engines upgrade frequently between major releases, which can occasionally alter visual
-                                                  formatting outputs during automated conversion checks.
-    1d What it needs to function                  Resource Intensive / Complex Font Layouts. Requires significant memory and CPU allocations to spin up
-                                                  its internal virtual layout and rendering engines during conversion passes. Requires direct file system read/write
-                                                  privileges in its temporary staging path to unpack and repack nested archive components. Links dynamically against
-                                                  Python 3 runtimes, Qt libraries, image processing shared objects, and system font layouts.
-    1e Can it be sandboxed or isolated            Highly Amenable. Document and e-book compilation is a purely mathematical layout transformation process.
-                                                  Because it is configured to depend on Bubblewrap, it can be entirely denied host networking, IPC channels,
-                                                  and host filesystem access, interacting solely with the explicit target input/output conversion folder.
-    1f Security options & hardened configuration  Native application-level hardening must be applied via command-line arguments. When calling `ebook-convert`,
-                                                  ensure any embedded JavaScript interpretation parameters or external link fetches are explicitly restricted
-                                                  via structural arguments if exposed by the engine variant, and ensure the process environment has zero network access via the sandbox.
-    1g Could another dependency do this better    No. For deep, high-fidelity, cross-format e-book compilation (especially handling proprietary Amazon MOBI/AZW assets
-                                                  alongside standard EPUB layouts), Calibre's `ebook-convert` utility is the unmatched industry gold standard.
-                                                  Micro-libraries fail to parse CSS style hierarchies correctly. The risk must be accepted and mitigated via a Bubblewrap jail.
-    1h Origin & supply chain risk                 Low-Medium Risk. Maintained via a highly visible open-source engine with centralized Git version control.
-                                                  Upstream code distributions are vetted, signed, and packaged by every major enterprise Linux OS vendor,
-                                                  minimizing malicious tampering risks if sourced via official OS distribution channels.
-    1i Dependency traps for existing installs     The X11/Qt Desktop Library Bloat Trap. Installing the standard `calibre` package pulls in an extensive desktop
-                                                  GUI dependency graph (including heavy Qt components and graphic rendering subsystems). In a headless server container
-                                                  running HRConvert2, this massive dependency footprint swells the base image size and requires ensuring the `ebook-convert`
-                                                  binary runs completely standalone without throwing X11 display server initialization errors.
-    2a System package versus a source build       System Package Preferred. Compiling Calibre and its entire associated Qt/Python C-extension ecosystem from source
-                                                  is exceptionally complex and prone to environment mismatches. The distribution-provided package via `apt` is heavily
-                                                  fortified, compiled with modern toolchain protections (ASLR, stack guards), and patched downstream for critical CVEs.
-    2b Build flags, libraries & features          Default package compilation flags applied by apt are sufficient when fully encapsulated by Bubblewrap.
-    2c Minimum version & version edge cases       9.13+ as defined by the manifest facts to ensure modern runtime support and critical built-in metadata
-                                                  parsing safety boundaries are enforced across all processing threads.
-    2d Licensing implications of the build        GNU General Public License (GPL-3.0). Standard copyleft framework. Completely clean for internal infrastructure
-                                                  execution within the HRConvert2 architecture, but demands careful separation if you intend to redistribute
-                                                  the primary application layer commercially.
-    3a Distribution method                        Native package repositories (apt) and official signed upstream release portals.
-    3b Download source used                       Official distribution mirror networks.
-    3c How an installer obtains this version      Automated package fetch via the standard platform installation utility (apt-get install -y calibre).
-    3d Inspection of any bundled binary or code   Inspection Impractical. Sprawling, multi-gigabyte hybrid code tree mixing millions of lines of high-level Python parsing
-                                                  logic with low-level C rendering pipelines and compiled vector font manipulation drivers.
-    3e Sanity check of the build system           Fully validated via robust built-in automated test suites and continuous testing frameworks managed natively
-                                                  inside the upstream distribution pipeline.
-    3f Build script provided                      No.
+    1a Security design is amenable to ours        Yes, as HRConvert2's own copy, & under conditions. An e-book is packaged HTML, CSS, SVG & images, & Calibre's
+                                                  readers parse whatever a user uploads, so its attack surface is wide. HRConvert2 runs ebook-convert alone, to
+                                                  convert one book to one format, & never Calibre's interface, its content server or a recipe, which is a Python
+                                                  program. A recipe & an OPF are refused before Calibre sees them.
+    1b Recent CVEs, issues or exploits            Four in 2026, each a path a crafted book controls. CVE-2026-25635, the CHM reader writing outside its folder,
+                                                  & CVE-2026-25636, an EPUB conversion opening files outside its folder to write, were fixed in 9.2.0.
+                                                  CVE-2026-26064, extract_pictures writing outside its folder, was fixed in 9.3.0. CVE-2026-25731, template
+                                                  injection through --template-html, which HRConvert2 never passes, was fixed in 9.2.0. 9.13.0 carries each fix.
+                                                  Ubuntu's tracker listed its 7.6 as needing evaluation for CVE-2026-25636 on 12/4/2026. CVE-2024-6782 is in the
+                                                  content server, which HRConvert2 never starts.
+    1c Development activity & breakage risk       Highly active, with a release every week or two: 9.13 in August 2026 & 9.19 by December. ebook-convert's
+                                                  command line is stable. The pin moves only when HRConvert2 moves it, so an update is a decision & a fresh
+                                                  audit, & a fix released after 9.13.0 reaches no installation until then.
+    1d What it needs to function                  The release carries its own Python, Qt 6 & libraries, & needs glibc 2.34 & libstdc++ 6.0.30 or later, &
+                                                  libEGL.so.1 & libOpenGL.so.0 from the host, which it does not carry. No display & no network. It keeps its
+                                                  configuration under HOME & writes its output beside its input. PDF output runs Qt WebEngine, which is
+                                                  Chromium.
+    1e Can it be sandboxed or isolated            Yes, & it is never run without one. The calibre profile sets RequireSandbox, so it runs with no network, as
+                                                  the Engine's own account, with HOME a tmpfs, & is shown a copy of the upload, read only, & an empty folder to
+                                                  write in. Every Ebook command has the Ebook type's time limit & memory. Its version command runs outside the
+                                                  sandbox & converts nothing.
+    1f Security options & hardened configuration  None at run time besides those above. The release is used as Calibre builds it, & HRConvert2 passes no option
+                                                  but the input & the output.
+    1g Could another dependency do this better    No. No other converter reads & writes as many e-book formats, & HRConvert2 offers each of them through it.
+    1h Origin & supply chain risk                 Low. The release is built by Calibre's author, Kovid Goyal, who publishes a GPG signature, by key 515ACE7C, &
+                                                  a SHA-512 for each file at https://calibre-ebook.com/signatures. The manifest pins the SHA-256 of each
+                                                  architecture's file, given on 12/4/2026, & the fetch script refuses any other file before it is unpacked.
+                                                  Checking each file's SHA-512 & signature against that page is part of this audit. The release carries its own
+                                                  libraries, so the host's updates do not reach them.
+    1i Dependency traps for existing installs     A host that installed Calibre with APT before v4.4.1 keeps that package, & it is never run. The release needs
+                                                  glibc 2.34, so Ubuntu 20.04 & Debian 11 have no Calibre, & neither has a 32-bit ARM board. --uninstall-depends
+                                                  --subsystem=Ebooks removes libegl1, & the package manager removes every package that needs it, which on a
+                                                  desktop is most of the desktop.
+    2a System package versus a source build       HRConvert2's own copy of the release, always. No LTS distribution carries 9.13: Ubuntu 24.04 carries 7.6 &
+                                                  Debian 13 8.5.
+    2b Build flags, libraries & features          As Calibre builds it. Its Python & Qt are the release's own, so a fixed Qt arrives only with a new pin.
+    2c Minimum version & version edge cases       9.13 or later, & the pin is 9.13.0. The version is read whole, so a new pin installs the release it names over
+                                                  the old one.
+    2d Licensing implications of the build        GPL-3.0, with the libraries it bundles under their own licences, as the release lists them. HRConvert2 runs it
+                                                  as a program & links none of it. Compatible with GPLv3.
+    3a Distribution method                        A release binary, fetched by this application's installer, & never bundled.
+    3b Download source used                       https://download.calibre-ebook.com/9.13.0/, Calibre's own download site.
+    3c How an installer obtains this version      sudo php convertCore.php --setup --install-depends --subsystem=Ebooks. The Dependency Core runs
+                                                  Documentation/Build/hrconvert2-release-fetch.sh, which fetches calibre-9.13.0-x86_64.txz or
+                                                  calibre-9.13.0-arm64.txz, checks its SHA-256, & installs it whole beneath
+                                                  /usr/local/libexec/hrconvert2/builds/calibre. A host may hand the file over as DEPENDENCY_SOURCE.
+    3d Inspection of any bundled binary or code   The release is Calibre's own build, & is not inspected beyond its checksum & signature. The fetch script
+                                                  refuses a member outside the tree, a link leading out & anything that is not a file, a folder or a link, &
+                                                  replaces every link inside with a copy.
+    3e Sanity check of the build system           The Dependency Core asks the copy its version before it is put in service, & runs it only where every name in
+                                                  it is root's & none is a link.
+    3f Build script provided                      No build. Documentation/Build/hrconvert2-release-fetch.sh fetches & installs it.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--XZ Utils--
+
+  Approval record
+    Status                                        NOT YET AUDITED
+    Approved on                                   NOT YET AUDITED
+    Expires on                                    NOT YET AUDITED
+    Audited by                                    NOT YET AUDITED
+    Audit outcome                                 NOT YET AUDITED
+    Notes or Conditions                           NOT YET AUDITED
+
+  Manifest facts, read from Resources/Contract/depends.php
+    Binary                                        xz
+    Programs                                      -
+    Install type                                  system
+    Package                                       xz-utils
+    Minimum version                               -
+    Required                                      NO
+    Subsystem                                     Ebooks
+    License                                       0BSD
+    Depends on                                    -
+    Source                                        https://tukaani.org/xz
+    Purpose                                       Unpacks the tar.xz Calibre publishes when this application fetches its own copy of Calibre.
+
+  Audit answers. Every one is a judgement a person records here.
+    1a Security design is amenable to ours        Yes. xz decompresses the release file tar hands it during an install, & only after the fetch script has
+                                                  checked that file's SHA-256, so it reads nothing an upload or the network chose.
+    1b Recent CVEs, issues or exploits            CVE-2024-3094, the backdoor in the upstream 5.6.0 & 5.6.1 tarballs. No supported distribution shipped either
+                                                  in a stable release, & Ubuntu 24.04 carries 5.4.5, as 5.6.1+really5.4.5. CVE-2022-1271 is in xzgrep, which
+                                                  nothing here runs.
+    1c Development activity & breakage risk       Maintained & stable. Its command line has not changed in years.
+    1d What it needs to function                  Nothing but the file it is given. No network.
+    1e Can it be sandboxed or isolated            It runs as root, outside the sandbox, during an install, as tar & the fetch script do, on a file whose
+                                                  checksum has been checked. No conversion runs it.
+    1f Security options & hardened configuration  None. It is used as the distribution ships it.
+    1g Could another dependency do this better    No. Calibre publishes its release only as a tar.xz.
+    1h Origin & supply chain risk                 Low. It comes from the distribution's signed archive, as part of the operating system.
+    1i Dependency traps for existing installs     It is declared as system, so it is never installed or removed. Removing xz-utils with APT on Ubuntu 24.04
+                                                  takes build-essential & dpkg-dev with it.
+    2a System package versus a source build       The system package, always, as part of the operating system.
+    2b Build flags, libraries & features          As the distribution builds it.
+    2c Minimum version & version edge cases       Any. The fetch says where xz is missing.
+    2d Licensing implications of the build        0BSD from 5.6.0, & public domain before it, as the distribution's copyright file says. Compatible with GPLv3.
+    3a Distribution method                        The distribution's package, & never bundled.
+    3b Download source used                       The host's package archive.
+    3c How an installer obtains this version      It is part of the operating system & is never installed by this application. Where it is missing, install
+                                                  xz-utils with the host's package manager.
+    3d Inspection of any bundled binary or code   Nothing is bundled.
+    3e Sanity check of the build system           None is needed.
+    3f Build script provided                      No, & none is needed, because it is the distribution's package.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--libEGL--
+
+  Approval record
+    Status                                        NOT YET AUDITED
+    Approved on                                   NOT YET AUDITED
+    Expires on                                    NOT YET AUDITED
+    Audited by                                    NOT YET AUDITED
+    Audit outcome                                 NOT YET AUDITED
+    Notes or Conditions                           NOT YET AUDITED
+
+  Manifest facts, read from Resources/Contract/depends.php
+    Binary                                        -
+    Programs                                      -
+    Install type                                  apt
+    Package                                       libegl1
+    Minimum version                               -
+    Required                                      NO
+    Subsystem                                     Ebooks
+    License                                       MIT
+    Depends on                                    PHP
+    Source                                        https://gitlab.freedesktop.org/glvnd/libglvnd
+    Purpose                                       Gives the Qt in Calibre's release the libEGL.so.1 it links & the release does not carry.
+
+  Audit answers. Every one is a judgement a person records here.
+    1a Security design is amenable to ours        Yes. libEGL.so.1 is libglvnd's EGL dispatch library, which the Qt in Calibre's release links & the dynamic
+                                                  linker loads with it. It reads nothing a user uploads, & HRConvert2 draws nothing, so nothing it runs asks it
+                                                  to draw.
+    1b Recent CVEs, issues or exploits            None of its own. It dispatches to a vendor's EGL, such as Mesa's, which the host keeps current.
+    1c Development activity & breakage risk       libglvnd is maintained & changes rarely. The package manager keeps it current.
+    1d What it needs to function                  libGLdispatch, which its package brings. No display, no GPU & no network.
+    1e Can it be sandboxed or isolated            It runs inside Calibre's process, so the calibre profile holds it as it holds Calibre: in the sandbox, with no
+                                                  network, as the Engine's own account. Its version command reads the dynamic linker's cache with PHP, & loads
+                                                  nothing.
+    1f Security options & hardened configuration  None. It is used as its package ships it.
+    1g Could another dependency do this better    Not without another build of Qt, which Calibre's release links it by name.
+    1h Origin & supply chain risk                 Low. It comes from the distribution's signed archive, as every apt dependency does, & is updated with the
+                                                  host.
+    1i Dependency traps for existing installs     --uninstall-depends --subsystem=Ebooks removes libegl1, & the package manager removes every package that needs
+                                                  it with it, which on a desktop is most of the desktop.
+    2a System package versus a source build       The system package, always. It is libegl1 on Debian & Ubuntu.
+    2b Build flags, libraries & features          As the distribution builds it.
+    2c Minimum version & version edge cases       None. The entry asks only that the dynamic linker's cache names libEGL.so.1, alone or at the end of a path.
+    2d Licensing implications of the build        MIT, with Khronos headers under Apache-2.0, as libglvnd's copyright file says. Compatible with GPLv3.
+    3a Distribution method                        The distribution's package, & never bundled.
+    3b Download source used                       The host's package archive.
+    3c How an installer obtains this version      sudo php convertCore.php --setup --install-depends --subsystem=Ebooks. The Dependency Core installs libegl1
+                                                  with the package manager, before Calibre, & looks for libEGL.so.1 in /etc/ld.so.cache.
+    3d Inspection of any bundled binary or code   Nothing is bundled.
+    3e Sanity check of the build system           The version command reads /etc/ld.so.cache with PHP, & exits non zero, naming why, where it holds no
+                                                  libEGL.so.1.
+    3f Build script provided                      No, & none is needed, because it is the distribution's package.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--libOpenGL--
+
+  Approval record
+    Status                                        NOT YET AUDITED
+    Approved on                                   NOT YET AUDITED
+    Expires on                                    NOT YET AUDITED
+    Audited by                                    NOT YET AUDITED
+    Audit outcome                                 NOT YET AUDITED
+    Notes or Conditions                           NOT YET AUDITED
+
+  Manifest facts, read from Resources/Contract/depends.php
+    Binary                                        -
+    Programs                                      -
+    Install type                                  apt
+    Package                                       libopengl0
+    Minimum version                               -
+    Required                                      NO
+    Subsystem                                     3D Models
+    License                                       MIT
+    Depends on                                    PHP
+    Source                                        https://gitlab.freedesktop.org/glvnd/libglvnd
+    Purpose                                       Gives PyMeshLab's readers & Calibre's Qt the libOpenGL.so.0 they link & do not carry.
+
+  Audit answers. Every one is a judgement a person records here.
+    1a Security design is amenable to ours        Yes. libOpenGL.so.0 is libglvnd's OpenGL dispatch library, which the readers of HRConvert2's build of
+                                                  PyMeshLab & the Qt in Calibre's release link, & the dynamic linker loads with them. It reads nothing a user
+                                                  uploads, & HRConvert2 draws nothing, so nothing it runs asks it to draw.
+    1b Recent CVEs, issues or exploits            None of its own. It is libglvnd's, as libGL.so.1 is, & holds no GLX code, so the GLX CVE the libGL record
+                                                  names does not reach it. HRConvert2 opens no display & no GL context in any case.
+    1c Development activity & breakage risk       libglvnd is maintained & changes rarely. The package manager keeps it current.
+    1d What it needs to function                  libGLdispatch, which its package brings. No display, no GPU & no network.
+    1e Can it be sandboxed or isolated            It runs inside the process that links it, so the pymeshlab & calibre profiles hold it as they hold PyMeshLab &
+                                                  Calibre: in the sandbox, with no network, as the Engine's own account. Its version command reads the dynamic
+                                                  linker's cache with PHP, from v4.4.1, & loads nothing.
+    1f Security options & hardened configuration  None. It is used as its package ships it.
+    1g Could another dependency do this better    Not without other builds of PyMeshLab & of Qt, each of which links it by name.
+    1h Origin & supply chain risk                 Low. It comes from the distribution's signed archive, as every apt dependency does, & is updated with the
+                                                  host.
+    1i Dependency traps for existing installs     Two. A host that installed 3D Models before v4.3.9 without libopengl0 imports PyMeshLab & reads no stl, ply or
+                                                  off with it until it is installed, & from v4.4.1 Calibre needs it too, so an install of Ebooks installs it.
+                                                  Removing 3D Models with --uninstall-depends removes libopengl0, & the package manager removes every package
+                                                  that needs it with it.
+    2a System package versus a source build       The system package, always. It is libopengl0 on Debian & Ubuntu.
+    2b Build flags, libraries & features          As the distribution builds it.
+    2c Minimum version & version edge cases       None. The entry asks only that the dynamic linker's cache names libOpenGL.so.0, alone or at the end of a path.
+                                                  Any libglvnd that provides the soname serves.
+    2d Licensing implications of the build        MIT, with Khronos headers under Apache-2.0, as libglvnd's copyright file says. Compatible with GPLv3.
+    3a Distribution method                        The distribution's package, & never bundled.
+    3b Download source used                       The host's package archive.
+    3c How an installer obtains this version      sudo php convertCore.php --setup --install-depends --subsystem="3D Models", or --subsystem=Ebooks from v4.4.1,
+                                                  because Calibre requires it. The Dependency Core installs libopengl0 with the package manager, & looks for
+                                                  libOpenGL.so.0 in /etc/ld.so.cache.
+    3d Inspection of any bundled binary or code   Nothing is bundled.
+    3e Sanity check of the build system           The version command reads /etc/ld.so.cache with PHP, & exits non zero, naming why, where it holds no
+                                                  libOpenGL.so.0. Python 3.14's ctypes opened it until v4.4.1.
+    3f Build script provided                      No, & none is needed, because it is the distribution's package.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

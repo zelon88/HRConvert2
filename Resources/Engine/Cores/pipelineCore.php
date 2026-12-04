@@ -20,6 +20,8 @@
 // / Without an Engine nothing converts, so nothing needs the pipeline list without one either.
 // / A pipeline names the gate program that judges each of its inputs, & the Gate Core runs it at dispatch, before the pipeline opens
 // / the file, from HRConvert2 v4.3.9. See Documentation/ABOUT_THE_GATE.txt.
+// / A pipeline's folder holds the record of who approved what it runs, & where --Require Current Dependency Approvals-- is TRUE a
+// / pipeline is offered & run only while that record holds a current approval of each, from HRConvert2 v4.4.2. See ABOUT_DEPENDENCIES.txt.
 // / Error block 34000 through 34019 is reserved, & 34001 through 34008, 34010 & 34011 are used here.
 // / 34000 is the direct load guard of every pipeline file, which stay outside the Engine.
 // / See Documentation/ABOUT_PIPELINE_COMPONENTS.txt for the contracts this file enforces.
@@ -661,6 +663,9 @@ function loadPipelineCore($pipelineFolderName) {
     // / caller mistake, & the caller is told without it taking anything else down.
     $activeSurface = (isset($EngineActiveSurface) && is_string($EngineActiveSurface)) ? trim(strtolower($EngineActiveSurface)) : '';
     if ($activeSurface !== '' && !empty($pipelineRecord['Usage']) && !in_array($activeSurface, $pipelineRecord['Usage'], TRUE)) warningEntry('The '.$pipelineFolderName.' pipeline permits '.implode(', ', $pipelineRecord['Usage']).' & was asked for from '.$activeSurface.'. It was refused.');
+    // / A pipeline whose approvals do not let it run is refused here, from HRConvert2 v4.4.2, so a request for one no page offered is
+    // / refused as well. approvalsLetPipelineRun() has said why.
+    else if (!approvalsLetPipelineRun($pipelineFolderName)) $PipelineIsReady = FALSE;
     else {
     // / Shared modules load FIRST. A converter that calls into one would otherwise be
     // / parsed & called before the functions it depends on exist. A module that refuses to
@@ -685,6 +690,39 @@ function loadPipelineCore($pipelineFolderName) {
   // / $PipelineEntryPointName is not purged, because it is a return value.
   purgeSensitiveMemory($EnableMemoryProtection, $activeSurface, $sharedModuleName, $pipelineRecord, $pipelineFolderName);
   return array($PipelineIsReady, $PipelineEntryPointName); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to decide whether a pipeline's approvals let it run, & to say where they fall short, from HRConvert2 v4.4.2.
+// / Accepts the pipeline's folder name. Returns TRUE where it may run.
+// / Where --Require Current Dependency Approvals-- is TRUE, a pipeline runs only where every dependency its record names holds a current
+// / approval, & one that is refused says why. Where it is FALSE, every pipeline runs, & one whose record holds an approval that has
+// / lapsed says that it runs on it. An approval never given does not, because -v & --setup --check-depends report it, & an installation
+// / would otherwise warn on every conversion for an audit nobody has begun.
+// / Each warning is written once a request for each pipeline, & $ApprovalWarningsGiven keeps which, because a request that converts
+// / many files loads the same pipeline for each of them.
+function approvalsLetPipelineRun($pipelineFolderName) {
+  // / Set variables.
+  global $RequireCurrentDependencyApprovals, $ApprovalWarningsGiven, $EnableMemoryProtection;
+  $PipelineMayRun = TRUE;
+  $approvalsAreCurrent = $recordWasRead = $warningIsDue = FALSE;
+  $lackingApprovals = $approvalRecord = $lackingNames = $lapsedNames = array();
+  $dependencyName = '';
+  if (!isset($ApprovalWarningsGiven) or !is_array($ApprovalWarningsGiven)) $ApprovalWarningsGiven = array();
+  $warningIsDue = !isset($ApprovalWarningsGiven[(string)$pipelineFolderName]);
+  list ($approvalsAreCurrent, $lackingApprovals, $recordWasRead) = pipelineApprovalsAreCurrent($pipelineFolderName);
+  foreach ($lackingApprovals as $dependencyName => $approvalRecord) {
+    $lackingNames[] = (string)$dependencyName;
+    if ((string)$approvalRecord['State'] === 'lapsed') $lapsedNames[] = (string)$dependencyName; }
+  if (isset($RequireCurrentDependencyApprovals) && $RequireCurrentDependencyApprovals === TRUE && !$approvalsAreCurrent) {
+    $PipelineMayRun = FALSE;
+    if ($warningIsDue && !$recordWasRead) warningEntry('The '.$pipelineFolderName.' pipeline was refused, because --Require Current Dependency Approvals-- is TRUE & its DEPENDENCY_APPROVALS.txt cannot be read.');
+    else if ($warningIsDue) warningEntry('The '.$pipelineFolderName.' pipeline was refused, because --Require Current Dependency Approvals-- is TRUE & its record holds no current approval of '.namesInSentence($lackingNames).'.'); }
+  else if ($warningIsDue && count($lapsedNames) > 0) warningEntry('The '.$pipelineFolderName.' pipeline runs on '.(count($lapsedNames) === 1 ? 'a lapsed approval' : 'lapsed approvals').' of '.namesInSentence($lapsedNames).'. Its DEPENDENCY_APPROVALS.txt is due a fresh audit.');
+  $ApprovalWarningsGiven[(string)$pipelineFolderName] = TRUE;
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $approvalsAreCurrent, $recordWasRead, $warningIsDue, $lackingApprovals, $approvalRecord, $lackingNames, $lapsedNames, $dependencyName, $pipelineFolderName);
+  return $PipelineMayRun; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -768,6 +806,74 @@ function pipelineToolsAreInstalled($pipelineFolderName) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to name the dependency approval record a pipeline carries, from HRConvert2 v4.4.2.
+// / Accepts the pipeline's folder name. Returns the path of the DEPENDENCY_APPROVALS.txt in its folder, which may not exist.
+// / A pipeline is detachable, so the record of what it runs & who approved it travels in its folder. See ABOUT_DEPENDENCIES.txt.
+function pipelineApprovalRecordPath($pipelineFolderName) {
+  // / Set variables.
+  global $InstLoc, $DirSep, $EnableMemoryProtection;
+  $RecordPath = '';
+  $RecordPath = $InstLoc.$DirSep.'Resources'.$DirSep.'Pipelines'.$DirSep.(string)$pipelineFolderName.$DirSep.'DEPENDENCY_APPROVALS.txt';
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $pipelineFolderName);
+  return $RecordPath; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether every dependency a pipeline's record names holds a current approval, from HRConvert2 v4.4.2.
+// / Accepts the pipeline's folder name.
+// / Returns whether every one does, each approval that is not current keyed by the dependency's name, & whether the record was read,
+// / in that order. Each approval holds its State, Reason & Expires, as the Dependency Core's readApprovalRecord() gives them.
+// / The record is the pipeline's own, & its sections are its dependencies, as the approvals tool wrote them from what it runs.
+// / A record that cannot be read approves nothing, & neither does one where the Dependency Core cannot be loaded to read it.
+function pipelineApprovalsAreCurrent($pipelineFolderName) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $ApprovalsAreCurrent = $RecordWasRead = FALSE;
+  $LackingApprovals = array();
+  $recordApprovals = $approvalRecord = array();
+  $dependencyName = '';
+  $manifestIsLoaded = $dependencyCoreIsLoaded = FALSE;
+  list ($manifestIsLoaded, $dependencyCoreIsLoaded) = loadDependencyKnowledge();
+  if ($dependencyCoreIsLoaded && function_exists('readApprovalRecord')) list ($RecordWasRead, $recordApprovals) = readApprovalRecord(pipelineApprovalRecordPath($pipelineFolderName), date('Y-m-d'));
+  if ($RecordWasRead) {
+    $ApprovalsAreCurrent = TRUE;
+    foreach ($recordApprovals as $dependencyName => $approvalRecord) {
+      if ((string)$approvalRecord['State'] === 'current') continue;
+      $ApprovalsAreCurrent = FALSE;
+      $LackingApprovals[(string)$dependencyName] = $approvalRecord; } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $LackingApprovals is not purged, because it is a return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $recordApprovals, $approvalRecord, $dependencyName, $manifestIsLoaded, $dependencyCoreIsLoaded, $pipelineFolderName);
+  return array($ApprovalsAreCurrent, $LackingApprovals, $RecordWasRead); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether a pipeline may be offered, from HRConvert2 v4.4.2.
+// / Accepts the pipeline's folder name.
+// / Returns whether it may be, each requirement that is not installed, each approval that is not current keyed by the dependency's name,
+// / & whether its record was read, in that order. The approvals are empty, & the record is said to be read, where they were not asked.
+// / A pipeline is offered where the tools it cannot run without are installed, as pipelineToolsAreInstalled() says, & where
+// / --Require Current Dependency Approvals-- is TRUE, only where every dependency its record names holds a current approval as well.
+// / The record is read only where that setting is TRUE, so a page reads none unless the approvals decide what it offers.
+function pipelineMayBeOffered($pipelineFolderName) {
+  // / Set variables.
+  global $RequireCurrentDependencyApprovals, $EnableMemoryProtection;
+  $PipelineMayBeOffered = FALSE;
+  $RecordWasRead = TRUE;
+  $UnmetRequirements = $LackingApprovals = array();
+  $toolsAreInstalled = FALSE;
+  $approvalsAreCurrent = TRUE;
+  list ($toolsAreInstalled, $UnmetRequirements) = pipelineToolsAreInstalled($pipelineFolderName);
+  if (isset($RequireCurrentDependencyApprovals) && $RequireCurrentDependencyApprovals === TRUE) list ($approvalsAreCurrent, $LackingApprovals, $RecordWasRead) = pipelineApprovalsAreCurrent($pipelineFolderName);
+  $PipelineMayBeOffered = ($toolsAreInstalled && $approvalsAreCurrent);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $UnmetRequirements & $LackingApprovals are not purged, because they are return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $toolsAreInstalled, $approvalsAreCurrent, $pipelineFolderName);
+  return array($PipelineMayBeOffered, $UnmetRequirements, $LackingApprovals, $RecordWasRead); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to hand a pipeline a verified tool by manifest name.
 // / Accepts the name as the dependency manifest spells it. Returns the path to the binary,
 // / or FALSE when it is missing, too old or unusable.
@@ -797,8 +903,9 @@ function verifiedToolPath($manifestName) {
       // / application's own build where it has one, so the program verified is the program run.
       list ($dependencyIsPresent, $detectedVersion, $dependencyStatus, $rawOutput, $binaryPath, $binaryOrigin) = resolveDependencyChoice($manifestEntry);
       // / The verdict is kept for verifiedToolVerdict(), so a pipeline that is refused a tool can say why.
+      // / The version found is kept third, from HRConvert2 v4.4.0, so -v can say what it found, through the Engine's toolShortfall().
       if (!isset($ToolVerdicts) or !is_array($ToolVerdicts)) $ToolVerdicts = array();
-      $ToolVerdicts[(string)$manifestName] = array((string)$dependencyStatus, (string)$rawOutput);
+      $ToolVerdicts[(string)$manifestName] = array((string)$dependencyStatus, (string)$rawOutput, (string)$detectedVersion);
       // / ok is the only status a pipeline may run on. absent, outdated, too-new,
       // / unsupported, misconfigured & refused all mean the same thing to a caller.
       if ($dependencyStatus === 'ok') {
@@ -1119,18 +1226,19 @@ function scannerPipelineFolder($scannerName) {
 
 // / -----------------------------------------------------------------------------------
 // / A function to say whether a scanner is installed, with the tools it cannot run without.
-// / Accepts the scanner's name, such as clamav or scancore. Returns TRUE where its pipeline is installed & its tools are.
+// / Accepts the scanner's name, such as clamav or scancore. Returns TRUE where its pipeline is installed & may be offered, as pipelineMayBeOffered() says.
 // / The Scan pipeline asks it, so all is every scanner this server has, & a scanner that is not installed is left out rather than reported as a scan that did not run.
 function scannerIsInstalled($scannerName) {
   // / Set variables.
   global $EnableMemoryProtection;
-  $ScannerIsInstalled = FALSE;
+  $ScannerIsInstalled = $recordWasRead = FALSE;
   $scannerFolder = '';
-  $unmetRequirements = array();
+  $unmetRequirements = $lackingApprovals = array();
   $scannerFolder = scannerPipelineFolder($scannerName);
-  if ($scannerFolder !== '') list ($ScannerIsInstalled, $unmetRequirements) = pipelineToolsAreInstalled($scannerFolder);
+  // / A scanner is offered as any pipeline is, from HRConvert2 v4.4.2, so one whose record does not approve what it runs is left out where approvals are required.
+  if ($scannerFolder !== '') list ($ScannerIsInstalled, $unmetRequirements, $lackingApprovals, $recordWasRead) = pipelineMayBeOffered($scannerFolder);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $scannerFolder, $unmetRequirements, $scannerName);
+  purgeSensitiveMemory($EnableMemoryProtection, $scannerFolder, $unmetRequirements, $lackingApprovals, $recordWasRead, $scannerName);
   return $ScannerIsInstalled; }
 // / -----------------------------------------------------------------------------------
 
@@ -1224,7 +1332,11 @@ function runConversion($conversionFamily, $pathname, $newPathname, $extension, $
     foreach ($candidateFolders as $candidateFolder) {
       $attemptCount++;
       list ($pipelineIsReady, $entryPointName) = loadPipelineCore($candidateFolder);
-      if (!$pipelineIsReady) continue;
+      // / A candidate that is not ready has said why, as loadPipelineCore() always does, so from HRConvert2 v4.4.2 it is a reason given,
+      // / never the silence 34003 reports. A pipeline its approvals do not let run is one.
+      if (!$pipelineIsReady) {
+        $ConversionErrors = TRUE;
+        continue; }
       // / The gate judges the input before this candidate opens it. The gate has warned of a refusal & of why it could not judge.
       list ($gateOutcome, $gatedPath, $gateFolder) = judgeInputAtGate($candidateFolder, $pathname, $inputExtension);
       if ($gateOutcome === 'refuse') {

@@ -282,6 +282,16 @@ a workflow offers no step & no format of it, -v names it NOT OFFERED with what i
 Presence is not a version check. A tool that is installed & too old is offered, & verifiedToolPath()
 still refuses it when the pipeline runs, as before.
 
+A PIPELINE IS OFFERED ONLY WHILE ITS RECORD APPROVES WHAT IT RUNS, WHERE THE SETTING SAYS SO, from v4.4.2.
+The setting is --Require Current Dependency Approvals--, & the record is the DEPENDENCY_APPROVALS.txt in
+the pipeline's folder, which names each dependency the pipeline runs & who approved it until when. The
+Pipeline Core's pipelineMayBeOffered() asks pipelineToolsAreInstalled(), & then, where the setting is TRUE,
+whether every approval in the record is current. A record that cannot be read approves nothing.
+loadPipelineCore() asks the same before it loads a pipeline, so a request for one no page offered is
+refused with a warning as well. With the setting FALSE, which it is unless an administrator sets it, the
+record is read only as a pipeline is loaded, & one that runs on a lapsed approval says so, once a request.
+ABOUT_DEPENDENCIES.txt says what makes an approval current.
+
 CAPABILITIES ARE A CROSS PRODUCT, NARROWED BY EXCLUSIONS.
 Every input extension is assumed convertible to every output extension unless a pair appears
 in $PipelineExclude. This matches how $arrayArray & $arrayArrayOut already behave. Full pair

@@ -62,6 +62,9 @@ THE LAST TWO ARE WRITTEN BY A TOOL & ARE NOT EDITED BY HAND.
 A pipeline is detachable, so the record of what it depends on travels with it. Run
 `python3 Documentation/Build/hrconvert2-approvals.py` after adding a pipeline, then `--readme`.
 The only part a person writes is the audit answers in the approval record.
+The Engine reads that record too, from HRConvert2 v4.4.2. An installation that sets
+--Require Current Dependency Approvals-- TRUE offers a pipeline only while every approval in its
+record is current, so a pipeline shipped with an unanswered record is offered nowhere there.
 See `ABOUT_DEPENDENCIES.txt`.
 
 This document is the PROCEDURE. `ABOUT_PIPELINE_COMPONENTS.txt` is the CONTRACT.

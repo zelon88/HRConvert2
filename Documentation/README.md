@@ -76,6 +76,7 @@ Navigate the complete documentation library using the directory structure below.
 * [ENGINE_RECONCILIATION_HRCONVERT2.txt](ENGINE_RECONCILIATION_HRCONVERT2.txt) — Every change HRConvert2 makes to its copy of the Engine, so another application's copy can be reconciled with it.
 * [ABOUT_COMPONENTS.txt](ABOUT_COMPONENTS.txt) — How a detachable component is versioned & loaded.
 * [ABOUT_PIPELINE_COMPONENTS.txt](ABOUT_PIPELINE_COMPONENTS.txt) — The contracts every conversion pipeline obeys.
+* [ABOUT_THE_GATE.txt](ABOUT_THE_GATE.txt) — How a file is judged before the pipeline that will read it opens it, & how a gate program is written.
 * [ABOUT_WORKFLOWS.txt](ABOUT_WORKFLOWS.txt) — Workflows. Their format, their libraries, how one runs & what a page is told.
 * [ABOUT_AUTHENTICATION.txt](ABOUT_AUTHENTICATION.txt) — Optional accounts. Signing in without a cookie, registering, recovering, the files a user keeps & the administrator's commands.
 * [ABOUT_MANAGERS.txt](ABOUT_MANAGERS.txt) — The manager processes & the protocol between them.

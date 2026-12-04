@@ -39,6 +39,7 @@ lost is the capability that component provides, & the loss is reported rather th
   Resources/Engine/Cores/setupCore.php        Installation & configuration.
   Resources/Engine/Cores/dependencyCore.php   Dependency management & the supply chain audit.
   Resources/Engine/Cores/pipelineCore.php     Pipeline verification & dispatch.
+  Resources/Engine/Cores/gateCore.php         The gate, which judges a file before the pipeline that will read it opens it.
   Resources/Engine/Cores/workflowCore.php     Workflows, their libraries, their workers & their status.
   Resources/Engine/Cores/authenticationCore.php  Accounts, signing in & the key a signed in page holds.
   Resources/Engine/Cores/emailCore.php        The emails the Authentication Core sends.
@@ -48,6 +49,10 @@ The Environment Core, Resources/Engine/Cores/environmentCore.php, is the one Cor
 It is the environment the Engine gives every application, the Engine pins it itself, & from v4.3.1 the
 Engine does not start without it. The kernel then answers -v & -h, & says the Engine is unavailable.
 
+The Gate Core, from HRConvert2 v4.3.9, is load bearing for the conversions whose pipelines name a gate
+program for their input, & for nothing else. A pipeline is never handed an input it names a program for
+unjudged, so without it those are refused, & every other conversion still works. See ABOUT_THE_GATE.txt.
+
 Each Core lives in Resources/Engine/Cores, because a Core is part of the Engine. Configuration
 files do not. config.php & versionInfo.php stay in Resources, & depends.php lives in
 Resources/Contract with everything else the application tells the Engine, because a
@@ -56,15 +61,18 @@ configuration file is data & is not part of a component.
 coreManager.php keeps its name for historical reasons. It lives with the other three manager
 roles in Resources/Engine/Managers & is pinned by the Engine rather than by the core.
 
-TWO KINDS OF THING LIVE UNDER Resources/Pipelines & NEITHER IS A CORE.
+THREE KINDS OF THING LIVE UNDER Resources/Pipelines & NONE IS A CORE.
 
   Resources/Pipelines/<Family>/pipelineConfig.php   What a pipeline declares.
   Resources/Pipelines/<Family>/pipeline.php         The converter itself.
   Resources/Pipelines/Shared/<name>.php             Code two pipelines both need.
+  Resources/Pipelines/Gates/<name>.php              A gate program, which judges one format.
 
 A pipeline is verified by Pipeline Core rather than by the core, which makes it a
 sub component. Pipeline Core pins each one exactly, the same way the core pins Pipeline
 Core. See ABOUT_PIPELINE_COMPONENTS.txt.
+A gate program is a sub component of the Gate Core, which pins each one exactly, from
+HRConvert2 v4.3.9. See ABOUT_THE_GATE.txt.
 
 The converter was called pipelineCore.php until v3.8.8. That name collided with the
 dispatcher & described the wrong thing, because a converter owns no domain & is not called
@@ -89,6 +97,7 @@ the core does not have on its own.
   Event Core        The record of what the application did & found, from v4.3.1.
   Page Core         Building a page for a browser from an interface's components, from v5.0.0.
   Storage Core      The libraries signed in users keep files in, from v5.0.0.
+  Gate Core         What a file holds, judged before the pipeline that will read it opens it, from HRConvert2 v4.3.9.
   Core Manager      Resource awareness & the manager processes.
 
 FOUR PROPERTIES SEPARATE A CORE FROM ANYTHING ELSE IN THIS APPLICATION.
@@ -191,6 +200,8 @@ component it will not call. Only the Engine, its Environment Core & the Pipeline
   environmentCore.php    Resolved by the Engine's startEngine() before anything else, from v4.3.1. Until then
                          engine.php required it as it was loaded, with no version.
   pipelineCore.php       Resolved by the Engine's startEngine(), once the session is established.
+  gateCore.php           Resolved by the Engine's startEngine() after the Pipeline Core, where the application
+                         pins it, from HRConvert2 v4.3.9. See ABOUT_THE_GATE.txt.
   workflowCore.php       Resolved after Pipeline Core, when workflows are on or --workflow is asked for.
   authenticationCore.php Resolved with the Engine's answer to a request, in startEngine(), when
                          accounts are on, & by --account whether or not they are.
@@ -224,7 +235,7 @@ did by loading Setup Core before every --setup option.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --About Version Pins--
 
-FIFTEEN PINS. EVERY ONE OF THEM IS AN EXACT MATCH EXCEPT WHERE NOTED.
+SIXTEEN PINS. EVERY ONE OF THEM IS AN EXACT MATCH EXCEPT WHERE NOTED.
 
   $RequiredConfigVersion           config.php                    MINIMUM. A newer config carrying
                                                                  every required setting is fine.
@@ -233,6 +244,7 @@ FIFTEEN PINS. EVERY ONE OF THEM IS AN EXACT MATCH EXCEPT WHERE NOTED.
   $RequiredSetupCoreVersion        setupCore.php                 EXACT.
   $RequiredDependencyCoreVersion   dependencyCore.php            EXACT.
   $RequiredPipelineCoreVersion     pipelineCore.php              EXACT.
+  $RequiredGateCoreVersion         gateCore.php                  EXACT. From v4.3.9.
   $RequiredWorkflowCoreVersion     workflowCore.php              EXACT.
   $RequiredAuthenticationCoreVersion authenticationCore.php      EXACT.
   $RequiredEmailCoreVersion        emailCore.php                 EXACT.
@@ -253,6 +265,8 @@ The pins are the application's & are set in Resources/Contract/app-engine-config
 $EngineAcceptedPipelines & $EngineAcceptedSharedModules. ABOUT_PIPELINE_COMPONENTS.txt says how
 they are judged. An application that accepts none converts nothing, & from v4.3.2 that is no
 failure. -v says NONE where the pipelines are listed.
+The Gate Core checks a pin for every gate program the application accepts, from v4.3.9, set in
+the same contract as $EngineAcceptedGates. ABOUT_THE_GATE.txt says how they are judged.
 
 THE BUILD WRITES EVERY PIN BUT THREE. THOSE ARE EDITED BY HAND.
 php convertCore.php --build --pins reads each pin's version from the component it names &
@@ -334,6 +348,8 @@ THE CORE DEGRADES. IT DOES NOT BREAK.
                         This is the one component whose absence is not a partial loss,
                         because convertCore.php stopped converting anything itself once
                         the last family moved out of it.
+  No Gate Core          A conversion whose pipeline names a gate program for its input is
+                        refused, with 34011. Every other conversion runs. -v names the cause.
   No depends.php        Dependency management is unavailable. Conversions are unaffected.
   No bootstrap script   Nothing at all. It is a convenience, not a dependency.
 

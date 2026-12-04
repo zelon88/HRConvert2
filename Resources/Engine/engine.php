@@ -13,7 +13,7 @@
 // / that carries it.
 // /
 // / File Information ...
-// / v5.0.0r.
+// / v5.0.0ur.
 // / The Engine. It provides the environment an application runs in.
 // / The application pins it exactly via $RequiredEngineVersion.
 // / Error block 35000 through 35019 is reserved. 35000 is the direct load guard every component shares, the kernel's included.
@@ -44,7 +44,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, The
 
 // / -----------------------------------------------------------------------------------
 // / The version of this Engine. Read by the application WITHOUT executing this file.
-$EngineVersion = 'v5.0.0r';
+$EngineVersion = 'v5.0.0ur';
 // / -----------------------------------------------------------------------------------
 
 
@@ -507,7 +507,7 @@ function printReportSections($reportSections) {
 // / It was the application's showVersionInfo until v4.2.4. Without an Engine, the kernel's showKernelVersionReport prints a short report instead.
 function showVersionReport() {
   // / Set variables.
-  global $EngineActive, $Verbose, $DependsManifest, $KernelVersion, $ApacheUser, $RequiredKernelVersion, $RequiredEngineVersion, $RequiredStorageCoreVersion, $ManagerSocketDir, $InstLoc, $HostedLoc, $ApplicationLoc, $ServerRootDir, $EngineApplicationVersion, $ConfigVersion, $RequiredConfigVersion, $RequiredSetupCoreVersion, $RequiredDependencyCoreVersion, $RequiredDependsVersion, $RequiredPipelineCoreVersion, $PipelineCoreActive, $ApplicationName, $DirSep, $Lol, $RunningInContainer, $RunningAsRoot, $CurrentUser, $EnableMemoryProtection, $EnableResourceAwareness, $RequireResourceAwareness, $ResourceAwarenessActive, $TotalResourceBudget, $ReserveResourcePercentage, $MaxConcurrentWorkers, $MaxExpectedRuntime, $ConvertTemp, $MaintainHTAccess, $EngineVersion, $HostArchitecture, $HostMachineString, $EnvironmentManagerMayRepair, $EnablePerConversionLimits, $Pipelines, $RequiredWorkflowCoreVersion, $RequiredAuthenticationCoreVersion, $RequiredEmailCoreVersion, $EnableAutoUpdates, $EngineReportProvider, $EngineSettingNames, $RequiredPageCoreVersion;
+  global $EngineActive, $Verbose, $DependsManifest, $KernelVersion, $ApacheUser, $RequiredKernelVersion, $RequiredEngineVersion, $RequiredStorageCoreVersion, $ManagerSocketDir, $InstLoc, $HostedLoc, $ApplicationLoc, $ServerRootDir, $EngineApplicationVersion, $ConfigVersion, $RequiredConfigVersion, $RequiredSetupCoreVersion, $RequiredDependencyCoreVersion, $RequiredDependsVersion, $RequiredPipelineCoreVersion, $PipelineCoreActive, $ApplicationName, $DirSep, $Lol, $RunningInContainer, $RunningAsRoot, $CurrentUser, $EnableMemoryProtection, $EnableResourceAwareness, $RequireResourceAwareness, $ResourceAwarenessActive, $TotalResourceBudget, $ReserveResourcePercentage, $MaxConcurrentWorkers, $MaxExpectedRuntime, $ConvertTemp, $MaintainHTAccess, $EngineVersion, $HostArchitecture, $HostMachineString, $EnvironmentManagerMayRepair, $EnablePerConversionLimits, $Pipelines, $RequiredWorkflowCoreVersion, $RequiredAuthenticationCoreVersion, $RequiredEmailCoreVersion, $EnableAutoUpdates, $EngineReportProvider, $EngineSettingNames, $RequiredPageCoreVersion, $RequiredGateCoreVersion, $GateCoreActive;
   $VersionInfoDisplayed = FALSE;
   $pageCoreIsPinned = $pageCoreIsLoaded = $storageIsOffered = $storageCoreIsLoaded = FALSE;
   $reportFunction = $applicationVersion = $apacheConfigName = '';
@@ -535,7 +535,7 @@ function showVersionReport() {
   $acceptedEngineManifest = array();
   $secretRows = $secretRow = array();
   $secretGroupWasFound = FALSE;
-  $pipelineKindCounts = $pipelineKindLabels = $pipelineRecord = $disabledFeatures = $disabledFeature = $manifestEntry = $serviceEntry = array();
+  $pipelineKindCounts = $pipelineKindLabels = $pipelineRecord = $disabledFeatures = $disabledFeature = $manifestEntry = $serviceEntry = $gateReports = $gateReport = array();
   $servicePath = $choiceVersion = $choiceStatus = $choiceOutput = $choicePath = $choiceOrigin = '';
   $choiceIsPresent = FALSE;
   $pipelineKindCount = 0;
@@ -598,6 +598,8 @@ function showVersionReport() {
   if ($pageCoreIsPinned) $componentChecks['Page Core'] = array(readComponentVersion('Engine'.$DirSep.'Cores'.$DirSep.'pageCore.php', 'PageCoreVersion'), $RequiredPageCoreVersion);
   // / The Storage Core is reported only where the application offers libraries, from v5.0.0.
   if ($storageIsOffered) $componentChecks['Storage Core'] = array(readComponentVersion('Engine'.$DirSep.'Cores'.$DirSep.'storageCore.php', 'StorageCoreVersion'), $RequiredStorageCoreVersion);
+  // / The Gate Core is reported only where the application pins it, from HRConvert2 v4.3.9, as the Page Core is.
+  if (isset($RequiredGateCoreVersion) && is_string($RequiredGateCoreVersion) && trim($RequiredGateCoreVersion) !== '') $componentChecks['Gate Core'] = array(readComponentVersion('Engine'.$DirSep.'Cores'.$DirSep.'gateCore.php', 'GateCoreVersion'), $RequiredGateCoreVersion);
   foreach ($componentChecks as $componentName => $componentPair) {
     if (ltrim((string)$componentPair[0], 'vV') === ltrim((string)$componentPair[1], 'vV')) print('  '.str_pad($componentName, 28).'OK, '.ltrim((string)$componentPair[0], 'vV').$Lol);
     else {
@@ -648,6 +650,15 @@ function showVersionReport() {
     if (is_array($Pipelines) && function_exists('pipelineToolsAreInstalled')) foreach ($Pipelines as $pipelineName => $pipelineRecord) {
       list ($pipelineIsOffered, $unmetRequirements) = pipelineToolsAreInstalled($pipelineName);
       if (!$pipelineIsOffered) print('  '.str_pad((string)$pipelineRecord['DisplayName'], 28).'NOT OFFERED, '.implode(' & ', $unmetRequirements).' '.(count($unmetRequirements) === 1 ? 'is' : 'are').' not installed'.$Lol); } }
+  // / Each gate program the application accepts is listed where the Gate Core is loaded, from HRConvert2 v4.3.9, & one that would not
+  // / load is a failure, because no file it judges is converted until it is repaired.
+  if ($GateCoreActive && function_exists('reportGatePrograms')) {
+    print($Lol.'Gate programs'.$Lol);
+    $gateReports = reportGatePrograms();
+    if ($gateReports === array()) print('  '.str_pad('Gate programs', 28).'NONE accepted'.$Lol);
+    foreach ($gateReports as $gateReport) {
+      if (!$gateReport[1]) $failureCount++;
+      print('  '.str_pad($gateReport[0], 28).$gateReport[2].$Lol); } }
 
   // / Dependencies. An optional one says so, because losing it costs a feature rather than
   // / a subsystem.
@@ -822,7 +833,7 @@ function showVersionReport() {
   print($Lol);
   $VersionInfoDisplayed = TRUE;
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $pageCoreIsPinned, $pageCoreIsLoaded, $storageIsOffered, $storageCoreIsLoaded, $engineManifestVersion, $acceptedEngineManifest, $reportFunction, $applicationVersion, $apacheConfigName, $reportSections, $listenerIsAsked, $secretRows, $secretRow, $secretGroupWasFound, $manifestEntry, $serviceEntry, $servicePath, $choiceIsPresent, $choiceVersion, $choiceStatus, $choiceOutput, $choicePath, $choiceOrigin, $sandboxLauncher, $treeIsServed, $pipelineKindCounts, $pipelineKindLabels, $pipelineKind, $pipelineKindCount, $pipelineRecord, $pipelineIsOffered, $pipelineName, $unmetRequirements, $manifestVersion, $disabledFeatures, $disabledFeature, $misplacedRoots, $hostedStatus, $hostedDetail, $setupVersion, $hostedWritten, $hostedRemoved, $setupIsAvailable, $scriptIsValid, $scriptStatus, $scriptDisplayStatus, $scriptDetail, $bwrapBinary, $listenerStatus, $listenerIsRunning, $socketMode, $componentChecks, $componentPair, $componentName, $failureCount, $maintainHtaccess, $apacheConfigIsInstalled, $dataIsProtected, $exposureStatus, $exposureDetail, $requiredProfiles, $launcherMakesUserNamespace, $identityIsOwn, $identityFlags, $identityReason, $eventCoreState, $eventCoreVersion, $eventCoreNotice, $acceptedEnvironmentCore, $environmentPinned, $environmentFound);
+  purgeSensitiveMemory($EnableMemoryProtection, $pageCoreIsPinned, $pageCoreIsLoaded, $storageIsOffered, $storageCoreIsLoaded, $engineManifestVersion, $acceptedEngineManifest, $reportFunction, $applicationVersion, $apacheConfigName, $reportSections, $listenerIsAsked, $secretRows, $secretRow, $secretGroupWasFound, $manifestEntry, $serviceEntry, $servicePath, $choiceIsPresent, $choiceVersion, $choiceStatus, $choiceOutput, $choicePath, $choiceOrigin, $sandboxLauncher, $treeIsServed, $pipelineKindCounts, $pipelineKindLabels, $pipelineKind, $pipelineKindCount, $pipelineRecord, $pipelineIsOffered, $pipelineName, $unmetRequirements, $manifestVersion, $disabledFeatures, $disabledFeature, $misplacedRoots, $hostedStatus, $hostedDetail, $setupVersion, $hostedWritten, $hostedRemoved, $setupIsAvailable, $scriptIsValid, $scriptStatus, $scriptDisplayStatus, $scriptDetail, $bwrapBinary, $listenerStatus, $listenerIsRunning, $socketMode, $componentChecks, $componentPair, $componentName, $failureCount, $maintainHtaccess, $apacheConfigIsInstalled, $dataIsProtected, $exposureStatus, $exposureDetail, $requiredProfiles, $launcherMakesUserNamespace, $identityIsOwn, $identityFlags, $identityReason, $eventCoreState, $eventCoreVersion, $eventCoreNotice, $acceptedEnvironmentCore, $environmentPinned, $environmentFound, $gateReports, $gateReport);
   return $VersionInfoDisplayed; }
 // / -----------------------------------------------------------------------------------
 // / A function to check that this host can actually do the work, without changing it.
@@ -2869,7 +2880,7 @@ function startEngine() {
 // /   The Pipeline Core & what each pipeline declares, & the Workflow Core where workflows are enabled or are being checked.
 function startEngineSteps() {
   // / Set variables.
-  global $HostArchitecture, $HostMachineString, $EngineSandboxProfiles, $EngineSandboxProvider, $EnableResourceAwareness, $ResourceAwarenessActive, $EngineConfigVersion, $EngineManagedLocations, $EngineReportsItsOwnLoad, $EngineVersion, $EngineApplicationName, $ApplicationName, $WorkflowSessionAdopted, $EngineAnswer, $EnginePageState, $CapabilityCacheWasRead, $CapabilityRecords, $PipelineCoreActive, $PipelineCoreVersion, $PipelinesAreEnumerated, $Pipelines, $PipelineCount, $RequiredPipelineCoreVersion, $WorkflowCoreActive, $WorkflowCoreVersion, $RequiredWorkflowCoreVersion, $EnableWorkflows, $RunningFromCLI, $Verbose, $EnableMemoryProtection;
+  global $HostArchitecture, $HostMachineString, $EngineSandboxProfiles, $EngineSandboxProvider, $EnableResourceAwareness, $ResourceAwarenessActive, $EngineConfigVersion, $EngineManagedLocations, $EngineReportsItsOwnLoad, $EngineVersion, $EngineApplicationName, $ApplicationName, $WorkflowSessionAdopted, $EngineAnswer, $EnginePageState, $CapabilityCacheWasRead, $CapabilityRecords, $PipelineCoreActive, $PipelineCoreVersion, $PipelinesAreEnumerated, $Pipelines, $PipelineCount, $RequiredPipelineCoreVersion, $WorkflowCoreActive, $WorkflowCoreVersion, $RequiredWorkflowCoreVersion, $EnableWorkflows, $RunningFromCLI, $Verbose, $EnableMemoryProtection, $GateCoreActive, $GateCoreVersion, $RequiredGateCoreVersion;
   $EngineIsStarted = $sandboxPolicyIsValid = $resourceAwarenessIsSettled = $sessionIsEstablished = $storageLocationIsNamed = FALSE;
   $sandboxPolicyStatus = $sandboxProvider = '';
   // / The capability cache is read once per request & carried, so a conversion of ten files does not read the same file ten times.
@@ -2927,6 +2938,16 @@ function startEngineSteps() {
     if (!$PipelinesAreEnumerated) $PipelineCoreActive = FALSE; }
   if (!$PipelineCoreActive) warningEntry('The Pipeline Core is unavailable. No conversion can run until it is repaired.');
   else if ($Verbose) logEntry('Verified the Pipeline Core. '.$PipelineCount.' conversion pipeline(s) are available.');
+  // / The Gate Core judges what a file holds before the pipeline that will read it opens it, from HRConvert2 v4.3.9. It is loaded where
+  // / the application pins it & the Pipeline Core is loaded, because it runs the programs the pipelines name, with the Pipeline Core's
+  // / allowlist filter. A missing or mismatched Gate Core is a warning, & a conversion whose pipeline names a gate program for its input
+  // / is refused until it is repaired, because such a pipeline is never handed that input unjudged.
+  $GateCoreActive = FALSE;
+  $GateCoreVersion = '';
+  if ($PipelineCoreActive && isset($RequiredGateCoreVersion) && is_string($RequiredGateCoreVersion) && trim($RequiredGateCoreVersion) !== '') {
+    list ($GateCoreActive, $GateCoreVersion) = verifyCoreComponent('Gate Core', 'Engine'.DIRECTORY_SEPARATOR.'Cores'.DIRECTORY_SEPARATOR.'gateCore.php', 'GateCoreVersion', $RequiredGateCoreVersion);
+    if (!$GateCoreActive) warningEntry('The Gate Core is unavailable. A conversion whose pipeline names a gate program for its input is refused until it is repaired.');
+    else if ($Verbose) logEntry('Verified the Gate Core.'); }
   // / The Workflow Core reads, checks & runs workflows. It is loaded where workflows are enabled, & for --workflow, so an administrator can
   // / check a workflow before enabling them. A missing or mismatched Workflow Core costs workflows & nothing else, so it is a warning.
   $WorkflowCoreActive = FALSE;
@@ -7639,13 +7660,13 @@ function pinLinePattern($pinStyle, $pinKey) {
 // / application's, & an entry there can never redirect a pin the Engine owns.
 function listEnginePins() {
   // / Set variables.
-  global $InstLoc, $DirSep, $EnginePinSources, $EngineAcceptedPipelines, $EngineAcceptedSharedModules, $EnableMemoryProtection;
+  global $InstLoc, $DirSep, $EnginePinSources, $EngineAcceptedPipelines, $EngineAcceptedSharedModules, $EngineAcceptedGates, $EnableMemoryProtection;
   $EnginePins = array();
   $EntryPinsReadable = FALSE;
   $engineSources = $pinSources = $pinMatches = $pinMatch = array();
   $entryPath = $entryContents = $enginePath = $contractFile = $pinKey = $pinVersion = '';
   $engineSources = array('KernelVersion' => 'Resources/Kernel/kernel.php', 'EngineVersion' => 'Resources/Engine/engine.php', 'SetupCoreVersion' => 'Resources/Engine/Cores/setupCore.php',
-    'DependencyCoreVersion' => 'Resources/Engine/Cores/dependencyCore.php', 'PipelineCoreVersion' => 'Resources/Engine/Cores/pipelineCore.php', 'WorkflowCoreVersion' => 'Resources/Engine/Cores/workflowCore.php', 'AuthenticationCoreVersion' => 'Resources/Engine/Cores/authenticationCore.php', 'EmailCoreVersion' => 'Resources/Engine/Cores/emailCore.php', 'EventCoreVersion' => 'Resources/Engine/Cores/eventCore.php', 'PageCoreVersion' => 'Resources/Engine/Cores/pageCore.php', 'StorageCoreVersion' => 'Resources/Engine/Cores/storageCore.php', 'ConfigScript' => 'Documentation/Build/'.engineApplicationSlug().'-setup.sh');
+    'DependencyCoreVersion' => 'Resources/Engine/Cores/dependencyCore.php', 'PipelineCoreVersion' => 'Resources/Engine/Cores/pipelineCore.php', 'WorkflowCoreVersion' => 'Resources/Engine/Cores/workflowCore.php', 'AuthenticationCoreVersion' => 'Resources/Engine/Cores/authenticationCore.php', 'EmailCoreVersion' => 'Resources/Engine/Cores/emailCore.php', 'EventCoreVersion' => 'Resources/Engine/Cores/eventCore.php', 'PageCoreVersion' => 'Resources/Engine/Cores/pageCore.php', 'StorageCoreVersion' => 'Resources/Engine/Cores/storageCore.php', 'GateCoreVersion' => 'Resources/Engine/Cores/gateCore.php', 'ConfigScript' => 'Documentation/Build/'.engineApplicationSlug().'-setup.sh');
   $pinSources = array_merge((isset($EnginePinSources) && is_array($EnginePinSources)) ? $EnginePinSources : array(), $engineSources);
   $entryPath = $InstLoc.$DirSep.engineApplicationEntryPoint();
   $enginePath = $InstLoc.$DirSep.'Resources'.$DirSep.'Engine'.$DirSep.'engine.php';
@@ -7667,6 +7688,9 @@ function listEnginePins() {
     'Label' => 'Pipeline '.$pinKey, 'Pinned' => ltrim($pinVersion, 'vV'), 'Pattern' => 'Resources/Pipelines/'.basename($pinKey).'/pipelineConfig.php', 'Name' => 'PipelineVersion');
   if (isset($EngineAcceptedSharedModules) && is_array($EngineAcceptedSharedModules)) foreach ($EngineAcceptedSharedModules as $pinKey => $pinVersion) $EnginePins[] = array('File' => $contractFile, 'Style' => 'entry', 'Key' => $pinKey,
     'Label' => 'Shared '.$pinKey, 'Pinned' => ltrim($pinVersion, 'vV'), 'Pattern' => 'Resources/Pipelines/Shared/'.basename($pinKey), 'Name' => 'SharedModuleVersion');
+  // / Each gate program the application accepts is pinned in its contract, as a shared module is, from HRConvert2 v4.3.9.
+  if (isset($EngineAcceptedGates) && is_array($EngineAcceptedGates)) foreach ($EngineAcceptedGates as $pinKey => $pinVersion) $EnginePins[] = array('File' => $contractFile, 'Style' => 'entry', 'Key' => $pinKey,
+    'Label' => 'Gate '.$pinKey, 'Pinned' => ltrim($pinVersion, 'vV'), 'Pattern' => 'Resources/Pipelines/Gates/'.basename($pinKey), 'Name' => 'GateProgramVersion');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $engineSources, $pinSources, $pinMatches, $pinMatch, $entryPath, $entryContents, $enginePath, $contractFile, $pinKey, $pinVersion);
   return array($EnginePins, $EntryPinsReadable); }

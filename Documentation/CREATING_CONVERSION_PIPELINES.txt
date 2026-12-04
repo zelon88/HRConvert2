@@ -279,6 +279,12 @@ Read these before writing code. They are preconditions, not steps.
       only fail. An inner array names tools any one of which will do. The Archiver's is the example.
   6o. Name only what the pipeline truly cannot run without. RAR is optional to the Archive pipeline,
       so it is not required. A tool named here that is missing hides the whole pipeline.
+  6p. Name the gate program that judges each of your inputs in `$PipelineGates`, from v4.3.9, where
+      a reader your pipeline runs trusts what a file says of itself. The gate runs it before your
+      pipeline is handed the file, & your pipeline is never handed an input named there unjudged.
+      The Model pipeline is the example. A format no program judges yet needs a program written,
+      as `ABOUT_THE_GATE.txt` describes. A pipeline whose converter outlives the request names no
+      program that rewrites, because the copy is taken away when the pipeline returns.
 
 7. Create `Resources/Pipelines/<Family>/` & write the two files it holds.
   7a. Start by copying the existing pipeline closest to what you want. Ebook is small &
@@ -301,6 +307,9 @@ Read these before writing code. They are preconditions, not steps.
       That list is an ALLOWLIST rather than a convenience. A folder that is not named there
       is never read, never required & never enumerated, so a folder somebody drops onto the
       server cannot be executed by being present.
+  7k. A gate program you write goes in `Resources/Pipelines/Gates/`, & its file name & version in
+      `$EngineAcceptedGates`, in the same contract, from v4.3.9. That list is an allowlist for the
+      same reason, & nothing in the Engine changes for a program either.
 
 8. Write the converter in `pipeline.php`.
   8a. Obey Contract 2 & Contract 3, & now also Contract 4, 5 & 6.

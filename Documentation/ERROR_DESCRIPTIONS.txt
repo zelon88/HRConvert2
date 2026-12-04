@@ -73,6 +73,7 @@ The Graph pipeline reserves 49000 through 49019, from v4.2.6.
 The Model pipeline raises 9000 through 9008, from v4.3.2, where it raised 9000 through 9004.
 The Page Core reserves 51000 through 51019, from v5.0.0.
 The Storage Core reserves 52000 through 52019, from v5.0.0.
+The Gate Core reserves none, from HRConvert2 v4.3.9. It raises no numbered error, & 34011, which ends a conversion no gate could judge the file for, is the Pipeline Core's.
 
 <3 Open-Source
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -2369,14 +2370,11 @@ ERROR DESCRIPTION
   more fails at once, & Assimp's output says std::bad_alloc. A 20 byte glb asked for 4.1 GiB before it failed.
   The warning below this names the command that was run, so it can be run again by hand. It names the conversion's own folder, which is
   taken away when the conversion ends, so the input must be put back in its in folder to run it.
-  A model refused for what it names outside itself is not this error. A warning says why, & no number follows it, because an upload
-  caused it & it was handled. A glTF whose buffer is named by a path, or whose header is 128 bytes or longer, whose image is named by a
-  path, whose glb chunk ends past the file, whose JSON names a key twice in one object, or is larger than a quarter of the memory the
-  request has left, is refused before Assimp opens it. So is an OBJ joining its lines in a way no program writes, or with a line longer
-  than 8 MiB. An OBJ's material library named by a path is left out of the copy Assimp reads, & a warning counts the lines left out.
-  From v4.3.3 an OFF is refused before MeshLab opens it unless it is a header of ST, C & N before OFF & three counts, a line for each
-  vertex & a line for each face, naming 3 or 4 different vertices the file holds, & any colour is 3 or 4 numbers. The warning says
-  MeshLab never opened it.
+  A model the gate refused is not this error. From v4.3.9 every model but an fbx is judged before the Model pipeline is handed it, by
+  the gate program the pipeline names for its format, & a refusal is a warning, in WARNINGS ABOUT THE GATE, with no number after it,
+  because an upload caused it & it was handled. The warning says the Model pipeline never opened it. An OBJ that names a material
+  library by a path is converted from a copy without that line, & a warning counts the lines left out. ABOUT_THE_GATE.txt says what
+  each program refuses. Until v4.3.9 the pipeline checked a glTF, an OBJ & an OFF itself, & its warning named Assimp or MeshLab.
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -2431,14 +2429,17 @@ ERROR DESCRIPTION
   is the Dependency Core's & the output is the last line PyMeshLab's version command printed. absent with No module named
   'pymeshlab' means none is installed for Python 3.14, absent with initialization failed usually means NumPy is missing, &
   absent with a line naming libGL.so.1 means the host lacks the libgl1 package, which the wheel does not carry. From v4.3.8 the
-  manifest's libGL entry installs it, & PyMeshLab waits on it, so --check-depends names libGL as missing first.
+  manifest's libGL entry installs it, & PyMeshLab waits on it, so --check-depends names libGL as missing first. From v4.3.9 its
+  libOpenGL entry installs libopengl0 too, whose libOpenGL.so.0 the build's readers link & libgl1 does not bring. Without it
+  PyMeshLab imports & is verified, & then reads no stl, ply or off. It says the format is unknown, & the conversion ends in 9000.
+  --check-depends names libOpenGL as missing.
   The build is installed from the release of HRConvert2's fork of PyMeshLab on GitHub, as the wheel for this machine, checked
   against the SHA-256 its entry in Resources/Contract/depends.php pins, & is told apart from every other PyMeshLab by the
   HRCONVERT2_BUILD.txt it carries. A PyMeshLab that carries none is absent, & says so, whatever version it is. PyPI's is one, &
   so is one bundled at Resources/PyMeshLab, & neither is ever run.
   Run  sudo php convertCore.php --setup --install-depends --subsystem="3D Models"  to install it, over any PyMeshLab Python 3.14
-  already imports. It builds Python 3.14 where there is none, & installs pip & NumPy into it from PyPI, libgl1 from the package
-  manager, & the build from GitHub.
+  already imports. It builds Python 3.14 where there is none, & installs pip & NumPy into it from PyPI, libgl1 & libopengl0 from
+  the package manager, & the build from GitHub.
   The wheels need glibc 2.35 or later & an x86_64 or arm64 machine, & a host without them converts only what Assimp reads & writes.
   The minimum is the MinimumVersion of the entry, & is the number of HRConvert2's build, which the first line of
   HRCONVERT2_BUILD.txt names, & never PyMeshLab's own version, which PyPI's shares. A build that reports less is outdated, &
@@ -7736,10 +7737,38 @@ ERROR DESCRIPTION
 
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-34011, <SESSION_IDENTIFIER>: The <FAMILY> conversion of <FILE_TYPE> to <FILE_TYPE> was not run, because no pipeline that claims it could have <FILE_NAME> judged by its gate!
+
+FILE
+  Resources/Engine/Cores/pipelineCore.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.3.9. Until then 34011 was reserved & unused. Each pipeline that claims the conversion names a gate program for the file's
+  format, & none of them could have the file judged, so none was handed it, because a pipeline is never handed an input it names a
+  gate program for unjudged.
+  The warnings above this one say why the file could not be judged. The Gate Core is missing, or is not the version
+  $RequiredGateCoreVersion pins. The gate program is missing, unreadable, or not the version $EngineAcceptedGates pins. The program
+  needs what the host lacks, as the DAE program needs PHP's XML extension, which the manifest names PHP XML. Or the program could
+  not read the file. Run -v, which lists the Gate Core & every gate program the application accepts, & names any that would not load.
+  Where another pipeline that claims the conversion is behind one whose gate could not judge the file, this is a warning instead,
+  in WARNINGS ABOUT PIPELINES, & that pipeline is tried next.
+  A gate program that refuses a file raises no error. It is a warning, in WARNINGS ABOUT THE GATE, & no other pipeline is tried.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR NUMBER RESERVATION
-  34011 through 34019 are reserved for the Pipeline Core and are currently unused.
-  34009 is the core's, as 34005 is, & 34010 is the Pipeline Core's. Both are documented above.
+  34012 through 34019 are reserved for the Pipeline Core and are currently unused.
+  34009 is the core's, as 34005 is, & 34010 & 34011 are the Pipeline Core's. All three are documented above.
   34007 & 34008 are its scanner errors & are documented above, with the rest of the block.
+  The Gate Core raises no numbered error, & 53000 is not reserved for it.
   A conversion pipeline carries its own error block and keeps the numbers it had before it became a component.
   A new community pipeline must reserve a block in this file before using one.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -7752,7 +7781,8 @@ WARNINGS ABOUT PIPELINES
     WARNING!!! The application's <LIST> is not a list, so nothing in it was accepted.
     WARNING!!! The application's <LIST> names <NAME>, which is not a plain name. It was refused.
     WARNING!!! The application's <LIST> pins <NAME> to something that is not a version. It was refused.
-      <LIST> is the list of accepted pipelines or of accepted shared modules, which Resources/Contract/app-engine-config.php sets.
+      <LIST> is the list of accepted pipelines, of accepted shared modules or, from v4.3.9, of accepted gate programs, which
+      Resources/Contract/app-engine-config.php sets.
       A bad entry costs that entry & nothing else.
     WARNING!!! A pipeline asked for the shared module <NAME>, which this Pipeline Core does not accept.
     WARNING!!! The shared module <NAME> is not installed at <FILE_PATH>.
@@ -7782,9 +7812,20 @@ WARNINGS ABOUT PIPELINES
     WARNING!!! The <PIPELINE> pipeline cannot run without <NAME>, which the dependency manifest does not name, so it is believed installed.
       From v4.2.1. A required tool is looked for by its manifest entry, & a name the manifest lacks cannot be looked for, so the
       pipeline is offered. The name must match the manifest's exactly. --pipeline --check-depends names every one that does not.
+    WARNING!!! The <PIPELINE> pipeline declares $PipelineGates as something other than an array, so none of its inputs is judged by the gate.
+    WARNING!!! The <PIPELINE> pipeline names a gate program for <FILE_TYPE>, which it does not read. The entry was left out.
+      From v4.3.9. $PipelineGates names the gate program that judges each of a pipeline's inputs before the pipeline is handed it, by
+      the extension of the input. A declaration that cannot be read judges nothing, as a requirement that cannot be read requires
+      nothing. An entry for an extension the pipeline does not read would never judge anything. An entry for one it reads is kept
+      whatever it names, so a program named wrongly is refused when the gate loads it, & the input with it. See ABOUT_THE_GATE.txt.
     WARNING!!! The <PIPELINE> pipeline's result was refused, so the next pipeline that claims the conversion is tried. <ADDITIONAL_DATA>
       From v4.3.1. A pipeline said it converted a file & what it left is not a result, as 34010 describes, & another installed pipeline
       claims the conversion, so it is tried next. What follows says what was left. 34010 is raised once no pipeline is left to try.
+    WARNING!!! The <PIPELINE> pipeline names the gate program <NAME> for <FILE_TYPE>, & no Gate Core is loaded to run it.
+    WARNING!!! The gate could not judge <FILE_NAME> for the <PIPELINE> pipeline, so the next pipeline that claims the conversion is tried.
+      From v4.3.9. The pipeline names a gate program for the file's format, & the file could not be judged, so the pipeline was not
+      handed it. The warning before this one says why, & WARNINGS ABOUT THE GATE describes each. Another installed pipeline claims
+      the conversion, so it is tried next. 34011 is raised once no pipeline is left to try.
     WARNING!!! Capability mismatch. The <FAMILY> pipeline claims <FILE_TYPE> to <FILE_TYPE> & <SUBSYSTEM> reports it cannot. A narrowing mode would refuse this conversion. Check the alias table in depends.php before enabling one.
       Raised only in the detected-advisory mode, which converts as declared & says what a narrowing mode would have refused.
       ABOUT_CAPABILITY_DETECTION describes the modes.
@@ -7800,6 +7841,59 @@ WARNINGS ABOUT PIPELINES
     WARNING!!! The <FAMILY> pipeline dispatcher was called for <FILE_TYPE> to <FILE_TYPE>, which no installed pipeline claims.
     WARNING!!! The <PIPELINE> pipeline could not complete a <FILE_TYPE> to <FILE_TYPE> conversion. Falling back to the next implementation.
       Where more than one installed pipeline converts a pair, the next is tried when one fails, & each is named as it fails.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+WARNINGS ABOUT THE GATE
+  A warning carries no error number & never halts anything. Each says what happened & what was done about it.
+  Every one of these is from v4.3.9. The Gate Core raises these, from Resources/Engine/Cores/gateCore.php, but the first, which the
+  Engine raises as it starts. ABOUT_THE_GATE.txt describes the gate, & what each of HRConvert2's gate programs refuses.
+    WARNING!!! The Gate Core is unavailable. A conversion whose pipeline names a gate program for its input is refused until it is repaired.
+      The application pins the Gate Core with $RequiredGateCoreVersion, & Resources/Engine/Cores/gateCore.php is missing or another
+      version, which a warning about components before this one says. A conversion whose pipeline names no gate program for its input
+      runs. Every other is refused, with 34011 once no pipeline is left to try, because no pipeline is handed an input it names a
+      program for unjudged. Put the file back from the release the installation came from. -v names what it found.
+    WARNING!!! The upload <FILE_NAME> was not converted, because <REASON>. The <PIPELINE> pipeline never opened it.
+      The gate program the pipeline names for the file's format refused it, & <REASON> is what the program found. A refusal is a
+      warning, because an upload caused it & it was handled, & no other pipeline is tried, because each would be handed the same file.
+      A reason says what the file breaks of its format's structure, & quotes nothing the file holds but numbers, so no upload can
+      write a line of its own into the log. A file this request has no room to judge is refused too, & its reason says so, because PHP
+      ends a request that runs out of memory with nothing to say. The room is a quarter of the memory PHP has left, so a larger
+      memory_limit judges a larger file. -fp writes PHP's settings for the web server.
+    WARNING!!! <FILE_NAME> <REASON>. The <PIPELINE> pipeline read the copy the gate program <NAME> made.
+      The program passed the file as a copy it rewrote, & the pipeline read the copy. The OBJ program leaves out of its copy each line
+      that names a material library by a path, & <REASON> counts the lines it left out, because the model converts without those
+      materials. The copy is in a folder of its own beside the staged upload, & goes once the pipeline returns.
+    WARNING!!! The gate program <NAME> could not judge <FILE_NAME>, because <REASON>.
+      The file was not judged, which is no fault of the file's. The program could not read it, the copy it rewrote could not be written,
+      or what the program reads with is missing, as PHP's XML extension is for a dae where PHP XML is not installed. The pipeline was
+      not handed the file. The next pipeline that claims the conversion is tried, & 34011 follows once none is left.
+    WARNING!!! The gate program <NAME> gave <FILE_NAME> no verdict it may give, so the <PIPELINE> pipeline was not given it.
+      A program answers pass, refuse, rewrite or unable, with its reason, & rewrite only with the copy it wrote. Any other answer is a
+      fault in the program, & the file is treated as one it could not judge.
+    WARNING!!! A pipeline named the gate program <NAME>, which this application does not accept.
+    WARNING!!! The gate program <NAME> is not installed at <FILE_PATH>.
+    WARNING!!! The gate program <NAME> could not be read.
+    WARNING!!! The gate program <NAME> reports no version & was refused.
+    WARNING!!! The gate program <NAME> reports v<VERSION> & this application requires v<VERSION>. It was refused.
+    WARNING!!! The gate program <NAME> declares no entry point or no format it judges, & was refused.
+    WARNING!!! The gate program <NAME> declares the entry point <NAME>, which something else already defines. It was refused.
+    WARNING!!! The gate program <NAME> does not define its entry point <NAME> & was refused.
+      A gate program a pipeline names did not load, so no file it judges is converted until it is repaired. $EngineAcceptedGates, in
+      Resources/Contract/app-engine-config.php, names every program the application accepts & the exact version each must report,
+      & a program it does not name is never read. A program's declarations are read without running it, so one built for another
+      Gate Core is refused before it is loaded. Put the program back from the release the installation came from. -v lists every
+      program the application accepts & whether it would load.
+    WARNING!!! The <PIPELINE> pipeline names the gate program <NAME> for <FILE_TYPE>, which it does not judge.
+      The program loaded, & the formats it declares do not include this one, so the file was not judged. The pipeline's $PipelineGates
+      names the wrong program for it.
+    WARNING!!! The gate could not make a folder beside <FILE_NAME> for the gate program <NAME> to write a copy in.
+      A program that may rewrite a file is given a new folder beside the staged upload to write its copy in, which only the account
+      that converts can open, & the folder could not be made. A full disk is the usual reason. The file could not be judged.
+    WARNING!!! The gate folder <NAME> could not be removed, & the sweep will take it away later.
+      The folder holds the copy of an upload a program rewrote, in the session's part of the temporary location, which the sweep
+      empties with the session.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -11745,16 +11839,12 @@ WARNINGS ABOUT IDENTIFYING & STRIPPING FILES
 WARNINGS ABOUT IMAGEMAGICK, OCR & MODELS
   A warning carries no error number & never halts anything. Each says what happened & what was done about it.
   The Image, OCR & Model pipelines raise these, from Resources/Pipelines/Image/pipeline.php, Resources/Pipelines/OCR/pipeline.php &
-  Resources/Pipelines/Model/pipeline.php.
+  Resources/Pipelines/Model/pipeline.php. From v4.3.9 a model is refused by the gate before the Model pipeline is handed it, & the
+  two warnings the pipeline gave until then, for a refused model & for an OBJ's material libraries, are in WARNINGS ABOUT THE GATE.
     WARNING!!! The ImageMagick policy the Image pipeline carries is missing, so this conversion runs under the host's own. Restore the pipeline from the release this installation came from.
     WARNING!!! The ImageMagick policy the OCR pipeline carries is missing, so this page split runs under the host's own. Restore the pipeline from the release this installation came from.
       Each pipeline that runs ImageMagick carries a policy that names the coders it may use, & it is read before the host's. Without it
       the host's policy alone decides, & the sandbox still holds.
-    WARNING!!! The model <FILE_NAME> was not converted, because <REASON>. <NAME> never opened it.
-      A glTF, an OBJ & an OFF are read before a converter opens one, & one that fails is refused, with the converter that never opened
-      it named. ERROR 9000 says what each check refuses.
-    WARNING!!! <FILE_NAME> names <NUMBER> material librar<ADDITIONAL_DATA> by a path rather than a plain file name, & Assimp read it without <ADDITIONAL_DATA>
-      An OBJ's material library named by a path is left out of the copy Assimp reads, because Assimp would open a file outside the upload.
     WARNING!!! The command that produced no file was: <COMMAND>
     WARNING!!! Neither utility produced any output at all. The command was found & run, & it printed nothing on either stream.
       A model conversion left no file. The first names the command, which reproduces the failure, & the second says it printed nothing.

@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v4.3.8.
+// / v4.3.9.
 // / This application's Engine settings, loaded after engineConfig.php, so anything it sets wins.
 // / A package ships a configuration with working defaults, & the thing being configured drops a file beside it that overrides what it needs, as Apache & PHP do.
 // / engineConfig.php belongs to the Engine & is replaced wholesale when a newer Engine arrives, while this file belongs to the application & survives that.
@@ -122,7 +122,7 @@ $EngineAcceptedPipelines = array(
   'SVG' => 'v4.3.5',
   'Drawing' => 'v4.3.1',
   'Image' => 'v4.3.1',
-  'Model' => 'v4.3.7',
+  'Model' => 'v4.3.9',
   'Video' => 'v4.3.1',
   'Ebook' => 'v4.3.1',
   'Audio' => 'v4.3.1',
@@ -165,6 +165,20 @@ $EngineAcceptedSharedModules = array(
   'workFolder.php' => 'v4.2.5',
   'ffmpegDemuxers.php' => 'v4.3.1',
   'imageMagickDecoders.php' => 'v4.3.0');
+
+// / The gate programs a pipeline may name & the exact version each must report, from v4.3.9.
+// / A gate program judges what a file of one format holds before the pipeline that will read it opens it, & the Gate Core runs it.
+// / Each is a file in Resources/Pipelines/Gates. A pipeline names the program for each of its inputs in its own $PipelineGates, & a
+// / program not named here is never read, so the pipeline's input is refused rather than handed over unjudged.
+// / The Model pipeline names all seven. See Documentation/ABOUT_THE_GATE.txt.
+$EngineAcceptedGates = array(
+  'obj.php' => 'v4.3.9',
+  'gltf.php' => 'v4.3.9',
+  'stl.php' => 'v4.3.9',
+  'ply.php' => 'v4.3.9',
+  'off.php' => 'v4.3.9',
+  '3ds.php' => 'v4.3.9',
+  'dae.php' => 'v4.3.9');
 
 // / Where each of this application's own pins reads its version from.
 // / php convertCore.php --build --pins --write writes every pin from the files named here,

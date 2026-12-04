@@ -113,6 +113,10 @@ Both kinds are verified, pinned, ordered & loaded identically. ONLY DISPATCH DIF
 A SHARED MODULE is a file two or more pipelines both need & neither can own. It is not a
 pipeline, converts nothing, & is never dispatched to. It is version pinned by Pipeline Core
 exactly as a pipeline is & is loaded once per request for whichever pipelines declare it.
+
+A GATE PROGRAM, from HRConvert2 v4.3.9, judges what a file of one format holds before a pipeline
+that names it is handed the file. It is not a pipeline either, & converts nothing. The Gate Core
+pins it exactly, from $EngineAcceptedGates, & runs it at dispatch. See ABOUT_THE_GATE.txt.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -120,14 +124,16 @@ exactly as a pipeline is & is loaded once per request for whichever pipelines de
 
   Resources/Engine/Cores/pipelineCore.php         The component. An Engine core since v3.9.9.
                                                   Pinned EXACTLY by the application.
-  Resources/Contract/app-engine-config.php        Names every pipeline & shared module the
-                                                  application accepts, & the version of each.
+  Resources/Contract/app-engine-config.php        Names every pipeline, shared module & gate program
+                                                  the application accepts, & the version of each.
   Resources/Pipelines/index.html                  Document root protection. Not optional.
   Resources/Pipelines/<Family>/pipelineConfig.php Declarations only. Pinned EXACTLY by Pipeline Core.
   Resources/Pipelines/<Family>/pipeline.php       The converter. Loaded only when it runs.
   Resources/Pipelines/<Family>/index.html         Document root protection. Not optional.
   Resources/Pipelines/Shared/<name>.php           Shared module. Pinned EXACTLY by Pipeline Core.
   Resources/Pipelines/Shared/index.html           Document root protection. Not optional.
+  Resources/Pipelines/Gates/<name>.php            Gate program. Pinned EXACTLY by the Gate Core, from v4.3.9.
+  Resources/Pipelines/Gates/index.html            Document root protection. Not optional.
 
 Every file is UTF-8 with NO byte order mark. A BOM emits three bytes before any output.
 Every folder carries the stock index.html. Copy an existing one. Never write a new one.
@@ -240,6 +246,11 @@ Every administrator facing setting lives in config.php & is owned by Setup Core.
                          of which will do, as array(array('7-Zip', 'Zip', 'Tar')). A pipeline is
                          offered to a user & a workflow only where each is installed. Undeclared
                          or empty, it requires nothing & is offered wherever it verifies.
+  $PipelineGates         Array of input extension => gate program file name. Optional, from v4.3.9.
+                         The program that judges each input before the pipeline is handed it, by
+                         its name in Resources/Pipelines/Gates. The pipeline is never handed an input
+                         named here unjudged. Undeclared, every input is open. ABOUT_THE_GATE.txt
+                         says how an entry is read.
   $PipelineSharedModules Array of shared module file names to load first. Optional.
 
 $PipelineEntryPoint MUST BE UNIQUE ACROSS EVERY INSTALLED PIPELINE.

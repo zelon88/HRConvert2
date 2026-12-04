@@ -403,6 +403,21 @@ on a desktop is most of the desktop, & on a server running HRConvert2 includes C
 Tar is the Engine's now & part of the operating system, so --install-depends never installs it &
 --uninstall-depends never removes it.
 
+RUN  'sudo php convertCore.php --setup --install-depends --subsystem="3D Models"'  ONCE AFTER
+UNPACKING THE v4.3.9 DROP IN, & THEN RESTART THE WEB SERVER. v4.3.9 judges every model but an fbx
+before the reader that converts it opens it, & reads a dae with PHP's XML extension to do it, which
+the manifest now declares as PHP XML. --install-depends installs php-xml where PHP does not already
+load it, & the web server reads a new PHP extension only when it starts, as
+'sudo systemctl restart apache2'  does on Debian & Ubuntu. Until then no dae converts, & the log
+says the DAE gate program could not judge it. Most PHP installations already load it, & then
+nothing is installed. It installs libopengl0 as well, which v4.3.9 declares as libOpenGL. The
+readers of HRConvert2's build of PyMeshLab link its libOpenGL.so.0, & libgl1 does not bring it, so a
+host without it imported PyMeshLab, said it was OK & read no stl, ply or off. The drop in adds no
+setting, & config.php stays v4.2.8. -v lists the Gate Core & the seven gate programs, each OK. A
+model the gate refuses is a warning, which names the file & says why, & the Model pipeline never
+opens it. --uninstall-depends --subsystem="3D Models" removes php-xml as well, which the rest of PHP
+on the host may use, so the warning above stands.
+
 RUN  'sudo php convertCore.php --config --repair'  ONCE AFTER UNPACKING THE v4.3.4 DROP IN, &
 BEFORE -fp. v4.3.4 adds --Record Events--, TRUE as shipped, & every other command refuses with
 error 28000 until it has run. -u adds it by itself. -fp then makes Events in the data location,

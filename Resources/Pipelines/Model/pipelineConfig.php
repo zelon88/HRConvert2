@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.7.
+// / v4.3.9.
 // / This file declares what the Model conversion pipeline is & what it can do.
 // / It is read by pipelineCore.php on every request & it must stay cheap.
 // / It assigns variables & does nothing else, with no functions, no logic & no output.
@@ -33,7 +33,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / The version of this pipeline folder. Read without executing this file, then matched
 // / exactly against the pin in getAcceptedPipelines(). This version covers the whole
 // / folder, so pipeline.php beside it ships & moves with this file.
-$PipelineVersion = 'v4.3.7';
+$PipelineVersion = 'v4.3.9';
 
 // / What this pipeline is dispatched as. A conversion pipeline takes one file & returns
 // / the six value contract. An operation pipeline takes a selection & returns its own
@@ -108,5 +108,13 @@ $PipelineExclude = array(
 // / MeshLab, through HRConvert2's build of PyMeshLab, reads what Assimp's own build does not & writes what it cannot, & a format
 // / neither reads or writes is refused with its own error, as is a route that needs PyMeshLab where it cannot be verified.
 $PipelineRequiredDependencies = array('Assimp');
+
+// / The gate program that judges each input before this pipeline is handed it, from v4.3.9, by its name in the Gates folder.
+// / The Gate Core runs it at dispatch, & a pipeline is never handed an input named here unjudged. See Documentation/ABOUT_THE_GATE.txt.
+// / fbx is read by HRConvert2's own build of Assimp, whose FBX importer the Assimp review of v4.3.2 covered, & is named by none.
+// / The obj program may hand this pipeline a copy without the lines that name a material library by a path.
+$PipelineGates = array(
+  'obj' => 'obj.php', 'gltf' => 'gltf.php', 'glb' => 'gltf.php',
+  'stl' => 'stl.php', 'ply' => 'ply.php', 'off' => 'off.php', '3ds' => '3ds.php', 'dae' => 'dae.php');
 // / -----------------------------------------------------------------------------------
 ?>

@@ -319,6 +319,66 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--PHP XML--
+
+  Approval record
+    Status                                        NOT YET AUDITED
+    Approved on                                   NOT YET AUDITED
+    Expires on                                    NOT YET AUDITED
+    Audited by                                    NOT YET AUDITED
+    Audit outcome                                 NOT YET AUDITED
+    Notes or Conditions                           NOT YET AUDITED
+
+  Manifest facts, read from Resources/Contract/depends.php
+    Binary                                        -
+    Programs                                      -
+    Install type                                  php-extension
+    Package                                       xml
+    Minimum version                               -
+    Required                                      NO
+    Subsystem                                     3D Models
+    License                                       PHP-3.01
+    Depends on                                    PHP
+    Source                                        https://www.php.net/manual/en/book.dom.php
+    Purpose                                       Reads a Collada document for the DAE gate program. Without it no dae is converted.
+
+  Audit answers. Every one is a judgement a person records here.
+    1a Security design is amenable to ours        Yes. It is PHP's DOM extension over libxml2, which the DAE gate program reads a Collada document with before MeshLab
+                                                  opens it. gateReadXml() refuses a document type & any entity before libxml2 parses, passes LIBXML_NONET so nothing is
+                                                  read from the network, & reads no document whose text, or whose tree once parsed, would be larger than
+                                                  gateReadBudget(). libxml2 holds the tree outside PHP's memory limit, so the tree is weighed before it is built.
+    1b Recent CVEs, issues or exploits            libxml2 has a steady record of CVEs, most of them in features the gate does not reach: DTDs, entities, XInclude,
+                                                  XPath & the HTML parser. The distribution's security updates carry its fixes. A parser fault would end the request
+                                                  that met it, which is why a document type is refused before parsing.
+    1c Development activity & breakage risk       Low. The DOM extension ships with PHP & is maintained with it. libxml2 is maintained, & the package manager keeps
+                                                  both current.
+    1d What it needs to function                  libxml2, which its package brings. No network.
+    1e Can it be sandboxed or isolated            No. It runs inside PHP, as every PHP extension does, so the web server's own confinement is what holds it. The gate
+                                                  reads only the staged upload, & reads it whole before anything runs on it.
+    1f Security options & hardened configuration  LIBXML_NONET on every load. No document type & no entity is processed, because gateReadXml() refuses a document
+                                                  that declares one before it parses, & no XInclude, because nothing asks libxml2 for one. LIBXML_PARSEHUGE lifts
+                                                  libxml2's limits on a text's length & on nesting, so a long list of numbers is read. gateReadXml() bounds the tree
+                                                  by gateReadBudget() before parsing instead, & the DAE program walks it without recursion & refuses nesting deeper
+                                                  than 256 itself.
+    1g Could another dependency do this better    No. A pure PHP reader would be slower & less tested, & XMLReader, which streams, comes from the same package.
+    1h Origin & supply chain risk                 Low. It comes from the distribution's signed archive, as every apt dependency does, & is updated with the host.
+    1i Dependency traps for existing installs     One. Most PHP installations already load dom & xml, & then nothing changes. Where it is missing, no dae converts
+                                                  until --setup --install-depends --subsystem="3D Models" installs php-xml & the web server is restarted.
+                                                  Removing 3D Models with --uninstall-depends removes php-xml, which other PHP applications on the host may use.
+    2a System package versus a source build       The system package, always. It is php-xml on Debian & Ubuntu. An official PHP container image already has it.
+    2b Build flags, libraries & features          As the distribution builds it.
+    2c Minimum version & version edge cases       None. The entry asks only that PHP loads the dom extension.
+    2d Licensing implications of the build        PHP-3.01 for the extension, MIT for libxml2. Compatible with GPLv3, because HRConvert2 only calls them.
+    3a Distribution method                        The distribution's package, & never bundled.
+    3b Download source used                       The host's package archive.
+    3c How an installer obtains this version      sudo php convertCore.php --setup --install-depends --subsystem="3D Models". Dependency Core installs php-xml with
+                                                  the package manager, or with docker-php-ext-install in an official container image, & asks PHP whether it loads.
+    3d Inspection of any bundled binary or code   Nothing is bundled.
+    3e Sanity check of the build system           The version command asks PHP whether it has loaded the dom extension, & exits 1 where it has not.
+    3f Build script provided                      No, & none is needed, because it is the distribution's package.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --PyMeshLab--
 
   Approval record
@@ -341,7 +401,7 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     Required                                      NO
     Subsystem                                     3D Models
     License                                       GPL-3.0
-    Depends on                                    Assimp, Python 3.14, pip 3.14, NumPy 3.14, libGL
+    Depends on                                    Assimp, Python 3.14, pip 3.14, NumPy 3.14, libGL, libOpenGL
     Source                                        https://github.com/zelon88/PyMeshLab
     Purpose                                       Reads stl, ply, off, 3ds & dae, & writes stl, ply, off, dxf, wrl & ctm, as HRConvert2's own build of MeshLab's readers & writers.
 
@@ -536,6 +596,61 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     3d Inspection of any bundled binary or code   Nothing is bundled.
     3e Sanity check of the build system           The version command opens libGL.so.1 by its name with Python 3.14's ctypes, through the dynamic linker, & exits
                                                   with the reason where it cannot.
+    3f Build script provided                      No, & none is needed, because it is the distribution's package.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--libOpenGL--
+
+  Approval record
+    Status                                        NOT YET AUDITED
+    Approved on                                   NOT YET AUDITED
+    Expires on                                    NOT YET AUDITED
+    Audited by                                    NOT YET AUDITED
+    Audit outcome                                 NOT YET AUDITED
+    Notes or Conditions                           NOT YET AUDITED
+
+  Manifest facts, read from Resources/Contract/depends.php
+    Binary                                        -
+    Programs                                      -
+    Install type                                  apt
+    Package                                       libopengl0
+    Minimum version                               -
+    Required                                      NO
+    Subsystem                                     3D Models
+    License                                       MIT
+    Depends on                                    Python 3.14
+    Source                                        https://gitlab.freedesktop.org/glvnd/libglvnd
+    Purpose                                       Gives the readers of HRConvert2's build of PyMeshLab the libOpenGL.so.0 they link & it does not carry.
+
+  Audit answers. Every one is a judgement a person records here.
+    1a Security design is amenable to ours        Yes. libOpenGL.so.0 is libglvnd's OpenGL dispatch library, which the readers of HRConvert2's build of PyMeshLab link,
+                                                  & the dynamic linker loads with them. It reads nothing a user uploads, & HRConvert2 draws nothing, so nothing it runs asks it to draw.
+    1b Recent CVEs, issues or exploits            None of its own. It is libglvnd's, as libGL.so.1 is, & holds no GLX code, so the GLX CVE the libGL record names does not reach
+                                                  it. HRConvert2 opens no display & no GL context in any case.
+    1c Development activity & breakage risk       libglvnd is maintained & changes rarely. The package manager keeps it current, & PyMeshLab's readers need only its soname,
+                                                  libOpenGL.so.0.
+    1d What it needs to function                  libGLdispatch, which its package brings. No display, no GPU & no network.
+    1e Can it be sandboxed or isolated            It runs inside PyMeshLab's process, so the pymeshlab profile holds it as it holds PyMeshLab: in the sandbox, with no
+                                                  network, as the Engine's own account, & with the Model type's address space. Its version command opens it outside
+                                                  the sandbox & calls nothing in it.
+    1f Security options & hardened configuration  None. It is used as its package ships it.
+    1g Could another dependency do this better    Not without another build of PyMeshLab, whose reader plugins link it by name.
+    1h Origin & supply chain risk                 Low. It comes from the distribution's signed archive, as every apt dependency does, & is updated with the host.
+    1i Dependency traps for existing installs     Two. A host that installed 3D Models before v4.3.9 without libopengl0 imports PyMeshLab & reads no stl, ply or off with
+                                                  it, & -v says PyMeshLab is OK, until --setup --install-depends --subsystem="3D Models" installs libopengl0. Removing 3D
+                                                  Models with --uninstall-depends removes libopengl0, & the package manager removes every package that needs it with it.
+    2a System package versus a source build       The system package, always. It is libopengl0 on Debian & Ubuntu.
+    2b Build flags, libraries & features          As the distribution builds it.
+    2c Minimum version & version edge cases       None. The entry asks only that libOpenGL.so.0 opens, by its name, through the dynamic linker, as the readers' loader
+                                                  opens it. Any libglvnd that provides the soname serves.
+    2d Licensing implications of the build        MIT, with Khronos headers under Apache-2.0, as libglvnd's copyright file says. Compatible with GPLv3.
+    3a Distribution method                        The distribution's package, & never bundled.
+    3b Download source used                       The host's package archive.
+    3c How an installer obtains this version      sudo php convertCore.php --setup --install-depends --subsystem="3D Models". Dependency Core installs Python 3.14
+                                                  first, then libopengl0 with the package manager, & asks Python 3.14 to open libOpenGL.so.0.
+    3d Inspection of any bundled binary or code   Nothing is bundled.
+    3e Sanity check of the build system           The version command opens libOpenGL.so.0 with Python 3.14's ctypes, & exits non zero, naming why, where it cannot.
     3f Build script provided                      No, & none is needed, because it is the distribution's package.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 

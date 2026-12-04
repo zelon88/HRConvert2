@@ -922,3 +922,100 @@ Git before everything its half builds, now that Git is no longer the Engine's.
 The two lines the v4.3.7 section left, doccheck's REFERENCE_LABELS entry for Use PyMeshLab Python Bindings & the
 Pipeline Core's comment naming MeshLab, stand in v5.0.1, & each is still true of the library's Model pipeline.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--v4.3.9--
+
+THE GATE. ONE ENGINE CORE IS NEW, & TWO ENGINE FILES CHANGED FOR IT. EACH CHANGE IS BACKWARD COMPATIBLE.
+
+  Resources/Engine/Cores/gateCore.php         v5.0.1ur, new
+  Resources/Engine/Cores/pipelineCore.php     v5.0.0r to v5.0.0ur
+  Resources/Engine/engine.php                 v5.0.0r to v5.0.0ur
+
+Every other Engine file is canon's, as v4.3.8 took it. The new core carries the kit's version, v5.0.1, with ur, because
+canon has no Gate Core to reconcile it with. HRConvert2 pins the Engine & the Pipeline Core at the new stamps, & the
+Gate Core at v5.0.1ur. An application that pins no Gate Core & whose pipelines name no gate program runs as it did under
+canon's v5.0.0, because the Engine loads the core only where it is pinned, & an input no pipeline names a program for is
+dispatched as before.
+
+--A Gate Core--
+
+WHAT CHANGED. Resources/Engine/Cores/gateCore.php is new, & ABOUT_THE_GATE.txt, an Engine document, describes it. It
+loads a gate program, a file in Resources/Pipelines/Gates, at the exact version $EngineAcceptedGates in the contract
+pins, reading its four declarations without executing it, & runs it on a file before the pipeline that names it is
+handed the file. gateUpload() acts on the program's verdict, which is pass, refuse, rewrite or unable. A refusal is a
+warning, & ends the conversion. A rewrite hands the pipeline a copy, written in a folder of its own beside the staged
+upload, which removeGateFolder() takes away through cleanFiles(). The core gives programs eight blocks for reading a
+file safely, gateReadBytes(), gateNextLine(), gatePlainName(), gateReadBudget(), gateCountJsonKeys(), gateReadJson(),
+gateReadXml() & gateListChunks(). The core raises no numbered error.
+
+Every block that holds what a file holds weighs it first against gateReadBudget(), a quarter of what memory_limit leaves
+once what PHP has taken from the system, memory_get_usage(TRUE), is taken from it. gateReadXml() refuses a document type
+before it parses, weighs the tree libxml would build, because libxml holds the tree outside PHP's memory limit, reads
+with LIBXML_NONET & LIBXML_PARSEHUGE, & gives only libxml's last error, by its number & line, because libxml's words can
+quote the document. gateReadJson() weighs the value it would decode before decoding it. gateCountJsonKeys() visits each
+object once, from a list, without recursion. gateListChunks() refuses a region of more chunks than the budget has room
+to list.
+
+WHY. The Model pipeline read a glTF, an OBJ & an OFF itself before its converters opened one, & the other formats
+MeshLab reads, stl, ply, 3ds & dae, wanted the same. Seven checks in one pipeline would have been seven functions no
+other pipeline or application could use. The fabric is the same for every format, & a program knows one, so
+a format is judged by adding a program & naming it, & the Engine never changes for one.
+
+HOW TO TAKE IT. Copy gateCore.php & ABOUT_THE_GATE.txt. An application pins the core with $RequiredGateCoreVersion,
+names its programs in $EngineAcceptedGates, & has each pipeline name the program for its inputs in $PipelineGates. One
+that does none of this needs nothing.
+
+--The Pipeline Core asks the gate at dispatch--
+
+WHAT CHANGED. verifyPipelineComponent() reads a pipeline's $PipelineGates through new readPipelineGates(), into the
+record as Gates. New judgeInputAtGate() hands the gate the input of a pipeline that names a program for its extension, &
+says it is unavailable where no Gate Core is loaded. runConversion() asks it for each candidate, just before dispatch. A
+refusal ends the conversion. A file that could not be judged is a warning while another candidate is behind it, & error
+34011 once none is, so 34011 is used now. After a rewrite the candidate reads the copy, & the copy's folder goes when it
+returns.
+
+WHY. At dispatch, so a candidate a fallback reaches is judged by its own declaration, & a pipeline is never handed an
+input its declaration says must be judged first, whatever is missing.
+
+HOW TO TAKE IT. Copy the two functions & the changes to verifyPipelineComponent() & runConversion(). A pipeline that
+declares no $PipelineGates is dispatched exactly as before.
+
+--The Engine loads the Gate Core, reports it & pins its programs--
+
+WHAT CHANGED. startEngineSteps() verifies & loads the Gate Core through verifyCoreComponent(), after the Pipeline Core,
+where the application sets $RequiredGateCoreVersion, & warns where it cannot. showVersionReport() lists the Gate Core
+with the other components where it is pinned, & every accepted program under Gate programs, through
+reportGatePrograms(), counting one that would not load as a failure. listEnginePins() knows gateCore.php, & lists a pin
+for each entry of $EngineAcceptedGates, read from the program's $GateProgramVersion, so --build --pins checks & writes
+them as it does a shared module's.
+
+HOW TO TAKE IT. Copy the three changes. Each reads its new value with isset(), so an application without one is
+unaffected.
+
+--The Engine's documents--
+
+ABOUT_THE_GATE.txt is new. ERROR_DESCRIPTIONS.txt gains 34011, WARNINGS ABOUT THE GATE & four warnings of the Pipeline
+Core's, & the block's reservation says 34012 through 34019 are unused. ABOUT_COMPONENTS.txt, ABOUT_ENGINE_CONTRACT.txt,
+ABOUT_PIPELINE_COMPONENTS.txt & CREATING_CONVERSION_PIPELINES.txt name the Gate Core, $EngineAcceptedGates &
+$PipelineGates.
+
+--The Engine's Suites, Run From HRConvert2--
+
+From HRConvert2's root, inside contained.sh, or contained-install.sh for test_install-cli.php, every check passed, as at
+v4.3.8: test_events 440, test_events_load 27, test_events_engine 17, test_kernel 170, test_kernel_without_engine 11,
+test_install 66, test_schedule 185, test_identity 50, test_depends 47, test_contract 34, test_limits 31, test_pages 54
+& test_storage 72. test_quarantine-cli.php & test_starter-cli.php stop before they test anything, as at v4.3.4, because
+HRConvert2 carries neither the Quarantine pipeline nor the Starter. All four checkers pass. No suite in the Engine's
+Tests folder reaches the Gate Core, which is new.
+
+--Seen, & left for the Engine's maintainer--
+
+purgeSensitiveMemory() WRITES A LINE FOR EVERY OBJECT IT DROPS. With --Enhanced Logging Verbosity-- on, as HRConvert2
+ships, each object it is handed, & each inside an array it is handed, is dropped with a line of its own, & an array is
+walked by reference, so one another variable shares is copied before it is shredded. A function that purges a decoded
+document, or a part of one it was handed, writes a line for every object in it & shreds a copy of everything below it,
+so an upload decides both. HRConvert2's gate programs keep numbers & text rather than a document's objects, &
+gateCountJsonKeys() lets go of what it visited by setting it to NULL. One line for each call, naming how many objects it
+dropped, would keep the record & lose the flood. That is canon's to decide.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------

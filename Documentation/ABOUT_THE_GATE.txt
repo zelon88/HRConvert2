@@ -1,0 +1,291 @@
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+COPYRIGHT INFORMATION ...
+HRProprietary Engine, Copyright on 11/28/2026 by Justin Grimes, www.github.com/zelon88
+
+LICENSE INFORMATION ...
+This project is protected by the GNU GPLv3 Open-Source license.
+https://www.gnu.org/licenses/gpl-3.0.html
+
+APPLICATION INFORMATION ...
+The HRProprietary Engine provides a coherent application environment. It is bundled with an application rather than installed beside one.
+
+FILE INFORMATION ...
+v5.0.1ur.
+This file documents the Gate Core, which judges what a file holds before the pipeline that will read it opens it, & the gate programs
+it runs. It describes what the gate is, where a program lives, how it is pinned, what a program & a pipeline declare, the blocks a
+program reads a file with, each of HRConvert2's programs, & how a program is written.
+It was written for HRConvert2 v4.3.9, whose copy of the Engine added the Gate Core. ENGINE_RECONCILIATION_HRCONVERT2.txt records it.
+For the values an application names in its contract, see ABOUT_ENGINE_CONTRACT.txt. For each warning & error, see ERROR_DESCRIPTIONS.txt.
+
+HARDWARE REQUIREMENTS ...
+This application requires at least a Raspberry Pi Model B+ or greater.
+This application will run on just about any x86 or x64 computer.
+
+DEPENDENCY REQUIREMENTS ...
+What the Engine itself needs is Resources/Engine/depends.php, & --setup installs it with the application's own half. Run  php <entry point> -v  to see what an installation has.
+
+<3 Open-Source
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--What The Gate Is--
+
+THE GATE JUDGES A FILE BEFORE THE PIPELINE THAT WILL READ IT OPENS IT.
+A reader trusts what a file says of itself, how many values a list holds, where a chunk ends & which
+value an index names. The gate holds a file to what it says before the reader is handed it, so a file
+a reader cannot safely take never reaches it. It converts nothing, & changes nothing it passes.
+
+THE GATE CORE IS THE FABRIC, & A GATE PROGRAM IS WHAT IT RUNS.
+The Gate Core is Resources/Engine/Cores/gateCore.php, & is the same for every format & every
+application. It loads a program at the version the application pins, gives it blocks for reading a
+file safely, & acts on its verdict. A program knows one format & nothing else. A format is judged by
+adding a program & naming it, & never by changing the Engine.
+
+THE PIPELINE CORE ASKS THE GATE AT DISPATCH.
+A pipeline names the program that judges each of its inputs, & runConversion() asks the gate, through
+judgeInputAtGate(), just before it hands that pipeline the file. A pipeline a fallback reaches is
+judged by its own declaration, as the first was. An input a pipeline names no program for is open, &
+is read where it is, as every input was before HRConvert2 v4.3.9. gateUpload() is the gate's side.
+
+A PROGRAM PASSES A FILE, REFUSES IT, OR PASSES A COPY OF IT IT REWROTE.
+  pass       The pipeline reads the staged file.
+  refuse     The conversion ends, with a warning that gives the program's reason. No other pipeline
+             is tried, because the file is what was wrong, & each would be handed the same file.
+  rewrite    The pipeline reads the copy the program wrote, & a warning gives the reason. Only a
+             program that declares it may rewrite is given a path to write a copy to.
+  unable     The program could not judge the file, which is no fault of the file's. That pipeline
+             is not handed it, & the next that claims the conversion is tried. 34011 ends the
+             conversion once none is left.
+A refusal is a warning, because an upload caused it & it was handled. A verdict a program may not
+give, & a rewrite with no copy, are no verdict, & count as unable.
+
+THE GATE FAILS CLOSED.
+A pipeline that names a program for an input is never handed that input unjudged. Where the Gate Core
+is missing, where the program is missing, refused or another version, & where what the program reads
+with is missing, the input cannot be judged, & the conversion is refused. An input no pipeline names a
+program for converts as it did, so a missing Gate Core costs what it judges & nothing else.
+
+THE SANDBOX IS THE BOUNDARY. THE GATE IS THE CONVENIENCE IN FRONT OF IT.
+Every converter still runs in the sandbox, with the time & memory its type is allowed, whether or not
+the gate passed its file. The gate says why a file was refused, & keeps a reader from being handed what
+it would read wrongly, as the sanitizer ABOUT_SCAD_SANITIZATION.txt describes does for OpenSCAD.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--Folder Layout--
+
+  Resources/Engine/Cores/gateCore.php     The Gate Core. The Engine's, & replaced with it.
+  Resources/Pipelines/Gates/<name>.php    A gate program. The application's, beside its pipelines.
+  Resources/Pipelines/Gates/index.html    Document root protection. Not optional.
+
+A program lives in the pipeline library, because what a format may hold is the application's to
+judge, as which pipelines it accepts is. The Engine names no format & no program.
+A program is one file. It is loaded once in a request, with require_once, the first time a pipeline
+names it, & loadGateProgram() remembers it, so a second file of the same format is judged by the
+program already loaded.
+A program that may rewrite a file writes its copy into a folder of its own, which makeGateFolder()
+makes beside the staged upload, in the temporary location, so a user's own folder never holds it.
+Only the account running the conversion can open it, & its name begins with .gate- & ends in sixteen
+random hex digits, so nothing another conversion left is ever written into. The copy has the staged
+upload's name. removeGateFolder() takes the folder away once the pipeline returns, or at once where the
+program did not rewrite the file, & the sweep takes any folder it could not.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--Pinning--
+
+  The application   pins gateCore.php EXACT, via $RequiredGateCoreVersion.
+  The Gate Core     pins each gate program EXACT, against $EngineAcceptedGates.
+
+$EngineAcceptedGates, in Resources/Contract/app-engine-config.php, names every program the
+application accepts by its file name, & the exact version each must report. It is an allowlist, for
+the reason $EngineAcceptedPipelines is one. A program is code the Engine runs on an upload, so a file
+in the Gates folder that is not named there is never read. getAcceptedGatePrograms() reads it, held to
+the Pipeline Core's filter, so an entry that is not a plain file name ending in .php, or that pins
+something other than a version, is refused with a warning, & the rest are still accepted.
+
+A PROGRAM'S DECLARATIONS ARE READ WITHOUT EXECUTING IT.
+readGateDeclarations() reads them with patterns, as a pipeline's version is read, so a program built
+for another Gate Core is judged before it is loaded. One that declares no version, a version the
+application does not pin, no entry point or no format is refused, & so is one whose entry point is
+already defined, or is not defined once it is loaded. An unknown build cannot be cleared.
+
+The Engine loads the Gate Core as it starts, after the Pipeline Core, where the application pins it.
+An application that pins none never loads it, & an input a pipeline names a program for is then
+refused. --build --pins checks the pin of every program against the version the program reports, &
+--write rewrites one that differs, as it does a shared module's.
+
+-v lists the Gate Core with the other components, & every program the application accepts under Gate
+programs, with its version, the formats it judges & whether it may rewrite. reportGatePrograms() reads
+each without loading it. A program that would not load is a failure, because no file it judges is
+converted until it is repaired.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--What A Gate Program Declares--
+
+Four values, each assigned in the program's own file, & read without executing it.
+
+  $GateProgramVersion      String. The program's version, matched exactly against its pin. Required.
+  $GateProgramFormats      Array of the lowercase extensions it judges, each of up to sixteen letters
+                           & digits. Required. The glTF program judges gltf & glb.
+  $GateProgramEntryPoint   String. The function the gate calls. Required, & unique to the program,
+                           because every program loaded in one request shares one namespace.
+  $GateProgramRewrites     TRUE where the program may hand a pipeline a copy it rewrote. Optional.
+                           Undeclared means it never rewrites, & it is given no path for a copy.
+
+THE ENTRY POINT TAKES TWO VALUES & RETURNS TWO.
+It accepts the staged file's path & the path a copy is to be written to, in that order. The second is
+empty for a program that may not rewrite. It returns its verdict, one of pass, refuse, rewrite &
+unable, & its reason, in that order. A reason is a phrase that follows because, such as its JSON names
+a key twice in one object, & quotes nothing the file holds but numbers. A program that rewrites writes
+its copy only where nothing is yet, & answers rewrite only once the copy is whole.
+
+A program defines functions & nothing else, as a shared module does, & is guarded by $CoreLoaded, as
+every component is. It never prints, never runs a command, & never writes anywhere but its copy.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--What A Pipeline Declares--
+
+  $PipelineGates   Array of input extension => gate program file name. Optional, from HRConvert2 v4.3.9.
+
+Each entry names the program that judges one of the pipeline's inputs before the pipeline is handed it.
+readPipelineGates() reads it as the pipeline is verified, & keeps it in the pipeline's record.
+An entry for an extension the pipeline does not read is left out with a warning, because it would never
+judge anything. An entry for an input it reads is kept whatever it names, so a program named wrongly is
+refused when the gate loads it, & the input with it, rather than handed over unjudged.
+A pipeline that declares nothing has every input open. One whose declaration is not an array has every
+input open too, with a warning, as a requirement that cannot be read requires nothing.
+
+The Model pipeline names a program for every input but fbx.
+
+  $PipelineGates = array(
+    'obj' => 'obj.php', 'gltf' => 'gltf.php', 'glb' => 'gltf.php',
+    'stl' => 'stl.php', 'ply' => 'ply.php', 'off' => 'off.php', '3ds' => '3ds.php', 'dae' => 'dae.php');
+
+A copy a program rewrote is taken away once the pipeline returns, so a pipeline whose converter outlives
+the request, as a stream's does, names no program that rewrites. The Stream pipeline names none.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--The Blocks--
+
+A block is a function of the Gate Core's that every program may call. Each reads a file in a way that
+cannot run past what it is asked for, so no program repeats it.
+
+  gateReadBytes()       Reads an exact number of bytes from a place in an open file, or FALSE where that
+                        many are not there. A program asks for no more than it means to hold.
+  gateNextLine()        Reads the next line of an open file, up to a limit, & says what ended it, a
+                        newline, the end of the file, nothing left, or a line longer than the limit.
+  gatePlainName()       Says whether a file names another by a plain file name, with no slash, no
+                        backslash, no colon & no NUL, that is not . or .., as written & once percent
+                        encoding is undone. A plain name finds nothing beside a file alone in its folder.
+  gateReadBudget()      The bytes a program may hold at once. A quarter of the memory the request has
+                        left, which is memory_limit less what PHP has taken from the system, or 256 MiB
+                        where PHP sets no limit.
+  gateCountJsonKeys()   Counts the keys of every object in a decoded JSON value, visiting each object &
+                        list once, from a list of those left to visit, & never by recursion.
+  gateReadJson()        Decodes a JSON document, & refuses one that names a key twice in one object,
+                        because PHP keeps the last & a reader may keep the first. The caller bounds the
+                        text by the budget. The decoded value is bounded here, & a document is refused
+                        where it would take more than the budget once decoded, which is weighed before
+                        it is.
+  gateReadXml()         Reads an XML document with no document type & no entity, & refuses one larger
+                        than the budget, or where its tree would take more than the budget, which is
+                        weighed before libxml builds it, because libxml holds it outside PHP's memory
+                        limit. It is read with nothing from the network, in libxml's huge mode, so a list
+                        of numbers longer than 10 MB is read, & elements may nest deeper than libxml's
+                        usual 256. It says it could not judge a document where PHP's XML extension is
+                        missing.
+  gateListChunks()      Lists the chunks that fill one region of an open file, for a chunked format,
+                        refused where one region holds more than the budget has room to list. Every chunk
+                        is at least its header & ends inside the region, & the next begins where it ends,
+                        so the region is filled exactly. The layout 3ds is the only one yet.
+
+A REASON A BLOCK GIVES QUOTES NOTHING THE FILE HOLDS. gateReadXml() gives libxml's error number & line,
+& never libxml's own words, because they can quote the document. A program's own reasons keep the same
+rule, so no upload can write a line of its own into a log.
+
+THE BUDGET IS THE ONLY LIMIT A PROGRAM HAS. PHP ends a request that runs out of memory with nothing to
+say, & the kernel lifts PHP's time limit, so a program that held too much would end the request without
+a reason, & one that took too long would hold the web server's process for as long as it ran. Every
+block that holds what a file holds weighs it first.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--HRConvert2's Gate Programs--
+
+Seven programs, each v4.3.9, which the Model pipeline names. Each reads its format as the reader behind
+the Model pipeline reads it, MeshLab's for stl, ply, off, 3ds & dae, & Assimp's for obj, gltf & glb, &
+passes only a file whose structure is what it says it is. DEVELOPMENT_NOTES.txt says why.
+
+  obj.php    An OBJ names its material libraries on mtllib lines, & a reader opens each from beside
+             the OBJ. A plain file name finds nothing, because the OBJ is alone in its folder, so it
+             is kept. A line naming a path, a drive, a scheme or the folder above is left out of a
+             copy the pipeline reads instead. Lines are read as Assimp reads them, so a backslash joins
+             the next line on, & a carriage return, a NUL & a form feed each end a line. A line longer
+             than 8 MiB is refused, & so is a backslash joining lines in a way no program writes. It is
+             the one program that rewrites.
+  gltf.php   Judges gltf & glb. A buffer must be held in the glTF itself, as a data URI, & an image
+             must be one or a plain file name. A data URI's header must end within 128 bytes. A glb's
+             header & chunk lengths must each end inside the file. The JSON is read by gateReadJson(),
+             so a key named twice in one object is refused.
+  off.php    Passes only the plainest OFF. A header of ST, C & N before OFF, in any order, & three counts,
+             a line for each vertex & a line for each face, naming 3 or 4 different vertices the file
+             holds, & any colour 3 or 4 numbers. It was the Model pipeline's own check from v4.3.3, which
+             read the letters in one order only, & refused what MeshLab writes for a mesh with normals &
+             colours.
+  stl.php    Tells a binary STL from a text one as the reader does, & holds each to what the reader
+             then reads. A binary STL's length must be what its count of triangles takes, within what
+             the reader allows, & never shorter. A text STL's first line must end.
+  ply.php    Reads a PLY's header & body as the reader reads them. Every value must be where the header
+             puts it & a number its type holds, every list must be counted as the reader counts it,
+             every face must name 3 or more vertices, & every vertex index must name a vertex read
+             before it. Nothing may follow the last value the header counts.
+  3ds.php    Walks a 3DS's chunks as lib3ds walks them. Every chunk it walks into must be filled exactly
+             by the chunks it holds, & a named object's name must end within 64 bytes. A mesh's faces
+             must name points the mesh holds, & its point flags & texture coordinates number its
+             points. No two keyframer nodes may give one id, & the nodes must form a tree.
+  dae.php    Reads a Collada document with gateReadXml(), & walks it once, without recursion. Every
+             index must name a value its list holds, every list must be as long as what it serves, &
+             the nodes must form a tree. No two sources, geometries, controllers, visual scenes or
+             nodes may share an id. No source, geometry or primitive may hold another of its kind, &
+             no element may nest more than 256 deep. Without PHP's XML extension it says it could not
+             judge a dae.
+
+fbx is named by none. It is read by HRConvert2's own build of Assimp, whose FBX importer the Assimp
+review of v4.3.2 covered.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--Writing A Gate Program--
+
+  1  COPY THE NEAREST PROGRAM. The OFF program reads lines, the 3DS program chunks, the glTF program
+     JSON & the DAE program XML, & the OBJ program rewrites. A working program is a better example
+     than this document, because it has to keep passing its tests.
+
+  2  JUDGE THE FILE AS THE READER READS IT. Read the reader's own source, & hold the file to what that
+     reader does with it, rather than to the format's specification. A program that judges by the
+     specification passes what a reader misreads, & refuses what it reads well.
+
+  3  READ WITH THE BLOCKS, & HOLD NO MORE THAN THE BUDGET. A file larger than gateReadBudget() is never
+     read whole. Anything a program keeps for each part of a file is counted before it is kept, & a
+     file with more parts than the budget has room for is refused, & the reason says so.
+
+  4  DO WORK IN PROPORTION TO THE FILE. Walk a structure once, from a list of what is left, & never by
+     recursion. Never loop over a getElementsByTagName list, which PHP walks from its start for every
+     item a loop takes before PHP 8.3. Keep numbers & text, never a document's own objects, because
+     with --Enhanced Logging Verbosity-- on, purgeSensitiveMemory() writes a line for every object it
+     lets go. Never rebuild a string or copy a list for every item, & shred what is large as soon as
+     it has been read.
+
+  5  GIVE UNABLE ONLY WHERE THE FILE WAS NOT JUDGED. A file that breaks its format is refused. Unable
+     is for a file that could not be read, a copy that could not be written, or an extension the
+     program reads with that is missing. Unable sends the file on to the next pipeline that claims
+     the conversion, which may name no program for it.
+
+  6  PIN IT, NAME IT & TEST IT. Add the program to $EngineAcceptedGates at its version, & name it in
+     each pipeline's $PipelineGates. Test it against the samples the reader converts, the files it
+     misreads, a near miss either side of every rule, & files made to make it do as much as it can.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------

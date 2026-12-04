@@ -129,7 +129,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-2: Thi
 
 // / -----------------------------------------------------------------------------------
 // / The component version. convertCore.php reads this without executing the file.
-$DependsVersion = 'v4.3.8';
+$DependsVersion = 'v4.3.9';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -346,6 +346,13 @@ $DependsManifest = array(
     // / refuses any other, so the pipeline's declarations stand in every mode. Until v4.3.2 this entry asked listext & listexport.
     'Required' => FALSE, 'Subsystem' => '3D Models', 'Requires' => array('Bubblewrap'),
     'License' => 'BSD-3-Clause', 'Source' => 'https://github.com/assimp/assimp', 'Purpose' => 'Converts between 3D model formats.'),
+  // / PHP's XML extension reads a Collada document for the DAE gate program, from v4.3.9. The gate reads a dae with it before
+  // / MeshLab opens one, & says it could not judge the file where the extension is missing, so no dae converts without it.
+  // / It is asked for by name, as every PHP extension is. Debian & Ubuntu package dom, xml, simplexml, xmlreader & xmlwriter as php-xml.
+  array('Name' => 'PHP XML', 'Binary' => '', 'Type' => 'php-extension', 'Package' => 'xml',
+    'MinimumVersion' => '', 'VersionCommand' => 'php -r "exit(extension_loaded(\'dom\') ? 0 : 1);"', 'VersionPattern' => '',
+    'Required' => FALSE, 'Subsystem' => '3D Models', 'Requires' => array('PHP'),
+    'License' => 'PHP-3.01', 'Source' => 'https://www.php.net/manual/en/book.dom.php', 'Purpose' => 'Reads a Collada document for the DAE gate program. Without it no dae is converted.'),
   // / grep picks the versions out of what the version sources of Python 3.14 & pip 3.14 print, from v4.3.8 on the record.
   // / Without it a version source offers nothing, & the build command's own version is built.
   array('Name' => 'Grep', 'Binary' => 'grep', 'Type' => 'system', 'Package' => 'grep',
@@ -440,6 +447,16 @@ $DependsManifest = array(
     'MinimumVersion' => '', 'VersionCommand' => 'python3.14 -I -c '.escapeshellarg('import ctypes; ctypes.CDLL("libGL.so.1")'), 'VersionPattern' => '',
     'Required' => FALSE, 'Subsystem' => '3D Models', 'Requires' => array('Python 3.14'),
     'License' => 'MIT', 'Source' => 'https://gitlab.freedesktop.org/glvnd/libglvnd', 'Purpose' => 'Gives HRConvert2\'s build of PyMeshLab the libGL.so.1 it links & does not carry.'),
+  // / libOpenGL.so.0, which libglvnd builds & libopengl0 ships, is linked by the readers of HRConvert2's build of PyMeshLab & is not
+  // / in its wheel, from v4.3.9. libgl1 does not bring it, so a host with libGL alone imports PyMeshLab, & then reads no stl, ply or
+  // / off, because the plugin that reads them is not loaded, & PyMeshLab says the format is unknown.
+  // / It is a library, so its version command is the whole of the evidence. Python 3.14 opens it by its name, through the dynamic
+  // / linker, as the plugins' loader does, & fails where it is missing. It needs no version, so none is read.
+  // / --uninstall-depends --subsystem="3D Models" removes libopengl0, & the package manager then removes every package that needs it.
+  array('Name' => 'libOpenGL', 'Binary' => '', 'Type' => 'apt', 'Package' => 'libopengl0',
+    'MinimumVersion' => '', 'VersionCommand' => 'python3.14 -I -c '.escapeshellarg('import ctypes; ctypes.CDLL("libOpenGL.so.0")'), 'VersionPattern' => '',
+    'Required' => FALSE, 'Subsystem' => '3D Models', 'Requires' => array('Python 3.14'),
+    'License' => 'MIT', 'Source' => 'https://gitlab.freedesktop.org/glvnd/libglvnd', 'Purpose' => 'Gives the readers of HRConvert2\'s build of PyMeshLab the libOpenGL.so.0 they link & it does not carry.'),
 
   // / PYMESHLAB IS HRCONVERT2'S OWN BUILD, from v4.3.7: PyMeshLab 2025.7.post1 with patches to its readers, built by the workflow of
   // / the fork at https://github.com/zelon88/PyMeshLab, & published there as a release of one wheel for each architecture.
@@ -462,7 +479,7 @@ $DependsManifest = array(
     'Architectures' => array('x86_64', 'arm64'),
     'ArchitectureOverrides' => array(
       'arm64' => array('BuildCommand' => 'python3.14 -m pip install --isolated --require-hashes --no-deps --force-reinstall '.escapeshellarg('https://github.com/zelon88/PyMeshLab/releases/download/hrconvert2-2025.7.post1-1/pymeshlab-2025.7.post1-cp314-cp314-manylinux_2_35_aarch64.whl#sha256=e3a5a940a481d25af8349283c0effb49d4012ccd552533f82c0484375fcc9c05'))),
-    'Required' => FALSE, 'Subsystem' => '3D Models', 'Requires' => array('Assimp', 'Python 3.14', 'pip 3.14', 'NumPy 3.14', 'libGL'),
+    'Required' => FALSE, 'Subsystem' => '3D Models', 'Requires' => array('Assimp', 'Python 3.14', 'pip 3.14', 'NumPy 3.14', 'libGL', 'libOpenGL'),
     'License' => 'GPL-3.0', 'Source' => 'https://github.com/zelon88/PyMeshLab', 'Purpose' => 'Reads stl, ply, off, 3ds & dae, & writes stl, ply, off, dxf, wrl & ctm, as HRConvert2\'s own build of MeshLab\'s readers & writers.'),
 
   // / ---- Optical character recognition. ----

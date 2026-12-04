@@ -158,6 +158,11 @@ THE PIPELINE CORE JOINED THE ENGINE IN THE SAME RELEASE. It is Resources/Engine/
 pipelineCore.php, & the list of pipelines it accepts left it for app-engine-config.php, as
 $EngineAcceptedPipelines & $EngineAcceptedSharedModules. It is the Engine's mechanism & the
 application's choice, so the file names no pipeline & the contract names them all.
+THE GATE IS THE ENGINE'S & ITS PROGRAMS ARE THE APPLICATION'S, FROM HRCONVERT2 v4.3.9. The Gate Core
+is Resources/Engine/Cores/gateCore.php, & the gate programs it runs live in Resources/Pipelines/Gates.
+The contract names every program the application accepts as $EngineAcceptedGates, each with the
+exact version it must report, & a program it does not name is never read. A pipeline names the
+program for each of its inputs in its own $PipelineGates. See ABOUT_THE_GATE.txt.
 THE BUILD WRITES THE PINS, FROM v4.0.0. $EnginePinSources in the contract names where each of
 the application's own pins reads its version, such as one file for each interface. The
 Engine knows where its own components live & needs no entry for them. php convertCore.php

@@ -620,6 +620,15 @@ would never install it, & PyMeshLab would wait on libGL on every host without it
 ENGINE_RECONCILIATION_HRCONVERT2.txt leaves a removal the package manager would widen for the Engine's
 maintainer.
 
+LIBOPENGL IS DECLARED TOO. v4.3.9.
+The readers of HRConvert2's build of PyMeshLab link libOpenGL.so.0, which libglvnd builds & libopengl0
+ships, & libgl1 does not bring it. PyMeshLab loads its readers as plugins & warns where one does not
+load, so a host with libGL alone imported PyMeshLab, answered its version command & read no stl, ply
+or off, because the plugin that reads them was not loaded, & PyMeshLab said the format was unknown. A
+desktop carries libopengl0 for something else, & a server may not, which is how a fresh test host found
+it. libOpenGL is an apt entry for libopengl0 in 3D Models, opened by its name as libGL is, & PyMeshLab
+requires it.
+
 GIT IS INSTALLED BEFORE ANYTHING THIS HALF BUILDS. v4.3.8.
 Git moved from the Engine's half, which is installed first, to HRConvert2's, as ScanCore's. ffmpeg-build.sh
 fetches FFMPEG's source with git at the commit it pins, & stops where git is missing, because it does not
@@ -634,6 +643,38 @@ test_depends looks for it.
 A PIPELINE'S ERROR NUMBERS DID NOT CHANGE WHEN ITS CODE LEFT convertCore.php.
 Operators had already read them. A number a block no longer raises is retired, not reused, as
 13001 through 13005 are.
+
+THE GATE IS THE ENGINE'S, & WHAT IT RUNS IS THE APPLICATION'S. v4.3.9.
+Until v4.3.9 the Model pipeline read a glTF, an OBJ & an OFF itself before its converters opened
+one, & each new check would have been another function in one pipeline, which no other pipeline or
+application could use. The Gate Core is the fabric. It loads a gate program at the version the
+contract pins, hands it blocks that read a file safely, & acts on its verdict. A program knows one
+format & nothing else, & lives in Resources/Pipelines/Gates, so a format is judged by writing a
+program & naming it, & the Engine never changes for one. A pipeline names the program for each of
+its inputs in $PipelineGates, & the Pipeline Core asks the gate at dispatch, just before that
+pipeline opens the file, because a pipeline a fallback reaches must be judged by its own declaration
+as the first was. The gate fails closed. A pipeline that names a program for an input is never
+handed that input unjudged, whether the Gate Core, the program or what the program reads with is
+missing. A refusal is a warning & ends the conversion, because the file is what was wrong & every
+other pipeline would be handed the same file. A file the gate could not judge costs that pipeline
+the conversion, as a missing tool does, & the next is tried. The sandbox is still the boundary, &
+the gate is the convenience in front of it, as the SCAD sanitizer is.
+
+A GATE PROGRAM SPENDS TIME & MEMORY IN PROPORTION TO THE FILE. v4.3.9.
+A gate program runs inside the request, outside the sandbox, & the kernel lifts PHP's time limit, so
+nothing stops a program that takes too long, & PHP ends a request that runs out of memory with
+nothing to say. So a program does work in proportion to the file it reads, & holds no more than
+gateReadBudget() allows, a quarter of the memory the request has left. A file it has no room to
+judge is refused, & the reason says so. libxml holds a document's tree outside PHP's memory limit,
+so gateReadXml() weighs the tree before libxml builds it, & gateReadJson() weighs a decoded value
+before PHP decodes it. No program walks a structure by recursion. Before PHP 8.3 a
+getElementsByTagName list is walked from its start for every item a loop takes from it, so the DAE
+program walks its document once, from each element to its first child, its next sibling or back up.
+With --Enhanced Logging Verbosity-- on, purgeSensitiveMemory() writes a line for every object it
+lets go, so a program keeps numbers & text, never a document's own objects, & gateCountJsonKeys()
+visits each object of a JSON value once, from a list, where the count it replaced recursed &
+shredded a copy of everything below each object. Testing found each of these with files made to make
+a program do as much work as it can, & a program is tested with them before it ships.
 
 AN APPLICATION THAT ACCEPTS NO PIPELINE CONVERTS NOTHING. v4.3.2.
 Until v4.3.2 an empty $EngineAcceptedPipelines was a warning, error 34001 & a Pipeline Core stood
@@ -1233,6 +1274,26 @@ way MeshLab does before MeshLab sees it, & passes only the plainest form of the 
 every OFF already is. A rare file leaning on its looser parts is refused, & a smaller surface for
 every other upload is worth that. The full reasoning follows in a later release. A refusal is a
 warning, because an upload caused it & it was handled.
+
+EVERY MODEL MESHLAB READS IS JUDGED FIRST. v4.3.9.
+HRConvert2 now reads every stl, ply, off, 3ds & dae the way MeshLab's readers do before MeshLab sees
+it, with a gate program for each format, & passes a file only where it is what it says it is. Every
+index names a value its list holds, every count matches what follows it, every length ends inside
+what holds it, & every structure that should be a tree is one. A rare file that leans on what a
+reader forgives is refused, & a smaller surface for every other upload is worth that. The full
+reasoning follows in a later release. The glTF & OBJ checks of v4.3.2 & the OFF check of v4.3.3 are
+gate programs too, & refuse what they did, & a file they have no room to judge, so every model but
+an fbx is judged before the Model pipeline is handed it. An fbx is read by HRConvert2's own build of
+Assimp, whose FBX importer the review of v4.3.2 covered. A dae is read with PHP's XML extension,
+which the manifest declares as PHP XML, & no dae converts without it. A refusal is a warning,
+because an upload caused it & it was handled.
+
+FOUND BY TESTING. MESHLAB'S OWN OFF WAS REFUSED. v4.3.9.
+The OFF check of v4.3.3 read ST, C & N before OFF in that order alone. MeshLab's writer writes N
+before C, & ST after both, so every OFF MeshLab wrote of a mesh with normals & colours, NCOFF, was
+refused. MeshLab's reader reads the three in any order, & each once, & so does the gate now. The
+suite judges what the real writers write as well as what the formats' own test models hold, which
+is how it was found.
 
 MESHLAB IS HRCONVERT2'S OWN BUILD OF PYMESHLAB, & NOTHING ELSE. v4.3.7.
 HRConvert2 now reads stl, ply, off, 3ds & dae with a PyMeshLab it builds itself, from a fork carrying

@@ -27,6 +27,20 @@ The authoritative list of dependencies is Resources/Engine/depends.php & Resourc
 
 --------------------
 COMMIT 11/28/2026
+v4.3.9 - Judge every model before the reader that converts it opens it.
+
+-v4.3.9.
+-Harden handling of OBJ, glTF, OFF, STL, PLY, 3DS & DAE files.
+-The new Gate Core judges what a file holds before the pipeline that will read it opens it. A gate program judges one format, from Resources/Pipelines/Gates, & is pinned exactly in $EngineAcceptedGates. A pipeline names one for each input in $PipelineGates.
+-The Model pipeline names a gate program for every input but fbx. Its own glTF, OBJ & OFF checks are gate programs now.
+-A refused file is a warning, & no other pipeline is tried. A file no pipeline's gate could judge is 34011.
+-An OFF header's ST, C & N are read in any order, as MeshLab reads them. From v4.3.3 every OFF MeshLab wrote of a mesh with normals & colours was refused.
+-PHP XML & libOpenGL are declared for 3D Models. Without PHP XML no dae converts. libOpenGL is libopengl0, which libgl1 does not bring, & without it PyMeshLab read no stl, ply or off while -v said it was OK. Run --setup --install-depends --subsystem="3D Models" once after unpacking the drop in, & restart the web server.
+-engine.php & the Pipeline Core are v5.0.0ur, & the Gate Core v5.0.1ur. -v lists the Gate Core & every gate program. ENGINE_RECONCILIATION_HRCONVERT2.txt says what changed.
+-ABOUT_THE_GATE is new. ERROR_DESCRIPTIONS, DEVELOPMENT_NOTES, INSTALLATION_INSTRUCTIONS, ABOUT_COMPONENTS, ABOUT_ENGINE_CONTRACT, ABOUT_PIPELINE_COMPONENTS, CREATING_CONVERSION_PIPELINES, the READMEs & the Model pipeline's approval record describe it.
+
+--------------------
+COMMIT 11/28/2026
 v4.3.8 - Take the HRProprietary Engine v5.0.1 starter kit, & declare libgl1.
 
 -v4.3.8.

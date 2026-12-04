@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.7.
+// / v4.3.9.
 // / The Model pipeline's converter. pipelineCore.php loads it only to dispatch a Model conversion.
 // / Error block 9000 through 9008 belongs to this pipeline.
 // / Assimp & Python 3.14 come from verifiedToolPath(), & PyMeshLab, a library, from its verdict, which verifiedToolVerdict() gives.
@@ -20,7 +20,9 @@
 // / PyMeshLab is HRConvert2's own build, from v4.3.7, installed from the release of its fork, & the depends.php entry says why.
 // / Each upload is read by one program. Assimp reads obj, fbx, gltf & glb, & MeshLab, through PyMeshLab, reads stl, ply, off, 3ds & dae.
 // / Each runs in a folder of the conversion's own, given a copy of the upload & an empty folder to write into, & only the output leaves.
-// / What a glTF or an OBJ names outside itself is checked before Assimp opens it, as the convenience on top of the sandbox.
+// / Every input but fbx is judged by the gate before this pipeline is handed it, from v4.3.9, by the gate program pipelineConfig.php
+// / names for its format, as the convenience on top of the sandbox. An OBJ that names a material library by a path is handed over
+// / as a copy without that line. Until v4.3.9 this file checked a glTF, an OBJ & an OFF itself, & nothing else.
 // / No other PyMeshLab is run, from v4.3.7, & neither is meshlabserver, nor a PyMeshLab bundled at Resources/PyMeshLab. A host that
 // / cannot install HRConvert2's build converts only what Assimp reads & writes.
 // / PyMeshLab needs no display, so it runs under the pymeshlab sandbox profile as the Engine's own account, & Assimp under the assimp
@@ -133,321 +135,6 @@ function modelAttemptStatus($attemptStatus, $stageStatus) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to say whether a model names a file by a plain file name, from v4.3.2.
-// / Accepts the name as the model writes it. Returns TRUE for a plain file name & for an empty name, & FALSE for anything else.
-// / A plain file name has no slash, no backslash, no colon & no NUL, & is not . or .., as written & once percent encoding is undone.
-// / A slash or a backslash reaches another folder, a colon a drive or a scheme, & . & .. a folder itself or the one above it.
-// / A plain name is looked for beside the model, which is alone in its folder, so it finds nothing. An empty name opens nothing.
-function referenceIsPlainName($referenceName) {
-  // / Set variables.
-  global $EnableMemoryProtection;
-  $NameIsPlain = TRUE;
-  $nameForm = '';
-  foreach (array((string)$referenceName, rawurldecode((string)$referenceName)) as $nameForm) {
-    if ($nameForm === '.' or $nameForm === '..' or strpbrk($nameForm, '/\\:') !== FALSE or strpos($nameForm, "\0") !== FALSE) $NameIsPlain = FALSE; }
-  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $nameForm, $referenceName);
-  return $NameIsPlain; }
-// / -----------------------------------------------------------------------------------
-
-// / -----------------------------------------------------------------------------------
-// / A function to judge the material libraries one piece of an OBJ names, from v4.3.2.
-// / Accepts a piece of the OBJ that ends with a newline or at the end of the file, & whether the piece is wanted without the unsafe ones.
-// / Returns whether the piece was judged, how many libraries it names by anything but a plain file name, the piece as Assimp reads
-// / it with those lines left out, which is empty unless it was wanted, & why it was not judged, in that order.
-// / The piece is read as Assimp reads it. A backslash before the end of a line joins the next line on, from the end of the line to
-// / the next newline, & a carriage return, a NUL & a form feed each end a line as a newline does. So the joins are made first, & any
-// / of the four begins a line. A backslash still before the end of a line once they are made is one no program writes.
-// / An mtllib line is found in any case, after spaces, tabs & a byte order mark, where Assimp needs it in lower case at the start of
-// / its line, so a line Assimp would not have read may be left out, & none it would have read is kept. Its name is the rest of the line.
-// / The piece Assimp is given has its joins made & every line ended with a newline, so Assimp reads its lines exactly as they were judged.
-function judgeObjText($objText, $copyIsWanted) {
-  // / Set variables.
-  global $EnableMemoryProtection;
-  $TextIsJudged = FALSE;
-  $UnsafeCount = 0;
-  $CopyText = $JudgeProblem = '';
-  $libraryName = '';
-  $lineMatches = $lineMatch = array();
-  $keptFrom = $lineStart = 0;
-  $joinIsUsed = FALSE;
-  $objText = (string)$objText;
-  $joinIsUsed = (preg_match('/\\\\[\r\n\x00\x0c]/', $objText) === 1);
-  if ($joinIsUsed) redeclare($objText, preg_replace('/\\\\(?:\n|[\r\x00\x0c][^\n]*\n)/', '', $objText));
-  if (!is_string($objText)) $JudgeProblem = 'it could not be read as text';
-  else if ($joinIsUsed && preg_match('/\\\\[\r\n\x00\x0c]/', $objText) === 1) $JudgeProblem = 'a backslash in it joins its lines in a way no program writes';
-  else if (preg_match_all('/(?:^|[\r\n\x00\x0c])(?:\xEF\xBB\xBF)?[ \t]*mtllib(?:[ \t]([^\r\n\x00\x0c]*))?(?=[\r\n\x00\x0c]|$)/i', $objText, $lineMatches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE) === FALSE) $JudgeProblem = 'it could not be read as text';
-  else {
-    $TextIsJudged = TRUE;
-    foreach ($lineMatches as $lineMatch) {
-      $libraryName = (isset($lineMatch[1][0]) ? trim((string)$lineMatch[1][0], " \t") : '');
-      if (referenceIsPlainName($libraryName)) continue;
-      $UnsafeCount++;
-      // / The line is left out & the end of the line before it is kept, so the lines either side of it stay apart.
-      $lineStart = $lineMatch[0][1] + (strpos("\r\n\x00\x0c", substr((string)$lineMatch[0][0], 0, 1)) !== FALSE ? 1 : 0);
-      if ($copyIsWanted) $CopyText = $CopyText.substr($objText, $keptFrom, $lineStart - $keptFrom);
-      $keptFrom = $lineMatch[0][1] + strlen((string)$lineMatch[0][0]); }
-    if ($copyIsWanted) $CopyText = strtr($CopyText.substr($objText, $keptFrom), "\r\x00\x0c", "\n\n\n"); }
-  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $libraryName, $lineMatches, $lineMatch, $keptFrom, $lineStart, $joinIsUsed, $objText, $copyIsWanted);
-  return array($TextIsJudged, $UnsafeCount, $CopyText, $JudgeProblem); }
-// / -----------------------------------------------------------------------------------
-
-// / -----------------------------------------------------------------------------------
-// / A function to give Assimp an OBJ without a material library it names by anything but a plain file name, from v4.3.2.
-// / Accepts the staged OBJ & the path of the copy Assimp reads, in that order.
-// / Returns whether the copy was made, how many lines were left out of it & why it was refused, in that order. Where it was not made
-// / & no reason is given, it could not be read or written.
-// / Assimp opens the material library an mtllib line names, from beside the OBJ, & writes the names & texture paths it reads into
-// / the model it makes. A plain file name finds nothing, because the OBJ is alone in its folder, so it is kept. A line naming a path,
-// / a drive, a scheme or the folder above is left out, & a warning says how many were.
-// / The OBJ is read a megabyte at a time & cut after its last newline, so every line is judged whole, & one longer than 8 MiB is refused.
-// / The first pass only reads. An OBJ with nothing to leave out is linked as it is, & only one with a line to leave out is read a
-// / second time & written, as judgeObjText() reads it.
-// / The sandbox is the boundary. This is the convenience on top of it, as ABOUT_SCAD_SANITIZATION.txt says of OpenSCAD's.
-function copyObjForAssimp($objPath, $copyPath) {
-  // / Set variables.
-  global $EnableMemoryProtection;
-  $CopyIsMade = FALSE;
-  $LinesLeftOut = 0;
-  $RefusalReason = '';
-  $sourceHandle = $copyHandle = FALSE;
-  $pendingText = $copyText = $judgeProblem = '';
-  $passNumber = $cutAt = $unsafeCount = $pendingLength = 0;
-  $copyIsWanted = $sourceIsRead = $textIsJudged = $writeFailed = FALSE;
-  for ($passNumber = 1; $passNumber <= 2 && $RefusalReason === '' && !$writeFailed && !$CopyIsMade; $passNumber++) {
-    $copyIsWanted = ($passNumber === 2);
-    $LinesLeftOut = 0;
-    $sourceIsRead = FALSE;
-    $sourceHandle = @fopen((string)$objPath, 'rb');
-    // / The copy is made only where nothing is, so nothing is ever written through a name something else holds.
-    if ($copyIsWanted) $copyHandle = @fopen((string)$copyPath, 'xb');
-    if ($sourceHandle === FALSE or ($copyIsWanted && $copyHandle === FALSE)) $writeFailed = TRUE;
-    while (!$writeFailed && $RefusalReason === '' && !$sourceIsRead) {
-      // / Each read joins what was left of the last, & the whole lines in it are judged. A read that adds nothing before the end is a failure.
-      $pendingLength = strlen($pendingText);
-      $pendingText .= (string)fread($sourceHandle, 1048576);
-      $sourceIsRead = feof($sourceHandle);
-      if (!$sourceIsRead && strlen($pendingText) === $pendingLength) $writeFailed = TRUE;
-      else if ($sourceIsRead) $cutAt = strlen($pendingText);
-      else $cutAt = (strrpos($pendingText, "\n") === FALSE ? 0 : strrpos($pendingText, "\n") + 1);
-      if ($writeFailed) break;
-      if ($cutAt === 0 && strlen($pendingText) > 8388608) $RefusalReason = 'a line in it is longer than 8 MiB';
-      else if ($cutAt > 0) {
-        list ($textIsJudged, $unsafeCount, $copyText, $judgeProblem) = judgeObjText(substr($pendingText, 0, $cutAt), $copyIsWanted);
-        if (!$textIsJudged) $RefusalReason = $judgeProblem;
-        else {
-          $LinesLeftOut = $LinesLeftOut + $unsafeCount;
-          if ($copyIsWanted && @fwrite($copyHandle, $copyText) !== strlen($copyText)) $writeFailed = TRUE; }
-        redeclare($copyText, '');
-        redeclare($pendingText, (string)substr($pendingText, $cutAt)); } }
-    if (is_resource($sourceHandle)) fclose($sourceHandle);
-    if (is_resource($copyHandle)) fclose($copyHandle);
-    // / An OBJ with nothing to leave out is the one Assimp reads, linked where it can be & copied where it cannot.
-    if ($passNumber === 1 && !$writeFailed && $RefusalReason === '' && $LinesLeftOut === 0) {
-      $CopyIsMade = (@link((string)$objPath, (string)$copyPath) or @copy((string)$objPath, (string)$copyPath));
-      if (!$CopyIsMade) $writeFailed = TRUE; }
-    else if ($passNumber === 2 && !$writeFailed && $RefusalReason === '') $CopyIsMade = TRUE; }
-  // / A copy that was begun & not finished is never read.
-  if (!$CopyIsMade && is_file((string)$copyPath) && !is_link((string)$copyPath)) @unlink((string)$copyPath);
-  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $sourceHandle, $copyHandle, $pendingText, $copyText, $judgeProblem, $passNumber, $cutAt, $unsafeCount, $pendingLength, $copyIsWanted, $sourceIsRead, $textIsJudged, $writeFailed, $objPath, $copyPath);
-  return array($CopyIsMade, $LinesLeftOut, $RefusalReason); }
-// / -----------------------------------------------------------------------------------
-
-// / -----------------------------------------------------------------------------------
-// / A function to count the keys of every object in a decoded JSON value, from v4.3.2.
-// / Accepts the value json_decode() returned, with each object as an object. Returns the number of keys.
-// / PHP keeps one value for a key an object names twice, so a document naming one twice has fewer keys here than in its text.
-function countDecodedJsonKeys($decodedValue) {
-  // / Set variables.
-  global $EnableMemoryProtection;
-  $KeyCount = 0;
-  $memberValue = NULL;
-  $memberName = '';
-  if (is_object($decodedValue)) {
-    foreach (get_object_vars($decodedValue) as $memberName => $memberValue) $KeyCount = $KeyCount + 1 + ((is_object($memberValue) or is_array($memberValue)) ? countDecodedJsonKeys($memberValue) : 0); }
-  else if (is_array($decodedValue)) {
-    foreach ($decodedValue as $memberValue) if (is_object($memberValue) or is_array($memberValue)) $KeyCount = $KeyCount + countDecodedJsonKeys($memberValue); }
-  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $memberValue, $memberName, $decodedValue);
-  return $KeyCount; }
-// / -----------------------------------------------------------------------------------
-
-// / -----------------------------------------------------------------------------------
-// / A function to say what is unsafe about the uri a glTF gives one buffer or one image, from v4.3.2.
-// / Accepts the uri's first 512 bytes, whether the uri is longer than that & whether it is a buffer's, in that order.
-// / Returns what is wrong with it, which is empty where nothing is.
-// / A data URI holds what it names. Its header, everything before its first comma, must be shorter than 128 bytes, because a longer
-// / one reaches a read outside the header's buffer in an Assimp without pull request #7029, CVE-2026-129478.
-// / A buffer must be a data URI, because a buffer is the geometry & one named by a path is read from that path into the model made.
-// / An image may also be a plain file name, which finds nothing beside a model alone in its folder.
-// / Assimp reads a uri as a data URI where it begins with data: in lower case, & as a path otherwise, so only that spelling is one.
-function describeUnsafeGltfUri($uriHead, $uriIsLonger, $uriIsBuffer) {
-  // / Set variables.
-  global $EnableMemoryProtection;
-  $UnsafeReason = '';
-  $commaAt = FALSE;
-  if (strncmp((string)$uriHead, 'data:', 5) === 0) {
-    $commaAt = strpos((string)$uriHead, ',');
-    if ($commaAt === FALSE or $commaAt >= 128) $UnsafeReason = 'a data URI whose header is 128 bytes or longer'; }
-  else if ($uriIsBuffer) $UnsafeReason = 'named by a path, where a buffer must be held in a data URI';
-  else if ($uriIsLonger) $UnsafeReason = 'named by a path longer than 512 bytes';
-  else if (!referenceIsPlainName($uriHead)) $UnsafeReason = 'named by a path, where an image must be a data URI or a plain file name';
-  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $commaAt, $uriHead, $uriIsLonger, $uriIsBuffer);
-  return $UnsafeReason; }
-// / -----------------------------------------------------------------------------------
-
-// / -----------------------------------------------------------------------------------
-// / A function to check what a glTF names outside itself before Assimp opens it, from v4.3.2.
-// / Accepts the path of the copy Assimp reads & its extension, gltf or glb, in that order.
-// / Returns whether it may be converted & why it may not, in that order.
-// / A glb's header must say glTF 2, & its length, its JSON's & its binary chunk's must each end inside the file, because Assimp trusts
-// / the length of the chunk it reads. Each buffer & each image is judged by describeUnsafeGltfUri(). A glb's first buffer may name
-// / nothing, because it is the glb's own binary chunk.
-// / A key named twice in one object is refused, because PHP keeps the last & Assimp the first, so each would judge a different uri.
-// / So every key in the text is counted, a string skipped whole from its quote to the next quote no backslash escapes, & compared
-// / with the keys PHP decoded.
-// / The JSON is read whole. One larger than a quarter of the memory this request has left is refused, because PHP ends a request
-// / that runs out of memory with nothing to say. A glb keeps its geometry outside its JSON, so it converts at any size.
-// / The sandbox is the boundary. This is the convenience on top of it, as ABOUT_SCAD_SANITIZATION.txt says of OpenSCAD's.
-// / The function is longer than most, so its first return value is its sanity check.
-function checkGltfReferences($modelPath, $modelExtension) {
-  // / Set variables.
-  global $EnableMemoryProtection;
-  $ModelIsSafe = FALSE;
-  $RefusalReason = '';
-  $fileSize = $jsonOffset = $jsonLength = $chunkEnd = $memoryLimit = $readBudget = $rawKeyCount = $closeAt = $slashCount = $afterAt = $entryIndex = 0;
-  $quoteAt = FALSE;
-  $glbHeader = $chunkHeader = $jsonText = $limitText = $collectionName = $uriReason = '';
-  $headerValues = $chunkValues = array();
-  $gltfRoot = $entryValue = NULL;
-  clearstatcache(TRUE, (string)$modelPath);
-  $fileSize = (int)@filesize((string)$modelPath);
-  if (strtolower((string)$modelExtension) !== 'glb') $jsonLength = $fileSize;
-  else {
-    $glbHeader = (string)@file_get_contents((string)$modelPath, FALSE, NULL, 0, 20);
-    if (strlen($glbHeader) === 20) $headerValues = unpack('a4Magic/VVersion/VLength/VJsonLength/a4JsonType', $glbHeader);
-    if (strlen($glbHeader) !== 20 or !is_array($headerValues)) $RefusalReason = 'it is shorter than the header a glb begins with';
-    else if ($headerValues['Magic'] !== 'glTF') $RefusalReason = 'it does not begin with glTF, as a glb does';
-    else if ((int)$headerValues['Version'] !== 2) $RefusalReason = 'its header says glTF '.(int)$headerValues['Version'].', & only glTF 2 is read';
-    else if ((int)$headerValues['Length'] < 20 or (int)$headerValues['Length'] > $fileSize) $RefusalReason = 'its header says it is '.(int)$headerValues['Length'].' bytes long, & it is '.$fileSize;
-    else if ($headerValues['JsonType'] !== 'JSON') $RefusalReason = 'its first chunk is not its JSON';
-    else if ((int)$headerValues['JsonLength'] < 2 or 20 + (int)$headerValues['JsonLength'] > (int)$headerValues['Length']) $RefusalReason = 'its JSON chunk ends past the end its header gives';
-    else {
-      $jsonOffset = 20;
-      $jsonLength = (int)$headerValues['JsonLength'];
-      $chunkEnd = 20 + $jsonLength;
-      if ((int)$headerValues['Length'] - $chunkEnd >= 8) {
-        $chunkHeader = (string)@file_get_contents((string)$modelPath, FALSE, NULL, $chunkEnd, 8);
-        if (strlen($chunkHeader) === 8) $chunkValues = unpack('VChunkLength/a4ChunkType', $chunkHeader);
-        if (strlen($chunkHeader) !== 8 or !is_array($chunkValues) or $chunkEnd + 8 + (int)$chunkValues['ChunkLength'] > (int)$headerValues['Length']) $RefusalReason = 'its binary chunk ends past the end its header gives'; }
-      else if ((int)$headerValues['Length'] !== $chunkEnd) $RefusalReason = 'it ends part way through the header of a chunk'; } }
-  if ($RefusalReason === '') {
-    // / memory_limit is a number of bytes, or one ending in K, M or G, & -1 where there is no limit.
-    $limitText = strtolower(trim((string)ini_get('memory_limit')));
-    $memoryLimit = (int)$limitText;
-    if (substr($limitText, -1) === 'g') $memoryLimit = $memoryLimit * 1073741824;
-    else if (substr($limitText, -1) === 'm') $memoryLimit = $memoryLimit * 1048576;
-    else if (substr($limitText, -1) === 'k') $memoryLimit = $memoryLimit * 1024;
-    $readBudget = ($memoryLimit <= 0 ? 268435456 : intdiv(max(0, $memoryLimit - memory_get_usage()), 4));
-    if ($jsonLength > $readBudget) $RefusalReason = 'its JSON is '.round($jsonLength / 1048576, 1).' MiB, & this request has room to read '.round($readBudget / 1048576, 1).' MiB of it';
-    else {
-      $jsonText = (string)@file_get_contents((string)$modelPath, FALSE, NULL, $jsonOffset, $jsonLength);
-      $gltfRoot = json_decode($jsonText, FALSE, 512);
-      if (strlen($jsonText) !== $jsonLength) $RefusalReason = 'its JSON could not be read';
-      else if (json_last_error() !== JSON_ERROR_NONE) $RefusalReason = 'its JSON could not be read, because of '.strtolower(json_last_error_msg());
-      else if (!is_object($gltfRoot)) $RefusalReason = 'its JSON is not an object';
-      else {
-        // / A string is skipped from its quote to the next quote that an even number of backslashes comes before, & is a key where a colon follows it.
-        $quoteAt = strpos($jsonText, '"');
-        while ($quoteAt !== FALSE) {
-          $closeAt = (int)$quoteAt;
-          do {
-            $closeAt = strpos($jsonText, '"', $closeAt + 1);
-            $slashCount = 0;
-            if ($closeAt !== FALSE) while ($jsonText[$closeAt - 1 - $slashCount] === '\\') $slashCount++; }
-          while ($closeAt !== FALSE && $slashCount % 2 === 1);
-          if ($closeAt === FALSE) break;
-          $afterAt = $closeAt + 1 + strspn($jsonText, " \t\r\n", $closeAt + 1);
-          if ($afterAt < $jsonLength && $jsonText[$afterAt] === ':') $rawKeyCount++;
-          $quoteAt = strpos($jsonText, '"', $closeAt + 1); }
-        if ($rawKeyCount !== countDecodedJsonKeys($gltfRoot)) $RefusalReason = 'its JSON names a key twice in one object, & Assimp reads the first where PHP reads the last';
-        else {
-          foreach (array('buffers', 'images') as $collectionName) {
-            if ($RefusalReason !== '' or !isset($gltfRoot->$collectionName)) continue;
-            if (!is_array($gltfRoot->$collectionName)) $RefusalReason = 'its '.$collectionName.' are not a list';
-            else foreach ($gltfRoot->$collectionName as $entryIndex => $entryValue) {
-              if ($RefusalReason !== '') break;
-              if (!is_object($entryValue)) $RefusalReason = substr($collectionName, 0, -1).' '.$entryIndex.' is not an object';
-              // / A buffer naming nothing is a glb's own binary chunk, which only the glb's first buffer may be.
-              else if (!isset($entryValue->uri)) {
-                if ($collectionName === 'buffers' && !($entryIndex === 0 && strtolower((string)$modelExtension) === 'glb')) $RefusalReason = 'buffer '.$entryIndex.' names nothing to read'; }
-              else if (!is_string($entryValue->uri)) $RefusalReason = substr($collectionName, 0, -1).' '.$entryIndex.' gives a uri that is not text';
-              else {
-                $uriReason = describeUnsafeGltfUri(substr($entryValue->uri, 0, 512), (strlen($entryValue->uri) > 512), ($collectionName === 'buffers'));
-                if ($uriReason !== '') $RefusalReason = substr($collectionName, 0, -1).' '.$entryIndex.' is '.$uriReason; } } }
-          if ($RefusalReason === '') $ModelIsSafe = TRUE; } } } }
-  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $fileSize, $jsonOffset, $jsonLength, $chunkEnd, $memoryLimit, $readBudget, $rawKeyCount, $quoteAt, $closeAt, $slashCount, $afterAt, $entryIndex, $glbHeader, $chunkHeader, $jsonText, $limitText, $collectionName, $uriReason, $headerValues, $chunkValues, $gltfRoot, $entryValue, $modelPath, $modelExtension);
-  return array($ModelIsSafe, $RefusalReason); }
-// / -----------------------------------------------------------------------------------
-
-// / -----------------------------------------------------------------------------------
-// / A function to check an OFF before MeshLab opens it, from v4.3.3.
-// / Accepts the path of the copy MeshLab reads. Returns whether it may be converted & why it may not, in that order.
-// / Lines are skipped & split as MeshLab's reader skips & splits them.
-// / A header of ST, C & N before OFF is followed by three counts, then each vertex on a line of its own, then each face.
-// / A face is a line naming 3 or 4 different vertices the file holds. A face's colour & a vertex's are 3 or 4 numbers or none.
-// / Any other OFF is refused. DEVELOPMENT_NOTES.txt says why.
-// / The sandbox is the boundary. This is the convenience on top of it, as ABOUT_SCAD_SANITIZATION.txt says of OpenSCAD's.
-// / The function is longer than most, so its first return value is its sanity check.
-function checkOffStructure($modelPath) {
-  // / Set variables.
-  global $EnableMemoryProtection;
-  $ModelIsSafe = FALSE;
-  $RefusalReason = '';
-  $headerMatch = $offCounts = $lineTokens = $faceIndices = array();
-  $vertexTokens = $verticesRead = $facesRead = $cornerCount = 0;
-  $lineText = '';
-  $offHandle = @fopen($modelPath, 'rb');
-  if ($offHandle === FALSE) $RefusalReason = 'it could not be read';
-  // / Reading stops once the faces the header counts are read, as MeshLab's does.
-  while ($RefusalReason === '' && ($offCounts === array() or $verticesRead < $offCounts[0] or $facesRead < $offCounts[1]) && ($lineText = fgets($offHandle, 4096)) !== FALSE) {
-    if (substr($lineText, -1) !== "\n" && !feof($offHandle)) $RefusalReason = 'a line is longer than 4 KiB';
-    $lineText = rtrim($lineText, "\n");
-    // / An empty line & one starting with a hash or a carriage return are skipped. A carriage return is allowed only at a line's end.
-    if ($RefusalReason !== '' or $lineText === '' or $lineText[0] === '#' or $lineText[0] === "\r") continue;
-    if (substr($lineText, -1) === "\r") $lineText = substr($lineText, 0, -1);
-    $lineTokens = preg_split('/[ \t]+/', $lineText, -1, PREG_SPLIT_NO_EMPTY);
-    if (strpos($lineText, "\r") !== FALSE) $RefusalReason = 'a line holds a carriage return before its end';
-    else if ($headerMatch === array()) {
-      if (!preg_match('/^(ST)?(C?)(N?)OFF$/', (string)array_shift($lineTokens), $headerMatch)) $RefusalReason = 'its header is not ST, C & N before OFF';
-      else $vertexTokens = 3 + strlen($headerMatch[1]) + (3 * strlen($headerMatch[3]));
-      // / The counts may be on the header's line or the next.
-      if ($lineTokens === array()) continue; }
-    if ($RefusalReason !== '') continue;
-    if ($offCounts === array()) {
-      if (count($lineTokens) !== 3 or preg_grep('/^\d{1,9}$/', $lineTokens, PREG_GREP_INVERT)) $RefusalReason = 'its counts are not three whole numbers';
-      else $offCounts = array_map('intval', $lineTokens); }
-    else if ($verticesRead < $offCounts[0]) {
-      if (!in_array(count($lineTokens) - $vertexTokens, ($headerMatch[2] === 'C' ? array(0, 3, 4) : array(0)), TRUE)) $RefusalReason = 'vertex '.$verticesRead.' is not a line of the numbers its header gives';
-      $verticesRead++; }
-    else {
-      $cornerCount = (int)reset($lineTokens);
-      $faceIndices = array_slice($lineTokens, 1, $cornerCount);
-      if (!in_array((string)reset($lineTokens), array('3', '4'), TRUE) or preg_grep('/^\d{1,9}$/', $faceIndices, PREG_GREP_INVERT) or count(array_unique(array_map('intval', $faceIndices))) !== $cornerCount or max(array_map('intval', $faceIndices)) >= $offCounts[0] or !in_array(count($lineTokens) - $cornerCount - 1, array(0, 3, 4), TRUE)) $RefusalReason = 'face '.$facesRead.' is not 3 or 4 different vertices the file holds, with a colour of 3 or 4 numbers or none';
-      $facesRead++; } }
-  if ($RefusalReason === '' && ($offCounts === array() or $verticesRead < $offCounts[0] or $facesRead < $offCounts[1])) $RefusalReason = 'it ends before the vertices & faces its header counts';
-  if ($RefusalReason === '') $ModelIsSafe = TRUE;
-  if ($offHandle !== FALSE) fclose($offHandle);
-  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $offHandle, $lineText, $headerMatch, $offCounts, $lineTokens, $faceIndices, $vertexTokens, $verticesRead, $facesRead, $cornerCount, $modelPath);
-  return array($ModelIsSafe, $RefusalReason); }
-// / -----------------------------------------------------------------------------------
-
-// / -----------------------------------------------------------------------------------
 // / A function to say whether the Assimp in use reads only what HRConvert2's own build reads, from v4.3.2.
 // / Accepts the program's path. Returns whether it does & the formats it reads besides, in that order.
 // / HRConvert2's own build reads obj, fbx, gltf & glb, & vrm, which is glTF 2.0 by another name, & nothing else. That is what keeps
@@ -554,8 +241,8 @@ function placeModelOutput($workOutput, $newPathname) {
 // / x3d & ctm are written & not read, from v4.3.7. Assimp writes x3d & MeshLab writes ctm.
 // / Each converter reads a copy of the upload & writes into an empty folder, which makeModelWorkFolders() makes, & only the output
 // / leaves it, under the name the core chose. Until v4.3.2 a converter was shown the user's own folder, & wrote what it liked there.
-// / What an OBJ or a glTF names outside itself is checked before Assimp opens it. A refusal is a warning, because an upload caused it
-// / & it was handled. An Assimp reading more than HRConvert2's own build reads is never used, & neither is a PyMeshLab but HRConvert2's.
+// / The gate judged the upload before this pipeline was handed it, from v4.3.9, & a refusal there is a warning, because an upload
+// / caused it & it was handled. An Assimp reading more than HRConvert2's own build reads is never used, & neither is a PyMeshLab but HRConvert2's.
 // / The function is longer than most, so it returns the six value contract, whose first value is its sanity check.
 function convertModels($pathname, $newPathname, $extension) {
   // / Set variables.
@@ -565,11 +252,11 @@ function convertModels($pathname, $newPathname, $extension) {
   $OutputFilename = basename($newPathname);
   $WorkerPID = 0;
   $ConversionSuccess = $ConversionErrors = $pyMeshLabInterpreter = $assimpBinary = $commandMayRun = FALSE;
-  $foldersAreMade = $inputIsStaged = $outputIsPlaced = $readsOnlyItsOwn = $modelIsSafe = $nameWasFound = $assimpIsNeeded = $meshlabIsNeeded = FALSE;
+  $foldersAreMade = $inputIsStaged = $outputIsPlaced = $readsOnlyItsOwn = $nameWasFound = $assimpIsNeeded = $meshlabIsNeeded = FALSE;
   $returnData = $assimpData = $inputExt = $outputExt = $pyMeshLabRefusal = $conversionRoute = $meshlabCommand = $assimpCommand = $lastCommand = '';
-  $workFolder = $inFolder = $midFolder = $outFolder = $stagedInput = $middlePath = $workOutput = $workName = $bufferPath = $freePath = $freeName = $refusalReason = $placementReason = '';
+  $workFolder = $inFolder = $midFolder = $outFolder = $stagedInput = $middlePath = $workOutput = $workName = $bufferPath = $freePath = $freeName = $placementReason = '';
   $assimpReads = $meshlabReads = $assimpWrites = $meshlabWrites = $otherFormats = array();
-  $stopper = $exitStatus = $stageStatus = $linesLeftOut = 0;
+  $stopper = $exitStatus = $stageStatus = 0;
   $sleepTime = $SleepTimer;
   // / Isolate the extensions to route the model through the proper utility.
   $inputExt = strtolower(pathinfo($pathname, PATHINFO_EXTENSION));
@@ -616,25 +303,16 @@ function convertModels($pathname, $newPathname, $extension) {
       $ConversionErrors = TRUE;
       $conversionRoute = '';
       errorEntry('HRConvert2\'s build of PyMeshLab is not usable, so no model it reads or writes can be converted! '.$pyMeshLabRefusal.'.', 9002, FALSE); } }
-  // / The upload is staged in a folder of the conversion's own, & a glTF, an OBJ & an OFF are checked before a converter opens one.
+  // / The upload is staged in a folder of the conversion's own, as the gate passed it. An OBJ the gate rewrote is staged as its copy.
   if ($conversionRoute !== '') {
     if ($Verbose) logEntry('Converting model.');
     list ($foldersAreMade, $workFolder, $inFolder, $midFolder, $outFolder) = makeModelWorkFolders($pathname);
     $stagedInput = $inFolder.$DirSep.basename($pathname);
-    if (!$foldersAreMade) $inputIsStaged = FALSE;
-    else if ($inputExt === 'obj') list ($inputIsStaged, $linesLeftOut, $refusalReason) = copyObjForAssimp($pathname, $stagedInput);
-    else $inputIsStaged = (@link($pathname, $stagedInput) or @copy($pathname, $stagedInput));
-    if ($inputIsStaged && ($inputExt === 'gltf' or $inputExt === 'glb')) list ($modelIsSafe, $refusalReason) = checkGltfReferences($stagedInput, $inputExt);
-    if ($inputIsStaged && $inputExt === 'off') list ($modelIsSafe, $refusalReason) = checkOffStructure($stagedInput);
-    if ($refusalReason !== '') {
+    if ($foldersAreMade) $inputIsStaged = (@link($pathname, $stagedInput) or @copy($pathname, $stagedInput));
+    if (!$inputIsStaged) {
       $ConversionErrors = TRUE;
       $conversionRoute = '';
-      warningEntry('The model '.basename((string)$pathname).' was not converted, because '.$refusalReason.'. '.($inputExt === 'off' ? 'MeshLab' : 'Assimp').' never opened it.'); }
-    else if (!$inputIsStaged) {
-      $ConversionErrors = TRUE;
-      $conversionRoute = '';
-      errorEntry('Could not stage '.basename((string)$pathname).' for conversion!', 9006, FALSE); }
-    else if ($linesLeftOut > 0) warningEntry(basename((string)$pathname).' names '.$linesLeftOut.' material librar'.($linesLeftOut === 1 ? 'y' : 'ies').' by a path rather than a plain file name, & Assimp read it without '.($linesLeftOut === 1 ? 'that line.' : 'those lines.')); }
+      errorEntry('Could not stage '.basename((string)$pathname).' for conversion!', 9006, FALSE); } }
   // / A gltf's buffer is written beside it under the gltf's own name, & the gltf names it so. The core chose a free name for the gltf,
   // / & one is chosen for its buffer here, before Assimp runs, so the gltf names the buffer it is placed beside.
   $workName = basename($newPathname);
@@ -742,7 +420,7 @@ function convertModels($pathname, $newPathname, $extension) {
   // / The output file is the only verdict on whether the conversion produced anything.
   if ($outputIsPlaced && file_exists($newPathname)) $ConversionSuccess = TRUE;
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $pyMeshLabInterpreter, $assimpBinary, $commandMayRun, $foldersAreMade, $inputIsStaged, $outputIsPlaced, $readsOnlyItsOwn, $modelIsSafe, $nameWasFound, $assimpIsNeeded, $meshlabIsNeeded, $returnData, $assimpData, $inputExt, $outputExt, $pyMeshLabRefusal, $conversionRoute, $meshlabCommand, $assimpCommand, $lastCommand, $workFolder, $inFolder, $midFolder, $outFolder, $stagedInput, $middlePath, $workOutput, $workName, $bufferPath, $freePath, $freeName, $refusalReason, $placementReason, $assimpReads, $meshlabReads, $assimpWrites, $meshlabWrites, $otherFormats, $stopper, $exitStatus, $stageStatus, $linesLeftOut, $sleepTime, $pathname);
+  purgeSensitiveMemory($EnableMemoryProtection, $pyMeshLabInterpreter, $assimpBinary, $commandMayRun, $foldersAreMade, $inputIsStaged, $outputIsPlaced, $readsOnlyItsOwn, $nameWasFound, $assimpIsNeeded, $meshlabIsNeeded, $returnData, $assimpData, $inputExt, $outputExt, $pyMeshLabRefusal, $conversionRoute, $meshlabCommand, $assimpCommand, $lastCommand, $workFolder, $inFolder, $midFolder, $outFolder, $stagedInput, $middlePath, $workOutput, $workName, $bufferPath, $freePath, $freeName, $placementReason, $assimpReads, $meshlabReads, $assimpWrites, $meshlabWrites, $otherFormats, $stopper, $exitStatus, $stageStatus, $sleepTime, $pathname);
   return array($ConversionSuccess, $ConversionErrors, $newPathname, $extension, $OutputFilename, $WorkerPID); }
 // / -----------------------------------------------------------------------------------
 

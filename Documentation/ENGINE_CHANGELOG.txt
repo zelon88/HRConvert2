@@ -25,6 +25,74 @@ What the Engine itself needs is Resources/Engine/depends.php, & --setup installs
 
 
 --------------------
+COMMIT 12/07/2026
+v5.1.1 - Accounts. A disabled account's sign ins end, & one more protection for signed in pages.
+
+-v5.1.1.
+-Disabling or enabling an account ends every sign in it had, as -h says. The Authentication Manager moves the account's Generation on.
+-One more protection for signed in pages, in the Authentication Core.
+-Both found by HRCloud3.
+-engine.php pins the Authentication Manager at v5.1.1. Both examples pin the Engine & the Authentication Core at v5.1.1.
+-test_userkeys-cli.php holds both.
+
+--------------------
+COMMIT 12/04/2026
+v5.1.0 - Canon's own fixes. A timer says how it last ran, a refresh keeps what it cannot write, & a release that retires code installs.
+
+-v5.1.0.
+-HRProtect's record to its v0.0.8 is carried. Its Engine is unchanged. Its note on one change to config.php a second is met by HRConvert2's backups.
+-applicationTimerState() gains Last, when the timer last fired, & Result & Status, how its service last ended, as HRProtect asked. New systemctlProperty().
+-The approvals tool's --refresh & --readme leave a record or a README as it is where it names a dependency the tree's manifest does not hold, & say so. A refresh dropped such a section & its approval.
+-The approvals tool is v5.1.0, & writes v5.1.0 into each record.
+-codeMissingFromTree() looks for nothing at or beneath a path the contract retires, so -fp installs a release that retires code over one that holds it.
+-resolvePinVersion() says NOT SHIPPED for a bootstrap script the application does not ship, & --build --pins passes it.
+-engineSubOptionOwners() names --check-depends once, as --setup's. Typed alone it was said to be --pipeline's.
+-AllowUnprivilegedNamespaces is BY HAND. The sandbox's two requirements are not.
+-The Authentication Core's agreement messages name each document in plain words, & the Engine's documents name its settings by their shared names.
+-Every release number HRConvert2 & HRCloud3 wrote into the Engine's code & documents is v5.1.0, & a record an earlier release wrote is named by what it holds. Their reconciliation files keep their own.
+-ABOUT_STORAGE.txt no longer calls a user's own level a later step. The documents name a folder's IV file by the application's slug.
+-ABOUT_THE_GATE.txt says canon's library carries no gate program.
+-test_schedule-cli.php, test_approvals-cli.php, test_install-cli.php & test_starter-cli.php hold each fix. test_userkeys-cli.php expects the privacy policy's warning in plain words.
+-README.txt is restamped & says how an application takes v5.1.0. Its list of what the kit holds names HRCloud3's record, the message checker & the approvals tool.
+
+--------------------
+COMMIT 12/04/2026
+v5.1.0 - HRCloud3's Engine changes to its v1.1.0 are merged. The Encryption Core is the Engine's, & a library may keep its files & names encrypted.
+
+-v5.1.0.
+-HRCloud3's changes are merged, as ENGINE_RECONCILIATION_HRCLOUD3.txt records them, & the file is carried.
+-New Encryption Core, Resources/Engine/Cores/encryptionCore.php, v5.1.0. It encrypts with PHP's sodium, each file in 64 KiB chunks with XChaCha20-Poly1305, & seals each name a library above none keeps. New loadEncryptionCore(). No example pins it.
+-A library is at none, install or user. install keeps each file encrypted with the installation's data key, kept in Secrets, & user each personal file with its user's own key. EncryptionUpTo lets each user raise their own space. An upload, a download, a copy & the trash encrypt & decrypt as they go.
+-New --storage --encrypt & --storage --keys. -fp makes the data key, & exits 1 where it leaves the install secret or a data key a library needs unsettled.
+-The Authentication Core keeps each user's keys, wrapped under their password with Argon2id, sealed for their recovery key & held by each sign in under its page's secret. A password change wraps them again, & a reset locks them until the recovery key opens them.
+-New --Recovery Keys--, offered, required or forbidden, in the Engine's half of config.php.
+-The Authentication Manager locks an account's keys when it gives a new password, & takes them away with the account.
+-The Storage Core searches a space & organizes files by a user's rules. A listing that finds a plain file in a space recorded as converted lets the record go, so the space is converted again.
+-The Authentication Core offers an administrator's terms of service & privacy policy, & may require each user to agree, & to agree again once one changes, through TermsOfServiceFile, PrivacyPolicyFile, RequireAgreement & RequireAgreementAgain.
+-The Engine's half of the manifest declares PHP Sodium, in the Encryption subsystem, & requires PHP 8.1. The approvals tool knows the Encryption subsystem.
+-43003 & 43004 belong to the Authentication Core's keys. 53000 to 53019 belong to the Encryption Core.
+-ABOUT_ENCRYPTION.txt, test_encryption-cli.php & test_userkeys-cli.php are new.
+-The Authentication, Storage & Encryption Cores & the Authentication Manager are v5.1.0.
+
+--------------------
+COMMIT 12/04/2026
+v5.1.0 - HRConvert2's Engine changes to its v4.4.2 are merged. The Gate Core is the Engine's, & the Engine reads the dependency approval records.
+
+-v5.1.0.
+-HRConvert2's changes are merged, as ENGINE_RECONCILIATION_HRCONVERT2.txt records them, & the file is carried.
+-New Gate Core, Resources/Engine/Cores/gateCore.php, v5.1.0. It judges a file with the gate program a pipeline names for it before the pipeline opens it. New $EngineAcceptedGates & $RequiredGateCoreVersion. No example pins it.
+-34011 ends a conversion no gate could judge the file for, & is the Pipeline Core's. The Gate Core reserves none.
+-The Dependency Core reads & judges every approval record, for -v, --setup --check-depends & each pipeline it loads, as the approvals tool does.
+-New --Require Current Dependency Approvals--, FALSE as shipped. Where it is TRUE the Pipeline Core offers & loads a pipeline only while its record approves what it runs.
+-The Dependency Core asks APT what it would install first, & installs nothing older than the minimum. New subsystemInstallNames(). An install of a subsystem covers what it requires.
+-A failed dependency line says not installed, the version found, or that the version cannot be read. A package manager the host does not use is one line, not needed. The -v count is the number of lines that say FAILED.
+-The kernel keeps the folder a command was started in, & works from / where it is gone. -fp, -u & --setup --install-complete start from /, & say where the command left the shell.
+-The configuration utility writes an expression as typed, leaves a BY HAND setting to config.php, & takes a second backup in one second as -2 to -99.
+-The Engine's half of the manifest names apt-cache among APT's programs. hrconvert2-release-fetch.sh installs whole a release that runs only from its own folder.
+-ABOUT_THE_GATE.txt, test_gate-cli.php & test_approvals-cli.php are new.
+-The kernel, engine.php, config-template.php, depends.php & the Setup, Dependency & Pipeline Cores are v5.1.0. Both examples pin them, & their configuration, at v5.1.0.
+
+--------------------
 COMMIT 11/27/2026
 v5.0.1 - Quality pass. ScanCore v2.0.0 is bundled, a model's own defaults are checked, & a kernel comment is corrected.
 

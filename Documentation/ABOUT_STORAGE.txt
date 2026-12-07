@@ -14,7 +14,9 @@ v5.0.0.
 This file documents the Storage Core, which keeps what signed in users store in libraries an administrator names. It describes a
 library, a user's space in one, the names a request may use, what a page may ask a library for & what it is answered, a download,
 an upload, the trash, the quota & the storage reserve, what happens to a removed account's files, & what -v says of each library.
-The Storage Core is new in v5.0.0. HRCloud3 built it, & the Engine took it at that release.
+The Storage Core is new in v5.0.0. HRCloud3 built it, & the Engine took it at that release. From v5.1.0 a library may keep
+every file encrypted, which ABOUT_ENCRYPTION.txt documents, & from v5.1.0 every name too. From v5.1.0 a space is
+searched by name, & a user's rules organize files, which --Organizing Files-- documents.
 For the values an application names in its contract, see ABOUT_ENGINE_CONTRACT.txt. For each warning & error, see ERROR_DESCRIPTIONS.txt.
 
 HARDWARE REQUIREMENTS ...
@@ -36,7 +38,7 @@ shared library is one tree every signed in user reads, & which admins, everyone 
 
 THE STORAGE CORE IS THE ONLY PART OF THE ENGINE THAT REACHES A LIBRARY. It is
 Resources/Engine/Cores/storageCore.php. Every file a user stores is listed, read, written, moved &
-deleted through it, so a later layer, such as encryption, sits in one place & covers everything.
+deleted through it, so encryption, from v5.1.0, sits in one place & covers everything.
 
 A FILE LEAVES ONLY AS IT IS SENT. A library is never inside the document root or the hosted location,
 & a download is read from the library & written to the browser as it is sent. Nothing a user stores
@@ -59,13 +61,19 @@ AN ADMINISTRATOR LISTS EACH LIBRARY IN THE SETTING StorageLibraries NAMES, by it
 settings. HRCloud3 names $Libraries.
 
   $Libraries = array(
-    'Drive' => array('Kind' => 'personal', 'Location' => ''),
-    'Shared' => array('Kind' => 'shared', 'Location' => '', 'Writers' => 'admins'));
+    'Drive' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'none'),
+    'Shared' => array('Kind' => 'shared', 'Location' => '', 'Writers' => 'admins', 'Encryption' => 'none'));
 
   Name          1 to 32 letters, digits, dashes & underscores, beginning with a letter or a digit. A page shows it as it is written.
   Kind          personal, where each user has a space no other user reaches, or shared, which every signed in user reads.
   Location      Empty, which keeps the library in Libraries in the data location, or the absolute path of a folder of its own.
   Writers       A shared library's only. admins, everyone or none. Default is admins.
+  Encryption    none, which keeps each file as it was uploaded, or install, which keeps each encrypted with the data key, from
+                v5.1.0, or user, which keeps each encrypted with its user's own key, from v5.1.0, & which only
+                a personal library may be. Default is none. See ABOUT_ENCRYPTION.txt.
+  EncryptionUpTo  A personal library's only, from v5.1.0. The highest level each of its users may raise their own space
+                to, from its Encryption, the lowest. Default is its Encryption, which lets its users choose nothing. One that
+                cannot be used is a warning, & the library is used without it.
 
 A LIBRARY WITH NO LOCATION IS KEPT IN THE DATA LOCATION, in Libraries, beside Accounts & Users. -fp
 makes Libraries & gives it to the web server account, & the library is made inside it the first time
@@ -125,6 +133,17 @@ nobody may make, upload, copy, move, rename or restore anything to that name at 
 compared with its case folded, because a disk that ignores case, such as one shared from Windows, would
 open the folder by any spelling of its name. Without PHP's mbstring, only the case of ASCII is folded.
 
+EVERY LIBRARY KEEPS ITS OWN FOLDER FOR WHICH DATA KEYS ITS FILES NEED, from v5.1.0. A library at
+the install level records them in Encryption there, & a personal library makes the folder at its top,
+beside its spaces, the first time it encrypts a file. See ABOUT_ENCRYPTION.txt.
+
+A PERSONAL SPACE KEEPS THREE FILES OF ITS OWN BESIDE Files, Trash & Incoming, from v5.1.0, none
+of which a user can name. Encryption records which of its user's keys its files need. Conversion records
+how far converting it to its level got, & from v5.1.0 the level. Encrypting.lock is the lock
+whatever encrypts what the space holds takes, which a shared library keeps in its own folder at its top.
+From v5.1.0 a space whose library lets its user choose keeps a fourth, Level, the level they
+chose, which the space is at. See ABOUT_ENCRYPTION.txt.
+
 ONE FOLDER SHOULD BE A LIBRARY OF ONE APPLICATION. Two applications on the Engine that share a folder as
 a library each keep a folder of their own at its top, & each would list the other's as a user's.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -156,6 +175,13 @@ deleting moves it & never copies.
 A SHARED LIBRARY OTHER SOFTWARE WRITES IS TRUSTED AS FAR AS THAT SOFTWARE. A program that may write
 the library could swap a folder for a link between the Storage Core's look at it & its use of it. PHP
 cannot open a folder by a handle it has already checked, so give such a program no more than it needs.
+
+A LIBRARY ABOVE NONE SEALS EVERY NAME, from v5.1.0, each under the IV its folder keeps in
+" .<slug>-iv", which begins with a space, so no name a request may use is it & no listing shows it.
+A request names everything as its user sees it, & the Storage Core finds each name on the disk by
+sealing it, so every action is still one rename there. A new name there may be at most 127 bytes, &
+a longer one is refused as name-long. Every log line, & what --storage --encrypt prints, names a path
+as it is on the disk. ABOUT_ENCRYPTION.txt says how a name is sealed & what it hides.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -218,14 +244,34 @@ answered signed-out, never a sign in page, so the script that asked can always r
   StorageTrashId               A trash entry, as the trash lists it.
   StorageWhenTaken             refuse, which refuses a name that is taken, or keep, which keeps both. Default is refuse.
   StorageUpload[]              The files of an upload.
+  StorageLevel                 none, install or user, the level a user chooses for their own space, from v5.1.0.
+  StorageQuery                 What a name holds, for search, from v5.1.0. Checked whole as a name is, once the spaces
+                               at either end are taken away, & up to 128 bytes.
+  StorageRuleKind              images, documents, audio, video, archives or extensions, which files a rule matches, from v5.1.0.
+  StorageRuleExtensions        For extensions, up to 16, each 1 to 16 lowest case letters & digits, joined by dashes.
+  StorageRuleIndex             A rule's place, 0 to 31, in the order the rules are tried.
+  StorageSmartUpload           on or off, whether what the user uploads is organized as it arrives.
 
   Action       Fields it uses                              Answered with
-  libraries    none                                        libraries, & Libraries, each a Name, Kind, Writable & Purgeable,
-                                                           UploadLimit, the largest upload PHP takes in bytes or 0, & TrashDays.
-                                                           Purgeable here & below says the user may empty the trash.
-  list         Library, Folder                             listed, & Entries, each a Name, Kind, Size & Modified, Cut, Writable
-                                                           & Purgeable. Folders come first, & a folder of more than 10,000 lists
-                                                           10,000 & is Cut.
+  libraries    none                                        libraries, & Libraries, each a Name, Kind, Writable, Purgeable, Level
+                                                           & Levels, UploadLimit, the largest upload PHP takes in bytes or 0, &
+                                                           TrashDays. Purgeable here & below says the user may empty the trash.
+                                                           From v5.1.0 a personal library's Level is the one the user's
+                                                           own space is at, & Levels the levels they may choose, lowest first,
+                                                           which is empty where they may choose none.
+  list         Library, Folder                             listed, & Entries, each a Name, Kind, Size, Modified, Locked & Sealed, Cut,
+                                                           Writable, Purgeable, Level, Convert & Held. Folders come first, & a
+                                                           folder of more than 10,000 lists 10,000 & is Cut. Locked says a file is
+                                                           sealed with a key of its user's they cannot open, & Convert that the
+                                                           space is at the user level, or from v5.1.0 the install level,
+                                                           & holds what its level does not encrypt yet. Held says why nothing may
+                                                           be written at its level, from v5.1.0, & is empty where it may.
+                                                           From v5.1.0 a plain file the folder holds that the walk would
+                                                           encrypt lets a space recorded as converted Convert again, & is a
+                                                           warning, because another program put it there. See ABOUT_ENCRYPTION.txt.
+                                                           From v5.1.0 Sealed says a name is sealed with a key that is not
+                                                           here or is locked, & is the Name as it is on the disk, which is Locked
+                                                           too, & a name the walk would seal lets Convert again in the same way.
   folder       Library, Folder, NewName                    made
   upload       Library, Folder, WhenTaken, Upload[]        uploaded or partly-uploaded, Stored & Refused
   download     Library, Folder, Name                       the file itself, or a JSON answer where it is not sent
@@ -234,12 +280,36 @@ answered signed-out, never a sign in page, so the script that asked can always r
   copy         Library, Folder, Name, DestinationLibrary,  copied, & the Name it was copied under
                DestinationFolder, WhenTaken
   delete       Library, Folder, Name                       trashed
-  trash        Library                                     trash-listed, & Entries, each an Id, Name, Folder, Kind, Size, Deleted
-                                                           & Purgeable, which says the user may delete it forever, newest first,
-                                                           with Writable & Purgeable
+  trash        Library                                     trash-listed, & Entries, each an Id, Name, Folder, Kind, Size, Deleted,
+                                                           Purgeable, which says the user may delete it forever, & from
+                                                           v5.1.0 Sealed, newest first, with Writable & Purgeable
   restore      Library, TrashId                            restored, & the Name & Folder it was put back under
   purge        Library, TrashId                            purged
   empty        Library                                     emptied, & Count
+  convert      Library                                     converted, & Converted & Failed, how many files were sealed with the
+                                                           user's key & could not be, & More, whether to ask again. disk-full
+                                                           carries the three as well. busy says something else is encrypting
+                                                           the space, so ask again later. From v5.1.0. See
+                                                           ABOUT_ENCRYPTION.txt.
+  level        Library, Level                              level-set, & the Level the space is at now, from v5.1.0. The
+                                                           space records the level, & what it holds is converted to it as the
+                                                           page asks convert. level-refused where the library lets its user
+                                                           choose no level, or not that one.
+  search       Library, Query                              found, & Entries, each a Name, Kind, the Folder it is in, Size &
+                                                           Modified, & More, from v5.1.0. Folders nearer the top are
+                                                           searched first, & at most 100 are found among 20,000 names, in two
+                                                           seconds, so More says there may be more. A name is found where it holds
+                                                           the query as its user sees it, whatever its case. query-invalid where
+                                                           the query cannot be used.
+  organize     Library, Folder, Name                       organized, & the Library & the Folder it went to, or placed, where it is
+                                                           there already, no-rule, or rule-missing, where its rule's folder is
+                                                           gone, from v5.1.0. See --Organizing Files--.
+  rules        none                                        rules, & Rules, each a Kind, Extensions, Library, Folder & Usable, the
+                                                           Kinds a rule may name, & SmartUpload, from v5.1.0.
+  rule-add     RuleKind, RuleExtensions, Destination-      rule-added, & what rules answers, or rule-invalid, rules-full where 32
+               Library, DestinationFolder                  are kept, or missing, where the folder is not there.
+  rule-remove  RuleIndex                                   rule-removed, & what rules answers.
+  smart-upload SmartUpload                                 smart-upload-set, & what rules answers.
 
   Every other outcome says what stopped it.
   signed-out          The key signs nobody in.
@@ -257,9 +327,17 @@ answered signed-out, never a sign in page, so the script that asked can always r
   too-large           The upload is larger than PHP takes, or a folder holds more than can be measured.
   upload-failed       The upload did not arrive whole, or could not be put in place.
   unavailable         The library could not be used just now. The log says why.
+  locked              The file, or a file in the folder, is sealed with a key of its user's they cannot open, from
+                      v5.1.0. Their recovery key unlocks it.
+  sign-in-again       The sign in keeps no key that opens the file, or that a write to a library at the user level needs, from
+                      v5.1.0. Signing in again gives it the user's keys.
+  recovery-needed     --Recovery Keys-- is required & the user holds no recovery key, so nothing is sealed with their key, from
+                      v5.1.0. Making one in Settings lets the write go ahead.
+  name-long           A new name in a library above none is longer than 127 bytes, which is the longest that is sealed, from
+                      v5.1.0.
 
-EVERY FIELD IS CHECKED BEFORE ANYTHING IS TRIED. An action, a library, a trash entry & StorageWhenTaken
-are sanitized & refused where sanitizing changed them. A name & a folder are checked whole, as
+EVERY FIELD IS CHECKED BEFORE ANYTHING IS TRIED. An action, a library, a trash entry, StorageWhenTaken,
+StorageLevel & the fields of a rule are sanitized & refused where sanitizing changed them. A name & a folder are checked whole, as
 --Names & Folders-- says. A field sent as anything but text of up to 4096 bytes is never used.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -282,6 +360,12 @@ OUTPUT COMPRESSION IS TURNED OFF FOR A DOWNLOAD, & every buffer PHP holds is let
 compressed part of a file is not the part a range asked for, & a buffer would hold a whole file in memory.
 The Engine's PHP drop-in turns zlib.output_compression on for pages, & this undoes it for a file.
 
+AN ENCRYPTED FILE IS DECRYPTED AS IT IS SENT, from v5.1.0, & its length & every range are what its user
+stored. A file that cannot be read, because it is damaged or needs a data key that is not here, is answered
+unavailable. From v5.1.0 one its user's key sealed is decrypted with the keys their sign in keeps, & one
+sealed with a key they cannot open is answered locked, or sign-in-again where their sign in keeps no key for it.
+See ABOUT_ENCRYPTION.txt.
+
 HRCLOUD3'S FILES PAGE DOWNLOADS THROUGH A FRAME. HRC3-Files.js posts a form into a frame of its own, so
 the browser saves the file as it arrives, & a refused download answers in the frame, where the script
 reads why. The answer escapes every character HTML gives meaning to, so a frame shows it as text.
@@ -297,6 +381,10 @@ for a file has it renamed into place instead, where nothing had the name a momen
 
 EVERY UPLOAD OF A REQUEST IS MEASURED FIRST, together, against the quota & the storage reserve, &
 nothing is kept where they would not allow all of it.
+
+AN UPLOAD TO A LIBRARY AT THE INSTALL LEVEL IS ENCRYPTED AS IT IS TAKEN FROM WHERE PHP KEPT IT, from
+v5.1.0, & is measured as the size it takes once it is encrypted. A copy is encrypted or decrypted as it goes
+from one library to another. See ABOUT_ENCRYPTION.txt.
 
 PHP DECIDES HOW LARGE AN UPLOAD MAY BE, by upload_max_filesize & post_max_size, which the Engine's PHP
 drop-in sets. A request larger than post_max_size arrives with no fields at all, so a page checks a
@@ -329,10 +417,35 @@ A SWEEP RUNS AT MOST ONCE IN TEN MINUTES, from a web request served as the web s
 account sweep does, & takes every trash entry older than its lifetime, judged by its record, & anything
 left in an incoming folder for a day, which is an upload or a copy that never finished. The time of the
 last sweep is Libraries/swept, & a sweep holds a lock on it, so two requests never sweep at once. Root
-never sweeps a library, because a library is the web server account's.
+never sweeps a library, because a library is the web server account's. From v5.1.0, a folder
+in an incoming folder whose name ends .encrypting is never taken. --storage --encrypt sets a file aside
+in one, & the sweep puts back what a run that stopped left there instead. From v5.1.0 a page
+sealing its space with its user's key does too, & the sweep takes each space's own lock first, & where
+it cannot, puts back only what has been there a day. See ABOUT_ENCRYPTION.txt.
 
 THE ENGINE'S SESSION SWEEP NEVER REACHES A LIBRARY. It sweeps Sessions, & --File Deletion Age Threshold--
 decides how long a session's files live there. A library's files are kept until their user deletes them.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--Organizing Files--
+
+A USER'S RULES PUT FILES AWAY FOR THEM, from v5.1.0. A rule names which files it matches, by a kind, images, documents,
+audio, video or archives, or by extensions of the user's own, & a folder of a library they may write. The first rule that matches a
+file's extension decides where it goes, & a folder is never organized.
+
+  organize          Puts one file where its rule says. Within its library it is moved. To another library it is copied, with
+                    a number where its name is taken there, & what was copied goes to its own library's trash, so it can be
+                    put back. A file already in its rule's folder is placed, & one no rule matches stays where it is.
+  Organize as I upload
+                    Where it is on, each file a user uploads is kept where the first rule that matches it says, & one no rule
+                    matches is kept where it was uploaded. Each library's uploads are measured against the quota & the reserve
+                    of where they go, as any upload is.
+
+THE RULES ARE THE ACCOUNT'S OWN, in Organize in its folder in Users, as JSON, at most 32, & are taken away with the account. A rule
+keeps its folder as the names it has on the disk, so a folder in a library above none is never written down by the name its user
+gave it. A rule whose folder is gone is listed as not usable & matches nothing, & a file it would match is answered rule-missing.
+Rules that are not whole are never used, & are a warning, & saving a rule writes them again, whole.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -377,13 +490,18 @@ IN A SECTION OF ITS OWN, Libraries, after the interfaces.
     Drive                       OK, personal, /DATA/HRCloud3/Libraries/Drive
     Shared                      OK, shared, made on first use at /DATA/HRCloud3/Libraries/Shared
     Archive                     OK, shared, nobody writes, /srv/archive
+    Vault                       OK, personal, encrypted, its names sealed, /srv/vault
     Media                       FAILED, /srv/media is not www-data's, & must be for it to be written
     System                      FAILED, its location /etc/hrcloud3 is in /etc, where the operating system keeps its own files
+    Data key                    OK, key 0123456789abcdef, root:www-data 0640. Back it up with the libraries
     Trash                       Emptied after 30 day(s)
 
 A library is OK where its folder is there & is the web server account's, & is made on first use where
 it is kept in the data location & nobody has opened it yet. A shared library nobody writes need only be
-there. A library that cannot be used says why, after every library that can.
+there. A library that cannot be used says why, after every library that can. A library at the install level
+says it is encrypted, & the data key has a row of its own, from v5.1.0, which ABOUT_ENCRYPTION.txt describes.
+A library at the user level says it is encrypted with each user's key, from v5.1.0. From v5.1.0 a library
+above none says its names are sealed, or are kept as they are where PHP's sodium extension cannot seal them, which fails nothing.
 
 A FAILED LIBRARY IS COUNTED AS A FAILED CHECK. -v reads the same settings a request reads, & neither
 warns, logs nor makes anything, because -v changes nothing. Where accounts are off, Libraries is named
@@ -396,7 +514,8 @@ with the features that are installed & switched off, because a library is kept f
 AN APPLICATION OFFERS LIBRARIES with these, in its contract & its entry point.
 
   $EngineEnableStorage = TRUE;                   In its contract. The Engine's default is FALSE.
-  $RequiredStorageCoreVersion = 'v5.0.0';        In its entry point, as every Engine core is pinned exactly.
+  $RequiredStorageCoreVersion = 'v5.1.0';      In its entry point, as every Engine core is pinned exactly.
+  $RequiredEncryptionCoreVersion = 'v5.1.0';   In its entry point, where it keeps a library encrypted. See ABOUT_ENCRYPTION.txt.
   'LibraryLoc' => 'web'                          In $EngineManagedLocations, so -fp makes Libraries & gives it to the web server account.
   'LibraryLocation' => 'LibraryLoc'              In $EngineSettingNames. The Engine names $LibraryLoc as it starts.
   'StorageLibraries' => '<its setting>'          In $EngineSettingNames, the setting that lists its libraries.
@@ -419,8 +538,9 @@ answers. See CREATING_INTERFACES.txt.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --What It Does Not Do Yet--
 
-  Encryption      A file is kept as it was uploaded. Encrypting it, with a key its user holds, is HRCloud3's next step, &
-                  sits in the Storage Core, which every file passes through.
+  Encryption      A library at the install level keeps every file encrypted with the installation's data key, & a personal
+                  library at the user level with each user's own key, from v5.1.0, & each user may raise their own space
+                  as far as its library lets them. Only a personal library may be at the user level. See ABOUT_ENCRYPTION.txt.
   Sharing         A file is shared by putting it in a shared library. A link to one file, or a share with one other user,
                   is a later step.
   Versions        A file is never replaced, so there is no older copy to keep. A user who changes a file uploads it again,

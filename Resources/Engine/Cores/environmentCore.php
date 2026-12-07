@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v4.3.3r.
+// / v4.3.3.
 // / The environment the Engine provides to every application built on it.
 // /
 // / The Engine owns these, & an application uses them without defining them.
@@ -31,7 +31,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, The
 // / -----------------------------------------------------------------------------------
 // / The version of this component. Read by the Engine without executing this file, from v4.3.1.
 // / The Engine pins it exactly, in getAcceptedEnvironmentCore().
-$EnvironmentCoreVersion = 'v4.3.3r';
+$EnvironmentCoreVersion = 'v4.3.3';
 // / -----------------------------------------------------------------------------------
 
 

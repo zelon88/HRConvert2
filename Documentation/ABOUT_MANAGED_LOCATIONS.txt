@@ -85,7 +85,14 @@ The install secret is kept in Secrets, from v4.0.4, which only root may change &
 server account's group may enter, & a copy with the same key stays at the top for every release
 that reads it there. The Environment Manager's state sits at the top of the data location,
 hrconvert2-environment.state, root's & readable by the web server account's group. It is not a
-secret, & Secrets holds nothing else. See ABOUT_ENVIRONMENT_MANAGER.txt.
+secret, & Secrets holds nothing else but the data key, from v5.1.0, where an application keeps
+a library encrypted. See ABOUT_ENVIRONMENT_MANAGER.txt.
+
+THE DATA KEY IS KEPT IN SECRETS BESIDE THE INSTALL SECRET, from v5.1.0, as <slug>-data-key.php,
+root:www-data 0640. -fp makes it once Secrets has its role, through the kernel, & never replaces it,
+because every file a library at the install level holds needs it. It is never the install secret, so
+rotating that secret leaves every encrypted file readable. Back it up with the libraries, & keep the
+copy apart from them. See ABOUT_ENCRYPTION.txt.
 
 CODE.
 The installation the command is running from, & no other. Since v4.0.1 that is Application in

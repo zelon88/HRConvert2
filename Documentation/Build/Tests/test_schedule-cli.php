@@ -63,7 +63,7 @@ function hookedExec($command, &$output, &$resultCode) {
 eval('namespace hooked; function exec($command, &$output = NULL, &$resultCode = NULL) { return \hookedExec($command, $output, $resultCode); }');
 
 liftFunctions($tree.'/Resources/Kernel/kernel.php', array('getChildFunction', 'purgeSensitiveMemory', 'redeclare', 'printableText', 'sanitizePath', 'pathIsTrustedByRoot', 'findAccountDatabaseEntry', 'identifyRunningAccount', 'folderIsHeldForRoot', 'writeFileWithoutFollowing', 'readFileWithoutFollowing'), array('rename', 'unlink'));
-liftFunctions($tree.'/Resources/Engine/engine.php', array('systemdUnitFolder', 'applicationTimerNameIsValid'), array());
+liftFunctions($tree.'/Resources/Engine/engine.php', array('systemdUnitFolder', 'applicationTimerNameIsValid', 'systemctlProperty'), array());
 liftFunctionsInto('hooked', $tree.'/Resources/Engine/engine.php', array('applicationTimerState'), array('exec'));
 liftFunctionsInto('hooked', $tree.'/Resources/Engine/Cores/setupCore.php', array('applicationCalendarIsReadable', 'examineApplicationTimer', 'readApplicationTimers', 'generateApplicationTimer', 'writeApplicationTimer', 'installApplicationTimers'), array('exec'));
 standInFor('hooked', array('systemdUnitFolder', 'writeFileWithoutFollowing'));
@@ -428,14 +428,16 @@ check('units systemd could not be told of are still installed, & a warning says 
 $ExecAnswers = array();
 
 
-// 8. Asking systemd where a timer stands. Three commands, each of which only reads.
+// 8. Asking systemd where a timer stands. Five commands, each of which only reads. The last two are from v5.1.0.
 $Located = array('systemctl' => '/usr/bin/systemctl'); $UnitFolder = makeFolder($base.'/units-asked', 0755); hooks();
-$none = array('Installed' => FALSE, 'Enabled' => FALSE, 'Active' => FALSE, 'Next' => '');
-function answers($enabled, $active, $next) { global $ExecAnswers; $ExecAnswers = array(' is-enabled ' => $enabled, ' is-active ' => $active, ' show ' => $next); }
+$none = array('Installed' => FALSE, 'Enabled' => FALSE, 'Active' => FALSE, 'Next' => '', 'Last' => '', 'Result' => '', 'Status' => '');
+// A timer that never ran & a service systemd keeps nothing of answer as systemd answers them, unless a check says otherwise.
+function answers($enabled, $active, $next, $last = array(array('LastTriggerUSec=n/a'), 0), $service = array(array('Result=success', 'ExecMainStatus=0'), 0)) { global $ExecAnswers;
+  $ExecAnswers = array(' is-enabled ' => $enabled, ' is-active ' => $active, ' show --property=NextElapseUSecRealtime ' => $next, ' show --property=LastTriggerUSec ' => $last, ' show --property=Result ' => $service); }
 answers(array(array('enabled'), 0), array(array('active'), 0), array(array('NextElapseUSecRealtime=Fri 2026-11-20 00:03:12 EST'), 0)); quietly();
-check('a timer that is not a file is not installed, whatever systemd says of it', \hooked\applicationTimerState('scan') === array(TRUE, array('Installed' => FALSE, 'Enabled' => TRUE, 'Active' => TRUE, 'Next' => 'Fri 2026-11-20 00:03:12 EST')), json_encode(\hooked\applicationTimerState('scan')));
+check('a timer that is not a file is not installed, whatever systemd says of it', \hooked\applicationTimerState('scan') === array(TRUE, array('Installed' => FALSE, 'Enabled' => TRUE, 'Active' => TRUE, 'Next' => 'Fri 2026-11-20 00:03:12 EST', 'Last' => '', 'Result' => 'success', 'Status' => '0')), json_encode(\hooked\applicationTimerState('scan')));
 quietly(); $state = \hooked\applicationTimerState('scan');
-check('it is asked three things, of the timer & nothing else, & each is escaped', $ExecCalls === array("'/usr/bin/systemctl' is-enabled 'hrprotect-scan.timer' 2>/dev/null", "'/usr/bin/systemctl' is-active 'hrprotect-scan.timer' 2>/dev/null", "'/usr/bin/systemctl' show --property=NextElapseUSecRealtime 'hrprotect-scan.timer' 2>/dev/null"), json_encode($ExecCalls));
+check('it is asked four things of the timer & two of its service, & nothing else, & each is escaped', $ExecCalls === array("'/usr/bin/systemctl' is-enabled 'hrprotect-scan.timer' 2>/dev/null", "'/usr/bin/systemctl' is-active 'hrprotect-scan.timer' 2>/dev/null", "'/usr/bin/systemctl' show --property=NextElapseUSecRealtime 'hrprotect-scan.timer' 2>/dev/null", "'/usr/bin/systemctl' show --property=LastTriggerUSec 'hrprotect-scan.timer' 2>/dev/null", "'/usr/bin/systemctl' show --property=Result --property=ExecMainStatus 'hrprotect-scan.service' 2>/dev/null"), json_encode($ExecCalls));
 writeScratchFile($UnitFolder.'/hrprotect-scan.timer', $hostTimer, 0644);
 check('a timer that is a file is installed', \hooked\applicationTimerState('scan')[1]['Installed'] === TRUE);
 makeFolder($UnitFolder.'/hrprotect-folder.timer', 0755);
@@ -449,15 +451,24 @@ foreach (array(array(array('active'), 0, TRUE), array(array('inactive'), 3, FALS
 foreach (array(array(array('NextElapseUSecRealtime=n/a'), 0, ''), array(array('NextElapseUSecRealtime=infinity'), 0, ''), array(array('NextElapseUSecRealtime=0'), 0, ''), array(array('NextElapseUSecRealtime='), 0, ''), array(array(), 0, ''), array(array('Fri 2026-11-20 00:03:12 EST'), 0, ''), array(array('NextElapseUSecRealtime=Fri 2026-11-20 00:03:12 EST'), 1, ''), array(array('NextElapseUSecRealtime='.str_repeat('9', 65)), 0, ''), array(array('NextElapseUSecRealtime='.str_repeat('9', 64)), 0, str_repeat('9', 64)), array(array('Other=1', 'NextElapseUSecRealtime=  Sat 2026-11-21 00:00:00 EST  ', 'NextElapseUSecRealtime=later'), 0, 'Sat 2026-11-21 00:00:00 EST'), array(array("NextElapseUSecRealtime=Sat\x1b[2J"), 0, 'Sat?[2J')) as $case) {
   answers(array(array('enabled'), 0), array(array('active'), 0), array($case[0], $case[1]));
   check('its next run is '.json_encode($case[2]).' where systemctl says '.json_encode($case[0]).' with status '.$case[1], \hooked\applicationTimerState('scan')[1]['Next'] === $case[2], json_encode(\hooked\applicationTimerState('scan')[1]['Next'])); }
+// When the timer last ran, from v5.1.0, is read as when it runs next is.
+foreach (array(array(array('LastTriggerUSec=n/a'), 0, ''), array(array('LastTriggerUSec=0'), 0, ''), array(array('LastTriggerUSec='), 0, ''), array(array(), 0, ''), array(array('Thu 2026-12-03 10:00:01 EST'), 0, ''), array(array('LastTriggerUSec=Thu 2026-12-03 10:00:01 EST'), 1, ''), array(array('LastTriggerUSec='.str_repeat('9', 65)), 0, ''), array(array('LastTriggerUSec=Thu 2026-12-03 10:00:01 EST'), 0, 'Thu 2026-12-03 10:00:01 EST')) as $case) {
+  answers(array(array('enabled'), 0), array(array('active'), 0), array(array(), 0), array($case[0], $case[1]));
+  check('its last run is '.json_encode($case[2]).' where systemctl says '.json_encode($case[0]).' with status '.$case[1], \hooked\applicationTimerState('scan')[1]['Last'] === $case[2], json_encode(\hooked\applicationTimerState('scan')[1]['Last'])); }
+// How its service last ended, from v5.1.0. A result is one of systemd's words & a status three digits at most, or each is empty.
+foreach (array(array(array('Result=exit-code', 'ExecMainStatus=1'), 0, 'exit-code', '1'), array(array('ExecMainStatus=203', 'Result=exit-code'), 0, 'exit-code', '203'), array(array('Result=success', 'ExecMainStatus=0'), 0, 'success', '0'), array(array('Result=exit-code', 'ExecMainStatus=1'), 1, '', ''), array(array('Result=Exit Code', 'ExecMainStatus=1x'), 0, '', ''), array(array('Result='.str_repeat('a', 33), 'ExecMainStatus=1000'), 0, '', ''), array(array('Result=', 'ExecMainStatus='), 0, '', ''), array(array(), 0, '', '')) as $case) {
+  answers(array(array('enabled'), 0), array(array('active'), 0), array(array(), 0), array(array(), 0), array($case[0], $case[1]));
+  $state = \hooked\applicationTimerState('scan')[1];
+  check('its service last ended '.json_encode(array($case[2], $case[3])).' where systemctl says '.json_encode($case[0]).' with status '.$case[1], $state['Result'] === $case[2] && $state['Status'] === $case[3], json_encode(array($state['Result'], $state['Status']))); }
 // What is asked about nowhere.
 answers(array(array('enabled'), 0), array(array('active'), 0), array(array('NextElapseUSecRealtime=soon'), 0));
 foreach (array('Scan', '../scan', 'environment', 'listener', '', array('scan'), NULL, "scan\n") as $badName) {
   quietly();
   check('nothing is asked about the name '.json_encode($badName), \hooked\applicationTimerState($badName) === array(FALSE, $none) && $ExecCalls === array() && $LocateCalls === array()); }
 $Systemd = array(FALSE, 'systemd is not running.'); quietly();
-check('where systemd is not running nothing is asked, & whether the timer is a file is still said', \hooked\applicationTimerState('scan') === array(FALSE, array('Installed' => TRUE, 'Enabled' => FALSE, 'Active' => FALSE, 'Next' => '')) && $ExecCalls === array() && $LocateCalls === array());
+check('where systemd is not running nothing is asked, & whether the timer is a file is still said', \hooked\applicationTimerState('scan') === array(FALSE, array('Installed' => TRUE, 'Enabled' => FALSE, 'Active' => FALSE, 'Next' => '', 'Last' => '', 'Result' => '', 'Status' => '')) && $ExecCalls === array() && $LocateCalls === array());
 $Systemd = array(TRUE, 'systemd is running & systemctl is available.'); $Located = array(); quietly();
-check('nor is anything asked where systemctl cannot be found', \hooked\applicationTimerState('scan') === array(FALSE, array('Installed' => TRUE, 'Enabled' => FALSE, 'Active' => FALSE, 'Next' => '')) && $ExecCalls === array() && $LocateCalls === array('systemctl'));
+check('nor is anything asked where systemctl cannot be found', \hooked\applicationTimerState('scan') === array(FALSE, array('Installed' => TRUE, 'Enabled' => FALSE, 'Active' => FALSE, 'Next' => '', 'Last' => '', 'Result' => '', 'Status' => '')) && $ExecCalls === array() && $LocateCalls === array('systemctl'));
 $ExecAnswers = array();
 
 

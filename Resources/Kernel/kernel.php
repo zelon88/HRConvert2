@@ -14,7 +14,7 @@
 // / install secret & derives a visitor's session from it.
 // /
 // / File Information ...
-// / v5.0.1ur.
+// / v5.1.0.
 // / The kernel. An application's entry point requires it first & pins it exactly via $RequiredKernelVersion.
 // / Error 35000 is the direct load guard every component shares.
 // / It is a file of its own, so every application runs identical kernel code & compares it by version.
@@ -87,7 +87,7 @@ if (count(get_included_files()) < 2) die('ERROR!!! Kernel-35000, The kernel cann
 // / The version of this kernel.
 // / The application reads it with a pattern BEFORE requiring this file, so a mismatched
 // / kernel is never executed. It cannot use readComponentVersion for that, which is below.
-$KernelVersion = 'v5.0.1ur';
+$KernelVersion = 'v5.1.0';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -1721,7 +1721,7 @@ function verifyInstallationState($entryPointFile, $applicationVersion, $required
   $contextIsKnown = $versionWasRun = $configRepairRequested = $configWasWritten = $configWasRun = $runningIsInstalled = $configIsValid = $locationsAreDerived = $secretIsReady = $templateWasRead = FALSE;
   $settingsWritten = 0;
   // / A command line keeps the folder it was started in, because an operator names files from it. The folder is kept with what it is,
-  // / its device & inode, so a command that moves the installation can say where it left the operator's shell, from HRConvert2 v4.4.0.
+  // / its device & inode, so a command that moves the installation can say where it left the operator's shell, from v5.1.0.
   // / A folder that no longer exists names nothing, & every program a command starts from one says so, as dash prints getcwd() failed.
   // / So a command started in one works from the filesystem root, before anything is started.
   if (PHP_SAPI === 'cli') {

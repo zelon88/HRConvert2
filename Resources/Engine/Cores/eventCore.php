@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v4.3.1r.
+// / v4.3.1.
 // / The Event Core, one of the Engine's cores, from v4.3.1. It was HRProtect's own until then, at Resources/Cores/eventCore.php.
 // / It keeps the record of what an application did & found, one event to a line, & reads that record back.
 // / It adds a capability & is never load bearing. An application does its work & reports it without it.
@@ -34,7 +34,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A c
 
 // / -----------------------------------------------------------------------------------
 // / The version of this component. Read by the application without executing this file.
-$EventCoreVersion = 'v4.3.1r';
+$EventCoreVersion = 'v4.3.1';
 // / -----------------------------------------------------------------------------------
 
 

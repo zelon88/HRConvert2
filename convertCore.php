@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.2.
+// / v4.4.3.
 // / HRConvert2 Convert Core.
 // / This file contains the core logic of the application.
 // /
@@ -45,7 +45,7 @@ function verifyInstallation() {
   // / Define what version of HRConvert2 this core file represents.
   // / Note that this number does not have to match the version numbers of individual components listed below.
   // / The version of the core is typically several versions ahead of individual component versions. This is normal.
-  $HRConvertVersion = 'v4.4.2';
+  $HRConvertVersion = 'v4.4.3';
   $HRConvertVersion = ltrim($HRConvertVersion, 'vV');
   // / Handed to the Engine here, where it is defined, so there is only ever one copy.
   $EngineApplicationVersion = $HRConvertVersion;
@@ -73,11 +73,11 @@ function verifyInstallation() {
   // / This is an exact match. A component built for another core may not be called safely.
   // / Raise this when the Setup Core itself changes.
   // / The configuration model is the Engine's engineConfigModel() & applicationConfigModel() in this file, & their defaults are the two templates, so a new setting raises nothing here.
-  $RequiredSetupCoreVersion = 'v5.0.0ur';
+  $RequiredSetupCoreVersion = 'v5.1.0';
   $RequiredSetupCoreVersion = ltrim($RequiredSetupCoreVersion, 'vV');
   // / The Dependency Core component version this core requires.
   // / This is an EXACT match. A component built for another core may not be called safely.
-  $RequiredDependencyCoreVersion = 'v5.0.0ur';
+  $RequiredDependencyCoreVersion = 'v5.1.0';
   $RequiredDependencyCoreVersion = ltrim($RequiredDependencyCoreVersion, 'vV');
   // / The dependency manifest version this core requires.
   // / Raise this whenever a dependency is added, removed, or its minimum version moves.
@@ -89,30 +89,30 @@ function verifyInstallation() {
   // / Raise this when the Pipeline Core itself changes & for nothing else.
   // / It is an Engine core, at Resources/Engine/Cores/pipelineCore.php.
   // / The pipelines this application accepts are listed in its contract, in app-engine-config.php, so adding a pipeline or moving one to a new version raises nothing here.
-  $RequiredPipelineCoreVersion = 'v5.0.0ur';
+  $RequiredPipelineCoreVersion = 'v5.1.0';
   $RequiredPipelineCoreVersion = ltrim($RequiredPipelineCoreVersion, 'vV');
   // / The Gate Core component version this core requires, from v4.3.9.
   // / This is an exact match, for the reason every Engine core's is. The Engine loads it after the Pipeline Core, & it runs the gate
   // / program a pipeline names for an input before that pipeline opens it. It is an Engine core, at Resources/Engine/Cores/gateCore.php.
   // / The gate programs this application accepts are listed in its contract, in app-engine-config.php, as the pipelines are.
-  $RequiredGateCoreVersion = 'v5.0.1ur';
+  $RequiredGateCoreVersion = 'v5.1.0';
   $RequiredGateCoreVersion = ltrim($RequiredGateCoreVersion, 'vV');
   // / The Workflow Core component version this core requires.
   // / This is an exact match, because a component built for another core may call an operation with arguments that have moved.
   // / Raise this when the Workflow Core itself changes & for nothing else. It is an Engine core, at Resources/Engine/Cores/workflowCore.php.
-  $RequiredWorkflowCoreVersion = 'v4.3.1r';
+  $RequiredWorkflowCoreVersion = 'v4.3.1';
   $RequiredWorkflowCoreVersion = ltrim($RequiredWorkflowCoreVersion, 'vV');
   // / The Authentication Core & Email Core component versions this core requires.
   // / Each is an exact match, for the reason every Engine core's is. The Engine loads them where accounts are on.
   // / They are Engine cores, at Resources/Engine/Cores/authenticationCore.php & Resources/Engine/Cores/emailCore.php.
-  $RequiredAuthenticationCoreVersion = 'v5.0.0r';
+  $RequiredAuthenticationCoreVersion = 'v5.1.1';
   $RequiredAuthenticationCoreVersion = ltrim($RequiredAuthenticationCoreVersion, 'vV');
-  $RequiredEmailCoreVersion = 'v5.0.0r';
+  $RequiredEmailCoreVersion = 'v5.0.0';
   $RequiredEmailCoreVersion = ltrim($RequiredEmailCoreVersion, 'vV');
   // / The Event Core component version this core requires, from v4.3.1.
   // / This is an exact match, for the reason every Engine core's is. The Engine loads it where a command keeps or reads an event.
   // / It is an Engine core, at Resources/Engine/Cores/eventCore.php, & -v reports it whether or not this application keeps an event.
-  $RequiredEventCoreVersion = 'v4.3.1r';
+  $RequiredEventCoreVersion = 'v4.3.1';
   $RequiredEventCoreVersion = ltrim($RequiredEventCoreVersion, 'vV');
   // / The Engine version this application requires.
   // / This is an EXACT match & it is free, because the Engine is bundled with this release
@@ -121,7 +121,7 @@ function verifyInstallation() {
   // / An administrator who edits the Engine by hand loses the edit at the next update. That
   // / is the same bargain every bundled component makes.
   // / --build cannot write this pin, because it runs inside the Engine. Move it by hand.
-  $RequiredEngineVersion = 'v5.0.0ur';
+  $RequiredEngineVersion = 'v5.1.1';
   $RequiredEngineVersion = ltrim($RequiredEngineVersion, 'vV');
   // / The bootstrap script version this core expects, as an exact match.
   // / The Engine compares the script against this, & -fp disables it as root when it differs.
@@ -3118,7 +3118,7 @@ function userVirusScan($FilesToScan, $type) {
 // / by hand, with the version each file declares.
 // / The name this application goes by until config.php names it. The kernel labels whatever it reports with it before config.php is read.
 $DefaultApplicationName = 'HRConvert2';
-$RequiredKernelVersion = 'v5.0.1ur';
+$RequiredKernelVersion = 'v5.1.0';
 $KernelFile = dirname(__FILE__).DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'Kernel'.DIRECTORY_SEPARATOR.'kernel.php';
 $KernelVersionMatch = array();
 if (!is_readable($KernelFile)) {

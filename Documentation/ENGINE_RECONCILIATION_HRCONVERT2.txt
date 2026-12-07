@@ -75,6 +75,9 @@ FROM v4.3.8 THE BASELINE IS THE HRPROPRIETARY ENGINE v5.0.1 STARTER KIT, canon e
 HRConvert2's changes through its v4.3.5, & the one line v4.3.6 changed was canon's already, so HRConvert2's
 copy differs from the kit by its lineage marks alone, as the v4.3.8 section says, & the two commands above
 print nothing else.
+
+FROM v4.4.3 THE BASELINE IS CANON v5.1.1, zelon88/hrproprietary da37f77 with drop in 42. Canon's v5.1.0 took HRConvert2's
+changes through its v4.4.2, so HRConvert2's copy is canon's byte for byte, unmarked, as the v4.4.3 section says.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -1379,4 +1382,27 @@ are in that record alone. A setting that refused the application itself would be
 
 A WARNING ONCE A REQUEST IS ONCE A WORKER. A workflow's worker is one request, so it warns once for each pipeline however
 many files it converts, & a page that converts files one request at a time warns for each.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--v4.4.3--
+
+HRCONVERT2 TAKES CANON v5.1.1 WHOLE. NO ENGINE FILE CARRIES A CHANGE OF HRCONVERT2'S, & EVERY STAMP IS CANON'S.
+
+Canon v5.1.0 reconciled HRConvert2's Engine to its v4.4.2 & HRCloud3's to its v1.1.0, & v5.1.1 adds two security fixes HRCloud3
+found, in the Authentication Core & the Authentication Manager. HRConvert2 v4.4.3 took Resources/Kernel & Resources/Engine whole,
+& canon's approvals tool, release fetch script & suites, test_encryption, test_gate & test_userkeys among them. Its copy carries
+canon's stamps unmarked, as canon's v5.1.0 asked, so the two commands under The Baseline print nothing. HRConvert2 pins the kernel
+at v5.1.0, the Engine & the Authentication Core at v5.1.1, the Setup, Dependency, Pipeline & Gate Cores at v5.1.0, & the Email,
+Event & Workflow Cores at canon's stamps. It pins no Encryption, Page or Storage Core, so none is loaded. The approval records were
+refreshed by canon's v5.1.0 tool, which writes PHP Sodium into each record that holds PHP, & PHP's minimum is 8.1.
+
+--What HRConvert2 did not take--
+
+CANON'S REWORDING OF THE LINES HRCONVERT2 GAVE IT. Canon renumbered HRConvert2's v4.3.9 to v4.4.2 work as v5.1.0 & said what is
+true of its own library where HRConvert2's text described HRConvert2's pipelines. HRConvert2's documents keep its own numbers & its
+account of its own pipelines, as v4.3.8 kept them, & take everything else canon added since v5.0.1.
+
+ENGINE_RECONCILIATION_HRCLOUD3.txt & ENGINE_RECONCILIATION_HRPROTECT.txt, the Quarantine pipeline, Example/, the kit's README files &
+Documentation/Logos, as before.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

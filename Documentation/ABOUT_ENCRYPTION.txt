@@ -1,0 +1,656 @@
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+COPYRIGHT INFORMATION ...
+HRProprietary Engine, Copyright on 11/28/2026 by Justin Grimes, www.github.com/zelon88
+
+LICENSE INFORMATION ...
+This project is protected by the GNU GPLv3 Open-Source license.
+https://www.gnu.org/licenses/gpl-3.0.html
+
+APPLICATION INFORMATION ...
+The HRProprietary Engine provides a coherent application environment. It is bundled with an application rather than installed beside one.
+
+FILE INFORMATION ...
+v5.1.0.
+This file documents the Encryption Core, which keeps every file a library at the install level holds encrypted with the installation's
+data key, & from v5.1.0 every file a personal library at the user level holds encrypted with its user's own key. It describes
+the levels & the level each user may choose, the data key & where it is kept, a user's own key, their recovery key & where each is
+kept, what an administrator allows of recovery keys, the format every encrypted file is written in, what each library & each space
+records, what an upload, a download & a copy do, --storage --encrypt & how a user's page converts what their library held before,
+backing up & restoring, what -v & -fp say, & what each level does not protect against, & from v5.1.0 how each name is sealed.
+The Encryption Core is new in v5.1.0, from HRCloud3's copy of the Engine, which added it & changed the Storage & Authentication
+Cores with it, for each user's own key, the level each user chooses, --Recovery Keys-- & sealed names.
+ENGINE_RECONCILIATION_HRCLOUD3.txt records each change. ABOUT_AUTHENTICATION.txt says how each user's key is kept.
+For how a library is kept, see ABOUT_STORAGE.txt. For each warning & error, see ERROR_DESCRIPTIONS.txt.
+
+HARDWARE REQUIREMENTS ...
+This application requires at least a Raspberry Pi Model B+ or greater.
+This application will run on just about any x86 or x64 computer.
+
+DEPENDENCY REQUIREMENTS ...
+PHP's sodium extension, which the Engine's half of the dependency manifest names as PHP Sodium. PHP has carried it since 7.2.
+PHP 8.1 or later, from v5.1.0, because a key & what --storage --encrypt sets aside are handed to the disk with fsync().
+
+<3 Open-Source
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--About Encryption--
+
+A LIBRARY AT THE INSTALL LEVEL KEEPS EVERY FILE ENCRYPTED. An administrator sets a library's Encryption to install, & from
+then on every file it is given is encrypted before it reaches its disk, & decrypted as it is sent. A user sees nothing
+different, & a page asks for nothing new.
+
+THE ENCRYPTION CORE IS Resources/Engine/Cores/encryptionCore.php. Every file it encrypts is sealed with XChaCha20-Poly1305 from
+PHP's sodium extension, in chunks of 64 KiB that are each sealed & checked on their own, so any part of a file can be read without
+the rest & nothing that was changed is ever handed on as what was stored.
+
+IT PROTECTS A LIBRARY'S DISK, & NOTHING THAT CAN READ THE KEY. A disk taken away, a backup copied off the server, or a library
+on a disk shared with another machine holds nothing readable without the data key. Root & the web server account can read the
+key, so anything that runs as either can read every file. See --What It Does Not Protect--.
+
+THE STORAGE CORE IS THE ONLY CALLER. Every file a user stores passes through the Storage Core, so encrypting there covers every
+upload, download, copy & listing, & nothing else in the Engine ever opens a library.
+
+EVERY NAME IS SEALED TOO, from v5.1.0. Each name a user gives a file or a folder in a library above none is sealed with the key
+its files are sealed with, under an IV of its folder's own, so the disk shows no name a user gave. A page shows each as it was given.
+See --Sealed Names--.
+
+A PERSONAL LIBRARY AT THE USER LEVEL KEEPS EVERY FILE ENCRYPTED WITH ITS USER'S OWN KEY, from v5.1.0. Each user is given a
+key of their own as they sign in, wrapped under their password, & only their sign in holds it open. A copy of the data location &
+the installation together, Secrets & the data key included, opens nothing a user's key sealed. A user who forgets their password &
+resets it has their key locked, & only the recovery key they chose to make unlocks it. See --The User Level--.
+
+A USER MAY RAISE THEIR OWN SPACE, from v5.1.0, as far as an administrator lets them, & an administrator says whether a user
+may make a recovery key, must make one, or may not. See --Levels-- & --Recovery Keys--.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--Levels--
+
+A LIBRARY'S LEVEL IS ITS Encryption SETTING, beside its Kind & its Location. HRCloud3 names the setting $Libraries.
+
+  $Libraries = array(
+    'Drive' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'none'),
+    'Vault' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'install'),
+    'Mine' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'user'));
+
+  none          Every file is kept as it was uploaded. The default, & what a library that names no Encryption is.
+  install       Every file is kept encrypted with the installation's data key.
+  user          Every file is kept encrypted with its user's own key, from v5.1.0. Only a personal library may be at the
+                user level, because only a space of its own is sealed with one user's key, & a shared library is read by everybody.
+  A library with any other value, or a shared library at user, is not used, & -v & the log say why.
+
+A USER MAY RAISE THEIR OWN SPACE, from v5.1.0, where a personal library names an EncryptionUpTo above its Encryption. Its
+Encryption is then the lowest level each of its users may choose for their own space, & its EncryptionUpTo the highest. Each chooses
+in Settings, & where a library names none, its users choose nothing, as before.
+
+    'Drive' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'none', 'EncryptionUpTo' => 'user'),
+
+  Each space records the level its user chose in Level, in its own folder, as one word, written whole & on the disk before it takes
+  its name. A space whose user chose nothing is at Encryption.
+  A level an administrator no longer allows is held between Encryption & EncryptionUpTo, so nothing is ever written below one or
+  above the other.
+  A record that cannot be read, a link among them, is taken as EncryptionUpTo, with a warning, so a damaged one never leaves a file
+  less encrypted than its user may have chosen. Choosing again writes it again.
+  A level this server cannot keep files at is never offered: install where the Encryption Core cannot encrypt, & user where sodium
+  offers no Argon2id or no sealed boxes. -v fails a library whose users may raise it to such a level.
+  An EncryptionUpTo that is not a level, is below Encryption, or is a shared library's, is a warning, & the library is used as it
+  would be without one, so its users choose nothing.
+  Where a user may raise a library to the user level, every user is given a key of their own as they sign in, so a user who raises
+  it has a key to seal with.
+
+A LEVEL DECIDES HOW A FILE IS WRITTEN, & NEVER HOW ONE IS READ. A file is read as encrypted wherever its library records the key
+it names, whatever the library's level is now, so a library taken back to none still reads every file it encrypted. Nothing is
+decrypted on the disk by changing a level.
+
+A LIBRARY PUT AT INSTALL KEEPS WHAT IT HOLDS AS IT IS, & encrypts only what it is given from then on. --storage --encrypt
+encrypts what it already holds. See --Encrypting What A Library Holds--.
+
+A LIBRARY PUT AT USER IS SEALED WITH EACH USER'S KEY AS EACH OPENS IT. What it is given from then on is sealed with its user's key.
+What it held before, plain or sealed by the data key, is sealed with it a little at a time while its user has the library open, &
+--storage --encrypt seals with the data key what no user has opened yet. A library taken from user back to another level keeps every
+file a user's key sealed as it is, & its user still reads it, because the level never decides how a file is read.
+
+A SPACE ITS USER RAISES IS CONVERTED AS THEY OPEN IT, from v5.1.0. What it is given from then on is kept at the new level.
+What it held before is converted a little at a time while its user has the library open, as a library put at user is: at the install
+level each plain file is encrypted with the data key, & at the user level each plain file, & each the data key encrypted, is sealed
+with their key. A FILE IS NEVER KEPT LESS ENCRYPTED THAN IT WAS. A space its user lowers keeps every file as it is, & only what it is
+given after is kept at the lower level.
+
+A FILE'S NAME IS NEVER ENCRYPTED. Its contents are. A folder's names, a file's name, its size to within a few bytes & when it
+was last changed can be read from the disk.
+
+A LIBRARY AT INSTALL IS NEVER WRITTEN UNENCRYPTED. Where the Encryption Core, PHP's sodium extension or the data key is not
+there, every upload & copy into it is answered unavailable, & error 53000 or 53001 says why, & every other library still works.
+NOR IS A LIBRARY AT USER. Where its user's sign in keeps no key, as one made before they had a key keeps none, what they write to it
+is answered sign-in-again, & signing in again gives the sign in their key.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--The Data Key--
+
+THE DATA KEY IS A FILE OF ITS OWN IN SECRETS, beside the install secret, named for the application's identity from its
+contract, as <slug>-data-key.php. HRCloud3's is /DATA/HRCloud3/Secrets/hrcloud3-data-key.php.
+
+  <?php die(); ?>
+  HRProprietary data key 1
+  KeyId 0123456789abcdef
+  Key <64 hexadecimal digits>
+
+  The first line ends PHP, so a web server that ever ran the file would send nothing. It is read as text, & never run.
+  KeyId names the key. It is made from the key with BLAKE2b, keyed by the key itself, so it says which key a file needs &
+  nothing of the key, & a key damaged since it was made no longer matches it.
+  Key is 32 random bytes.
+
+IT IS NEVER THE INSTALL SECRET. The kernel replaces an install secret it cannot use, & --rotate-secret replaces it on purpose,
+& either would make every encrypted file unreadable if it were the key. Neither ever touches the data key.
+
+-fp MAKES IT, & ONLY -fp. Root makes it once Secrets has its role, root's, the web server account's group & 0750, beside the
+install secret. It is written empty under a name of its own, given the web server account's group & 0640 & judged, & only then
+filled, through a handle compared with what was judged, handed to the disk with fsync(), & given its name
+with link(), which never replaces anything. A key another -fp made a moment before is the key. The web server account reads it, &
+changes nothing.
+
+IT IS NEVER REPLACED. A key that is there & cannot be used, because another account could have written it, it cannot be read,
+or it is damaged, is error 53003 & is left exactly as it is, because it may be the only copy. Restore it from a backup.
+A key whose group or mode is not root:<web server account> 0640 is given them back by -fp, & what it holds is never touched.
+
+IT IS USED ONLY WHERE IT IS ROOT'S ALONE. The key is read only where it is a plain file with one name, root owns it, no account
+but root may change it & no account outside its group may reach it, so a key another account planted is never used.
+
+-fp MAKES NO KEY WHERE A LIBRARY NEEDS ANOTHER. Before it makes one, root asks the web server account which keys the libraries
+record, with --storage --keys, because root never reads inside a library. A library that records a key that is not here is
+error 53002, & nothing is made, because a new key could never read what the old one encrypted, & files encrypted with two keys
+could never be read from one. A record that cannot be read makes no key either. See --Backing Up & Restoring--.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--The User Level--
+
+A USER'S KEY IS 32 RANDOM BYTES, named as the data key is named, by an identifier BLAKE2b makes from the key itself. A user is given
+their first key as they sign in where a library is at the user level, or from v5.1.0 lets its users raise it there, & a sign
+in where none is costs nothing more. A key is never given to an account that has never signed in, & never made by an administrator.
+
+IT IS KEPT WRAPPED, NEVER AS IT IS. Each account's keys are a record of their own in Keys, in Accounts in the data location, apart
+from the account, which every sign in rewrites, so a sign in never risks them. The record is written whole under a name of its own,
+handed to the disk & renamed into place, so a power cut leaves the record before or the record after, & never neither.
+
+  KeySalt & KeyCost     A salt of 16 random bytes of the account's own, never the salt of its password's hash, & libsodium's
+                        interactive cost for Argon2id, 2 passes over 64 MiB. Argon2id of the password & the salt makes the key that
+                        wraps each of the account's keys. The cost is kept with the salt, so a cost raised later still opens what an
+                        older one wrapped, & one below the interactive floor is never used, so a record changed on the disk cannot
+                        weaken a wrap.
+  Keys                  Each key, the one new files are sealed with first, as its Id, its Wrap, its Previous & its Seal.
+    Wrap                A nonce of 24 random bytes & the key sealed with XChaCha20-Poly1305 under the password's key, with
+                        HRProprietary user key 1| & the key's identifier bound to the seal, as 144 hexadecimal digits.
+    Previous            The wrap under the password before it, kept while a change of password is not yet seen through.
+    Seal                The key sealed for the account's recovery key, with libsodium's sealed box, as 160 hexadecimal digits.
+  PreviousSalt & PreviousCost   What wrapped each Previous.
+  Recovery              The public half of the account's recovery key, where it has one.
+
+A SIGN IN KEEPS THE KEYS ITS PASSWORD OPENED, FOR ITS PAGE ALONE. As a user signs in, their keys are opened with the password while
+their account is locked, & their sign in keeps them wrapped for the key its page holds: each key's identifier & the key, in order,
+sealed with XChaCha20-Poly1305 under a key BLAKE2b derives from the page's secret, with HRProprietary sign-in key ring 1| & the sign
+in's identifier bound to the seal. The sign in keeps only the SHA-256 of the page's secret, so its record opens nothing, & a copy of
+the accounts folder opens no key. Each exchange wraps them again for the page's new key, & keeps them for the key before it for the
+grace that key is good for. A request a library answers reads the page's key again & opens them, & they are shredded once it is
+answered.
+
+A NEW PASSWORD WRAPS EVERY KEY AGAIN. A user who changes their own password has every key it opens wrapped under the new one, with a
+new salt, before the account takes it, & the wrap under the one before is kept as Previous. A change cut short at any moment leaves
+every key opening under whichever password the account kept, & the next sign in wraps everything again under the password that signed
+in & lets the other go. A password is not changed where the keys cannot be wrapped under the new one.
+
+A PASSWORD RESET LOCKS EVERY KEY. A reset with a code sent to the account's address, & an administrator's --account --password, give
+a password its user did not choose with the old one, & the old one may be what was lost or learned, so every wrap & salt is let go,
+& only each key's seal for the recovery key is kept. The next sign in gives the user a new key for what they write from then on, &
+every file a locked key seals is listed as locked, can be renamed, moved & deleted, & is never read, until their recovery key
+unlocks it.
+
+A RECOVERY KEY IS AN X25519 KEY PAIR, which a user makes in Settings with their password, & is shown once. Its text is its 32 secret
+bytes & 2 of a BLAKE2b check, in Crockford's base32, as eleven groups of five, such as
+
+  65E4F-91TX8-ATXC3-H486K-NZMAG-FT5MT-GX9V8-59PG1-4DVP0-43J8F-S32BG
+
+It is read back whatever its case & spacing, with O read as 0 & I or L as 1. Its check refuses one typed wrong before anything is
+tried, all but once in 65,536 times, & one that slips past opens nothing. The account keeps only its public half, so every key the
+account is given later is sealed for it without it. Making a new one seals every key the password opens for the new one, so the one
+before no longer opens them, & leaves each locked key's seal as it was, so the one before still unlocks what it was made for.
+Unlocking takes the recovery key & the password, opens each locked key the recovery key's seal opens, wraps it under the password
+again & hands it to the page's sign in at once. A key an older recovery key unlocks is sealed for the newest as it is unlocked, so the
+recovery key a user keeps now opens every key their password opens. A recovery key is a key to everything its user's keys seal,
+wherever a copy of this server's files is: it is to be kept as safely as the password, & apart from the server. A notice goes to the
+account's address each time one is made or used. A user may have no recovery key, & then a forgotten password loses what their keys
+sealed.
+
+A KEY SEALS A FILE AS THE DATA KEY DOES. The file's own key is sealed by the user's key in the same header, which names the user's
+key by its identifier, so the format is the same, & the header's domain is 1 for both. See --The File Format--.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--Recovery Keys--
+
+AN ADMINISTRATOR SAYS WHETHER A USER MAY MAKE A RECOVERY KEY, with --Recovery Keys-- in config.php, from v5.1.0.
+
+  offered       A user may make one in Settings, & need not. The default.
+  required      Nothing is sealed with a user's key until they hold one. An upload, a copy & a conversion into their space at the user
+                level are each answered recovery-needed, & their pages say why. What is there already is read, renamed, moved &
+                deleted as before, & every other level is written as before. A user is still given their key, & may still choose a
+                level, so making a recovery key is all that is left to do.
+  forbidden     None is made or used, & each is answered recovery-forbidden, before a password is checked or counted. A recovery key
+                made before is let go the next time its user signs in, with every seal made for it, & they are mailed a notice, so
+                it opens nothing in a copy of the server made after. A password reset then locks their keys for good, & every seal
+                is let go with the wraps, so what their keys sealed can be deleted & never read again.
+  Any other value is offered, with a warning once in a process, & -v says why, & fails nothing.
+
+REQUIRED IS FOR A SERVER WHERE A LOST FILE COSTS MORE THAN A COPIED KEY. A user who never makes a recovery key keeps nothing at the user
+level, so a forgotten password can never lose a file their key sealed.
+
+FORBIDDEN IS FOR A SERVER WHERE A KEY TO EVERYTHING MUST NOT EXIST. A recovery key opens every key it was sealed for wherever a copy of
+the server's files is, so a server whose copies are kept where they could be read is safer without one, at the price of every file
+its users' keys seal being lost with a forgotten password. A user who has not signed in since recovery keys were forbidden keeps
+theirs until they do, so a copy of the server made in between still holds their seals. Nothing but their next sign in, or a reset of
+their password, lets theirs go, & nothing sweeps them. A sweep would let go of every user's at once, so forbidden set by mistake
+would cost every user theirs, where at a sign in it costs only those who sign in before it is put right.
+
+THE SETTINGS PAGE SAYS WHICH. Where a recovery key is required & a user has none, it says so above the form that makes one, & the
+Files page says why their writes are held. Where they are forbidden, it says what a reset loses, & draws neither form.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--The File Format--
+
+AN ENCRYPTED FILE IS A HEADER OF 128 BYTES, THEN ITS CHUNKS. Every number is little endian.
+
+  Offset   Bytes   What it is
+  0        8       HRPCRYPT
+  8        1       The format's version, 1.
+  9        1       The domain, which says what seals the file's key. 1 is a key of 32 bytes the header names, the data key
+                   or a user's own key, from v5.1.0. Every other value is kept for other ways of sealing it.
+  10       2       Zero, kept for later.
+  12       4       The chunk size, 65536.
+  16       8       The length of what was stored.
+  24       8       The identifier of the key that sealed the file's key.
+  32       16      The random prefix of every chunk's nonce.
+  48       24      The random nonce the file's key was sealed with.
+  72       48      The file's key, sealed by that key.
+  120      8       Zero, kept for later.
+
+EACH FILE HAS A KEY OF ITS OWN. 32 random bytes, sealed with XChaCha20-Poly1305 by the data key or its user's key, with the first
+48 bytes of the header bound to the seal, so a header whose length, prefix or key identifier was changed opens no key at all.
+
+THE USER LEVEL KEEPS THE DOMAIN AT 1, from v5.1.0. A user's key seals a file's key exactly as the data key does, & the
+identifier says which key it is, so a domain of its own would say nothing more. Which keys a file may name is what its library & its
+space record, so a file is read with the data key or with its user's key by where its key is recorded. Another domain is kept for a
+key sealed another way, such as to a user's public key for sharing.
+
+EACH CHUNK IS 64 KiB OF WHAT WAS STORED, sealed with XChaCha20-Poly1305 by the file's key, & followed by its 16 byte tag. The last
+chunk holds what is left, & a file of nothing holds one chunk of nothing, so a file cut down to its header is never taken for
+an empty one. Each chunk's nonce is the file's random prefix & the chunk's index, so a chunk moved anywhere else in its file does
+not open, & each is bound to the BLAKE2b-256 of the whole header & to whether it is the last, so a file cut short at the end of
+a chunk, given chunks it never had, or given another file's header, does not open either.
+
+A FILE OF N BYTES TAKES 128 + N + 16 FOR EVERY CHUNK, so 144 bytes for an empty one & 0.025% more for a large one.
+
+A FILE IS TAKEN FOR AN ENCRYPTED ONE ONLY WHERE ALL OF THIS HOLDS: its header is in this format, every byte kept for later is zero,
+it is exactly the size a file of the length it names takes, & it names a key its library records. One that names such a key &
+is not that size is damaged. Anything else is plain, & is read & sent as exactly what was stored, so a file a user stored that
+happens to begin as one does, or one another installation encrypted, is that user's file as it was.
+
+NOTHING THAT DOES NOT OPEN IS EVER HANDED ON. A chunk is opened, & so checked, before any of it is written. A file that is damaged,
+or needs a key that is not the data key here, is answered unavailable & is a warning naming it.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--Sealed Names--
+
+A LIBRARY ABOVE NONE SEALS EVERY NAME, from v5.1.0. At the install level each name a user gives a file or a folder is sealed
+with the data key, & at the user level with its user's key, as each file is. A space lowered to none keeps every name it sealed, & a
+name moved there is sealed again, so a name is never kept less sealed than it was. The trash keeps each name as it was on the disk.
+
+EACH NAME IS SEALED ON ITS OWN, UNDER ITS FOLDER'S IV. Every folder of a space above none keeps 16 random bytes in a file of its own,
+named with a leading space, " .<slug>-iv", which no user may name & no listing shows. It holds one line, IV & the bytes in
+hexadecimal. A name is sealed under the IV of the folder it is in, so one name in two folders is sealed two ways, & a name is found
+by sealing it, so renaming, moving, copying & deleting each stay one rename on the disk, as they were. A folder's IV moves with it.
+
+A SEALED NAME IS WRITTEN SO.
+
+  ~                       Says the name is sealed. A name a user gave a file is never taken for one, by its form alone.
+  4 letters               The first twenty bits of the identifier of the key that sealed it, which every file's header names
+                          already, so a name is opened with that key alone.
+  The rest                RFC 4648 base32, in lowest case & without padding, of a seal of 16 bytes, then the name, padded as
+                          PKCS#7 pads it to a whole number of 16 bytes, & hidden.
+
+  The seal                BLAKE2b, 16 bytes long, of the folder's IV & the padded name, keyed by Mac.
+  The name                Hidden with the XChaCha20 stream under Enc, from a nonce that is BLAKE2b, 24 bytes long, of the seal.
+  Mac & Enc               Derived from the data key, or the user's key, with sodium's key derivation, purposes 1 & 2, with the
+                          context HRPnames, so neither is the key itself & a name key opens no file.
+
+A NAME OPENS ONLY WHERE ITS SEAL IS THE ONE ITS FOLDER'S IV & WHAT IT HIDES MAKE, so a name moved to another folder, changed, or
+sealed by another key never opens as anything. One sealed name in one folder is always the same, which is how a folder finds a name
+without listing itself, & is what a name sealed deterministically gives away: two files of one name in one folder could not be told
+apart, & the Storage Core never keeps two.
+
+A NAME MAY BE AT MOST 127 BYTES THERE, so the longest sealed name is 236 letters, which every disk keeps. A longer name is refused as
+name-long in a library above none. One a library already held is kept as it is, & the walk says so, once.
+
+A NAME A LOCKED KEY SEALED STAYS HIDDEN until the key is unlocked. It is listed as it is on the disk, sealed & locked, & may be
+renamed, which seals the new name with the user's newest key, or deleted, & is never moved, copied or put back from the trash until
+then. A name sealed by a key that is not here, or under an IV that was lost, is listed the same way.
+
+WHAT IT HIDES & WHAT IT DOES NOT.
+
+  Hidden                  Every name a user gave, its letters & its words, & what a rule organizes into, which a user's rules
+                          keep as the names on the disk.
+  Not hidden              A name's length, rounded up to 16 bytes, how many names a folder holds, which entries are folders, the
+                          shape of the tree, each file's size & when each was changed, & which key sealed each, by its letters.
+
+A SPACE THAT HELD PLAIN NAMES HAS THEM SEALED BY ITS USER'S PAGE, as its files are, & by --storage --encrypt, in every folder, in what
+the trash holds & in the trash's records. A listing that finds a plain name in a space recorded as converted lets the record go, so
+the space is walked again, as it does for a plain file.
+
+A SPACE WHOSE NAMES NEED THE DATA KEY IS UNAVAILABLE WHILE IT IS MISSING, because no name in it can be found, as every file the data
+key sealed is.
+
+PHP 8.1 & LATER SEAL NAMES. A PHP without the XChaCha20 stream or the key derivation keeps each name as it is given, & -v says so for
+each library, & fails nothing, because its files are encrypted still.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--What Each Library Records--
+
+EVERY LIBRARY RECORDS WHICH DATA KEYS ITS FILES NEED, in Encryption, in its own folder at its top, .hrcloud3 for HRCloud3, which
+no user may name. It is one line for each key, as KeyId 0123456789abcdef. A personal library keeps the folder at its top too,
+beside the folder of each account's space.
+
+A KEY IS RECORDED BEFORE ANYTHING IT ENCRYPTS IS PUT IN PLACE, by an upload, a copy & --storage --encrypt, & the record is on the
+disk first. A record that cannot be written is error 53005, & nothing is written to the library. So
+every encrypted file a library holds names a key it records.
+
+THE RECORD SAYS WHICH FILES ARE ENCRYPTED. A file is read as encrypted only where its library records the key it names. A library
+that records no key holds nothing encrypted, so its files are never opened to be measured. A record that cannot be read leaves
+every file of its library unavailable, because nothing could say which of them are encrypted, & is a warning. So does an
+Encryption Core or a sodium extension that is not there where a library records a key, which is error 53000, so a file the
+data key encrypted is never sent or copied as though it were what was stored.
+
+THE RECORD TRAVELS WITH THE LIBRARY, so a backup of a library carries it, & -fp reads it before it makes a data key.
+
+EACH PERSONAL SPACE RECORDS WHICH OF ITS USER'S KEYS ITS FILES NEED, from v5.1.0, in Encryption in the space's own folder,
+beside Files, Trash & Incoming, in the same form. A key is recorded there before anything it seals is put in place, & a record that
+cannot be written is error 53007. A file is read as encrypted where its library or its space records the key it names, so a file a
+user's key sealed is never taken for plain, by a page, a copy or --storage --encrypt, & a record of either that cannot be read leaves
+every file of the space unavailable. -fp reads only what libraries record, because a user's key is never the data key.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--Reading & Writing--
+
+AN UPLOAD IS ENCRYPTED AS IT IS TAKEN FROM WHERE PHP KEPT IT, into the space's incoming folder, & is put in place once it is
+whole, as every upload is. What was uploaded never reaches the library's disk unencrypted, & where PHP kept it is taken away as
+soon as it is encrypted rather than when the request ends. It is measured against the quota & the reserve as the size it takes
+once it is encrypted.
+
+A DOWNLOAD IS DECRYPTED AS IT IS SENT. Its length, its Content-Length & a range are each what the user stored. Only the chunks a
+range needs are read, & the chunk it begins in must open before anything is sent, so a file damaged there is answered
+unavailable. A chunk further on that does not open ends the download there, because its status has already been sent, & is a
+warning, & what came before it was whole.
+
+A LISTING & THE TRASH SAY THE SIZE THE USER STORED, which each encrypted file's header says.
+
+AT THE USER LEVEL, from v5.1.0, an upload & a copy into the space are sealed with the newest key the user's sign in keeps,
+& a download is opened with the key the file names, from the keys the sign in keeps. A file sealed with a key of the user's that is
+locked, or that their account no longer holds, is listed as Locked, & a download or a copy of it is answered locked. One sealed with
+a key the sign in does not keep, which a key unlocked in another sign in is until this one signs in again, is answered sign-in-again.
+A listing says which files are locked from what the account names, without opening a key.
+
+A COPY IS ENCRYPTED OR DECRYPTED AS IT GOES, so each file is sealed with a key where it goes records, & with nothing else.
+  Into a library at install       A plain file is encrypted. A file the data key encrypted is copied as it is. A file a user's key
+                                  sealed is encrypted again with the data key, from v5.1.0.
+  Into a library at user          A plain file is encrypted with the user's newest key. A file that key sealed is copied as it is,
+                                  & one any other key sealed is encrypted again with it.
+  Into any other library          An encrypted file is decrypted. A plain file is copied as it is.
+  A file that cannot be read      Damaged, needing another data key, locked or sealed with a key the sign in does not keep, stops the
+                                  copy, & it is never put in place.
+A FILE ENCRYPTED AGAIN IS OPENED A CHUNK AT A TIME & SEALED AGAIN AT ONCE under a new file key & a new nonce prefix, so no more than
+one chunk of what was stored is ever held, & a chunk that does not open stops it.
+
+A RENAME, A MOVE, DELETING, RESTORING & EMPTYING THE TRASH NEVER OPEN A FILE, because each stays in its library, & each works
+on encrypted files exactly as on any other. What the trash holds is encrypted as what the tree holds is.
+
+SPEED. On the machine HRCloud3 first tested it on, a file of 256 MB was encrypted from its disk to its disk at about 800 MB a
+second & decrypted at about 700, where the loop that sends a plain file ran at about 140. Each chunk the core is done with is
+shredded with sodium_memzero(), which overwrites it in one call, & the byte by byte purge the plain loop runs takes about half a
+millisecond for every 64 KiB, twelve times what sealing it takes. A browser's connection is almost always slower than either.
+See ABOUT_DEFENSIVE_MEMORY_MANAGEMENT.md.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--Encrypting What A Library Holds--
+
+  sudo php cloudCore.php --storage --encrypt            Every library at the install level or the user level, or that lets its
+                                                        users raise it to either, from v5.1.0.
+  sudo php cloudCore.php --storage --encrypt Vault      The library Vault, which must be at, or let its users raise it to, the
+                                                        install level or the user level.
+
+IT ASKS FIRST, because a file it encrypts can be read only with the data key. -y answers in advance. Root hands it to the web server
+account, because every library is that account's, as it hands --account over, & prints what it says.
+
+EVERY FILE IN EVERY SPACE IS ENCRYPTED, its trash included, & nothing else is touched. A file is encrypted into a folder made for it
+in the space's incoming folder, whose name ends .encrypting, from a handle compared with its name by device & inode, & read again once
+it is encrypted, so a file that grew, shrank or changed is never taken for the one that was encrypted. Then where the file is, & which
+file its copy is, are recorded beside the copy, in Record.json, & the file is renamed aside into that folder, which is one step, &
+compared again, & the encrypted copy is given its name, & the time it was last changed, & the file set aside, the record & the folder
+are taken away.
+
+IT HOLDS NO LOCK ON A FILE, so a page may ask for one at any moment. A download in the moment a file is set aside is answered
+missing, & one a moment later finds it. What a page does to a file while it is encrypted stands. A file a page changed, moved or
+deleted is left as the page left it, a file a page put at its name is put back where it was found, & each is tried again next time.
+A file whose name a page took in the moment it was set aside is encrypted all the same, & put beside that name under a numbered one,
+& is a warning. A file the trash held whose entry was deleted forever in that moment is let go. A file from a folder the trash held,
+where that folder was put back or deleted forever in that moment, which leave the same behind, is put in the trash as an entry of its
+own, & is a warning. Nothing is ever replaced.
+
+A RUN THAT STOPS LOSES NOTHING, whether it is interrupted, killed or loses its power. The copy & the record are on the disk before the
+file is set aside, & the sweep never takes a folder whose name ends .encrypting. Before the next run walks a space, it puts back what
+a run that stopped left set aside there, from the record, or sees that the copy had already taken the file's place & lets the file go,
+as that run would have. A sweep does the same, at once where it can take the space's lock, & otherwise for a folder a day old, which
+nothing still working could be using. Each file put back is a warning, & a line the run prints. One that could not be put back is
+error 53006, which names where it is. It is left where it is, with its record, for the next run or sweep to try again, & for an
+administrator to move by hand.
+
+IN A SHARED LIBRARY, WHO ADDED A FILE IS RECORDED AGAIN FOR THE ENCRYPTED COPY, which is a file of its own, so who may delete it
+forever is as it was.
+
+WHAT IS PASSED OVER IS NAMED, & LEFT AS IT WAS.
+  A file with a second name         Encrypting one name would leave the other as it was.
+  A file that changed               It is tried again next time.
+  A damaged encrypted file          A file the data key encrypted that is not whole.
+  A folder on another disk          Something mounted inside a library is never walked.
+
+ONE RUNS AT A TIME, because it holds a lock on Libraries/encrypting.lock, whose name no library can have. It stops where the disk
+would keep less than --Storage Reserve--, & says so. A file already encrypted is counted & left, so a run that was stopped is
+finished by running it again.
+
+EACH SPACE IS ENCRYPTED BY ONE THING AT A TIME, from v5.1.0. Whatever encrypts what a space holds, a run or a page sealing it
+with its user's key, first takes the space's own lock, Encrypting.lock beside its incoming folder. A run waits for a page to let it
+go, a page asked while a run or another of the user's pages holds it is answered busy & asks again later, & a sweep that cannot take
+it sees only to a folder a day old. Whatever holds it is the only thing working in the space, so it sees to every folder left there. A
+space whose lock cannot be taken, or whose record of its user's keys cannot be read, is passed over, & the run says so.
+
+AT THE USER LEVEL A RUN ENCRYPTS WITH THE DATA KEY, because no user's key is here. A plain file in a library at the user level is
+encrypted with the data key, so nothing is left plain on the disk however long a user stays away, & a file any of its users' keys
+sealed is kept as it is, because each space's record names their keys. Each user's page seals the rest with their own key.
+
+EACH SPACE IS WALKED AT THE LEVEL ITS USER CHOSE, from v5.1.0, where its library lets them choose. A space at the install or
+the user level is encrypted as one in a library at that level is, & a space whose user chose none, or chose nothing where the library
+is at none, is left as it is, & the run counts it, as 1 space(s) at no encryption were left as they are.
+
+A USER'S PAGE SEALS WHAT THEIR LIBRARY HELD BEFORE, from v5.1.0. A listing of a personal library at the user level says
+whether anything in it is not yet sealed with its user's key, & the page asks the library to convert it, a little at a time, while
+the library is open, & says how far it has got. From v5.1.0 a space at the install level is converted in the same way, &
+each plain file is encrypted with the data key, & a file the user's key sealed is kept as it is. Each request walks for about two
+seconds, holding the space's lock, & seals each plain file with the user's key & each file the data key sealed again with it, in the
+same way a run encrypts a file, setting it aside & putting its copy in its place, so nothing is lost if a request stops. Each folder
+is walked in the order of the bytes of its names, & the space records the last file reached in Conversion in its own folder, so the
+next request goes on from there, whatever was added or taken away since. Files first, then what the trash holds. A walk that reaches
+the end having passed nothing over that may yet be sealed records the space as done, & the page asks nothing more. A file with a
+second name or a damaged one is passed over for good & is a warning. A file a sweep put back, & a file a run encrypted with the data
+key, let the record go, so the next walk begins at the top. A file put in a space by anything but the Storage Core is found once
+--storage --encrypt has encrypted it, or from v5.1.0 once its user lists the folder it is in.
+
+THE RECORD NAMES THE LEVEL IT WAS WALKED AT, from v5.1.0, & says nothing of any other, so a space raised or lowered is
+walked from the top at its new level. A record that names none, as HRCloud3's did before it recorded a level, is read as one of
+the user level. A write at a level below the one the record names lets it go, because it may put in the space what that level would
+have encrypted, & one at that level or above keeps it. A space whose writes are held, because a recovery key is required, asks for nothing to be converted.
+
+A LISTING FINDS A PLAIN FILE PUT IN A SPACE RECORDED AS CONVERTED, from v5.1.0. Nothing the Storage Core writes leaves one there, so
+another program put it there, as a backup restored over the space would. Where a folder its user lists holds a plain file with one
+name, which the walk would encrypt, the record is let go, & their page walks the space again from the top, & a warning names the
+library. Only a file no key the space's records name encrypts is opened again to be judged, & the first one is enough, so a listing
+takes no longer than it did. A file with a second name, a damaged one & one in a folder on another disk are passed over by the walk,
+so none of them makes a space walked again. Nothing is let go while the space's writes are held, or where its records of keys cannot
+be read, because nothing could then say which of its files are encrypted. Only the folder listed is looked in, so a file put in a
+folder its user does not open waits for --storage --encrypt, which is also what finds one put in a shared library.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--Backing Up & Restoring--
+
+BACK UP THE DATA KEY WITH THE LIBRARIES, & KEEP IT APART FROM THEM. Nothing a library at the install level holds can be read
+without it, & a backup that holds both gives both away. -v names the key's identifier, which every file it encrypted carries,
+so the right backup of the key can be found for a library.
+
+BACK UP ACCOUNTS WITH THE LIBRARIES, from v5.1.0. Each user's keys are in Keys in Accounts, wrapped under their password &
+sealed for their recovery key, & nothing their keys sealed can be read without that record. A backup of Accounts gives away nothing
+without a password or a recovery key. A record of keys that cannot be read is error 43004, & is never written over, so it can be
+restored from a backup.
+
+RESTORING ON ANOTHER SERVER. Restore the libraries & the data key, & run -fp, which keeps the key & gives it back its group &
+mode. Restore the libraries without the key, & -fp makes none, & error 53002 names the library & the key it needs, until the key
+is restored.
+
+STARTING AGAIN WITHOUT A KEY. Where the key is lost for good, so is what it encrypted. To let -fp make a new key, take each
+library's Encryption record away by hand. Its encrypted files are then read as exactly what is stored, which is of no use to
+anybody, & can be deleted through a page.
+
+THE INSTALL SECRET IS NOT NEEDED TO READ A FILE. A restored installation that makes a new install secret ends every session, &
+reads every encrypted file once each user signs in again.
+
+BACK UP EVERY FILE IN A FOLDER, its IV among them, from v5.1.0. Each folder of a library above none keeps the IV its names
+are sealed under in " .<slug>-iv", which begins with a space. A backup that leaves it out, or restores a folder without it, leaves
+the folder's names sealed under an IV that is gone, which nothing can open again. They are listed as they are on the disk, & can be
+renamed.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--What -v & -fp Say--
+
+-v NAMES THE ENCRYPTION CORE WITH THE ENGINE'S OTHER CORES, AS  Encryption Core  OK, 5.1.0, & SAYS IN Libraries WHICH LIBRARIES
+ARE ENCRYPTED & WHERE THE DATA KEY IS.
+
+  Libraries
+    Drive                       OK, personal, made on first use at /DATA/HRCloud3/Libraries/Drive
+    Home                        OK, personal, users may raise it to the user level, /srv/home
+    Vault                       OK, personal, encrypted, its names sealed, /DATA/HRCloud3/Libraries/Vault, on the disk its data key is on
+    Mine                        OK, personal, encrypted with each user's key, its names sealed, /DATA/HRCloud3/Libraries/Mine
+    Data key                    OK, key 0123456789abcdef, root:www-data 0640. Back it up with the libraries
+    Recovery keys               Offered
+    Trash                       Emptied after 30 day(s)
+
+  A library at the install level on the disk Secrets is on says so, because a copy of that disk carries the key & the files.
+  From v5.1.0 a library above none says its names are sealed, or that they are kept as they are, where this PHP cannot
+  seal them, which fails nothing.
+  A library at the install level where the Encryption Core or sodium is unavailable fails.
+  A library at the user level fails there too, & where sodium offers no Argon2id or no sealed boxes, which a user's key needs. It
+  needs the data key as well, for what --storage --encrypt encrypts in it, & for what it held at the install level.
+  The data key fails where it is missing & a library needs it, which a library at the install or the user level does, & from
+  v5.1.0 one its users may raise to either, where it cannot be used, & where its mode or group is wrong. Only root & the
+  web server account may look in Secrets, so for any other account it is not judged.
+  From v5.1.0 a library says how far its users may raise it, & is judged at that level as well as its own, & says why where
+  its EncryptionUpTo cannot be used. Recovery keys say what --Recovery Keys-- is, where a library is at, or lets its users raise it to,
+  the user level, & never fail.
+
+-fp SAYS WHAT IT DID WITH THE KEY, after the install secret.
+
+  Data key made in /DATA/HRCloud3/Secrets, key 0123456789abcdef. Group www-data may read it. Back it up with the libraries.
+  Data key in /DATA/HRCloud3/Secrets, key 0123456789abcdef. Group www-data may read it.
+  Data key NOT made. The library Vault needs the key 0123456789abcdef. Restore it from the backup that holds it.
+  No data key. The Encryption Core or PHP's sodium extension is unavailable, & no library encrypts, so none is needed.
+
+-fp EXITS 1 WHERE IT LEAVES THE KEY UNSETTLED, from v5.1.0, as it does where it leaves the install secret unsettled, & its
+last line says the repair is not finished. A key that is not needed, because sodium is unavailable & no library is at, or lets its
+users raise it to, the install or the user level, is not judged.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--What It Does Not Protect--
+
+ENCRYPTION AT THE INSTALL LEVEL PROTECTS A DISK, NOT A SERVER. These are its limits, stated as plainly as what it does.
+
+  The same disk           A library kept in the data location is on the disk Secrets is on, so a copy of that disk carries the key &
+                          the files. Keep an encrypted library on a disk of its own, with a Location of its own, & -v says which share
+                          one with the key.
+  Root                    Root reads the key, & so every file.
+  The web server account  It reads the key for every download, so anything that runs as it, such as a web shell, reads every file.
+  Memory                  A chunk & a file's key are in the web server's memory while they are used, & are shredded the moment they
+                          are not. ABOUT_DEFENSIVE_MEMORY_MANAGEMENT.md says what that buys & what it does not.
+  Names & sizes           From v5.1.0 every name is sealed, & a name's length to 16 bytes, how many a folder holds, a file's
+                          size to within a few bytes & when it was changed are not. See --Sealed Names--.
+  An upload in flight     PHP keeps an upload in its temporary folder unencrypted until it is encrypted. Put that folder on a disk
+                          no copy is taken of.
+  One key at a time       Secrets holds one data key, so files two keys encrypted can never both be read. -fp refuses to make the
+                          second.
+  Moving a file           A file is not bound to its name or its library, so whoever can write the disk can swap two encrypted files,
+                          or put an older copy of one back. Each opens as what it is.
+
+ENCRYPTION AT THE USER LEVEL PROTECTS A USER'S FILES FROM A COPY OF THE SERVER, from v5.1.0. A copy of the data location,
+the installation & Secrets, the data key included, opens nothing a user's key sealed without their password or their recovery key.
+These are its limits.
+
+  A signed in user        While a user is signed in, their sign in keeps their keys, wrapped for their page's key, & every request
+                          their page sends carries that key, so the web server, & root, read their keys while they are signed in.
+  The server's code       Whoever can change the code the server runs can capture a password as it signs in, & so a key.
+  A password              Argon2id slows a guess at a password, & does not stop one. A weak password, & a copy of Accounts, give
+                          away a key. --Minimum Password Length-- is the floor.
+  A recovery key          A recovery key, & a copy of Accounts, give away every key it was sealed for. A user who keeps theirs on
+                          the server, or beside their password, keeps nothing apart.
+  Names & sizes           As at the install level, every name is sealed, with the user's key, & a name's length, a file's size & when
+                          it was changed are not.
+  Until it is sealed      What a library held before it was put at the user level is plain, or sealed by the data key, until its
+                          user opens the library & their page seals it. So is what a space held before its user raised it.
+  A forgotten password    Without a recovery key, a password reset leaves a user's files locked for good. That is what the user
+                          level is for, & it cannot be both. --Recovery Keys-- may require one, or forbid it.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--For An Application--
+
+AN APPLICATION KEEPS ITS LIBRARIES ENCRYPTED with these, beside what ABOUT_STORAGE.txt says it offers libraries with.
+
+  $RequiredEncryptionCoreVersion = 'v5.1.0';   In its entry point, as every Engine core is pinned exactly.
+  'Encryption' => 'install'                       In a library's settings, in the setting StorageLibraries names.
+  'Encryption' => 'user'                          In a personal library's settings, from v5.1.0, where the application
+                                                  pins the Authentication Core at v5.1.0 too, which keeps each user's key.
+  'EncryptionUpTo' => 'user'                      In a personal library's settings, from v5.1.0, to let each user raise
+                                                  their own space from its Encryption up to the level it names.
+  RecoveryKeys                                    The setting the application's $EngineSettingNames maps to --Recovery Keys--,
+                                                  from v5.1.0, in the Engine's half of config.php.
+
+AN APPLICATION THAT PINS NO ENCRYPTION CORE OFFERS NO ENCRYPTION, & a library its administrator puts at install is never written.
+
+THE ENGINE LOADS IT ITSELF, with loadEncryptionCore(), wherever a library needs it, & -fp settles the data key with
+settleDataKeyForRepair(). An application calls none of it. A page at the user level asks for convert, & makes & uses a recovery key
+with the Authentication Core's recovery-make & recovery-unlock, as ABOUT_STORAGE.txt & ABOUT_AUTHENTICATION.txt say. From
+v5.1.0 a page chooses a user's level with the Storage Core's level action, which the libraries action says the levels of.
+
+ERROR BLOCK 53000 THROUGH 53019 IS THE ENCRYPTION CORE'S. See ERROR_DESCRIPTIONS.txt.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--What It Does Not Do Yet--
+
+  Sharing           A file sealed for another user's public key. The header's domain is kept for it.
+  Decrypting        A command that decrypts what a library holds back to plain files. Copying each into a library at none does.
+  Rotating          Encrypting every file with a new data key, or with a user's newest key.
+  Lowering          Sealing what a user's key sealed with the data key again, where a library is taken from user to install.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------

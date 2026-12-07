@@ -76,6 +76,12 @@ A PACKAGE MANAGER A HOST DOES NOT USE IS NOT NEEDED. v4.4.0.
 --check-depends called DNF, YUM, APK & Pacman absent, each with a line beneath it saying it was part
 of the operating system, on every host using APT. Each is one line now, not needed, naming the
 package manager the host uses, & --install-depends says the same.
+
+AN OPTION TYPED ON ITS OWN NAMES THE COMMAND THAT CHECKS EVERYTHING. v5.1.0.
+--check-depends belongs to --setup & to --pipeline, & engineSubOptionOwners() named it under both.
+An array keeps the last of two equal keys, so --check-depends typed alone was said to be
+--pipeline's, where --setup --check-depends is the one that checks every dependency. It is named
+once, as --setup's.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -426,6 +432,15 @@ A DROP-IN HOLDS ONLY THE FILES THAT CHANGED.
 Unpacked beside the loader, it finds no Engine, because the Engine lives in the installation.
 The remedy is to unpack it into the installation & run -fp there.
 
+A RELEASE THAT RETIRES CODE INSTALLS OVER THE ONE THAT HELD IT. v5.1.0.
+-fp refuses a tree that lacks code the installation holds, because a drop-in unpacked where older
+releases went would otherwise be installed in place of the whole application. A release that drops
+code on purpose names it in $EngineRetiredPaths, & -fp takes those paths away itself, but the check
+looked for them all the same, so a release that retired code, as the Example's v5.0.0 retired
+Resources/ScanCore, was refused over an installation that held it until that was moved aside by hand.
+Nothing at or beneath a path the contract being installed retires is looked for now. Code dropped
+without being named is refused as before.
+
 A MISMATCHED ENGINE CAN ONLY BE REPLACED BY HAND.
 Every repair path reaches into the Engine. --config --repair, --setup --install-complete & -u
 were each measured failing on an Engine call of their own, so the output names the file to
@@ -462,6 +477,12 @@ when there is something to keep in it.
 THE INSTALL SECRET LIVES IN SECRETS, & ONLY THE WEB SERVER ACCOUNT'S GROUP MAY READ IT.
 An older layout kept it at the top of the data location. -fp copies it into Secrets with its
 existing key, so no session ends because of the move.
+
+-fp FAILS WHERE IT LEAVES THE SECRET OR A DATA KEY UNSETTLED. v5.1.0.
+-fp printed & logged an install secret it could not settle, & exited 0, so a script that ran it was
+told it had succeeded. HRCloud3 made it exit 1 where the secret is not a file in Secrets, or a data
+key a library needs is not settled, & asked canon to weigh that for every application. Canon takes it
+for every one, because a repair that leaves the secret unsettled has not finished.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -769,6 +790,20 @@ A fault in finding out which tools are installed never hides a pipeline, but an 
 sets --Require Current Dependency Approvals-- TRUE has asked that nothing unapproved run, so a record
 nobody can read approves nothing. runConversion() takes a candidate that would not load as a reason given, so a conversion
 ends with the refusal rather than with 34003, which says a pipeline failed & said nothing.
+
+A REFRESH LEAVES ALONE A RECORD THE TREE'S MANIFEST CANNOT WRITE. v5.1.0.
+--refresh wrote each record again from the tree's manifest, so a section naming a dependency that
+manifest does not hold was dropped, & the approval in it. A tree that carries pipelines it does not
+accept holds such records, as the kit's Starter does, & HRCloud3 lost 27 records' sections that way.
+Such a record is left as it is now, & so is a README that declares such a name, & --refresh &
+--readme each say which & why. A record is refreshed where the manifest declares everything it names.
+
+THE ENGINE NEEDS PHP 8.1. v5.1.0.
+PHP has fsync() from 8.1, & the Encryption, Storage & Authentication Cores hand a key, a record & what
+encrypting a file sets aside to the disk with it before anything depends on them. HRCloud3 raised its
+floor for that. Canon takes the floor for every application rather than only where a library
+encrypts, because one entry carries one minimum, & 8.0 has no security support left. A host on 8.0
+is told PHP is too old by -v & --check-depends.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -1981,6 +2016,18 @@ WHAT IS NOT KNOWN. No unit this writes has been started by systemd in a test. Th
 text to the letter & have systemd-analyze read it. Whether a reload alone moves a running timer to
 a new calendar is not known either, so -fp prints the restart that is sure to.
 
+A TIMER'S STATE SAYS WHEN IT LAST RAN & HOW ITS SERVICE LAST ENDED. v5.1.0.
+applicationTimerState() said whether a timer was installed, enabled & running, & when it would run
+next, so an application could not tell a timer that runs its command from one whose service fails
+before the command is reached, as a confined unit does where it cannot see the installation.
+HRProtect asked for two more answers from systemctl show. Last is when the timer last fired, read
+as Next is. Result is how its service last ended, in systemd's word, & Status is the number its
+command exited with, & each is held to its own characters, because a page shows it. HRProtect also
+recorded that a calendar systemd cannot read falls back to daily for every timer, that no timer can
+be run after another, & that -v lists only what a setting switches off. None was built. Daily is
+still a schedule & its warning names the timer, HRProtect's check takes no lock, so nothing needs an
+order yet, & HRProtect's own report says what enables its check.
+
 --setup --install-service DOES NOT FAIL AN APPLICATION FOR HAVING NO LISTENER. v4.3.1.
 The command exited 1 wherever the listener was skipped. An application that switches resource
 awareness off has no listener, so the command could only fail for it, whatever it wrote.
@@ -2332,6 +2379,12 @@ TWO CHANGES IN ONE SECOND EACH KEEP A BACKUP. v4.4.0.
 The backup taken before every write is named for the second it is taken in, & a backup never
 overwrites, so a second write in the same second was refused with 32002 & nothing was written. A
 script resetting two settings in a row lost the second. The next name is taken now, -2 & on to -99.
+
+THE GATE & ENCRYPTION CORES ARE THE ENGINE'S, & NO EXAMPLE PINS EITHER. v5.1.0.
+Each was written by the one application that needs it, & neither example has anything to judge or
+to encrypt, so pinning one would add a core nothing runs. The Encryption Core is new cryptography,
+tested by HRCloud3's suites, which canon runs, & reviewed by nobody outside that work. Canon takes it
+as tested, & a review by someone who did not write it is due before a second application pins it.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -2658,6 +2711,13 @@ setting says, because a released application ships it FALSE & a value left out i
 A value left out stops the Engine starting rather than ending the command, so -v & -h still answer &
 say where to look. ERROR 31027 names every value at once, because a developer told one at a time
 starts the application six times.
+
+A BOOTSTRAP SCRIPT AN APPLICATION DOES NOT SHIP IS NOT A FAILED PIN. v5.1.0.
+The Starter pins $RequiredConfigScript, because the Engine judges an installed script by it, & ships
+no script, so --build --pins found nothing declaring SCRIPT_VERSION & refused the pin, & the command
+failed whatever else held. An application need not ship a script, & one that is not there is never
+run, so the pin says NOT SHIPPED & is no failure. A script that is there & declares no version, or
+two, is refused as before. Every other pin names a component the application runs.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -3257,6 +3317,12 @@ renames it into place, which keeps that time, so a file extracted from an archiv
 was removed by the next sweep of a user who keeps files for an hour. A placed file is given the time
 it was placed, as an upload is. Reading the time a file's place changed instead was ruled out,
 because no test can set that time to the past & a deletion nobody can test is not one to ship.
+
+DISABLING AN ACCOUNT ENDS ITS SIGN INS. v5.1.1.
+-h said --account --disable ends every sign in the account had, & it only paused them. Disabled
+stopped each request, & enabling the account again revived every key held before. HRCloud3 found it.
+Disable & enable now move the account's Generation on, as a new password does, so a key held before
+either is ended for good, & an account an older Engine disabled revives nothing when it is enabled.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -3382,7 +3448,17 @@ application's config.php holds. The reference application's settings are example
 what a setting does, which is why they pass by a list. These are the settings the cores themselves
 read, & each is read by a shared name $EngineSettingNames maps to whatever an application calls it, so
 the documents name the shared name, as ABOUT_ENGINE_CONTRACT.txt already did. A message the Storage
-Core writes names its setting in plain words, because the Engine cannot know the label.
+Core writes names its setting in plain words, because the Engine cannot know the label. From v5.1.0
+the terms of service & the privacy policy are read the same way, by TermsOfServiceFile,
+PrivacyPolicyFile, RequireAgreement & RequireAgreementAgain, & the Authentication Core's messages
+name each document in plain words.
+
+CANON NAMES ITS OWN RELEASES, & AN APPLICATION'S BY WHAT THEY WROTE. v5.1.0.
+Every release number HRConvert2 & HRCloud3 wrote into the Engine's code & documents is canon's, as at
+v5.0.0, because canon never had the releases between. A sentence that compared two of those releases
+says what changed instead, & a record or a copy an application's earlier release wrote is named by
+what it holds, as a record that names no level, because canon wrote none of them & the application's
+installations hold them. The reconciliation files & the changelogs keep the applications' numbers.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

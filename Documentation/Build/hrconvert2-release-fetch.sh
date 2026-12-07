@@ -8,7 +8,7 @@
 # / https://www.gnu.org/licenses/gpl-3.0.html
 # /
 # / File Information ...
-# / v4.4.1.
+# / v5.1.0.
 # / Fetches one program a project publishes as a release binary, checks it & installs it beneath one prefix.
 # /
 # / Resources/Contract/depends.php names this script as the Fallback of every entry whose own copy is the
@@ -20,9 +20,9 @@
 # /   DEPENDENCY_SHA256   The SHA-256 of that release's file for this architecture.
 # / The entry gives the program's name, the address of the file with {version} where the version goes,
 # / & the path of the program inside the file when the file is an archive rather than the program. An
-# / archive is a tar.gz or tgz, or a tar.xz or txz from v4.4.0.
+# / archive is a tar.gz or tgz, or a tar.xz or txz from v5.1.0.
 # / Nothing is fetched without all of them, & a file whose checksum differs is never unpacked or installed.
-# / A fourth argument, tree, installs the whole archive, from v4.4.0, for a program that runs only from
+# / A fourth argument, tree, installs the whole archive, from v5.1.0, for a program that runs only from
 # / the folder its release unpacks into, as Calibre does. The archive goes to tree/ beneath the prefix, &
 # / bin/<program> is a script that starts the program it names inside, wherever the prefix is renamed to.
 # / No member may be absolute or climb out with .., each link inside is replaced by a copy of what it

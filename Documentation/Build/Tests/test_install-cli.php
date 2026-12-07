@@ -45,7 +45,7 @@ $setupFile = $tree.'/Resources/Engine/Cores/setupCore.php';
 liftFunctions($tree.'/Resources/Kernel/kernel.php', array('getChildFunction', 'purgeSensitiveMemory', 'pathIsTrustedByRoot', 'treeIsTrustedByRoot'), array());
 liftFunctions($tree.'/Resources/Engine/engine.php', array('pathIsSafeToModifyRecursively'), array());
 liftFunctions($tree.'/Resources/Engine/Cores/environmentCore.php', array('engineApplicationEntryPoint'), array());
-liftFunctions($setupFile, array('codeMissingFromTree', 'copyApplicationEntry'), array());
+liftFunctions($setupFile, array('codeMissingFromTree', 'copyApplicationEntry', 'retiredPathsIn'), array());
 standInFor('Install', array('rename', 'exec', 'chmod', 'removeTreeWithoutFollowing', 'pathIsSafeToModifyRecursively'));
 liftFunctionsInto('Install', $setupFile, array('oldInstallationPath', 'placeStagedTree', 'retireApplicationTree', 'installApplicationTree'), array('rename', 'exec', 'removeTreeWithoutFollowing'));
 
@@ -401,5 +401,25 @@ check('nothing is put back over a name something has', $wasPlaced === FALSE && $
   && $TestCalls === array('rename '.$dataPath.'/staged -> '.$dataPath.'/Application (refused)'), json_encode(array($placeStatus, $TestCalls)));
 list ($wasPlaced, $placeStatus) = runPlacement($dataPath.'/staged', $dataPath.'/Application', '', array('rename' => renameHook(array($dataPath.'/staged'))));
 check('where nothing was moved aside, the word is failed', $wasPlaced === FALSE && $placeStatus === 'failed' && $TestLog === array(), json_encode(array($placeStatus, $TestLog)));
+
+// The code an installation holds that the tree replacing it lacks, from v5.1.0, with what the running contract retires left out.
+// A release that retired code was refused where it was unpacked over the hosted location until then, naming what it retired.
+$retiringBase = scratchPath('retiring');
+foreach (array('installed/Resources/Kept', 'installed/Resources/Retired/Deeper', 'installed/Resources/RetiredFile', 'candidate/Resources/Kept') as $retiringFolder) makeFolder($retiringBase.'/'.$retiringFolder, 0755);
+foreach (array('installed/Resources/Kept/keep.php', 'installed/Resources/Retired/old.php', 'installed/Resources/Retired/Deeper/older.php', 'installed/Resources/RetiredFile/gone.php',
+  'installed/Resources/RetiredAlike.php', 'candidate/Resources/Kept/keep.php') as $retiringFile) writeScratchFile($retiringBase.'/'.$retiringFile, "<?php\n", 0644);
+$EngineRetiredPaths = array();
+list ($installedWasRead, $missingCode) = codeMissingFromTree($retiringBase.'/installed', $retiringBase.'/candidate');
+check('without a retired path every PHP file the tree lacks is named', $installedWasRead === TRUE && $missingCode === array('Resources/Retired/Deeper/older.php', 'Resources/Retired/old.php',
+  'Resources/RetiredAlike.php', 'Resources/RetiredFile/gone.php'), json_encode($missingCode));
+$EngineRetiredPaths = array('Resources/Retired', 'Resources/RetiredFile/gone.php'); $TestLog = array();
+list ($installedWasRead, $missingCode) = codeMissingFromTree($retiringBase.'/installed', $retiringBase.'/candidate');
+check('what the contract retires is left out, a folder with what it holds & a file by itself, & nothing that only begins alike',
+  $installedWasRead === TRUE && $missingCode === array('Resources/RetiredAlike.php') && $TestLog === array(), json_encode(array($missingCode, $TestLog)));
+$EngineRetiredPaths = array('../Resources', '/Resources/Retired'); $TestLog = array();
+list ($installedWasRead, $missingCode) = codeMissingFromTree($retiringBase.'/installed', $retiringBase.'/candidate');
+check('a retired path that could reach outside the installation leaves nothing out, & is warned of', count($missingCode) === 4 && count($TestLog) === 2
+  && strpos((string)$TestLog[0], 'WARNING!!! The contract names ../Resources among the paths no release ships') === 0, json_encode(array($missingCode, $TestLog)));
+$EngineRetiredPaths = array();
 
 finish('test_install');

@@ -9266,9 +9266,59 @@ ERROR DESCRIPTION
 
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-43003, <SESSION_IDENTIFIER>: The encryption keys of <USERNAME> could not be written to <FILE_PATH>, so they were left as they were. The web server account must be able to write <FOLDER_PATH>!
+
+FILE
+  Resources/Engine/Cores/authenticationCore.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v5.1.0. An account's encryption keys are kept in Keys, in Accounts in the data location, apart from the account, & a
+  change to them could not be written there, usually because the disk is full or the web server account cannot write Keys, which is
+  <FOLDER_PATH>. The record on the disk is exactly as it was, because it is written whole under a name of its own & renamed into place.
+  As the user signed in: where they were being given their first key, or a key after a password reset left every key locked, the new
+  key is never used, because nothing could open again what it sealed, so a library at the user level answers what they write with
+  sign-in-again until they sign in once Keys can be written. Where their keys were only being wrapped again, they still open.
+  As a password reset or an administrator's new password locks their keys, they are left wrapped under the old password, which still
+  opens them, & the new password is given all the same.
+  Run  sudo php <ENTRY_POINT> -fp , which gives Accounts to the web server account, & see that the disk has room.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-43004, <SESSION_IDENTIFIER>: The encryption keys of an account, at <FILE_PATH>, cannot be read, so none of its files at the user level can be, & the record is never written over. Restore it from a backup!
+
+FILE
+  Resources/Engine/Cores/authenticationCore.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v5.1.0. The record of an account's keys, in Keys in Accounts, is not one the Authentication Core writes. It is not a
+  record, is larger than any, is a link, or holds a field it does not write or a wrap without the salt that made it. It may still
+  hold the only copy of the account's keys, so it is never written over. The account signs in without its keys, nothing it keeps at
+  the user level opens, & its password cannot be changed, because a key wrapped under neither password would be lost. A password reset
+  goes ahead, & leaves the record as it is.
+  Restore <FILE_PATH> from a backup of the data location taken with the libraries, which a backup of Accounts is. It is raised every
+  time the record is read, which is every request the account signs in with.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR NUMBER RESERVATION
-  43000 through 43019 are reserved for the Authentication Core, & 43003 through 43019 are currently unused.
-  43000 & 43001 are raised by the Authentication Core, & 43002 by the Engine for it, & are documented above.
+  43000 through 43019 are reserved for the Authentication Core, & 43005 through 43019 are currently unused.
+  43000, 43001, 43003 & 43004 are raised by the Authentication Core, & 43002 by the Engine for it, & are documented above.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -9364,6 +9414,52 @@ WARNINGS ABOUT ACCOUNTS
       From v4.2.1. While accounts are on, every response carries the policy, so a page of another site can neither name a
       tab with a key of its own nor hold a tab & read its key. Something was printed before the Engine judged the request,
       which is usually a PHP notice shown because display_errors is on. Turn display_errors off, & put right what it printed.
+    WARNING!!! This page was sent without a policy that keeps it out of a frame of another site, because something was written before its headers. A page of another site could hold it in a frame.
+      From v5.1.1. While accounts are on, every response carries Content-Security-Policy frame-ancestors 'self' &
+      X-Frame-Options SAMEORIGIN, so only a page of this site may hold one of its pages in a frame. It is written just after
+      the warning above, for the same reason, & is put right the same way.
+  The Authentication Core raises these about a user's own encryption keys, from v5.1.0. ABOUT_AUTHENTICATION.txt says how they are kept.
+    WARNING!!! The encryption keys of <USERNAME> could not be opened as they signed in, so what they keep at the user level cannot be read.
+      The password signed them in, & what it wraps did not open, or what a new key needs could not be had. PHP's Argon2id could not have
+      the memory it asks for, which is 64 MiB, or a wrap in their record of keys was changed on the disk. They are signed in without
+      their keys, & a library at the user level answers what they ask of it with sign-in-again. The next sign in tries again.
+    WARNING!!! The sign in of <USERNAME> could not keep their encryption keys, so what they keep at the user level cannot be read or written until they sign in again.
+      Their keys opened, & their sign in could not be written with them, usually because the disk is full or Accounts cannot be written.
+    WARNING!!! The encryption keys the sign in of <USERNAME> keeps could not be opened, so its page is asked to sign in again.
+    WARNING!!! The encryption keys a sign in kept could not be opened as its key was exchanged, so its page must sign in again before anything at the user level is read or written.
+      A sign in keeps its user's keys wrapped for the key its page holds, & they did not open with that key. The sign in's record was
+      changed on the disk, or written by another installation. Nothing was read with them, & they are let go at the next exchange.
+    WARNING!!! The password of <USERNAME> was not changed, because their encryption keys could not be wrapped under the new one.
+      Their record of keys cannot be read, which is error 43004, or the Encryption Core or PHP's sodium extension is unavailable. A key
+      wrapped under neither password would be lost, so the password they have is kept. Put right what 43004 or  php <ENTRY_POINT> -v  says.
+    WARNING!!! The encryption keys of <USERNAME> were locked with their new password, & what they keep at the user level is locked until their recovery key unlocks it.
+      A password reset, or an administrator's --account --password, gave the account a password its user did not choose with the old
+      one, so nothing the old one opened is kept, & their files at the user level show as locked. Each key's seal for their recovery key
+      is kept, so their recovery key unlocks every one once they sign in, in Settings. Without one, those files can be deleted & not read.
+    WARNING!!! A recovery key could not be made for <USERNAME>, because their encryption keys could not be read or written.
+      Their record of keys cannot be read, which is error 43004, or could not be written, which is error 43003. No recovery key was made,
+      & any recovery key made before still opens what it was sealed for.
+  The Authentication Core raises this about the terms of service & the privacy policy an administrator offers, from v5.1.0.
+  <DOCUMENT> is The terms of service or The privacy policy, each named by the setting the contract maps as TermsOfServiceFile or
+  PrivacyPolicyFile.
+    WARNING!!! <DOCUMENT>, at <PATH>, is not a regular file of 1 byte to 256 KiB of UTF-8 text the web server account can read, so it is not offered, & nobody is asked to agree to it until it can be read.
+      The file is missing, is a link, is empty, holds a NUL or anything but UTF-8 text, is larger than 256 KiB, or the web server account
+      cannot read it, so no page offers it & nobody is asked to agree to it, rather than nobody signing in at all. It is said once in a
+      process, & -v fails its row, as root judges what the web server account may read. A user who agreed while it could not be read is
+      asked to agree to it as they next sign in once it can be. Put a text file the web server account can read at the path, or empty
+      the setting to offer none.
+  The Authentication Core raises these about the recovery keys an administrator allows, from v5.1.0.
+    WARNING!!! --Recovery Keys-- is not offered, required or forbidden, so recovery keys are offered, as they are by default. Set it to one of the three.
+      config.php gives --Recovery Keys-- a value that cannot be used, so it falls back to its default, as a setting that cannot be used
+      does. It is said once in a process, & -v says it too, & fails nothing. Set it to offered, required or forbidden.
+    WARNING!!! The recovery key of <USERNAME> was let go as they signed in, because --Recovery Keys-- is forbidden, so it opens none of their keys.
+      Recovery keys are forbidden, so the one the account held, & every seal of its keys made for it, were let go the first time its
+      user signed in since, & a notice was mailed to them. Their keys open with their password as before. A recovery key made before
+      opens nothing in a copy of the server made after this, & a key a reset locked before this is locked for good.
+    WARNING!!! The encryption keys of <USERNAME> were locked with their new password, & recovery keys are forbidden, so what they keep at the user level is locked for good.
+      A password reset, or an administrator's --account --password, locked every key of the account, as it always does, & recovery
+      keys are forbidden, so every seal made for a recovery key was let go too, & nothing can unlock those keys. The files they seal
+      can be deleted & not read. This is what forbidding recovery keys means, & ABOUT_ENCRYPTION.txt says so.
   The Email Core raises these, from Resources/Engine/Cores/emailCore.php.
     WARNING!!! The email sender <ADDRESS> set by --Email Sender-- cannot be used, so the host's mail system names the sender.
       --Email Sender-- is not one plain address. The email is still sent, from whatever address the mail system uses.
@@ -9393,6 +9489,9 @@ WARNINGS ABOUT ACCOUNTS
     WARNING!!! Command line invocation. The account <USERNAME> & its files were removed by an administrator.
       A record of what --account changed, kept where the web server logs, beside the sign ins it changed. <CHANGE> is confirm,
       disable, enable, admin, user or password. Nothing was wrong.
+    WARNING!!! The encryption keys of the removed account <USERNAME> could not be taken away from <FILE_PATH>.
+      From v5.1.0. The account & its spaces are gone, & the record of its keys is left. Nothing it sealed is left to open, so the
+      record opens nothing. Take it away by hand.
   The Engine raises this, from Resources/Engine/engine.php.
     WARNING!!! A write was charged to a signed in user & their quota could not be read, because accounts are off or the Authentication Manager is unavailable. It was allowed.
       The listener was asked to keep a user's quota & cannot. Run  php convertCore.php -v  & read the Authentication Manager
@@ -10489,6 +10588,362 @@ WARNINGS ABOUT LIBRARIES
     WARNING!!! What a removed account kept in its libraries was left where it is, because the Storage Core could not be loaded.
       The application offers libraries & its Storage Core was refused, which verifyCoreComponent() named just before. Restore
       Resources/Engine/Cores/storageCore.php from the release, & take the account's space in each personal library away by hand.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-53000, <SESSION_IDENTIFIER>: A library needs the Encryption Core, & it or PHP's sodium extension is unavailable, so no encrypted file can be written or read. Run -v to see which.
+
+FILE
+  Resources/Engine/Cores/storageCore.php
+  Resources/Engine/engine.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v5.1.0. A library is at the install level, or holds files a data key encrypted, & the Encryption Core was
+  refused, or PHP's sodium extension is not loaded. Every upload & copy into a library at the install level is answered
+  unavailable, so nothing is ever kept there unencrypted, & no encrypted file is read. Every other library still works. -v names
+  the Encryption Core with the Engine's other cores & says which. Install PHP Sodium with  sudo php <ENTRY_POINT> --setup --install-depends,
+  or restore Resources/Engine/Cores/encryptionCore.php from the release. -fp raises it too, & makes no data key, & from v5.1.0
+  exits 1. From v5.1.0 -fp raises it only where a library is at, or lets its users raise it to, the install or the user
+  level, & says otherwise that no data key is needed, because none could be used.
+  See Documentation/ABOUT_ENCRYPTION.txt.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-53001, <SESSION_IDENTIFIER>: The data key is <FINDING>, so no encrypted file can be written or read. Run -fp as root, which makes it or says what is wrong with it.
+
+FILE
+  Resources/Engine/Cores/storageCore.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v5.1.0. An upload or a copy into a library at the install level, or a download, a copy or --storage --encrypt
+  of an encrypted file, needed the installation's data key, & it could not be read. <FINDING> is one of these.
+    missing      There is no key in Secrets. -fp makes one, unless a library records one that is not here.
+    untrusted    The key is not a plain file with one name that root alone may change & only the web server account's group may
+                 read, so it is never used, because another account could have written it.
+    unreadable   The key could not be read, usually because Secrets is not root's, the web server account's group & 0750.
+    damaged      The key is not in the format -fp writes, or its identifier is not the one its key makes.
+  What asked is answered unavailable, & nothing is written unencrypted. Run  sudo php <ENTRY_POINT> -fp  & read its Data key line,
+  & -v's. A key that is there is never replaced, so restore a damaged one from a backup. See Documentation/ABOUT_ENCRYPTION.txt.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-53002, <SESSION_IDENTIFIER>: No data key was made, because the library <LIBRARY> records that its files need the data key <KEY>, which is not in <FOLDER>. Restore <PATH> from the backup that holds it, & run -fp again.
+
+FILE
+  Resources/Engine/engine.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v5.1.0. -fp makes the data key where there is none, & first asks the web server account which keys the libraries
+  record. A library records a key that is not here, which means its files were encrypted with a key this installation no longer
+  has, usually because the libraries were restored without Secrets. A new key could never read them, & files two keys encrypted
+  could never be read from one, so none is made. Restore the key file from the backup that holds the key the message names, & run
+  -fp again, which keeps it & gives it back its group & mode. Where that key is lost for good, so is what it encrypted, & taking each
+  library's Encryption record away by hand lets -fp make a new key. From v5.1.0 -fp exits 1 while it is raised.
+  See Documentation/ABOUT_ENCRYPTION.txt.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-53003, <SESSION_IDENTIFIER>: The data key at <PATH> is <FINDING>, & it is never replaced, because it may be the only copy of the key. Restore it from a backup, or take it away where no library needs it, & run -fp again.
+
+FILE
+  Resources/Engine/engine.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v5.1.0. A data key file is there & cannot be used, because it is untrusted, unreadable or damaged, as 53001 says of
+  each. -fp never replaces it, because replacing a damaged key loses every file it encrypted for good, where restoring it from a
+  backup loses nothing. Where no library has ever been at the install level, nothing needs it, & taking it away lets -fp make one.
+  From v5.1.0 -fp exits 1 while it is raised. See Documentation/ABOUT_ENCRYPTION.txt.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-53004, <SESSION_IDENTIFIER>: The data key could not be written in <FOLDER>. <REASON>
+
+FILE
+  Resources/Engine/engine.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v5.1.0. -fp tried to make the data key & could not. <REASON> says why, & is one of these, or the kernel's own reason
+  for a file it could not write.
+    <FOLDER> is <STATE>, & the data key is made only once it is root's, its group the web server account's & 0750.
+                   Secrets does not have its role yet. Read what -fp said of the managed locations above it.
+    Only root makes the data key, with PHP's sodium extension, in Secrets.
+    No random key could be made.
+    A new copy could not be made beside <PATH>. <REASON>
+    The mode of a new copy beside <PATH> could not be set.
+    A new copy beside <PATH> was made wider than 0640, as a default access control list makes it.
+    A new copy beside <PATH> could not be filled. <REASON>
+    The new key could not be given the name <PATH>, & nothing that had it was replaced.
+  A copy whose group could not be given to the web server account is never put in place, because that account could not read it,
+  & the reason is the kernel's, which names the folder & what to do. From v5.1.0 -fp exits 1 while it is raised.
+  See Documentation/ABOUT_ENCRYPTION.txt.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-53005, <SESSION_IDENTIFIER>: The library <LIBRARY> could not record that its files need the data key <KEY>, so nothing was written to it. The web server account must be able to write <FOLDER>.
+
+FILE
+  Resources/Engine/Cores/storageCore.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v5.1.0. A library records which data keys its files need, in Encryption in its own folder at its top, before
+  anything a key encrypts is put in place, so every encrypted file it holds names a key it records. The record could not be
+  written, usually because the web server account cannot write the library's own folder, or the record is a link or is damaged,
+  so the upload or the copy is answered unavailable & nothing is kept. Give the folder to the web server account. A damaged record
+  is left as it is, & says which keys the library's files need, so read it before taking it away. See Documentation/ABOUT_ENCRYPTION.txt.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-53006, <SESSION_IDENTIFIER>: A file set aside to be encrypted could not be put back, & is at <PATH>. Move it back by hand. Nothing takes it away, & the next --storage --encrypt, sweep or page sealing its space tries again to put it back.
+
+FILE
+  Resources/Engine/Cores/storageCore.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v5.1.0. --storage --encrypt sets a file aside for a moment, in a folder made for it in its space's incoming folder
+  whose name ends .encrypting, while its encrypted copy takes its place, & puts it back where the copy could not be placed or something
+  changed the file. A run that stopped, or was stopped, leaves it there, & the next run or a sweep puts it back from the record
+  Record.json beside it. It could not be put back where it was, beside it under a numbered name, or at the top of its space, which
+  happens only where the disk refuses a new name, or the record beside it could not be read. It keeps its own times, & the folder it
+  is in is given the time it was found. Nothing of it was lost, & nothing takes it away, because the sweep never takes a folder whose
+  name ends .encrypting. Move the file into its space by hand, & take the folder away after it. See Documentation/ABOUT_ENCRYPTION.txt.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-53007, <SESSION_IDENTIFIER>: A space in the library <LIBRARY> could not record that its files need its user's key <KEY>, so nothing was written to it. The web server account must be able to write <FOLDER_PATH>.
+
+FILE
+  Resources/Engine/Cores/storageCore.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v5.1.0. A personal space at the user level records which of its user's keys its files need, in Encryption in the
+  space's own folder, which is <FOLDER_PATH>, before anything one of them seals is put in place, so a file a user's key sealed is
+  never taken for plain, as error 53005 says of a library's record of data keys. The record could not be written, usually because the
+  disk is full or the web server account cannot write the space's folder, or it is a link or cannot be read, & it is never written
+  over then. Nothing was written, & the user was told it could not be done right now.
+  Run  sudo php <ENTRY_POINT> -fp , which gives the libraries to the web server account, & see that the disk has room.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR NUMBER RESERVATION
+  53000 through 53019 are reserved for the Encryption Core, from v5.1.0. 53000 through 53007 are raised, & are documented
+  above. 53008 through 53019 are currently unused.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+WARNINGS ABOUT ENCRYPTION
+  A warning carries no error number & never halts anything. Each says what happened & what was done about it.
+  Every one of these is from v5.1.0. Documentation/ABOUT_ENCRYPTION.txt says how a library is kept encrypted.
+  The Storage Core raises these, from Resources/Engine/Cores/storageCore.php.
+    WARNING!!! An upload to the library <LIBRARY> could not be encrypted into <PATH>, so it was not kept.
+      The upload arrived whole & could not be encrypted into the space's incoming folder, usually because the disk is full or the
+      web server account cannot write the folder. Nothing was kept, & the user is told the upload did not finish.
+    WARNING!!! The file <PATH> needs the data key <KEY>, which is not the one in Secrets, so it could not be read.
+    WARNING!!! The file <PATH> needs the data key <KEY>, which is not the one in Secrets, so it was not copied.
+      The file's library records a key that is not the data key here, which encrypted it. The data key was replaced, or the library
+      was restored from another installation. Nothing of it is read until that key is in Secrets. -fp names every library that
+      records a key that is not the one here.
+    WARNING!!! The file <PATH> is damaged, so it could not be read.
+    WARNING!!! The file <PATH> is damaged, so it was not copied.
+    WARNING!!! The file <PATH> is damaged part of the way through, so it was not copied.
+      The file names a key its library records, & is not the size it says, or its header or a chunk of it does not open, so it
+      was changed or cut short on the disk. Nothing of it that does not open is ever handed on. Restore it from a backup.
+    WARNING!!! The file <PATH> is damaged part of the way through, so only what came before the damage was sent.
+      A download had begun, because the chunk it began in opened, when a later chunk did not open. Its status had already been
+      sent, so the browser was handed what came before the damage, which was whole, & the download stops short of its length.
+    WARNING!!! The record of the data keys the files of the library <LIBRARY> need, at <PATH>, cannot be read, so none of its files was read.
+      The record is a link, is not a plain file with one name, or holds anything but one key to a line, so nothing could say which
+      of the library's files are encrypted, & none is downloaded or copied out of it until it is put right. A listing still works.
+    WARNING!!! A file was put back beside where it was as <PATH>, encrypted, because something took its name while it was encrypted.
+      --storage --encrypt, or from v5.1.0 a page sealing its space, set the file aside while its encrypted copy took its
+      place, & a page put something under its name in that moment. Nothing was replaced, & the encrypted file is beside it under a numbered name.
+    WARNING!!! The file <PATH> was not encrypted, because where it is could not be recorded in <PATH>, which it would be set aside in.
+      --storage --encrypt, & from v5.1.0 a page sealing its space, record where a file is before setting it aside, so
+      neither can stop & leave the file nowhere to go back to. The record could not be written, usually because the disk is full, so the file was left exactly as it was.
+    WARNING!!! A file set aside to be encrypted was put back at <PATH>, because what was encrypting it stopped.
+      A run of --storage --encrypt, or from v5.1.0 a page sealing its space with its user's key, stopped, or was stopped,
+      while a file was set aside, or could not put one back, which was error 53006, & the next run, page or sweep put the file back
+      from the record beside it, where it was, beside it under a numbered name, or at the top of its space where its folder is gone.
+      It is as it was, & the next run or page encrypts it.
+    WARNING!!! A file set aside to be encrypted from a folder in the trash of the library <LIBRARY> was put in that trash as an entry of its own, named <NAME>, because the folder was put back or deleted forever while the file was set aside.
+    WARNING!!! A file set aside to be encrypted from a folder in the trash of the library <LIBRARY> was put back at <PATH>, because the folder was put back or deleted forever while the file was set aside, & it could not be put in the trash.
+      The trash entry that held the folder went while the file was set aside. A folder put back & a folder deleted forever leave the
+      same thing behind, so the file is never let go, in case the folder was put back without it. It is put in the trash, which a
+      page can put it back from, & at the top of its library where it could not be.
+    WARNING!!! --storage --encrypt left something in the libraries as it was. What it printed says what & why, & running it again tries each again.
+      A file had a second name, changed while it was read, or is a damaged encrypted file, a folder was on another disk, a library's
+      own folder could not be written, or the disk would have kept less than --Storage Reserve--. Each was left exactly as it was.
+      From v5.1.0 a space whose lock could not be taken, or whose record of its user's keys cannot be read, is passed over too.
+  The Storage Core raises these about a library at the user level, from v5.1.0, & about a space its user raised, from v5.1.0.
+  <SEALED> is sealed with its user's key where the space is at the user level, & encrypted with the data key where it is at the
+  install level, which a space is converted to from v5.1.0, where its user raised it there.
+    WARNING!!! The record of the keys of its user the files of a space in the library <LIBRARY> need, at <PATH>, cannot be read, so none of its files was read.
+    WARNING!!! The record of the keys of its user the files of a space in the library <LIBRARY> need, at <PATH>, cannot be read, so none of its files was <SEALED>.
+    WARNING!!! The record of the data keys the files of the library <LIBRARY> need, at <PATH>, cannot be read, so none of its files was <SEALED>.
+      A space records which of its user's keys its files need, in Encryption in its own folder, as a library records its data keys.
+      The record is a link, is not a plain file with one name, or holds anything but one key to a line, so nothing could say which of
+      the space's files are encrypted, & none is downloaded, copied out or converted until it is put right. A listing still works.
+    WARNING!!! The file <PATH> was not <SEALED>, because <REASON>.
+      <REASON> is one of these.
+        it has a second name, & encrypting one would leave the other as it was
+        it is damaged
+      A page asked for what its user's space holds to be converted to its level, & this file was passed over, as --storage --encrypt
+      passes it over. It is left exactly as it was, & the space is still recorded as converted, because asking again would not change
+      it. Give the file one name, or restore it from a backup, & it is converted the next time something lets the space be walked again.
+    WARNING!!! How far a space in the library <LIBRARY> got in being <SEALED> could not be recorded in <PATH>, so its next walk begins at the top.
+      The record is written in the space's own folder, & could not be, usually because the disk is full. Nothing is lost by it, & the
+      walk takes longer.
+    WARNING!!! Converting a space in the library <LIBRARY> to the <LEVEL> level answered with nothing a page can read, so it was answered unavailable.
+      A walk's own sanity check failed, which nothing a page sends can cause. Report it, with the log around it.
+  The Storage Core raises these about a plain file a listing finds in a space recorded as converted, from v5.1.0, & about a name
+  that is not sealed, from v5.1.0.
+  <LEVEL> is install or user, the level the space is at. <FOUND> is one of these.
+    A file that is not encrypted
+    A name that is not sealed
+    WARNING!!! <FOUND> was found in a space of the library <LIBRARY>, which was recorded as encrypted at the <LEVEL> level, so the record was let go & its user's page encrypts the space again.
+      Its user listed a folder that holds a plain file with one name, which the walk that converts the space would encrypt, or a name
+      it would seal. Nothing the Storage Core writes leaves one there, so another program put it there, as a backup restored over the space or a
+      copy made into the library's folder by hand would. The record of how far converting the space got was let go, & its user's Files
+      page walks the space again from the top, as it did when the space was put at its level, & encrypts the file & seals the name.
+      Nothing needs to be done. It is said once each time one is found in a space recorded as converted, & not again while the space is
+      walked. Run  php <ENTRY_POINT> --storage --encrypt  as root to encrypt what is put in a folder its user does not open.
+    WARNING!!! <FOUND> was found in a space of the library <LIBRARY>, which was recorded as encrypted at the <LEVEL> level, but the record, <PATH>, could not be let go, so the space is not encrypted again until it can be. The web server account must be able to write <FOLDER>.
+      As above, & the record of how far converting the space got could not be taken away, usually because the space's own folder is
+      not the web server account's, or its disk is mounted read-only. The file & the name are left exactly as they were, & it is said
+      each time a folder holding one is listed, until the folder can be written & the next listing lets the record go.
+  The Storage Core raises these about the names it seals, from v5.1.0. ABOUT_ENCRYPTION.txt says how a name is sealed.
+    WARNING!!! The IV the names in a folder of the library <LIBRARY> are sealed under, at <PATH>, <FINDING>, so <RESULT>.
+      <FINDING> is was never whole or is damaged, & <RESULT> is one of these.
+        a new one was made, & a name sealed under it before cannot be opened again
+        it could not be taken away, & no name can be sealed there until it is
+      Each folder of a space above none keeps the IV its names are sealed under in a file named with a leading space, which no user can
+      name. The file was cut short more than a minute after it was begun, or holds something else, so it was made anew, which a name
+      sealed under the old one never opens with again. Such a name is listed as it is on the disk, & can be renamed or deleted. A crash
+      while the file was first written, or another program writing it, leaves it so. Restore the folder from a backup to read the names.
+    WARNING!!! The IV the names in a folder of the library <LIBRARY> are sealed under, at <PATH>, is <FINDING>, so no name was sealed there.
+    WARNING!!! The IV the names in a folder of the library <LIBRARY> are sealed under could not be made at <PATH>, so no name was sealed there. The web server account must be able to write <FOLDER>.
+      <FINDING> is damaged, where what is at the path is a link, a folder or anything but a plain file, which is never taken away, or
+      unreadable, where the web server account could not open it as what it looked at. A name given in that folder is refused until it
+      is put right, & a name the walk would seal there is left as it is. Take what is at the path away, or let the web server account
+      write the folder, & the next name given there makes it.
+    WARNING!!! A name in the library <LIBRARY> was kept as it was given, because PHP's sodium extension cannot seal names here. Run -v to see why.
+      The library is above none, & this PHP has no XChaCha20 stream or no key derivation, which PHP 8.1 & later offer, so the name is
+      kept as it was given. Its file is encrypted all the same. -v says each library's names are kept as
+      they are. Run a PHP that offers both, & the next walk of each space seals them.
+    WARNING!!! A name of more than 127 bytes in the library <LIBRARY>, in <PATH>, was kept as it is, because a name that long is never sealed.
+      The walk that seals what a space holds found a name longer than a sealed name may be, which a library above none refuses to be
+      given, so another program or an earlier release gave it. It is kept as it is, & does not keep the space from being recorded as
+      converted. Rename it to 127 bytes or fewer in Files, & it is sealed as it is renamed.
+  The Storage Core raises these about a user's rules for organizing files, from v5.1.0.
+    WARNING!!! The rules <USERNAME> organizes files by, at <PATH>, cannot be read, so none were used. Saving a rule in Settings writes them again.
+      The rules are kept in Organize in the account's own folder in Users, & the file is a link, is larger than 64 KiB, or holds anything
+      but whole rules, so nothing was put where a damaged rule says & no upload was organized. Adding or removing a rule in Settings
+      writes them again, whole.
+    WARNING!!! The rules <USERNAME> organizes files by could not be written to <PATH>. The web server account must be able to write <FOLDER>.
+      A rule was added or removed in Settings, or organizing uploads was turned on or off, & the file could not be written, usually
+      because the disk is full. The rules are as they were, & the page says the change was not saved.
+    WARNING!!! A file organized into the library <LIBRARY> was copied there, & could not be moved to the trash of the library <LIBRARY>, so it is in both.
+      A rule put the file in another library, which takes a copy & then sends what was copied to its own library's trash. The copy is
+      whole, & the original could not be sent to the trash, usually because the library it was in became read only. Delete the one you
+      do not want.
+  The Storage Core raises these about the level of encryption each user chooses for their own space, from v5.1.0.
+    WARNING!!! The users of the library <LIBRARY> may choose no level of encryption, because <REASON>.
+      <REASON> is one of these.
+        its EncryptionUpTo is not none, install or user
+        its EncryptionUpTo is below its Encryption
+        it has an EncryptionUpTo, which only a personal library may have
+      --Libraries-- gives the library an EncryptionUpTo that cannot be used, so the library is used as it would be without one, at its
+      Encryption, & its users choose nothing. Give it none, install or user, no lower than its Encryption, for a personal library alone.
+      -v says the same, & fails nothing.
+    WARNING!!! The level of encryption chosen for a space in the library <LIBRARY>, at <PATH>, cannot be read, so its files are written at the <LEVEL> level, the highest its users may choose. Choosing a level in Settings records it again.
+      The record of the level the space's user chose is a link, is not a plain file with one name, or names no level, so what is written
+      to the space is written at the highest level the library allows, which never keeps a file less encrypted than its user may have
+      chosen. It is said once in a process. Its user choosing a level in Settings records it again, or taking it away puts the space at
+      the library's Encryption.
+    WARNING!!! The level of encryption chosen for a space in the library <LIBRARY> could not be recorded in <PATH>, so it was left as it was. The web server account must be able to write <FOLDER>.
+      Its user chose a level in Settings, & the record could not be written in the space's own folder, usually because the disk is full
+      or the folder is not the web server account's. The space is at the level it was at before, & the page says the choice was not saved.
+  The Encryption Core raises this, from Resources/Engine/Cores/encryptionCore.php.
+    WARNING!!! The staged copy of the data key at <PATH> could not be removed. <REASON>
+      -fp makes the data key under a name of its own beside it, & takes that name away once the key has its own. It could not be
+      taken away. It is root's & no other account reads it, & the kernel's reason says why. Take it away by hand.
+  The Engine raises these, from Resources/Engine/engine.php.
+    WARNING!!! No data key was made, because which data keys the libraries need could not be read. Run  php <ENTRY_POINT> --storage --keys  as root to see why.
+      -fp asks the web server account which keys the libraries record before it makes one, & a record could not be read, or the
+      account could not be asked. No key is made where a library might need another.
+    WARNING!!! <REASON> The web server account cannot read the data key until it is.
+      The data key is there & its group or its mode is not root:<web server account> 0640, & -fp could not give them back. The
+      kernel's reason says why. Nothing encrypted can be read or written until it is put right.
+    WARNING!!! The library <LIBRARY> records that some of its files need the data key <KEY>, which is not the one in <FOLDER>, so those files cannot be read.
+      A library holds files another key encrypted, as well as, or instead of, the one here. Secrets holds one data key, so they
+      cannot be read until that key is restored, which would leave the files the key here encrypted unread.
+    WARNING!!! A storage command was refused for an unauthorized user.
+      --storage is root's & the web server account's, because every library is that account's.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 

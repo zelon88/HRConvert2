@@ -140,6 +140,9 @@ code that root then runs. To correct anything, run -fp instead.
   --pipeline <argument>       Inspect & verify the installed pipelines.
   --workflow <argument>       List, check, export, install & remove workflows.
   --account <argument>        List, add, confirm, disable, enable & remove accounts, set a role or a new password.
+  --storage --encrypt         Encrypt what the libraries at the install or the user level hold. From v5.1.0.
+  --storage --encrypt <name>  Encrypt what one library at, or that lets its users raise it to, either level holds.
+  --storage --keys            Print which data keys the libraries record their files need.
   --build --pins              Check every version pin against what ships. A developer step.
   --build --pins --write      Rewrite every version pin that differs from what ships.
   --app<name>                 Handed to the application untouched. See --About --app.
@@ -158,6 +161,7 @@ The -v, -h, --status & --pipeline arguments work when run as any user, & so do -
 --workflow --install, --install-staged & --remove require root.
 --workflow --discard-staged requires root or the web server user, & root hands it to the web server user.
 --account requires root or the web server user, & root hands it to the web server user.
+--storage requires root or the web server user, & root hands it to the web server user.
 --build needs write access to the source tree & nothing more. It is the developer's build
 step. It rewrites source files, & an operator never has a reason to run it.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -185,8 +189,13 @@ dependency is missing or too old. An optional one costs a feature & does not fai
 --workflow --list exits 1 when a workflow in either library, or the descriptions beside one, is not valid, --check
 when the file or the descriptions beside it are not, & --export when no valid workflow in either library has the
 identifier named.
+--storage --encrypt exits 1 when it left anything as it was, & --storage --keys when a record could not be read.
+-fp exits 1 when root may not run the installation it leaves, when the application's own repair did not finish, &
+from v5.1.0 when the install secret is not a file in Secrets, or a data key the installation needs is unsettled.
 --build --pins exits 1 when a pin differs from what ships or cannot be built. With --write
-it exits 1 only when a pin could not be built or could not be written.
+it exits 1 only when a pin could not be built or could not be written. A bootstrap script the
+application does not ship is NOT SHIPPED, from v5.1.0, & no failure, because an application need
+not ship one.
 
 Refusals exit 1. A command run as the wrong user, a command that needs an Engine that is
 missing or mismatched, & an answer of no at a confirmation prompt all do nothing & say so.
@@ -460,9 +469,12 @@ so an administrator may prepare accounts before turning them on.
   --account --admin <username>             Make an account an administrator's.
   --account --user <username>              Make an account an ordinary user's.
   --account --password <username>          Give an account a new password, show it once, & end
-                                           every sign in made with the old one.
+                                           every sign in made with the old one. From
+                                           v5.1.0 it locks the account's encryption keys first,
+                                           & the user's recovery key unlocks them.
   --account --remove <username>            Remove an account & every file its user kept. Asks
-                                           first, naming the account, & -y answers yes.
+                                           first, naming the account, & -y answers yes. From
+                                           v5.1.0 its encryption keys go with it.
 
 An action is written with two dashes, & every one but --list is followed by the username of an
 account. A command that is missing either says which, & shows the form to type. An action written
@@ -472,6 +484,39 @@ Root hands every one of these to the web server user, which owns the accounts, s
 or writes one. Each change is logged as a WARNING where the web server logs. A password is shown
 once & is never written anywhere but as its hash. The command exits 0 when it did what was asked,
 & 1 when it did not.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--About   --storage----
+
+Works on what the libraries hold, from v5.1.0. See ABOUT_ENCRYPTION.txt & ABOUT_STORAGE.txt.
+
+Requires the Storage Core & the Encryption Core, & an application that keeps its libraries encrypted, which pins both.
+
+  --storage --encrypt                      Encrypt every file the libraries at the install level hold, their trash
+                                           included, with the data key -fp made. Asks first, & -y answers yes.
+                                           From v5.1.0 the libraries at the user level too, with the data
+                                           key, because no user's key is here, keeping every file a user's own key
+                                           sealed as it is. Each user's page seals the rest with their key.
+  --storage --encrypt <library>            The same, for one library, which must be at the install or the user level.
+                                           From v5.1.0 a library whose users may raise it to either level is
+                                           walked too, & each space in it at the level its user chose. A space at
+                                           none is left as it is, & counted.
+  --storage --keys                         Print which data keys each library records its files need, one to a
+                                           line, & whether every record could be read. -fp runs it, & root runs it
+                                           to learn which backup of the key a library needs. It asks nothing.
+
+Root hands both to the web server user, which owns the libraries, so root never reads or writes inside one, & prints
+what it says. A library's name is read as it was typed, because a name keeps its case. --encrypt holds no lock on a
+file, so it may run while pages are used, & one run at a time is allowed. Every file it encrypts takes the place of the
+file it encrypts without replacing anything, every file it passes over is named with why, & a file already encrypted is
+counted & left, so a run that stopped is finished by running it again. A run that stopped, or was stopped, loses nothing,
+& the next run puts back each file it left set aside before it walks the space, & names it, as PUT BACK. It exits 0 when
+every file is encrypted & nothing was passed over, & 1 when anything was left as it was. From v5.1.0 it takes each
+space's own lock before it walks the space, waiting where a user's page is sealing it, & a space whose lock or whose record
+of its user's keys cannot be had is PASSED OVER, & named. From v5.1.0 it seals each name a space holds as it walks
+it, in the trash & its records too, & says how many names it sealed in each library's line. A name of more than 127 bytes is
+left as it is, & a warning, & does not make it exit 1.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -788,6 +833,13 @@ It performs the following.
   over a folder a removed PHP left behind, which nothing reads.
 
 Every step is idempotent & is safe to run again.
+
+IT EXITS 1 WHEN THE REPAIR IS NOT FINISHED, & its last line says so, as Corrected <N> path(s), & the repair is
+not finished. See the lines above. That is when root may not run the installation it leaves, when the application's
+own repair did not finish, & from v5.1.0 when the install secret is not in Secrets, or the data key is not
+settled where sodium is here or a library is at, or lets its users raise it to, the install or the user level. Each
+is printed & logged above that line. Until v5.1.0 an install secret that was not settled was printed & logged, & -fp
+still exited 0.
 
 A policy file that was not written by this application is backed up with a timestamp before it is
 replaced. If the backup cannot be written, the original is left alone & the step is refused.

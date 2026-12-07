@@ -648,6 +648,23 @@ $EngineSettingNames. It makes no call. The Engine answers a request that sends S
 the libraries, removes an account's spaces with it & reports each library in -v. An application that
 keeps every file until its user deletes it names $EngineFileLifetimes = array(0); too, so a user is
 offered no other lifetime for the files in their own folder. See ABOUT_STORAGE.txt.
+
+AN APPLICATION MAY KEEP A LIBRARY ENCRYPTED, FROM v5.1.0.
+The Encryption Core keeps every file a library at the install level holds encrypted with the data key
+-fp makes in Secrets. An application that offers libraries pins $RequiredEncryptionCoreVersion too, & an
+administrator sets a library's Encryption to install. It makes no call. The Engine loads the core where a
+library needs it, -fp settles the data key, --storage --encrypt encrypts what a library holds & -v reports
+both. An application that pins no Encryption Core offers no encryption. See ABOUT_ENCRYPTION.txt.
+From v5.1.0 a library above none seals every name too, & the application does nothing more for it.
+
+AN APPLICATION MAY OFFER A TERMS OF SERVICE & A PRIVACY POLICY, FROM v5.1.0.
+The Authentication Core offers the documents an administrator names, & asks a user to agree to them where
+the administrator requires it. An application that offers them maps TermsOfServiceFile, PrivacyPolicyFile,
+RequireAgreement & RequireAgreementAgain to settings of its own in $EngineSettingNames, & draws the page
+kinds terms & privacy in engineGui.php, which are drawn whether a visitor is signed in or not. It makes no
+call. $EnginePageState says which are offered & the hash a user agrees to, as Agreement, & holds the text of
+the one a page shows, as Document. A form that registers or signs in sends that hash as SignInAgreement. An
+application that maps none of the four offers none, & asks nobody to agree. See ABOUT_AUTHENTICATION.txt.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

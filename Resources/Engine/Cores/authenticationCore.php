@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.0.0r.
+// / v5.1.1.
 // / The Authentication Core, one of the Engine's cores.
 // / It keeps accounts, signs users in & out, confirms an address, recovers an account & limits how often each may be tried.
 // / A signed in page holds a key in its memory & nowhere a browser keeps for a site, so no cookie is ever set.
@@ -18,6 +18,10 @@
 // / A signed in user's files are kept in a folder of their own below Users, which no sweep removes.
 // / A signed in user may choose how long their files are kept, from v4.2.3, & the Authentication Manager's sweep removes a file kept longer.
 // / A signed in user may change their own password & their own address, from v5.0.0, with the password they have now.
+// / From v5.1.0, where a library is at the user level, each user is given a key of their own as they sign in, wrapped under
+// / their password with Argon2id & kept in Keys, apart from their account. A sign in keeps it for its page, wrapped for the key the page
+// / holds, & a change of password wraps it again. A password reset locks it, & a recovery key the user chose to make unlocks it.
+// / From v5.1.1 every page is kept out of a frame of a page of another site.
 // / The Email Core sends each code. Without it, signing in with valid credentials still works, & every email that would
 // / have been sent & every incorrect password is a warning in the log.
 // / The application pins it exactly via $RequiredAuthenticationCoreVersion, & the Engine loads it where authentication is on.
@@ -39,7 +43,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A c
 
 // / -----------------------------------------------------------------------------------
 // / The version of this component. Read by the application without executing this file.
-$AuthenticationCoreVersion = 'v5.0.0r';
+$AuthenticationCoreVersion = 'v5.1.1';
 // / -----------------------------------------------------------------------------------
 
 
@@ -51,16 +55,23 @@ $AuthenticationCoreVersion = 'v5.0.0r';
 // / The address an email names is the server's full address where the application has worked it out, & the server's name before it has.
 // / Each number is held to a floor, so a value too small to work cannot lock every user out.
 // / A key lives at least ten seconds & is exchanged at least twice in its life, & the grace for the key before it is a third of its life.
+// / RecoveryKeys is offered, required or forbidden, from v5.1.0, as readRecoveryKeySetting() reads it, so reading the settings
+// / logs nothing.
+// / TermsFile & PrivacyFile name the text files holding this server's terms of service & privacy policy, from v5.1.0, & are empty
+// / where none is offered. RequireAgreement says whether a user must agree to them, & AgreeAgain whether they agree again once either
+// / changes, as agreementDocuments() reads them.
 function authenticationSettings() {
   // / Set variables.
   global $EnableMemoryProtection;
   $AuthenticationSettings = array();
   $keyLifetime = $exchangeInterval = 0;
-  $serverAddress = '';
+  $serverAddress = $recoveryPolicy = '';
+  $policyIsValid = FALSE;
   $serverAddress = (string)applicationSetting('ServerURL', '');
   if (trim($serverAddress) === '') $serverAddress = (string)applicationSetting('ServerName', '');
   $keyLifetime = max(10, (int)applicationSetting('SignInKeyLifetime', 30));
   $exchangeInterval = min(max(2, (int)applicationSetting('SignInExchangeInterval', 6)), (int)floor($keyLifetime / 2));
+  list ($recoveryPolicy, $policyIsValid) = readRecoveryKeySetting();
   $AuthenticationSettings = array(
     'Enabled' => authenticationIsOn(),
     'AllowAnonymous' => (applicationSetting('AllowAnonymousVisitors', TRUE) === TRUE),
@@ -76,12 +87,17 @@ function authenticationSettings() {
     'AttemptWindow' => max(60, (int)applicationSetting('SignInAttemptWindow', 900)),
     'UnconfirmedLifetime' => max(600, (int)applicationSetting('UnconfirmedAccountLifetime', 86400)),
     'RecoveryLifetime' => max(300, (int)applicationSetting('RecoveryCodeLifetime', 1800)),
+    'RecoveryKeys' => $recoveryPolicy,
+    'TermsFile' => is_string(applicationSetting('TermsOfServiceFile', '')) ? trim((string)applicationSetting('TermsOfServiceFile', '')) : '',
+    'PrivacyFile' => is_string(applicationSetting('PrivacyPolicyFile', '')) ? trim((string)applicationSetting('PrivacyPolicyFile', '')) : '',
+    'RequireAgreement' => (applicationSetting('RequireAgreement', FALSE) === TRUE),
+    'AgreeAgain' => (applicationSetting('RequireAgreementAgain', TRUE) !== FALSE),
     'AccountLoc' => rtrim((string)applicationSetting('AccountLocation', ''), DIRECTORY_SEPARATOR),
     'UserLoc' => rtrim((string)applicationSetting('UserLocation', ''), DIRECTORY_SEPARATOR),
     'Title' => (string)applicationSetting('ApplicationTitle', engineApplicationName()),
     'Address' => $serverAddress);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $keyLifetime, $exchangeInterval, $serverAddress);
+  purgeSensitiveMemory($EnableMemoryProtection, $keyLifetime, $exchangeInterval, $serverAddress, $recoveryPolicy, $policyIsValid);
   return $AuthenticationSettings; }
 // / -----------------------------------------------------------------------------------
 
@@ -94,6 +110,10 @@ function authenticationSettings() {
 // / An address is checked rather than sanitized, because sanitize() removes the @ every address has.
 // / A password is the one field that is neither. It is checked for its length & its encoding, hashed at once, & never written,
 // / logged or shown. sanitize() removes characters, & two different passwords it reduced to one would both open the account.
+// / A recovery key, from v5.1.0, is a secret as a password is, & is checked the same way. It is letters, digits, dashes &
+// / spaces, as readRecoveryKey() reads it, & is never written, logged or shown.
+// / An agreement, from v5.1.0, is the hash of the documents a page showed its user, which it sends once they tick that they
+// / agree, as judgeAgreement() reads it. A page is terms or privacy as well, from v5.1.0, which shows one of them.
 function authenticationInput($fieldName, $fieldKind) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -105,6 +125,8 @@ function authenticationInput($fieldName, $fieldKind) {
   if ($rawValue !== '') {
     if ($fieldKind === 'password') {
       if (strlen($rawValue) <= 1024 && mb_check_encoding($rawValue, 'UTF-8') && strpos($rawValue, "\0") === FALSE) list ($InputValue, $InputIsUsable) = array($rawValue, TRUE); }
+    else if ($fieldKind === 'recovery') {
+      if (preg_match('/^[0-9A-Za-z \-]{55,128}$/D', $rawValue) === 1) list ($InputValue, $InputIsUsable) = array($rawValue, TRUE); }
     else if ($fieldKind === 'email') {
       if (accountAddressIsUsable($rawValue)) list ($InputValue, $InputIsUsable) = array($rawValue, TRUE); }
     else {
@@ -113,9 +135,10 @@ function authenticationInput($fieldName, $fieldKind) {
         if ($fieldKind === 'username' && accountUsernameIsUsable($cleanValue)) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
         else if ($fieldKind === 'code' && preg_match('/^[A-HJ-NP-Z2-9]{10}$/', strtoupper($cleanValue)) === 1) list ($InputValue, $InputIsUsable) = array(strtoupper($cleanValue), TRUE);
         else if ($fieldKind === 'key' && preg_match('/^[a-f0-9]{96}$/', $cleanValue) === 1) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
-        else if ($fieldKind === 'action' && in_array($cleanValue, array('signin', 'signout', 'register', 'confirm', 'resend', 'recover', 'reset', 'exchange', 'page', 'lifetime', 'password', 'address', 'address-confirm'), TRUE)) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
-        else if ($fieldKind === 'page' && in_array($cleanValue, array('signin', 'register', 'confirm', 'recover', 'reset'), TRUE)) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
-        else if ($fieldKind === 'lifetime' && preg_match('/^[0-9]{1,8}$/', $cleanValue) === 1 && in_array((int)$cleanValue, accountFileLifetimes(), TRUE)) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE); } } }
+        else if ($fieldKind === 'action' && in_array($cleanValue, array('signin', 'signout', 'register', 'confirm', 'resend', 'recover', 'reset', 'exchange', 'page', 'lifetime', 'password', 'address', 'address-confirm', 'recovery-make', 'recovery-unlock'), TRUE)) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
+        else if ($fieldKind === 'page' && in_array($cleanValue, array('signin', 'register', 'confirm', 'recover', 'reset', 'terms', 'privacy'), TRUE)) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
+        else if ($fieldKind === 'lifetime' && preg_match('/^[0-9]{1,8}$/', $cleanValue) === 1 && in_array((int)$cleanValue, accountFileLifetimes(), TRUE)) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
+        else if ($fieldKind === 'agreement' && preg_match('/^[a-f0-9]{64}$/', $cleanValue) === 1) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE); } } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $rawValue, $cleanValue, $valueWasCleaned, $fieldName, $fieldKind);
   return array($InputValue, $InputIsUsable); }
@@ -174,7 +197,8 @@ function requestAddress() {
 
 // / -----------------------------------------------------------------------------------
 // / A function to name the folder one kind of record is kept in, & to make it when it is missing.
-// / Accepts the kind, which is Users, Codes, SignIns or Limits. Returns whether the folder is there & its path, in that order.
+// / Accepts the kind, which is Users, Codes, SignIns, Limits or Keys. Returns whether the folder is there & its path, in that order.
+// / Keys holds each account's encryption keys, wrapped, from v5.1.0, apart from the account itself, which every sign in rewrites.
 // / Accounts itself is made by -fp as root & given to the web server account, & this makes only the folders below it.
 // / A folder is the web server account's & 0700, & one that is a link is never used.
 function authenticationFolder($recordKind) {
@@ -184,7 +208,7 @@ function authenticationFolder($recordKind) {
   $FolderPath = '';
   $authenticationSettings = array();
   $authenticationSettings = authenticationSettings();
-  if ($authenticationSettings['AccountLoc'] !== '' && in_array($recordKind, array('Users', 'Codes', 'SignIns', 'Limits'), TRUE) && is_dir($authenticationSettings['AccountLoc']) && !is_link($authenticationSettings['AccountLoc'])) {
+  if ($authenticationSettings['AccountLoc'] !== '' && in_array($recordKind, array('Users', 'Codes', 'SignIns', 'Limits', 'Keys'), TRUE) && is_dir($authenticationSettings['AccountLoc']) && !is_link($authenticationSettings['AccountLoc'])) {
     $FolderPath = $authenticationSettings['AccountLoc'].DIRECTORY_SEPARATOR.$recordKind;
     if (!file_exists($FolderPath) && !is_link($FolderPath)) @mkdir($FolderPath, 0700);
     clearstatcache(TRUE, $FolderPath);
@@ -737,20 +761,24 @@ function sendAccountCode($accountRecord, $codePurpose, $accountCode, $codeLifeti
 // / A username another account holds is said to be taken, because the user must choose another. An address is never said to be in use,
 // / because an address may hold several accounts, so registering tells nobody whether an address is known.
 // / The account is made exclusively, so two requests for one username cannot both have it.
+// / From v5.1.0 a visitor agrees to the terms of service & the privacy policy as they register, where the setting mapped as
+// / RequireAgreement says they must, as judgeAgreement() reads from the request, & the account keeps what they agreed to from the moment it is made.
 function registerAccount($accountUsername, $emailAddress, $accountPassword) {
   // / Set variables.
   global $EnableMemoryProtection;
   $RegistrationOutcome = 'unavailable';
-  $authenticationSettings = $accountRecord = $existingRecord = array();
-  $attemptIsAllowed = $saltIsReady = $accountWasMade = $codeWasKept = $codeWasSent = $accountExists = FALSE;
-  $accountsSalt = $accountName = $accountPath = $passwordHash = $passwordScheme = $accountCode = $existingName = $existingPath = '';
+  $authenticationSettings = $accountRecord = $existingRecord = $agreementRecord = array();
+  $attemptIsAllowed = $saltIsReady = $accountWasMade = $codeWasKept = $codeWasSent = $accountExists = $agreementIsNeeded = $agreementIsGiven = FALSE;
+  $accountsSalt = $accountName = $accountPath = $passwordHash = $passwordScheme = $accountCode = $existingName = $existingPath = $agreementOutcome = '';
   $failuresCounted = 0;
   $authenticationSettings = authenticationSettings();
   list ($attemptIsAllowed, $failuresCounted) = attemptIsAllowed('register', requestAddress());
   list ($saltIsReady, $accountsSalt) = accountsSalt();
+  list ($agreementIsNeeded, $agreementIsGiven, $agreementOutcome, $agreementRecord) = judgeAgreement(array());
   if (!$authenticationSettings['AllowRegistration']) $RegistrationOutcome = 'registration-closed';
   else if (!$attemptIsAllowed) $RegistrationOutcome = 'too-many';
   else if (mb_strlen((string)$accountPassword, 'UTF-8') < $authenticationSettings['MinimumPasswordLength']) $RegistrationOutcome = 'password-short';
+  else if ($agreementOutcome !== '') $RegistrationOutcome = $agreementOutcome;
   else if ($saltIsReady) {
     recordFailedAttempt('register', requestAddress());
     $accountName = accountRecordName($accountsSalt, 'account', $accountUsername);
@@ -759,6 +787,7 @@ function registerAccount($accountUsername, $emailAddress, $accountPassword) {
     $accountRecord = array('Username' => (string)$accountUsername, 'Email' => (string)$emailAddress, 'PasswordHash' => $passwordHash, 'PasswordScheme' => $passwordScheme,
       'Role' => 'user', 'Confirmed' => !$authenticationSettings['RequireConfirmation'], 'Disabled' => FALSE, 'Created' => time(), 'LastSignIn' => 0,
       'Folder' => bin2hex(random_bytes(9)), 'Generation' => 1);
+    if ($agreementIsGiven) $accountRecord['Agreed'] = $agreementRecord;
     if ($accountPath !== '' && $passwordHash !== '') $accountWasMade = createAuthenticationRecord($accountPath, $accountRecord);
     list ($accountExists, $existingRecord, $existingName, $existingPath) = accountByUsername($accountUsername);
     if (!$accountWasMade) $RegistrationOutcome = $accountExists ? 'username-taken' : 'unavailable';
@@ -770,7 +799,7 @@ function registerAccount($accountUsername, $emailAddress, $accountPassword) {
     if ($accountWasMade) logEntry('An account was registered for '.$accountUsername.'. Outcome: '.$RegistrationOutcome.'.'); }
   if ($RegistrationOutcome === 'unavailable') warningEntry('An account could not be registered for '.(string)$accountUsername.', because the accounts folder could not be written.');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $accountRecord, $existingRecord, $attemptIsAllowed, $saltIsReady, $accountWasMade, $codeWasKept, $codeWasSent, $accountExists, $accountsSalt, $accountName, $accountPath, $passwordHash, $passwordScheme, $accountCode, $existingName, $existingPath, $failuresCounted, $accountUsername, $emailAddress, $accountPassword);
+  purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $accountRecord, $existingRecord, $agreementRecord, $attemptIsAllowed, $saltIsReady, $accountWasMade, $codeWasKept, $codeWasSent, $accountExists, $agreementIsNeeded, $agreementIsGiven, $accountsSalt, $accountName, $accountPath, $passwordHash, $passwordScheme, $accountCode, $existingName, $existingPath, $agreementOutcome, $failuresCounted, $accountUsername, $emailAddress, $accountPassword);
   return $RegistrationOutcome; }
 // / -----------------------------------------------------------------------------------
 
@@ -866,12 +895,14 @@ function requestAccountRecovery($accountUsername) {
 // / Accepts the username, the code & the new password. Returns what happened, as one of the outcomes the page names.
 // / A new password ends every sign in made with the old one, because the account's generation moves on.
 // / A username that has no account is answered as a wrong code is, & every wrong code is counted against the request's address.
+// / From v5.1.0 the account's encryption keys are locked as it takes the new password, as lockKeysOfAccount() says, & its
+// / recovery key unlocks them once its user signs in.
 function resetAccountPassword($accountUsername, $accountCode, $accountPassword) {
   // / Set variables.
   global $EnableMemoryProtection;
   $ResetOutcome = 'code-wrong';
   $authenticationSettings = $accountRecord = $lockedRecord = array();
-  $attemptIsAllowed = $accountWasFound = $codeIsCorrect = $recordWasRead = FALSE;
+  $attemptIsAllowed = $accountWasFound = $codeIsCorrect = $recordWasRead = $keysAreLocked = FALSE;
   $accountName = $accountPath = $codeFinding = $passwordHash = $passwordScheme = '';
   $accountHandle = NULL;
   $failuresCounted = 0;
@@ -886,6 +917,8 @@ function resetAccountPassword($accountUsername, $accountCode, $accountPassword) 
       list ($passwordHash, $passwordScheme) = hashAccountPassword($accountPassword);
       list ($accountHandle, $recordWasRead, $lockedRecord) = lockAuthenticationRecord($accountPath, FALSE);
       if ($recordWasRead && $passwordHash !== '') {
+        // / The account's encryption keys are locked first, from v5.1.0, because the old password may be what was lost or learned.
+        $keysAreLocked = lockKeysOfAccount($accountName, $accountUsername);
         $lockedRecord['PasswordHash'] = $passwordHash;
         $lockedRecord['PasswordScheme'] = $passwordScheme;
         $lockedRecord['Generation'] = (int)($lockedRecord['Generation'] ?? 1) + 1;
@@ -895,6 +928,7 @@ function resetAccountPassword($accountUsername, $accountCode, $accountPassword) 
       else releaseAuthenticationRecord($accountHandle); }
     else if ($codeFinding === 'expired') $ResetOutcome = 'code-expired';
     if ($ResetOutcome === 'code-wrong' or $ResetOutcome === 'code-expired') recordFailedAttempt('code', requestAddress()); }
+  purgeSensitiveMemory($EnableMemoryProtection, $keysAreLocked);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $accountRecord, $lockedRecord, $attemptIsAllowed, $accountWasFound, $codeIsCorrect, $recordWasRead, $accountName, $accountPath, $codeFinding, $passwordHash, $passwordScheme, $accountHandle, $failuresCounted, $accountUsername, $accountCode, $accountPassword);
   return $ResetOutcome; }
@@ -912,6 +946,885 @@ function signInFingerprint($signInId) {
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $signInId);
   return $SignInFingerprint; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether this installation can keep its users' encryption keys, from v5.1.0.
+// / Accepts nothing. Returns TRUE where the Encryption Core is loaded & PHP's sodium extension offers everything a user's key needs.
+// / The Engine loads the Encryption Core at the version the application pins, as it loads every core, & one that pins none keeps no keys.
+function accountKeysAreUsable() {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $KeysAreUsable = FALSE;
+  $coreIsLoaded = FALSE;
+  if (!function_exists('userKeysAreAvailable') && function_exists('loadEncryptionCore')) list ($coreIsLoaded) = loadEncryptionCore();
+  $KeysAreUsable = (function_exists('userKeysAreAvailable') && userKeysAreAvailable());
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $coreIsLoaded);
+  return $KeysAreUsable; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether signing in here gives a user a key of their own, from v5.1.0.
+// / Accepts nothing. Returns TRUE where accountKeysAreUsable() does & a library is at the user level, as the Storage Core says.
+// / A user is given a key only where something would use it, so signing in costs nothing more where no library is at the user level.
+function accountKeysAreOffered() {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $KeysAreOffered = FALSE;
+  $storageIsLoaded = FALSE;
+  if (!function_exists('storageUserLevelIsOffered') && function_exists('loadStorageCore')) list ($storageIsLoaded) = loadStorageCore(FALSE);
+  $KeysAreOffered = (function_exists('storageUserLevelIsOffered') && accountKeysAreUsable() && storageUserLevelIsOffered());
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $storageIsLoaded);
+  return $KeysAreOffered; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to read which recovery keys an administrator allows, as --Recovery Keys-- says, from v5.1.0.
+// / Accepts nothing. Returns offered, required or forbidden, & whether the setting is one of the three, in that order.
+// / A value that is none of the three is read as offered, the default, because a setting that cannot be used falls back before anything
+// / fails. Nothing is logged, so -v & authenticationSettings() can read it. recoveryKeyPolicy() warns where it is wrong.
+function readRecoveryKeySetting() {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $RecoveryPolicy = 'offered';
+  $SettingIsValid = FALSE;
+  $configuredPolicy = '';
+  $configuredPolicy = applicationSetting('RecoveryKeys', 'offered');
+  $SettingIsValid = (is_string($configuredPolicy) && in_array($configuredPolicy, array('offered', 'required', 'forbidden'), TRUE));
+  if ($SettingIsValid) $RecoveryPolicy = $configuredPolicy;
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $RecoveryPolicy & $SettingIsValid are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $configuredPolicy);
+  return array($RecoveryPolicy, $SettingIsValid); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say which recovery keys an administrator allows, for whatever acts on them, from v5.1.0.
+// / Accepts nothing. Returns offered, required or forbidden, as readRecoveryKeySetting() reads it.
+// / offered lets a user make one. required lets nothing be sealed with a user's key until they have one, which the Storage Core holds
+// / to. forbidden makes & uses none, & lets go of one made before as its user signs in. A value that is none of the three is offered,
+// / with a warning once in a process.
+function recoveryKeyPolicy() {
+  // / Set variables.
+  global $RecoveryPolicyWasWarned, $EnableMemoryProtection;
+  $RecoveryPolicy = 'offered';
+  $settingIsValid = FALSE;
+  if (!isset($RecoveryPolicyWasWarned) or !is_bool($RecoveryPolicyWasWarned)) $RecoveryPolicyWasWarned = FALSE;
+  list ($RecoveryPolicy, $settingIsValid) = readRecoveryKeySetting();
+  if (!$settingIsValid && !$RecoveryPolicyWasWarned) {
+    $RecoveryPolicyWasWarned = TRUE;
+    warningEntry('--Recovery Keys-- is not offered, required or forbidden, so recovery keys are offered, as they are by default. Set it to one of the three.'); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $RecoveryPolicy is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $settingIsValid);
+  return $RecoveryPolicy; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to describe which recovery keys an administrator allows, for the report -v prints, from v5.1.0.
+// / Accepts nothing. Returns the row's text. The Storage Core shows it among the libraries where a user may keep files at the user level.
+// / A value that is none of the three is said, & does not fail the report, because recovery keys are offered then, as by default.
+function describeRecoveryKeys() {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $RowText = '';
+  $recoveryPolicy = '';
+  $settingIsValid = FALSE;
+  list ($recoveryPolicy, $settingIsValid) = readRecoveryKeySetting();
+  if (!$settingIsValid) $RowText = 'Offered, because --Recovery Keys-- is not offered, required or forbidden';
+  else if ($recoveryPolicy === 'required') $RowText = 'Required, so nothing is sealed with a user\'s key until they make one';
+  else if ($recoveryPolicy === 'forbidden') $RowText = 'Forbidden, so a password reset loses what a user\'s key seals';
+  else $RowText = 'Offered';
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $RowText is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $recoveryPolicy, $settingIsValid);
+  return $RowText; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to read one document a user may be asked to agree to, from v5.1.0.
+// / Accepts the path an administrator named. Returns whether it was read, its text & its hash, in that order.
+// / A document is a regular file, never a link, of 1 byte to 256 KiB of UTF-8 text without a NUL. A byte order mark it opens with is
+// / dropped & each line ends as a page shows it, so its hash is the SHA-256 of exactly the text a user is shown.
+// / The file is judged by the handle it was opened with, so it cannot be swapped for a link or a larger file once it was judged.
+// / Nothing is logged here, because agreementDocuments() says what could not be read.
+function readAgreementDocument($documentPath) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $DocumentWasRead = FALSE;
+  $DocumentText = $DocumentHash = '';
+  $documentHandle = NULL;
+  $documentBytes = '';
+  $documentStatus = array();
+  clearstatcache();
+  if (is_string($documentPath) && $documentPath !== '' && strpos($documentPath, "\0") === FALSE && is_file($documentPath) && !is_link($documentPath) && is_readable($documentPath)) $documentHandle = @fopen($documentPath, 'rb');
+  if (is_resource($documentHandle)) {
+    $documentStatus = fstat($documentHandle);
+    if (is_array($documentStatus) && ((int)$documentStatus['mode'] & 0170000) === 0100000 && (int)$documentStatus['size'] <= 262144) $documentBytes = (string)stream_get_contents($documentHandle, 262145);
+    fclose($documentHandle); }
+  if (strncmp($documentBytes, "\xEF\xBB\xBF", 3) === 0) $documentBytes = (string)substr($documentBytes, 3);
+  $documentBytes = str_replace(array("\r\n", "\r"), "\n", $documentBytes);
+  if (trim($documentBytes) !== '' && strlen($documentBytes) <= 262144 && mb_check_encoding($documentBytes, 'UTF-8') && strpos($documentBytes, "\0") === FALSE) list ($DocumentWasRead, $DocumentText, $DocumentHash) = array(TRUE, $documentBytes, hash('sha256', $documentBytes));
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $DocumentWasRead, $DocumentText & $DocumentHash are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $documentHandle, $documentBytes, $documentStatus, $documentPath);
+  return array($DocumentWasRead, $DocumentText, $DocumentHash); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to read the documents a user may be asked to agree to, this server's terms of service & its privacy policy, from v5.1.0.
+// / Accepts nothing. Returns each document, the hash of what a user agrees to & whether every document an administrator named could be
+// / read, in that order.
+// / Each document is keyed terms or privacy, & says whether it is Offered, & its Text & its Hash where it is.
+// / A document is offered only where accounts are on & the setting mapped as TermsOfServiceFile or PrivacyPolicyFile names one readAgreementDocument()
+// / can read. One that cannot be read is not offered, so nobody is asked to agree to what they cannot be shown, & is a warning once in a
+// / process for each document. A user who agreed while it could not be read agrees to it as they next sign in once it can, because what
+// / they agreed to did not hold it.
+// / The hash of what a user agrees to is the SHA-256 of both documents' hashes, & is empty where neither is offered.
+function agreementDocuments() {
+  // / Set variables.
+  global $AgreementDocumentsWereWarned, $EnableMemoryProtection;
+  $AgreementDocuments = array('terms' => array('Offered' => FALSE, 'Text' => '', 'Hash' => ''), 'privacy' => array('Offered' => FALSE, 'Text' => '', 'Hash' => ''));
+  $AgreementHash = '';
+  $DocumentsAreWhole = TRUE;
+  $authenticationSettings = $documentSettings = array();
+  $documentKind = $documentSetting = $documentPath = $documentText = $documentHash = '';
+  $documentWasRead = FALSE;
+  if (!isset($AgreementDocumentsWereWarned) or !is_array($AgreementDocumentsWereWarned)) $AgreementDocumentsWereWarned = array();
+  $authenticationSettings = authenticationSettings();
+  // / Each document is named in plain words, because the label of the setting that names it is the application's, through the contract's map.
+  $documentSettings = array('terms' => array('TermsFile', 'The terms of service'), 'privacy' => array('PrivacyFile', 'The privacy policy'));
+  foreach ($documentSettings as $documentKind => $documentSetting) {
+    redeclare($documentPath, (string)$authenticationSettings[$documentSetting[0]]);
+    redeclare($documentWasRead, FALSE);
+    if ($authenticationSettings['Enabled'] && $documentPath !== '') {
+      list ($documentWasRead, $documentText, $documentHash) = readAgreementDocument($documentPath);
+      if ($documentWasRead) $AgreementDocuments[$documentKind] = array('Offered' => TRUE, 'Text' => $documentText, 'Hash' => $documentHash);
+      else $DocumentsAreWhole = FALSE;
+      if (!$documentWasRead && !isset($AgreementDocumentsWereWarned[$documentKind])) {
+        $AgreementDocumentsWereWarned[$documentKind] = TRUE;
+        warningEntry($documentSetting[1].', at '.printableText($documentPath, TRUE).', is not a regular file of 1 byte to 256 KiB of UTF-8 text the web server account can read, so it is not offered, & nobody is asked to agree to it until it can be read.'); } } }
+  if ($AgreementDocuments['terms']['Offered'] or $AgreementDocuments['privacy']['Offered']) $AgreementHash = hash('sha256', 'terms:'.$AgreementDocuments['terms']['Hash'].'|privacy:'.$AgreementDocuments['privacy']['Hash']);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $AgreementDocuments, $AgreementHash & $DocumentsAreWhole are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $documentSettings, $documentKind, $documentSetting, $documentPath, $documentText, $documentHash, $documentWasRead);
+  return array($AgreementDocuments, $AgreementHash, $DocumentsAreWhole); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to judge whether a user must agree to this server's terms of service & privacy policy, & whether they did, from v5.1.0.
+// / Accepts the account, or an empty array for one being registered. Returns whether it must agree, whether the request agrees, the
+// / outcome a page is answered with where it must & does not, & what its record keeps once it does, in that order.
+// / An account must agree where the setting mapped as RequireAgreement is TRUE & a document is offered it never agreed to, or, where
+// / the one mapped as RequireAgreementAgain is TRUE, one that changed since it agreed. An account an administrator made has agreed to nothing.
+// / A request agrees by sending SignInAgreement, the hash of what its page showed, which the page has from $EnginePageState. One that
+// / sends none is answered agreement-needed. One that sends another is answered agreement-changed, because a document changed after
+// / its page was drawn, & a user never agrees to what they were not shown.
+// / The agreement is read from the request here, because only a correct password may learn that an account must agree, so the
+// / functions that call this keep the arguments they always took.
+// / The record keeps the hash of each document, empty for one not offered, & when they were agreed to, & never their text.
+function judgeAgreement($accountRecord) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $AgreementIsNeeded = $AgreementIsGiven = FALSE;
+  $AgreementOutcome = '';
+  $AgreementRecord = $authenticationSettings = $agreementDocuments = $agreedBefore = $agreementDocument = array();
+  $agreementHash = $sentHash = $documentKind = '';
+  $documentsAreWhole = $hashWasSent = FALSE;
+  $authenticationSettings = authenticationSettings();
+  if ($authenticationSettings['RequireAgreement']) list ($agreementDocuments, $agreementHash, $documentsAreWhole) = agreementDocuments();
+  $agreedBefore = (is_array($accountRecord) && isset($accountRecord['Agreed']) && is_array($accountRecord['Agreed'])) ? $accountRecord['Agreed'] : array();
+  if ($agreementHash !== '') foreach ($agreementDocuments as $documentKind => $agreementDocument) {
+    if ($agreementDocument['Offered'] && (!isset($agreedBefore[$documentKind]) or !is_string($agreedBefore[$documentKind]) or $agreedBefore[$documentKind] === '')) $AgreementIsNeeded = TRUE;
+    else if ($agreementDocument['Offered'] && $authenticationSettings['AgreeAgain'] && !hash_equals($agreementDocument['Hash'], (string)$agreedBefore[$documentKind])) $AgreementIsNeeded = TRUE; }
+  if ($AgreementIsNeeded) {
+    list ($sentHash, $hashWasSent) = authenticationInput('SignInAgreement', 'agreement');
+    $AgreementIsGiven = ($hashWasSent && hash_equals($agreementHash, $sentHash));
+    if ($AgreementIsGiven) $AgreementRecord = array('terms' => $agreementDocuments['terms']['Hash'], 'privacy' => $agreementDocuments['privacy']['Hash'], 'At' => time());
+    else $AgreementOutcome = $hashWasSent ? 'agreement-changed' : 'agreement-needed'; }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $AgreementIsNeeded, $AgreementIsGiven, $AgreementOutcome & $AgreementRecord are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $agreementDocuments, $agreedBefore, $agreementDocument, $agreementHash, $sentHash, $documentKind, $documentsAreWhole, $hashWasSent, $accountRecord);
+  return array($AgreementIsNeeded, $AgreementIsGiven, $AgreementOutcome, $AgreementRecord); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether the web server account may read a document a user may be asked to agree to, for the report -v prints, from
+// / v5.1.0.
+// / Accepts the path. Returns TRUE where it may.
+// / Root reads whatever it is handed, so where root asks, the document & every folder above it are judged by their owners, their groups &
+// / their modes, as the kernel's webServerCanReadSecretCopy() judges a copy of the install secret: the owner's bits for the web server
+// / account, the group's for its group, & the rest's for anybody else. Where the account or its group cannot be looked up, nothing can be
+// / judged, & it may. Any other account is the one that reads it, so its own is_readable() decides.
+function webAccountMayReadDocument($documentPath) {
+  // / Set variables.
+  global $RunningAsRoot, $EnableMemoryProtection;
+  $MayRead = FALSE;
+  $webAccountNumber = $webGroupNumber = -1;
+  $pathStatus = array();
+  $folderPath = '';
+  $neededBits = 0;
+  clearstatcache();
+  if ($RunningAsRoot !== TRUE) $MayRead = is_readable((string)$documentPath);
+  else {
+    if (function_exists('webServerAccountNumbers')) list ($webAccountNumber, $webGroupNumber) = webServerAccountNumbers();
+    $MayRead = ($webAccountNumber < 0 or $webGroupNumber < 0);
+    if (!$MayRead) {
+      $pathStatus = @stat((string)$documentPath);
+      $MayRead = (is_array($pathStatus) && ((int)$pathStatus['mode'] & ((int)$pathStatus['uid'] === $webAccountNumber ? 0400 : ((int)$pathStatus['gid'] === $webGroupNumber ? 0040 : 0004))) !== 0);
+      $folderPath = dirname((string)$documentPath);
+      while ($MayRead && $folderPath !== '' && $folderPath !== '.') {
+        redeclare($pathStatus, @stat($folderPath));
+        redeclare($neededBits, (is_array($pathStatus) && (int)$pathStatus['uid'] === $webAccountNumber) ? 0100 : ((is_array($pathStatus) && (int)$pathStatus['gid'] === $webGroupNumber) ? 0010 : 0001));
+        $MayRead = (is_array($pathStatus) && ((int)$pathStatus['mode'] & $neededBits) !== 0);
+        redeclare($folderPath, ($folderPath === DIRECTORY_SEPARATOR) ? '' : dirname($folderPath)); } } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $MayRead is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $webAccountNumber, $webGroupNumber, $pathStatus, $folderPath, $neededBits, $documentPath);
+  return $MayRead; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to describe the documents a user may be asked to agree to, for the report -v prints, from v5.1.0.
+// / Accepts nothing. Returns the row's text & whether it failed, in that order.
+// / It names each document that is offered & each that is named & cannot be read, which fails the row, & whether a user must agree.
+// / Each is read as readAgreementDocument() reads it, & one the web server account may not read, as webAccountMayReadDocument() judges,
+// / cannot be read, because root reads what a page could not. Nothing is logged, because -v changes nothing.
+function describeAgreement() {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $RowText = '';
+  $RowFailed = FALSE;
+  $authenticationSettings = $rowParts = $documentNames = array();
+  $documentKind = $documentText = $documentHash = '';
+  $documentWasRead = $documentIsOffered = FALSE;
+  $authenticationSettings = authenticationSettings();
+  foreach (array('terms' => array('TermsFile', 'terms of service'), 'privacy' => array('PrivacyFile', 'privacy policy')) as $documentKind => $documentNames) {
+    redeclare($documentWasRead, FALSE);
+    if ((string)$authenticationSettings[$documentNames[0]] !== '') list ($documentWasRead, $documentText, $documentHash) = readAgreementDocument((string)$authenticationSettings[$documentNames[0]]);
+    if ($documentWasRead && !webAccountMayReadDocument((string)$authenticationSettings[$documentNames[0]])) $documentWasRead = FALSE;
+    if ($documentWasRead) list ($rowParts[], $documentIsOffered) = array($documentNames[1].' offered', TRUE);
+    else if ((string)$authenticationSettings[$documentNames[0]] !== '') list ($rowParts[], $RowFailed) = array('the '.$documentNames[1].' cannot be read', TRUE); }
+  if (count($rowParts) > 0) $RowText = implode(', ', $rowParts);
+  if ($documentIsOffered && $authenticationSettings['RequireAgreement']) $RowText .= ', & a user must agree'.($authenticationSettings['AgreeAgain'] ? ' again once either changes' : ' once');
+  // / A row that failed begins with FAILED, as every row of the report does.
+  if ($RowText === '') $RowText = 'None offered';
+  else $RowText = $RowFailed ? 'FAILED, '.$RowText : ucfirst($RowText);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $RowText & $RowFailed are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $rowParts, $documentNames, $documentKind, $documentText, $documentHash, $documentWasRead, $documentIsOffered);
+  return array($RowText, $RowFailed); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to describe the keys of an account that has none, from v5.1.0.
+// / Accepts nothing. Returns the record.
+// / KeySalt & KeyCost are what each key is wrapped with under the account's password, & PreviousSalt & PreviousCost what they were
+// / wrapped with under the password before it, while a change of password is not yet seen through. Keys lists each key, the one new
+// / files are sealed with first, & Recovery is the public half of the account's recovery key, where it has one.
+function emptyAccountKeys() {
+  // / Set variables.
+  $KeyRecord = array();
+  $KeyRecord = array('KeySalt' => '', 'KeyCost' => '', 'PreviousSalt' => '', 'PreviousCost' => '', 'Keys' => array(), 'Recovery' => '');
+  return $KeyRecord; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether a record of an account's keys is whole, from v5.1.0.
+// / Accepts the record. Returns TRUE where it holds exactly what this core writes.
+// / Each key is its identifier, its wrap under the password, its wrap under the password before it & its seal for the recovery key,
+// / each of which may be empty. A record holding a wrap without the salt that made it, two keys of one identifier, more than 64 keys
+// / or anything this core does not write is not whole, & is never written over, because it may still hold the only copy of a key.
+function accountKeysAreWhole($keyRecord) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $KeysAreWhole = FALSE;
+  $keyEntry = $keyIds = array();
+  $wrapIsHere = $previousIsHere = FALSE;
+  if (is_array($keyRecord) && array_keys($keyRecord) === array('KeySalt', 'KeyCost', 'PreviousSalt', 'PreviousCost', 'Keys', 'Recovery') && is_array($keyRecord['Keys']) && count($keyRecord['Keys']) <= 64
+    && is_string($keyRecord['KeySalt']) && preg_match('/^(?:[a-f0-9]{32})?$/D', $keyRecord['KeySalt']) === 1 && is_string($keyRecord['PreviousSalt']) && preg_match('/^(?:[a-f0-9]{32})?$/D', $keyRecord['PreviousSalt']) === 1
+    && is_string($keyRecord['KeyCost']) && preg_match('/^(?:[0-9]{1,2}:[0-9]{7,10})?$/D', $keyRecord['KeyCost']) === 1 && ($keyRecord['KeySalt'] === '') === ($keyRecord['KeyCost'] === '')
+    && is_string($keyRecord['PreviousCost']) && preg_match('/^(?:[0-9]{1,2}:[0-9]{7,10})?$/D', $keyRecord['PreviousCost']) === 1 && ($keyRecord['PreviousSalt'] === '') === ($keyRecord['PreviousCost'] === '')
+    && is_string($keyRecord['Recovery']) && preg_match('/^(?:[a-f0-9]{64})?$/D', $keyRecord['Recovery']) === 1) {
+    $KeysAreWhole = TRUE;
+    foreach ($keyRecord['Keys'] as $keyEntry) {
+      if (!is_array($keyEntry) or array_keys($keyEntry) !== array('Id', 'Wrap', 'Previous', 'Seal') or !is_string($keyEntry['Id']) or preg_match('/^[a-f0-9]{16}$/D', $keyEntry['Id']) !== 1
+        or in_array($keyEntry['Id'], $keyIds, TRUE) or !is_string($keyEntry['Wrap']) or preg_match('/^(?:[a-f0-9]{144})?$/D', $keyEntry['Wrap']) !== 1 or !is_string($keyEntry['Previous'])
+        or preg_match('/^(?:[a-f0-9]{144})?$/D', $keyEntry['Previous']) !== 1 or !is_string($keyEntry['Seal']) or preg_match('/^(?:[a-f0-9]{160})?$/D', $keyEntry['Seal']) !== 1) $KeysAreWhole = FALSE;
+      else {
+        $keyIds[] = $keyEntry['Id'];
+        if ($keyEntry['Wrap'] !== '') $wrapIsHere = TRUE;
+        if ($keyEntry['Previous'] !== '') $previousIsHere = TRUE; } }
+    if (($wrapIsHere && $keyRecord['KeySalt'] === '') or ($previousIsHere && $keyRecord['PreviousSalt'] === '')) $KeysAreWhole = FALSE; }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $keyEntry, $keyIds, $wrapIsHere, $previousIsHere, $keyRecord);
+  return $KeysAreWhole; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to read an account's keys, from v5.1.0.
+// / Accepts the account's record name. Returns whether they were read & the record of them, in that order.
+// / They are kept in Keys, apart from the account, so a sign in, which rewrites the account, never rewrites them. An account that has
+// / never had a key has no record of them, which reads as one that holds none. A record that is there & cannot be read whole is error
+// / 43004, & is never written over, because it may hold the only copy of a key.
+function readAccountKeys($accountName) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $KeysWereRead = FALSE;
+  $KeyRecord = array();
+  $keyPath = '';
+  $recordWasRead = FALSE;
+  $storedRecord = array();
+  $keyPath = authenticationRecordPath('Keys', $accountName);
+  if ($keyPath !== '') clearstatcache(TRUE, $keyPath);
+  if ($keyPath !== '' && !file_exists($keyPath) && !is_link($keyPath)) list ($KeysWereRead, $KeyRecord) = array(TRUE, emptyAccountKeys());
+  else if ($keyPath !== '') {
+    list ($recordWasRead, $storedRecord) = readAuthenticationRecord($keyPath);
+    if ($recordWasRead && accountKeysAreWhole($storedRecord)) list ($KeysWereRead, $KeyRecord) = array(TRUE, $storedRecord);
+    else errorEntry('The encryption keys of an account, at '.$keyPath.', cannot be read, so none of its files at the user level can be, & the record is never written over. Restore it from a backup!', 43004, FALSE); }
+  if (!$KeysWereRead) $KeyRecord = emptyAccountKeys();
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $KeysWereRead & $KeyRecord are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $keyPath, $recordWasRead, $storedRecord, $accountName);
+  return array($KeysWereRead, $KeyRecord); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to write an account's keys, whole or not at all, from v5.1.0.
+// / Accepts the account's record name & the record of its keys. Returns TRUE when the record on the disk is the one given.
+// / It is called only while the account itself is locked, so two changes to one account's keys never cross. The record is written
+// / whole under a name of its own, handed to the disk & renamed over the one before it, so a power cut leaves one or the other & never
+// / neither, & a request reading the one before it reads it whole. A record that is not whole is never written.
+function writeAccountKeys($accountName, $keyRecord) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $KeysWereWritten = FALSE;
+  $keyPath = $partPath = $recordText = '';
+  $partHandle = NULL;
+  $partWasWritten = FALSE;
+  $keyPath = authenticationRecordPath('Keys', $accountName);
+  if ($keyPath !== '' && !is_link($keyPath) && accountKeysAreWhole($keyRecord)) {
+    $partPath = $keyPath.'.'.bin2hex(random_bytes(8)).'.part';
+    $partHandle = @fopen($partPath, 'xb'); }
+  if (is_resource($partHandle)) {
+    @chmod($partPath, 0600);
+    $recordText = authenticationRecordText($keyRecord);
+    $partWasWritten = (@fwrite($partHandle, $recordText) === strlen($recordText) && @fflush($partHandle) && @fsync($partHandle));
+    if (!@fclose($partHandle)) $partWasWritten = FALSE;
+    if ($partWasWritten && @rename($partPath, $keyPath)) $KeysWereWritten = TRUE;
+    else @unlink($partPath); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $keyPath, $partPath, $recordText, $partHandle, $partWasWritten, $accountName, $keyRecord);
+  return $KeysWereWritten; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to take away an account's keys, as an administrator takes the account away, from v5.1.0.
+// / Accepts the account's record name. Returns TRUE when no record of its keys is left.
+// / Nothing its keys sealed can be read once they are gone, & its spaces in the libraries are taken away with it.
+function removeAccountKeys($accountName) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $KeysWereRemoved = FALSE;
+  $keyPath = '';
+  $keyPath = authenticationRecordPath('Keys', $accountName);
+  if ($keyPath !== '') {
+    clearstatcache(TRUE, $keyPath);
+    $KeysWereRemoved = (@unlink($keyPath) or (!file_exists($keyPath) && !is_link($keyPath))); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $keyPath, $accountName);
+  return $KeysWereRemoved; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to name an account's keys & the ones that are locked, from v5.1.0.
+// / Accepts the record of its keys. Returns the identifier of every key it holds & of each its password does not wrap, in that order.
+// / A key is locked once a password its user did not choose with the old one left it unwrapped, until the recovery key unlocks it.
+function accountKeyIds($keyRecord) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $KeyIds = $LockedIds = array();
+  $keyEntry = array();
+  if (accountKeysAreWhole($keyRecord)) foreach ($keyRecord['Keys'] as $keyEntry) {
+    $KeyIds[] = $keyEntry['Id'];
+    if ($keyEntry['Wrap'] === '' && $keyEntry['Previous'] === '') $LockedIds[] = $keyEntry['Id']; }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $keyEntry, $keyRecord);
+  return array($KeyIds, $LockedIds); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to open an account's keys with the password that just signed it in, from v5.1.0.
+// / Accepts the record of its keys, the password & whether to give the account a key where none opens. Returns the record, the keys
+// / that opened, keyed by identifier with the one new files are sealed with first, the identifier of a key made here, whether the
+// / record changed & a sanity check, in that order.
+// / A key that opens only under PreviousSalt was wrapped before a change of password that did not finish, because the account kept
+// / the password before it, so every key is wrapped again under the password that signed in, & nothing of the other is kept. Where
+// / every key opens under KeySalt the change finished, & what PreviousSalt wrapped is let go. A key made here is wrapped, & sealed for
+// / the recovery key where there is one, & must not seal anything until the record holding it is written. A key that opens is sealed
+// / for the recovery key where it was not. A record that is not whole is handed back as it was, & nothing opens.
+// / Where recovery keys are forbidden, from v5.1.0, the recovery key & every seal made for it are let go first, so one made
+// / before opens nothing, even in a copy of the server made later, & no key is sealed for one again.
+// / Returns a sanity check, because it is longer than 35 lines. Every key handed back is one the record wraps.
+function settleAccountKeys($keyRecord, $accountPassword, $giveKeyWhereNone) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $KeyRecord = $OpenKeys = array();
+  $NewKeyId = '';
+  $RecordChanged = $SettleIsJudged = FALSE;
+  $wrapKey = $previousKey = $userKey = $newKey = '';
+  $wrapWasMade = $previousWasMade = $keyWasOpened = $previousWasTried = $openedByPrevious = $keyWasMade = $previousIsHere = FALSE;
+  $keyIndex = 0;
+  $keyEntry = array();
+  $KeyRecord = $keyRecord;
+  if (accountKeysAreWhole($KeyRecord) && recoveryKeyPolicy() === 'forbidden') {
+    if ($KeyRecord['Recovery'] !== '') list ($KeyRecord['Recovery'], $RecordChanged) = array('', TRUE);
+    foreach ($KeyRecord['Keys'] as $keyIndex => $keyEntry) if ($keyEntry['Seal'] !== '') list ($KeyRecord['Keys'][$keyIndex]['Seal'], $RecordChanged) = array('', TRUE); }
+  if (accountKeysAreWhole($KeyRecord) && accountKeysAreUsable()) {
+    if ($KeyRecord['KeySalt'] === '') list ($KeyRecord['KeySalt'], $KeyRecord['KeyCost'], $RecordChanged) = array(bin2hex(random_bytes(16)), userKeyCost(), TRUE);
+    list ($wrapWasMade, $wrapKey) = passwordWrapKey($accountPassword, $KeyRecord['KeySalt'], $KeyRecord['KeyCost']); }
+  if ($wrapWasMade) {
+    foreach ($KeyRecord['Keys'] as $keyIndex => $keyEntry) {
+      redeclare($keyWasOpened, FALSE);
+      shredEncryptionBytes($userKey);
+      if ($keyEntry['Wrap'] !== '') list ($keyWasOpened, $userKey) = unwrapUserKey($keyEntry['Wrap'], $keyEntry['Id'], $wrapKey);
+      if (!$keyWasOpened && $keyEntry['Previous'] !== '' && !$previousWasTried) {
+        $previousWasTried = TRUE;
+        list ($previousWasMade, $previousKey) = passwordWrapKey($accountPassword, $KeyRecord['PreviousSalt'], $KeyRecord['PreviousCost']); }
+      if (!$keyWasOpened && $keyEntry['Previous'] !== '' && $previousWasMade) {
+        list ($keyWasOpened, $userKey) = unwrapUserKey($keyEntry['Previous'], $keyEntry['Id'], $previousKey);
+        if ($keyWasOpened) $openedByPrevious = TRUE; }
+      if ($keyEntry['Previous'] !== '') $previousIsHere = TRUE;
+      if ($keyWasOpened) $OpenKeys[$keyEntry['Id']] = $userKey;
+      $userKey = ''; }
+    // / The password before a change that did not finish signed in, so everything is wrapped again under it, with a salt of its own.
+    if ($openedByPrevious) {
+      shredEncryptionBytes($wrapKey);
+      list ($KeyRecord['KeySalt'], $KeyRecord['KeyCost']) = array(bin2hex(random_bytes(16)), userKeyCost());
+      list ($wrapWasMade, $wrapKey) = passwordWrapKey($accountPassword, $KeyRecord['KeySalt'], $KeyRecord['KeyCost']); }
+    if ($openedByPrevious or $previousIsHere or $KeyRecord['PreviousSalt'] !== '') {
+      foreach ($KeyRecord['Keys'] as $keyIndex => $keyEntry) {
+        if ($openedByPrevious) $KeyRecord['Keys'][$keyIndex]['Wrap'] = (isset($OpenKeys[$keyEntry['Id']]) && $wrapWasMade) ? wrapUserKey($OpenKeys[$keyEntry['Id']], $keyEntry['Id'], $wrapKey) : '';
+        $KeyRecord['Keys'][$keyIndex]['Previous'] = ''; }
+      list ($KeyRecord['PreviousSalt'], $KeyRecord['PreviousCost'], $RecordChanged) = array('', '', TRUE); }
+    // / A record of 64 keys lets go of a locked key no recovery key can unlock, the oldest first, before another is added.
+    if (count($OpenKeys) === 0 && $giveKeyWhereNone === TRUE && $wrapWasMade) {
+      for ($keyIndex = count($KeyRecord['Keys']) - 1; $keyIndex >= 0 && count($KeyRecord['Keys']) >= 64; $keyIndex--) {
+        if ($KeyRecord['Keys'][$keyIndex]['Wrap'] === '' && $KeyRecord['Keys'][$keyIndex]['Previous'] === '' && $KeyRecord['Keys'][$keyIndex]['Seal'] === '') array_splice($KeyRecord['Keys'], $keyIndex, 1); }
+      if (count($KeyRecord['Keys']) < 64) list ($keyWasMade, $newKey, $NewKeyId) = makeUserKey(); }
+    if ($keyWasMade) {
+      array_unshift($KeyRecord['Keys'], array('Id' => $NewKeyId, 'Wrap' => wrapUserKey($newKey, $NewKeyId, $wrapKey), 'Previous' => '', 'Seal' => ($KeyRecord['Recovery'] !== '' ? sealUserKey($newKey, $KeyRecord['Recovery']) : '')));
+      $OpenKeys = array($NewKeyId => $newKey);
+      $newKey = '';
+      $RecordChanged = TRUE; }
+    // / A key the recovery key cannot open is sealed for it as soon as it is open.
+    if ($KeyRecord['Recovery'] !== '') foreach ($KeyRecord['Keys'] as $keyIndex => $keyEntry) if ($keyEntry['Seal'] === '' && isset($OpenKeys[$keyEntry['Id']])) {
+      $KeyRecord['Keys'][$keyIndex]['Seal'] = sealUserKey($OpenKeys[$keyEntry['Id']], $KeyRecord['Recovery']);
+      $RecordChanged = TRUE; } }
+  // / A key handed back that the record does not wrap could seal what nothing could open again, so none is handed back then.
+  $SettleIsJudged = ($wrapWasMade && accountKeysAreWhole($KeyRecord));
+  foreach ($KeyRecord['Keys'] as $keyEntry) if (isset($OpenKeys[$keyEntry['Id']]) && $keyEntry['Wrap'] === '') $SettleIsJudged = FALSE;
+  if (!$SettleIsJudged) {
+    foreach ($OpenKeys as $keyIndex => $userKey) shredEncryptionBytes($OpenKeys[$keyIndex]);
+    list ($KeyRecord, $OpenKeys, $NewKeyId, $RecordChanged) = array($keyRecord, array(), '', FALSE); }
+  if (function_exists('shredEncryptionBytes')) {
+    shredEncryptionBytes($wrapKey);
+    shredEncryptionBytes($previousKey); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $KeyRecord, $OpenKeys, $NewKeyId, $RecordChanged & $SettleIsJudged are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $wrapKey, $previousKey, $userKey, $newKey, $wrapWasMade, $previousWasMade, $keyWasOpened, $previousWasTried, $openedByPrevious, $keyWasMade, $previousIsHere,
+    $keyIndex, $keyEntry, $keyRecord, $accountPassword, $giveKeyWhereNone);
+  return array($KeyRecord, $OpenKeys, $NewKeyId, $RecordChanged, $SettleIsJudged); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to open an account's keys for a sign in, while the account is locked, from v5.1.0.
+// / Accepts the account's record name, the password that signed it in & its username. Returns the keys that opened, keyed by identifier
+// / with the one new files are sealed with first.
+// / An account is given its first key, & a key after a password reset left every key it had locked, only where a library is at the
+// / user level, so an account that has none costs a sign in nothing more where none is. A key made here is used only once the record
+// / holding it is written, & one that cannot be is error 43003, so nothing is ever sealed with a key nothing keeps.
+// / Where recovery keys are forbidden, from v5.1.0, a record that holds a recovery key is settled whatever else it holds, so
+// / the recovery key is let go, & the log says so.
+function openAccountKeys($accountName, $accountPassword, $accountUsername) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $OpenKeys = array();
+  $keyRecord = $settledRecord = array();
+  $keysWereRead = $keysAreOffered = $recordChanged = $settleIsJudged = $keysWereWritten = FALSE;
+  $newKeyId = '';
+  if (accountKeysAreUsable()) list ($keysWereRead, $keyRecord) = readAccountKeys($accountName);
+  if ($keysWereRead) $keysAreOffered = accountKeysAreOffered();
+  if ($keysWereRead && (count($keyRecord['Keys']) > 0 or $keysAreOffered or ($keyRecord['Recovery'] !== '' && recoveryKeyPolicy() === 'forbidden'))) list ($settledRecord, $OpenKeys, $newKeyId,
+    $recordChanged, $settleIsJudged) = settleAccountKeys($keyRecord, $accountPassword, $keysAreOffered);
+  if ($recordChanged && $settleIsJudged) $keysWereWritten = writeAccountKeys($accountName, $settledRecord);
+  if ($recordChanged && $settleIsJudged && !$keysWereWritten) {
+    errorEntry('The encryption keys of '.(string)$accountUsername.' could not be written to '.authenticationRecordPath('Keys', $accountName).', so they were left as they were. The web server account must be able to write '.dirname(authenticationRecordPath('Keys', $accountName)).'!', 43003, FALSE);
+    if ($newKeyId !== '' && isset($OpenKeys[$newKeyId])) {
+      shredEncryptionBytes($OpenKeys[$newKeyId]);
+      unset($OpenKeys[$newKeyId]); } }
+  else if ($settleIsJudged && $newKeyId !== '') logEntry('The account '.(string)$accountUsername.' was given a new encryption key, '.$newKeyId.'.');
+  else if ($keysWereRead && count($keyRecord['Keys']) > 0 && !$settleIsJudged) warningEntry('The encryption keys of '.(string)$accountUsername.' could not be opened as they signed in, so what they keep at the user level cannot be read.');
+  if ($keysWereWritten && $keyRecord['Recovery'] !== '' && (string)($settledRecord['Recovery'] ?? '') === '') warningEntry('The recovery key of '.(string)$accountUsername.' was let go as they signed in, because --Recovery Keys-- is forbidden, so it opens none of their keys.');
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $OpenKeys is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $keyRecord, $settledRecord, $keysWereRead, $keysAreOffered, $recordChanged, $settleIsJudged, $keysWereWritten, $newKeyId, $accountName, $accountPassword, $accountUsername);
+  return $OpenKeys; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to wrap an account's keys under a new password, & keep the wraps under the old one until a sign in sees it through,
+// / from v5.1.0.
+// / Accepts the record of its keys, the password it has now & the new one. Returns the record & a sanity check, in that order.
+// / Each key the password it has now opens is wrapped under the new one with a new salt, & what wrapped it before is kept as its
+// / Previous, so a change that is cut short before the account takes the new password leaves every key opening under the one it kept.
+// / A key the password it has now does not open is locked already, & stays so. An account with no key has nothing to wrap.
+function rewrapAccountKeys($keyRecord, $currentPassword, $newPassword) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $KeyRecord = array();
+  $RewrapIsJudged = FALSE;
+  $currentKey = $newKey = $userKey = $newSalt = $newCost = '';
+  $currentWasMade = $newWasMade = $keyWasOpened = FALSE;
+  $keyIndex = 0;
+  $keyEntry = array();
+  $KeyRecord = $keyRecord;
+  if (!accountKeysAreWhole($KeyRecord)) $RewrapIsJudged = FALSE;
+  else if ($KeyRecord['KeySalt'] === '') $RewrapIsJudged = TRUE;
+  else if (accountKeysAreUsable()) {
+    list ($newSalt, $newCost) = array(bin2hex(random_bytes(16)), userKeyCost());
+    list ($currentWasMade, $currentKey) = passwordWrapKey($currentPassword, $KeyRecord['KeySalt'], $KeyRecord['KeyCost']);
+    list ($newWasMade, $newKey) = passwordWrapKey($newPassword, $newSalt, $newCost);
+    $RewrapIsJudged = ($currentWasMade && $newWasMade);
+    if ($RewrapIsJudged) {
+      foreach ($KeyRecord['Keys'] as $keyIndex => $keyEntry) {
+        redeclare($keyWasOpened, FALSE);
+        shredEncryptionBytes($userKey);
+        if ($keyEntry['Wrap'] !== '') list ($keyWasOpened, $userKey) = unwrapUserKey($keyEntry['Wrap'], $keyEntry['Id'], $currentKey);
+        $KeyRecord['Keys'][$keyIndex]['Previous'] = $keyWasOpened ? $keyEntry['Wrap'] : '';
+        $KeyRecord['Keys'][$keyIndex]['Wrap'] = $keyWasOpened ? wrapUserKey($userKey, $keyEntry['Id'], $newKey) : '';
+        if ($keyWasOpened && $KeyRecord['Keys'][$keyIndex]['Wrap'] === '') $RewrapIsJudged = FALSE; }
+      list ($KeyRecord['PreviousSalt'], $KeyRecord['PreviousCost'], $KeyRecord['KeySalt'], $KeyRecord['KeyCost']) = array($KeyRecord['KeySalt'], $KeyRecord['KeyCost'], $newSalt, $newCost); } }
+  if ($RewrapIsJudged && !accountKeysAreWhole($KeyRecord)) $RewrapIsJudged = FALSE;
+  if (!$RewrapIsJudged) $KeyRecord = $keyRecord;
+  if (function_exists('shredEncryptionBytes')) {
+    shredEncryptionBytes($currentKey);
+    shredEncryptionBytes($newKey);
+    shredEncryptionBytes($userKey); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $KeyRecord & $RewrapIsJudged are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $currentKey, $newKey, $userKey, $newSalt, $newCost, $currentWasMade, $newWasMade, $keyWasOpened, $keyIndex, $keyEntry, $keyRecord, $currentPassword, $newPassword);
+  return array($KeyRecord, $RewrapIsJudged); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to lock every key of an account, as a password its user did not choose with the old one leaves them, from v5.1.0.
+// / Accepts the account's record name & its username. Returns TRUE where it has no key, or every key it has is locked on the disk.
+// / Every wrap is let go, & the salts with them, so nothing the old password opened is kept, because a password is reset where its
+// / user lost it or somebody else learned it. Each key's seal for the recovery key is kept, so the recovery key unlocks every key once
+// / its user signs in with the new password, & until then each file a key seals shows as locked & can still be deleted.
+// / Where recovery keys are forbidden, from v5.1.0, every seal & the recovery key are let go too, so nothing unlocks a key.
+// / A record of keys that cannot be read is left as it is, & cannot be read with either password.
+function lockKeysOfAccount($accountName, $accountUsername) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $KeysAreLocked = FALSE;
+  $keyRecord = array();
+  $keysWereRead = $recoveryIsForbidden = FALSE;
+  $keyIndex = 0;
+  $keyEntry = array();
+  list ($keysWereRead, $keyRecord) = readAccountKeys($accountName);
+  if ($keysWereRead && count($keyRecord['Keys']) === 0) $KeysAreLocked = TRUE;
+  else if ($keysWereRead) {
+    $recoveryIsForbidden = (recoveryKeyPolicy() === 'forbidden');
+    foreach ($keyRecord['Keys'] as $keyIndex => $keyEntry) list ($keyRecord['Keys'][$keyIndex]['Wrap'], $keyRecord['Keys'][$keyIndex]['Previous']) = array('', '');
+    list ($keyRecord['KeySalt'], $keyRecord['KeyCost'], $keyRecord['PreviousSalt'], $keyRecord['PreviousCost']) = array('', '', '', '');
+    if ($recoveryIsForbidden) foreach ($keyRecord['Keys'] as $keyIndex => $keyEntry) $keyRecord['Keys'][$keyIndex]['Seal'] = '';
+    if ($recoveryIsForbidden) $keyRecord['Recovery'] = '';
+    $KeysAreLocked = writeAccountKeys($accountName, $keyRecord);
+    if ($KeysAreLocked && $recoveryIsForbidden) warningEntry('The encryption keys of '.(string)$accountUsername.' were locked with their new password, & recovery keys are forbidden, so what they keep at the user level is locked for good.');
+    else if ($KeysAreLocked) warningEntry('The encryption keys of '.(string)$accountUsername.' were locked with their new password, & what they keep at the user level is locked until their recovery key unlocks it.');
+    else errorEntry('The encryption keys of '.(string)$accountUsername.' could not be written to '.authenticationRecordPath('Keys', $accountName).', so they were left as they were. The web server account must be able to write '.dirname(authenticationRecordPath('Keys', $accountName)).'!', 43003, FALSE); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $keyRecord, $keysWereRead, $recoveryIsForbidden, $keyIndex, $keyEntry, $accountName, $accountUsername);
+  return $KeysAreLocked; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to keep the keys that opened for a sign in, for the page that holds its key, from v5.1.0.
+// / Accepts the key the page holds & the keys. Returns TRUE when the sign in keeps them.
+// / They are wrapped by wrapKeyRing(), which only the page's key opens, & the sign in keeps only the hash of that key, so a copy of
+// / the accounts folder opens none of them. They are kept for the key the page holds now, or for the one it held a moment ago where that
+// / is the key it sent, & the sign in is changed under its lock.
+function keepSignInKeys($signInKey, $openKeys) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $KeysWereKept = FALSE;
+  $signInId = $signInPath = $ringText = $secretHash = '';
+  $signInHandle = NULL;
+  $signInWasRead = FALSE;
+  $signInRecord = array();
+  if (preg_match('/^[a-f0-9]{96}$/D', (string)$signInKey) === 1 && is_array($openKeys) && count($openKeys) > 0 && accountKeysAreUsable()) {
+    $signInId = substr($signInKey, 0, 32);
+    $secretHash = hash('sha256', substr($signInKey, 32));
+    $ringText = wrapKeyRing($openKeys, substr($signInKey, 32), $signInId);
+    $signInPath = authenticationRecordPath('SignIns', $signInId); }
+  if ($ringText !== '' && $signInPath !== '') list ($signInHandle, $signInWasRead, $signInRecord) = lockAuthenticationRecord($signInPath, FALSE);
+  if ($signInWasRead && hash_equals((string)($signInRecord['CurrentHash'] ?? ''), $secretHash)) {
+    $signInRecord['KeyRing'] = $ringText;
+    $KeysWereKept = saveAuthenticationRecord($signInHandle, $signInRecord); }
+  else if ($signInWasRead && (string)($signInRecord['PreviousHash'] ?? '') !== '' && hash_equals((string)$signInRecord['PreviousHash'], $secretHash)) {
+    $signInRecord['PreviousKeyRing'] = $ringText;
+    $KeysWereKept = saveAuthenticationRecord($signInHandle, $signInRecord); }
+  else releaseAuthenticationRecord($signInHandle);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $signInId, $signInPath, $ringText, $secretHash, $signInHandle, $signInWasRead, $signInRecord, $signInKey, $openKeys);
+  return $KeysWereKept; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to wrap the keys a sign in keeps for the key its page is handed in an exchange, from v5.1.0.
+// / Accepts what the sign in keeps, the secret of the key the page sent, the secret of its new key & the sign in's identifier.
+// / Returns what the sign in keeps for the new key & for the one before it, in that order.
+// / The keys are opened with the key the page sent & wrapped again for the new one, & what was kept for the one it sent is kept as
+// / the one before, for the grace that key is still good for. Keys that do not open are let go, which is a warning, & the page is asked
+// / to sign in again before anything at the user level is read or written.
+function exchangeKeyRing($ringText, $currentSecret, $newSecret, $signInId) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $NewRingText = $PreviousRingText = '';
+  $ringWasOpened = FALSE;
+  $userKeys = array();
+  $keyId = $userKey = '';
+  if ((string)$ringText !== '' && accountKeysAreUsable()) list ($ringWasOpened, $userKeys) = openKeyRing((string)$ringText, $currentSecret, $signInId);
+  if ($ringWasOpened) list ($NewRingText, $PreviousRingText) = array(wrapKeyRing($userKeys, $newSecret, $signInId), (string)$ringText);
+  if ((string)$ringText !== '' && $NewRingText === '') warningEntry('The encryption keys a sign in kept could not be opened as its key was exchanged, so its page must sign in again before anything at the user level is read or written.');
+  if ($NewRingText === '') $PreviousRingText = '';
+  foreach ($userKeys as $keyId => $userKey) shredEncryptionBytes($userKeys[$keyId]);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $NewRingText & $PreviousRingText are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $ringWasOpened, $userKeys, $keyId, $userKey, $ringText, $currentSecret, $newSecret, $signInId);
+  return array($NewRingText, $PreviousRingText); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to hand over the keys a signed in page's sign in keeps, for the request it sent, from v5.1.0.
+// / Accepts nothing. Returns whether they were opened, the keys, keyed by identifier with the one new files are sealed with first,
+// / the folder of the account they are for & why none were, in that order.
+// / Why is empty where they opened, no-keys where the sign in keeps none, as one made before its account had a key keeps none, &
+// / signed-out where the request is not signed in. The key the page sent is read again here rather than kept anywhere, so keys are
+// / opened only where a library needs them, & are held no longer than whatever asked for them holds them.
+function signedInUserKeys() {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $KeysWereOpened = FALSE;
+  $UserKeys = array();
+  $AccountFolder = $KeysFinding = '';
+  $presentedKey = $signInId = $secretHash = $ringText = $accountName = '';
+  $keyIsUsable = $keyIsValid = $signInWasRead = FALSE;
+  $accountRecord = $signInRecord = array();
+  $KeysFinding = 'signed-out';
+  list ($presentedKey, $keyIsUsable) = authenticationInput('SignInKey', 'key');
+  if ($keyIsUsable) list ($keyIsValid, $accountRecord, $accountName, $signInId) = presentSignInKey($presentedKey);
+  if ($keyIsValid) {
+    $KeysFinding = 'no-keys';
+    $AccountFolder = (string)($accountRecord['Folder'] ?? '');
+    $secretHash = hash('sha256', substr($presentedKey, 32));
+    list ($signInWasRead, $signInRecord) = readAuthenticationRecord(authenticationRecordPath('SignIns', $signInId));
+    if ($signInWasRead && hash_equals((string)($signInRecord['CurrentHash'] ?? ''), $secretHash)) $ringText = (string)($signInRecord['KeyRing'] ?? '');
+    else if ($signInWasRead && (string)($signInRecord['PreviousHash'] ?? '') !== '' && hash_equals((string)$signInRecord['PreviousHash'], $secretHash)) $ringText = (string)($signInRecord['PreviousKeyRing'] ?? '');
+    if ($ringText !== '' && accountKeysAreUsable()) list ($KeysWereOpened, $UserKeys) = openKeyRing($ringText, substr($presentedKey, 32), $signInId);
+    if ($ringText !== '' && !$KeysWereOpened) warningEntry('The encryption keys the sign in of '.(string)($accountRecord['Username'] ?? '').' keeps could not be opened, so its page is asked to sign in again.'); }
+  if ($KeysWereOpened) $KeysFinding = '';
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $KeysWereOpened, $UserKeys, $AccountFolder & $KeysFinding are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $presentedKey, $signInId, $secretHash, $ringText, $accountName, $keyIsUsable, $keyIsValid, $signInWasRead, $accountRecord, $signInRecord);
+  return array($KeysWereOpened, $UserKeys, $AccountFolder, $KeysFinding); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to check the password a signed in page gave to change something about its account's keys, from v5.1.0.
+// / Accepts the key of the page asking & the password. Returns what happened, the account, its record name & a sanity check, in that order.
+// / What happened is signed-out, too-many, credentials-wrong or empty where the password is the account's. The password is checked as
+// / signing in checks it, & a wrong one is counted against the account & the request's address alike, as changeAccountPassword() counts
+// / it, so a page left signed in cannot be used to guess the password it was signed in with.
+function checkKeyPassword($signInKey, $accountPassword) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $CheckOutcome = 'signed-out';
+  $AccountRecord = array();
+  $AccountName = '';
+  $CheckIsJudged = FALSE;
+  $keyIsValid = $accountAllowed = $addressAllowed = $passwordIsCorrect = FALSE;
+  $signInId = '';
+  $accountFailures = $addressFailures = 0;
+  list ($keyIsValid, $AccountRecord, $AccountName, $signInId) = presentSignInKey($signInKey);
+  if ($keyIsValid) {
+    list ($accountAllowed, $accountFailures) = attemptIsAllowed('signin', $AccountName);
+    list ($addressAllowed, $addressFailures) = attemptIsAllowed('signin', requestAddress());
+    if (!$accountAllowed or !$addressAllowed) $CheckOutcome = 'too-many';
+    else {
+      $passwordIsCorrect = verifyAccountPassword($accountPassword, (string)($AccountRecord['PasswordHash'] ?? ''), (string)($AccountRecord['PasswordScheme'] ?? ''));
+      if ($passwordIsCorrect) $CheckOutcome = '';
+      else {
+        recordFailedAttempt('signin', $AccountName);
+        recordFailedAttempt('signin', requestAddress());
+        $CheckOutcome = 'credentials-wrong';
+        logEntry('An incorrect password was entered for '.(string)($AccountRecord['Username'] ?? '').' to change its encryption keys.'); } } }
+  if ($CheckOutcome !== '') list ($AccountRecord, $AccountName) = array(array(), '');
+  $CheckIsJudged = ($CheckOutcome === '') === ($AccountName !== '');
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $CheckOutcome, $AccountRecord, $AccountName & $CheckIsJudged are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $keyIsValid, $accountAllowed, $addressAllowed, $passwordIsCorrect, $signInId, $accountFailures, $addressFailures, $signInKey, $accountPassword);
+  return array($CheckOutcome, $AccountRecord, $AccountName, $CheckIsJudged); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to make a recovery key for a signed in user, with the password their account has now, from v5.1.0.
+// / Accepts the key of the page asking & the password. Returns what happened, the recovery key as the text its user keeps & a sanity
+// / check, in that order.
+// / recovery-made means every key the password opens is sealed for the new recovery key, & every key the account is given later will
+// / be too. A key the password opens only by its wrap before a change of password that was cut short is sealed as well. Its text is
+// / handed back this once & never kept, written or logged, & the account keeps only its public half, so a copy of the accounts folder
+// / opens nothing with it. A recovery key made before no longer opens a key the password opens, & still opens a key that was locked
+// / when this one was made, because only it was sealed for that key. A notice goes to the account's address.
+// / recovery-forbidden, from v5.1.0, means --Recovery Keys-- forbids them, which is said before a password is checked or counted.
+// / Returns a sanity check, because it is longer than 35 lines.
+function makeAccountRecoveryKey($signInKey, $accountPassword) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $RecoveryOutcome = 'signed-out';
+  $RecoveryText = '';
+  $RecoveryIsJudged = $checkIsJudged = $recordWasRead = $keysWereRead = $wrapWasMade = $previousWasMade = $recoveryWasMade = $keyWasOpened = $keysWereWritten = $noticeWasSent = $recoveryIsForbidden = FALSE;
+  $accountRecord = $lockedRecord = $keyRecord = $keyEntry = array();
+  $checkOutcome = $accountName = $accountUsername = $recoveryPublic = $wrapKey = $previousKey = $userKey = '';
+  $accountHandle = NULL;
+  $keyIndex = 0;
+  $recoveryIsForbidden = (recoveryKeyPolicy() === 'forbidden');
+  if (!$recoveryIsForbidden) list ($checkOutcome, $accountRecord, $accountName, $checkIsJudged) = checkKeyPassword($signInKey, $accountPassword);
+  $accountUsername = (string)($accountRecord['Username'] ?? '');
+  if ($recoveryIsForbidden) $RecoveryOutcome = 'recovery-forbidden';
+  else if (!$checkIsJudged) $RecoveryOutcome = 'unavailable';
+  else if ($checkOutcome !== '') $RecoveryOutcome = $checkOutcome;
+  else if (!accountKeysAreUsable()) $RecoveryOutcome = 'unavailable';
+  else {
+    $RecoveryOutcome = 'unavailable';
+    // / The account is locked while its keys change, as every change to its keys is, so no two cross.
+    list ($accountHandle, $recordWasRead, $lockedRecord) = lockAuthenticationRecord(authenticationRecordPath('Users', $accountName), FALSE);
+    if ($recordWasRead) list ($keysWereRead, $keyRecord) = readAccountKeys($accountName);
+    if ($keysWereRead && $keyRecord['KeySalt'] !== '') list ($wrapWasMade, $wrapKey) = passwordWrapKey($accountPassword, $keyRecord['KeySalt'], $keyRecord['KeyCost']);
+    // / A change of password cut short leaves keys the password the account kept opens only by their wrap before, so that is tried too.
+    if ($keysWereRead && $keyRecord['PreviousSalt'] !== '') list ($previousWasMade, $previousKey) = passwordWrapKey($accountPassword, $keyRecord['PreviousSalt'], $keyRecord['PreviousCost']);
+    if ($keysWereRead && ($wrapWasMade or $keyRecord['KeySalt'] === '')) list ($recoveryWasMade, $RecoveryText, $recoveryPublic) = makeRecoveryKey();
+    if ($recoveryWasMade) {
+      $keyRecord['Recovery'] = $recoveryPublic;
+      foreach ($keyRecord['Keys'] as $keyIndex => $keyEntry) {
+        redeclare($keyWasOpened, FALSE);
+        shredEncryptionBytes($userKey);
+        if ($wrapWasMade && $keyEntry['Wrap'] !== '') list ($keyWasOpened, $userKey) = unwrapUserKey($keyEntry['Wrap'], $keyEntry['Id'], $wrapKey);
+        if (!$keyWasOpened && $previousWasMade && $keyEntry['Previous'] !== '') list ($keyWasOpened, $userKey) = unwrapUserKey($keyEntry['Previous'], $keyEntry['Id'], $previousKey);
+        if ($keyWasOpened) $keyRecord['Keys'][$keyIndex]['Seal'] = sealUserKey($userKey, $recoveryPublic);
+        if ($keyWasOpened && $keyRecord['Keys'][$keyIndex]['Seal'] === '') $recoveryWasMade = FALSE; } }
+    if ($recoveryWasMade) $keysWereWritten = writeAccountKeys($accountName, $keyRecord);
+    releaseAuthenticationRecord($accountHandle);
+    if ($keysWereWritten) {
+      $RecoveryOutcome = 'recovery-made';
+      logEntry('The account '.$accountUsername.' made a recovery key for its encryption keys.');
+      $noticeWasSent = sendAccountNotice($accountRecord, 'A recovery key was made for the files your account encrypts. Any recovery key made before it no longer opens them.'); }
+    else warningEntry('A recovery key could not be made for '.$accountUsername.', because their encryption keys could not be read or written.'); }
+  if ($RecoveryOutcome !== 'recovery-made') $RecoveryText = '';
+  $RecoveryIsJudged = (in_array($RecoveryOutcome, array('signed-out', 'too-many', 'credentials-wrong', 'unavailable', 'recovery-made', 'recovery-forbidden'), TRUE) && ($RecoveryOutcome === 'recovery-made') === ($RecoveryText !== ''));
+  if (function_exists('shredEncryptionBytes')) {
+    shredEncryptionBytes($wrapKey);
+    shredEncryptionBytes($previousKey);
+    shredEncryptionBytes($userKey); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $RecoveryOutcome, $RecoveryText & $RecoveryIsJudged are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $checkIsJudged, $recordWasRead, $keysWereRead, $wrapWasMade, $previousWasMade, $recoveryWasMade, $keyWasOpened, $keysWereWritten, $noticeWasSent, $recoveryIsForbidden,
+    $accountRecord, $lockedRecord, $keyRecord, $keyEntry, $checkOutcome, $accountName, $accountUsername, $recoveryPublic, $wrapKey, $previousKey, $userKey, $accountHandle, $keyIndex, $signInKey, $accountPassword);
+  return array($RecoveryOutcome, $RecoveryText, $RecoveryIsJudged); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to unlock a signed in user's locked keys with their recovery key, from v5.1.0.
+// / Accepts the key of the page asking, the recovery key as its user typed it & the password their account has now. Returns what happened,
+// / how many keys were unlocked & a sanity check, in that order.
+// / recovery-unlocked means each locked key the recovery key's seal opened is wrapped under the password again, & the page's sign in
+// / keeps every key the password opens, so what they seal opens at once. A key a recovery key older than the account's unlocked is
+// / sealed for the account's recovery key as it is unlocked, so the recovery key its user keeps now opens every key the password
+// / opens. recovery-wrong means it unlocked none, because the recovery key was mistyped, is not one any locked key was sealed for, or
+// / no key is locked. Each is counted as a wrong password is, although a recovery key is far too long to be guessed. A notice goes to
+// / the account's address. recovery-forbidden, from v5.1.0, means --Recovery Keys-- forbids them, which is said first.
+// / Returns a sanity check, because it is longer than 35 lines.
+function unlockAccountKeys($signInKey, $recoveryText, $accountPassword) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $UnlockOutcome = 'signed-out';
+  $KeysUnlocked = 0;
+  $UnlockIsJudged = $checkIsJudged = $recoveryWasRead = $recordWasRead = $keysWereRead = $wrapWasMade = $keyWasOpened = $keysWereWritten = $ringWasKept = $noticeWasSent = $recoveryIsForbidden = FALSE;
+  $accountRecord = $lockedRecord = $keyRecord = $keyEntry = $openKeys = array();
+  $checkOutcome = $accountName = $accountUsername = $recoverySecret = $recoveryPublic = $wrapKey = $userKey = $keyId = $newSeal = '';
+  $accountHandle = NULL;
+  $keyIndex = 0;
+  $recoveryIsForbidden = (recoveryKeyPolicy() === 'forbidden');
+  if (!$recoveryIsForbidden) list ($checkOutcome, $accountRecord, $accountName, $checkIsJudged) = checkKeyPassword($signInKey, $accountPassword);
+  $accountUsername = (string)($accountRecord['Username'] ?? '');
+  if ($recoveryIsForbidden) $UnlockOutcome = 'recovery-forbidden';
+  else if (!$checkIsJudged) $UnlockOutcome = 'unavailable';
+  else if ($checkOutcome !== '') $UnlockOutcome = $checkOutcome;
+  else if (!accountKeysAreUsable()) $UnlockOutcome = 'unavailable';
+  else {
+    $UnlockOutcome = 'recovery-wrong';
+    list ($recoveryWasRead, $recoverySecret, $recoveryPublic) = readRecoveryKey($recoveryText);
+    if ($recoveryWasRead) list ($accountHandle, $recordWasRead, $lockedRecord) = lockAuthenticationRecord(authenticationRecordPath('Users', $accountName), FALSE);
+    if ($recordWasRead) list ($keysWereRead, $keyRecord) = readAccountKeys($accountName);
+    if ($keysWereRead && $keyRecord['KeySalt'] === '') list ($keyRecord['KeySalt'], $keyRecord['KeyCost']) = array(bin2hex(random_bytes(16)), userKeyCost());
+    if ($keysWereRead) list ($wrapWasMade, $wrapKey) = passwordWrapKey($accountPassword, $keyRecord['KeySalt'], $keyRecord['KeyCost']);
+    if ($wrapWasMade) foreach ($keyRecord['Keys'] as $keyIndex => $keyEntry) {
+      redeclare($keyWasOpened, FALSE);
+      shredEncryptionBytes($userKey);
+      if ($keyEntry['Wrap'] === '' && $keyEntry['Previous'] === '' && $keyEntry['Seal'] !== '') list ($keyWasOpened, $userKey) = openSealedUserKey($keyEntry['Seal'], $recoverySecret, $recoveryPublic, $keyEntry['Id']);
+      if ($keyWasOpened) $keyRecord['Keys'][$keyIndex]['Wrap'] = wrapUserKey($userKey, $keyEntry['Id'], $wrapKey);
+      // / A key an older recovery key unlocked is sealed for the account's recovery key now, & keeps its seal where that cannot be done.
+      if ($keyWasOpened && $keyRecord['Recovery'] !== '' && $keyRecord['Recovery'] !== $recoveryPublic) redeclare($newSeal, sealUserKey($userKey, $keyRecord['Recovery']));
+      if ($keyWasOpened && $newSeal !== '') $keyRecord['Keys'][$keyIndex]['Seal'] = $newSeal;
+      redeclare($newSeal, '');
+      if ($keyWasOpened && $keyRecord['Keys'][$keyIndex]['Wrap'] !== '') $KeysUnlocked++; }
+    if ($KeysUnlocked > 0) $keysWereWritten = writeAccountKeys($accountName, $keyRecord);
+    // / The page's sign in keeps every key the password opens now, the ones just unlocked among them.
+    if ($keysWereWritten) foreach ($keyRecord['Keys'] as $keyEntry) {
+      redeclare($keyWasOpened, FALSE);
+      shredEncryptionBytes($userKey);
+      if ($keyEntry['Wrap'] !== '') list ($keyWasOpened, $userKey) = unwrapUserKey($keyEntry['Wrap'], $keyEntry['Id'], $wrapKey);
+      if ($keyWasOpened) $openKeys[$keyEntry['Id']] = $userKey;
+      $userKey = ''; }
+    if ($keysWereWritten) $ringWasKept = keepSignInKeys($signInKey, $openKeys);
+    releaseAuthenticationRecord($accountHandle);
+    if ($recoveryWasRead && (!$recordWasRead or !$keysWereRead or !$wrapWasMade)) $UnlockOutcome = 'unavailable';
+    else if ($KeysUnlocked > 0 && !$keysWereWritten) $UnlockOutcome = 'unavailable';
+    else if ($keysWereWritten) {
+      $UnlockOutcome = 'recovery-unlocked';
+      logEntry('The account '.$accountUsername.' unlocked '.$KeysUnlocked.' encryption key(s) with its recovery key.');
+      $noticeWasSent = sendAccountNotice($accountRecord, 'The recovery key of your account unlocked the files it had locked.'); }
+    else {
+      recordFailedAttempt('signin', $accountName);
+      recordFailedAttempt('signin', requestAddress());
+      logEntry('A recovery key that unlocks nothing was entered for '.$accountUsername.'.'); } }
+  if ($UnlockOutcome !== 'recovery-unlocked') $KeysUnlocked = 0;
+  $UnlockIsJudged = (in_array($UnlockOutcome, array('signed-out', 'too-many', 'credentials-wrong', 'unavailable', 'recovery-wrong', 'recovery-unlocked', 'recovery-forbidden'), TRUE) && ($UnlockOutcome === 'recovery-unlocked') === ($KeysUnlocked > 0));
+  if (function_exists('shredEncryptionBytes')) {
+    foreach ($openKeys as $keyId => $userKey) shredEncryptionBytes($openKeys[$keyId]);
+    shredEncryptionBytes($recoverySecret);
+    shredEncryptionBytes($wrapKey);
+    shredEncryptionBytes($userKey); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $UnlockOutcome, $KeysUnlocked & $UnlockIsJudged are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $checkIsJudged, $recoveryWasRead, $recordWasRead, $keysWereRead, $wrapWasMade, $keyWasOpened, $keysWereWritten, $ringWasKept, $noticeWasSent, $accountRecord, $lockedRecord,
+    $keyRecord, $keyEntry, $openKeys, $checkOutcome, $accountName, $accountUsername, $recoverySecret, $recoveryPublic, $wrapKey, $userKey, $keyId, $newSeal, $accountHandle, $keyIndex, $signInKey, $recoveryText,
+    $accountPassword, $recoveryIsForbidden);
+  return array($UnlockOutcome, $KeysUnlocked, $UnlockIsJudged); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -946,19 +1859,26 @@ function startSignIn($accountName, $accountRecord) {
 // / A username with no account is checked against a hash made for nothing & counted the same, so a guess learns nothing from the time or the answer.
 // / Only a correct password learns that an account is unconfirmed or disabled.
 // / Without the Email Core an account cannot be recovered, so every incorrect password is a warning, because its owner has no way back in but the administrator.
+// / From v5.1.0 the account's encryption keys are opened with the password as it signs in, while the account is locked, &
+// / the sign in keeps them for the page that holds its key, as openAccountKeys() & keepSignInKeys() say.
+// / From v5.1.0 an account that must agree to the terms of service & the privacy policy, as judgeAgreement() says, is answered
+// / agreement-needed or agreement-changed & is not signed in until the request agrees, which its record keeps while it is locked.
+// / What an account must agree to is worked out for every attempt, so a wrong password takes as long whether it must or not.
 function signInAccount($accountUsername, $accountPassword) {
   // / Set variables.
   global $EnableMemoryProtection;
   $SignInOutcome = 'credentials-wrong';
   $SignInKey = '';
-  $accountRecord = $lockedRecord = array();
-  $accountAllowed = $addressAllowed = $accountWasFound = $passwordIsCorrect = $signInWasStarted = $recordWasRead = FALSE;
-  $accountName = $accountPath = $newHash = $newScheme = '';
+  $accountRecord = $lockedRecord = $openKeys = $keysBefore = $keysAfter = $agreementRecord = array();
+  $accountAllowed = $addressAllowed = $accountWasFound = $passwordIsCorrect = $signInWasStarted = $recordWasRead = $keysWereKept = FALSE;
+  $keysWereReadBefore = $keysWereReadAfter = $recoveryWasLetGo = $noticeWasSent = $agreementIsNeeded = $agreementIsGiven = FALSE;
+  $accountName = $accountPath = $newHash = $newScheme = $keyId = $userKey = $agreementOutcome = '';
   $accountHandle = NULL;
   $accountFailures = $addressFailures = 0;
   list ($accountWasFound, $accountRecord, $accountName, $accountPath) = accountByUsername($accountUsername);
   list ($accountAllowed, $accountFailures) = attemptIsAllowed('signin', ($accountName === '' ? 'unknown' : $accountName));
   list ($addressAllowed, $addressFailures) = attemptIsAllowed('signin', requestAddress());
+  list ($agreementIsNeeded, $agreementIsGiven, $agreementOutcome, $agreementRecord) = judgeAgreement($accountWasFound ? $accountRecord : array());
   if ($accountName === '') $SignInOutcome = 'unavailable';
   else if (!$accountAllowed or !$addressAllowed) $SignInOutcome = 'too-many';
   else {
@@ -970,6 +1890,7 @@ function signInAccount($accountUsername, $accountPassword) {
       else logEntry('An incorrect password was entered for '.(string)$accountUsername.'.'); }
     else if (empty($accountRecord['Confirmed'])) $SignInOutcome = 'unconfirmed';
     else if (!empty($accountRecord['Disabled'])) $SignInOutcome = 'disabled';
+    else if ($agreementOutcome !== '') $SignInOutcome = $agreementOutcome;
     else {
       list ($signInWasStarted, $SignInKey) = startSignIn($accountName, $accountRecord);
       $SignInOutcome = $signInWasStarted ? 'signed-in' : 'unavailable';
@@ -981,9 +1902,24 @@ function signInAccount($accountUsername, $accountPassword) {
       if ($recordWasRead) {
         $lockedRecord['LastSignIn'] = time();
         if ($newHash !== '') list ($lockedRecord['PasswordHash'], $lockedRecord['PasswordScheme']) = array($newHash, $newScheme);
+        // / What the account agreed to as it signed in, from v5.1.0.
+        if ($signInWasStarted && $agreementIsGiven) $lockedRecord['Agreed'] = $agreementRecord;
+        // / The account's keys are opened with the password while the account is locked, from v5.1.0, & the sign in keeps them.
+        // / Where recovery keys are forbidden, from v5.1.0, whether one is held is read first, so its address is told it was
+        // / let go.
+        if ($signInWasStarted && recoveryKeyPolicy() === 'forbidden' && accountKeysAreUsable()) list ($keysWereReadBefore, $keysBefore) = readAccountKeys($accountName);
+        if ($signInWasStarted) $openKeys = openAccountKeys($accountName, $accountPassword, (string)$accountUsername);
+        if ($keysWereReadBefore && (string)($keysBefore['Recovery'] ?? '') !== '') list ($keysWereReadAfter, $keysAfter) = readAccountKeys($accountName);
+        $recoveryWasLetGo = ($keysWereReadAfter && (string)($keysAfter['Recovery'] ?? '') === '');
         saveAuthenticationRecord($accountHandle, $lockedRecord); }
       else releaseAuthenticationRecord($accountHandle);
+      if ($recoveryWasLetGo) $noticeWasSent = sendAccountNotice($accountRecord, 'Recovery keys are turned off here, so the recovery key of your account was let go & no longer opens its files.');
+      if (count($openKeys) > 0) $keysWereKept = keepSignInKeys($SignInKey, $openKeys);
+      if (count($openKeys) > 0 && !$keysWereKept) warningEntry('The sign in of '.(string)$accountUsername.' could not keep their encryption keys, so what they keep at the user level cannot be read or written until they sign in again.');
+      foreach ($openKeys as $keyId => $userKey) shredEncryptionBytes($openKeys[$keyId]);
+      if ($agreementIsGiven && $recordWasRead) logEntry('The account '.(string)$accountUsername.' agreed to this server\'s terms of service & privacy policy.');
       logEntry('The account '.(string)$accountUsername.' signed in.'); } }
+  purgeSensitiveMemory($EnableMemoryProtection, $openKeys, $keysWereKept, $keyId, $userKey, $keysBefore, $keysAfter, $keysWereReadBefore, $keysWereReadAfter, $recoveryWasLetGo, $noticeWasSent, $agreementRecord, $agreementIsNeeded, $agreementIsGiven, $agreementOutcome);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $accountRecord, $lockedRecord, $accountAllowed, $addressAllowed, $accountWasFound, $passwordIsCorrect, $signInWasStarted, $recordWasRead, $accountName, $accountPath, $newHash, $newScheme, $accountHandle, $accountFailures, $addressFailures, $accountUsername, $accountPassword);
   return array($SignInOutcome, $SignInKey); }
@@ -1049,6 +1985,7 @@ function presentSignInKey($signInKey) {
 // / ended means the key had already been spent. Only a copy of it could be presented now, so the sign in is ended for every holder,
 // / the page included, & that is a warning, because somebody else may have held the key.
 // / The sign in is changed under its lock, so two exchanges of one key cannot both succeed.
+// / The encryption keys a sign in keeps are wrapped for the new key as it is handed out, from v5.1.0, by exchangeKeyRing().
 function exchangeSignInKey($signInKey) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -1076,6 +2013,8 @@ function exchangeSignInKey($signInKey) {
       $signInRecord['Spent'] = array_slice($spentHashes, -8);
       list ($signInRecord['PreviousHash'], $signInRecord['PreviousRetired']) = array((string)$signInRecord['CurrentHash'], time());
       list ($signInRecord['CurrentHash'], $signInRecord['CurrentIssued']) = array(hash('sha256', $newSecret), time());
+      // / The keys the sign in keeps go with the new key, & stay with the old one for its grace, from v5.1.0.
+      if ((string)($signInRecord['KeyRing'] ?? '') !== '') list ($signInRecord['KeyRing'], $signInRecord['PreviousKeyRing']) = exchangeKeyRing((string)$signInRecord['KeyRing'], substr($signInKey, 32), $newSecret, $signInId);
       if (saveAuthenticationRecord($signInHandle, $signInRecord)) list ($ExchangeOutcome, $NewSignInKey) = array('exchanged', $signInId.$newSecret); }
     else if (hash_equals((string)($signInRecord['PreviousHash'] ?? ''), $secretHash) or in_array($secretHash, $spentHashes, TRUE)) {
       removeAuthenticationRecord($signInHandle, $signInPath);
@@ -1189,14 +2128,16 @@ function sendAccountNotice($accountRecord, $noticeChange) {
 // / & the user signs in again with the new password, by the one way anybody signs in. A notice goes to the account's address.
 // / The password it has now is checked as signing in checks it, & a wrong one is counted against the account & the request's address alike,
 // / so a page left signed in cannot be used to guess the password it was signed in with.
+// / From v5.1.0 the account's encryption keys are wrapped under the new password first, as rewrapAccountKeys() says, & the
+// / password is not changed where they cannot be, which is a warning, because a key left wrapped under neither would be lost.
 // / Returns a sanity check, because it is longer than 35 lines.
 function changeAccountPassword($signInKey, $currentPassword, $newPassword) {
   // / Set variables.
   global $EnableMemoryProtection;
   $PasswordOutcome = 'signed-out';
   $PasswordIsJudged = FALSE;
-  $authenticationSettings = $accountRecord = $lockedRecord = array();
-  $keyIsValid = $accountAllowed = $addressAllowed = $passwordIsCorrect = $recordWasRead = $noticeWasSent = FALSE;
+  $authenticationSettings = $accountRecord = $lockedRecord = $keyRecord = $rewrappedRecord = array();
+  $keyIsValid = $accountAllowed = $addressAllowed = $passwordIsCorrect = $recordWasRead = $noticeWasSent = $keysWereRead = $keysAreReady = $rewrapIsJudged = FALSE;
   $accountName = $signInId = $accountPath = $passwordHash = $passwordScheme = $accountUsername = '';
   $accountHandle = NULL;
   $accountFailures = $addressFailures = 0;
@@ -1220,19 +2161,27 @@ function changeAccountPassword($signInKey, $currentPassword, $newPassword) {
         list ($passwordHash, $passwordScheme) = hashAccountPassword($newPassword);
         $accountPath = authenticationRecordPath('Users', $accountName);
         list ($accountHandle, $recordWasRead, $lockedRecord) = lockAuthenticationRecord($accountPath, FALSE);
-        if ($recordWasRead && $passwordHash !== '') {
+        // / The account's encryption keys are wrapped under the new password before the account takes it, from v5.1.0, & keep
+        // / their wraps under the one it has now until a sign in sees the change through, so a change cut short at any moment loses none.
+        if ($recordWasRead && $passwordHash !== '') list ($keysWereRead, $keyRecord) = readAccountKeys($accountName);
+        if ($keysWereRead && count($keyRecord['Keys']) === 0) $keysAreReady = TRUE;
+        else if ($keysWereRead) list ($rewrappedRecord, $rewrapIsJudged) = rewrapAccountKeys($keyRecord, $currentPassword, $newPassword);
+        if ($rewrapIsJudged) $keysAreReady = writeAccountKeys($accountName, $rewrappedRecord);
+        if ($recordWasRead && $passwordHash !== '' && $keysAreReady) {
           $lockedRecord['PasswordHash'] = $passwordHash;
           $lockedRecord['PasswordScheme'] = $passwordScheme;
           $lockedRecord['Generation'] = (int)($lockedRecord['Generation'] ?? 1) + 1;
           if (saveAuthenticationRecord($accountHandle, $lockedRecord)) $PasswordOutcome = 'password-changed'; }
         else releaseAuthenticationRecord($accountHandle);
-        if ($PasswordOutcome !== 'password-changed') warningEntry('The password of '.$accountUsername.' could not be changed, because their account could not be written.');
+        if ($recordWasRead && $passwordHash !== '' && !$keysAreReady) warningEntry('The password of '.$accountUsername.' was not changed, because their encryption keys could not be wrapped under the new one.');
+        else if ($PasswordOutcome !== 'password-changed') warningEntry('The password of '.$accountUsername.' could not be changed, because their account could not be written.');
         else {
           forgetFailedAttempts('signin', $accountName);
           logEntry('The account '.$accountUsername.' changed its own password, & every sign in made before it was ended.');
           $noticeWasSent = sendAccountNotice($lockedRecord, 'The password of your account was changed, & every sign in made with the old one was ended.'); } } } }
   // / Every outcome is one the page names, & a key that signs nobody in reaches none of the checks.
   $PasswordIsJudged = in_array($PasswordOutcome, array('signed-out', 'too-many', 'password-short', 'credentials-wrong', 'password-changed', 'unavailable'), TRUE);
+  purgeSensitiveMemory($EnableMemoryProtection, $keyRecord, $rewrappedRecord, $keysWereRead, $keysAreReady, $rewrapIsJudged);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $accountRecord, $lockedRecord, $keyIsValid, $accountAllowed, $addressAllowed, $passwordIsCorrect, $recordWasRead, $noticeWasSent, $accountName, $signInId, $accountPath, $passwordHash, $passwordScheme, $accountUsername, $accountHandle, $accountFailures, $addressFailures, $signInKey, $currentPassword, $newPassword);
   return array($PasswordOutcome, $PasswordIsJudged); }
@@ -1367,15 +2316,23 @@ function accountFolderPath($accountRecord) {
 // / lifetime keeps how long a signed in user's files are kept, from v4.2.3, & is answered lifetime-invalid for a lifetime not offered.
 // / password, address & address-confirm change a signed in user's own password & address, from v5.0.0. Each takes the page's key,
 // / & the first two take the password the account has now, so a page left signed in cannot change either alone.
+// / recovery-make & recovery-unlock make a recovery key for a signed in user's encryption keys & unlock their locked keys with one,
+// / from v5.1.0. Each takes the page's key & the password, & the reply to recovery-make carries the recovery key, this once.
+// / Each answers recovery-forbidden where --Recovery Keys-- forbids them, from v5.1.0, whatever else it was sent.
 // / A sanity check a function hands back is consumed here. One that fails names its outcome unavailable, & is a warning.
+// / A reply answering agreement-needed or agreement-changed, from v5.1.0, carries the hash of what its user would agree to as
+// / Agreement, so a page that was drawn before a document changed sends what it shows now.
 function answerAuthenticationAction($authenticationAction) {
   // / Set variables.
   global $EnableMemoryProtection;
   $AuthenticationReply = array();
-  $authenticationSettings = array();
-  $actionOutcome = $signInKey = '';
+  $authenticationSettings = $agreementDocuments = array();
+  $agreementHash = '';
+  $documentsAreWhole = FALSE;
+  $actionOutcome = $signInKey = $recoveryText = $typedRecovery = '';
   $accountUsername = $emailAddress = $accountPassword = $accountCode = $presentedKey = $fileLifetime = $newPassword = '';
-  $usernameIsUsable = $addressIsUsable = $passwordIsUsable = $codeIsUsable = $keyIsUsable = $lifetimeIsUsable = $newPasswordIsUsable = $outcomeIsJudged = $changeWasTried = FALSE;
+  $usernameIsUsable = $addressIsUsable = $passwordIsUsable = $codeIsUsable = $keyIsUsable = $lifetimeIsUsable = $newPasswordIsUsable = $outcomeIsJudged = $changeWasTried = $recoveryIsUsable = FALSE;
+  $keysUnlocked = 0;
   $authenticationSettings = authenticationSettings();
   list ($accountUsername, $usernameIsUsable) = authenticationInput('SignInUsername', 'username');
   list ($emailAddress, $addressIsUsable) = authenticationInput('SignInEmail', 'email');
@@ -1384,6 +2341,7 @@ function answerAuthenticationAction($authenticationAction) {
   list ($presentedKey, $keyIsUsable) = authenticationInput('SignInKey', 'key');
   list ($fileLifetime, $lifetimeIsUsable) = authenticationInput('SignInFileLifetime', 'lifetime');
   list ($newPassword, $newPasswordIsUsable) = authenticationInput('SignInNewPassword', 'password');
+  list ($typedRecovery, $recoveryIsUsable) = authenticationInput('SignInRecoveryKey', 'recovery');
   if ($authenticationAction === 'signin') list ($actionOutcome, $signInKey) = ($usernameIsUsable && $passwordIsUsable) ? signInAccount($accountUsername, $accountPassword) : array('credentials-wrong', '');
   else if ($authenticationAction === 'exchange') list ($actionOutcome, $signInKey) = $keyIsUsable ? exchangeSignInKey($presentedKey) : array('signed-out', '');
   else if ($authenticationAction === 'signout') {
@@ -1425,12 +2383,33 @@ function answerAuthenticationAction($authenticationAction) {
     else {
       $changeWasTried = TRUE;
       list ($actionOutcome, $outcomeIsJudged) = confirmAddressChange($presentedKey, $accountCode); } }
+  else if ($authenticationAction === 'recovery-make') {
+    if (!$keyIsUsable) $actionOutcome = 'signed-out';
+    else if (recoveryKeyPolicy() === 'forbidden') $actionOutcome = 'recovery-forbidden';
+    else if (!$passwordIsUsable) $actionOutcome = 'credentials-wrong';
+    else {
+      $changeWasTried = TRUE;
+      list ($actionOutcome, $recoveryText, $outcomeIsJudged) = makeAccountRecoveryKey($presentedKey, $accountPassword); } }
+  else if ($authenticationAction === 'recovery-unlock') {
+    if (!$keyIsUsable) $actionOutcome = 'signed-out';
+    else if (recoveryKeyPolicy() === 'forbidden') $actionOutcome = 'recovery-forbidden';
+    else if (!$passwordIsUsable) $actionOutcome = 'credentials-wrong';
+    else if (!$recoveryIsUsable) $actionOutcome = 'recovery-wrong';
+    else {
+      $changeWasTried = TRUE;
+      list ($actionOutcome, $keysUnlocked, $outcomeIsJudged) = unlockAccountKeys($presentedKey, $typedRecovery, $accountPassword); } }
   else $actionOutcome = 'unavailable';
   // / A change of password or address whose sanity check failed answered with an outcome the page cannot name.
   if ($changeWasTried && !$outcomeIsJudged) {
     warningEntry('A change to an account answered with an outcome no page names, so it is answered unavailable.');
     $actionOutcome = 'unavailable'; }
   $AuthenticationReply = array('Outcome' => $actionOutcome, 'Key' => $signInKey, 'Life' => $authenticationSettings['KeyLifetime'], 'Interval' => $authenticationSettings['ExchangeInterval']);
+  // / A recovery key is handed to the page that made it this once, from v5.1.0, & to nothing else, ever.
+  if ($actionOutcome === 'recovery-made' && $recoveryText !== '') $AuthenticationReply['RecoveryKey'] = $recoveryText;
+  if ($actionOutcome === 'recovery-unlocked') $AuthenticationReply['Unlocked'] = (int)$keysUnlocked;
+  if ($actionOutcome === 'agreement-needed' or $actionOutcome === 'agreement-changed') list ($agreementDocuments, $agreementHash, $documentsAreWhole) = agreementDocuments();
+  if ($agreementHash !== '') $AuthenticationReply['Agreement'] = $agreementHash;
+  purgeSensitiveMemory($EnableMemoryProtection, $recoveryText, $typedRecovery, $recoveryIsUsable, $keysUnlocked, $agreementDocuments, $agreementHash, $documentsAreWhole);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $actionOutcome, $signInKey, $accountUsername, $emailAddress, $accountPassword, $accountCode, $presentedKey, $fileLifetime, $newPassword, $usernameIsUsable, $addressIsUsable, $passwordIsUsable, $codeIsUsable, $keyIsUsable, $lifetimeIsUsable, $newPasswordIsUsable, $outcomeIsJudged, $changeWasTried, $authenticationAction);
   return $AuthenticationReply; }
@@ -1475,6 +2454,22 @@ function sendOpenerPolicy() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to let only a page of this site hold one of its pages in a frame, from v5.1.1.
+// / Accepts nothing. Returns TRUE when the policy was sent.
+// / Content-Security-Policy frame-ancestors 'self' lets only a page of this site hold one of its pages in a frame, & X-Frame-Options
+// / SAMEORIGIN says the same to a browser that reads only that. A response that sends a policy of its own later, as a download does,
+// / replaces the first, & keeps the second.
+function sendFramingPolicy() {
+  // / Set variables.
+  $PolicyWasSent = FALSE;
+  if (!headers_sent()) {
+    header('Content-Security-Policy: frame-ancestors \'self\'');
+    header('X-Frame-Options: SAMEORIGIN');
+    $PolicyWasSent = TRUE; }
+  return $PolicyWasSent; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to decide who a request is from, & whether this core answers it.
 // / Accepts nothing. Returns how the request is answered: an empty string for the application, page to draw a page of this core's, or answered.
 // / answered means the request was one of this core's actions & its reply was written, so the application draws nothing & runs nothing.
@@ -1483,16 +2478,29 @@ function sendOpenerPolicy() {
 // / $EnginePageState holds everything a page may show about it, & nothing a page could use to sign in.
 // / It holds FileLifetimes, the lifetimes a signed in user may choose for their files, & FileLifetime, the one their account holds, from v4.2.3.
 // / It holds Address, the address the signed in user's account keeps, from v5.0.0.
+// / It holds UserKeys, whether the user has or may be given an encryption key of their own, HasRecoveryKey & LockedKeys, how many of
+// / their keys a password reset left locked, from v5.1.0, & $SignedInAccount names their keys & the locked ones, as KeyIds &
+// / LockedKeys, & says whether they could be read, as KeysWereRead.
+// / It holds RecoveryKeys, which recovery keys an administrator allows, from v5.1.0, & $SignedInAccount says whether the user
+// / holds one, as HasRecoveryKey, because the Storage Core seals nothing with their key until they do where one is required.
 // / A visitor who must sign in where nobody can, because the accounts folder is missing, is error 43000. The page still says signing in is unavailable.
 // / Only a web request served as the web server account is judged. The command line signs nobody in.
-// / Every such request is sent Cross-Origin-Opener-Policy first, from v4.2.1, as sendOpenerPolicy() says why.
+// / Every such request is sent Cross-Origin-Opener-Policy first, from v4.2.1, as sendOpenerPolicy() says why, & from v5.1.1 a policy
+// / that keeps it out of a frame of a page of another site, as sendFramingPolicy() says.
+// / It holds Agreement, from v5.1.0, which says which of the terms of service & the privacy policy are offered, whether a user
+// / must agree to them & the hash a page sends where they do, as agreementDocuments() works it out, & never their text. A request for
+// / the page terms or privacy is drawn that page, signed in or not, because a visitor must read them before they register, & it holds
+// / Document, which is the one document asked for & its text where it is offered.
 function adoptAuthenticationIdentity() {
   // / Set variables.
   global $RunningFromCLI, $CurrentUser, $ApacheUser, $SignedInAccount, $SignedInFolder, $EnginePageState, $EnableMemoryProtection;
   $EngineAnswer = '';
-  $authenticationSettings = $authenticationReply = $accountRecord = array();
+  $agreementDocuments = array();
+  $agreementHash = '';
+  $documentsAreWhole = FALSE;
+  $authenticationSettings = $authenticationReply = $accountRecord = $keyRecord = $keyIds = $lockedIds = array();
   $authenticationAction = $presentedKey = $requestedPage = $accountName = $signInId = $folderPath = $emailReason = '';
-  $actionIsUsable = $keyIsUsable = $pageIsUsable = $keyIsValid = $folderIsReady = $saltIsReady = $accountsAreAvailable = $emailIsAvailable = FALSE;
+  $actionIsUsable = $keyIsUsable = $pageIsUsable = $keyIsValid = $folderIsReady = $saltIsReady = $accountsAreAvailable = $emailIsAvailable = $keysWereRead = FALSE;
   $accountsSalt = '';
   $authenticationSettings = authenticationSettings();
   $SignedInAccount = array();
@@ -1502,9 +2510,12 @@ function adoptAuthenticationIdentity() {
     'AllowAnonymous' => $authenticationSettings['AllowAnonymous'], 'AllowRegistration' => $authenticationSettings['AllowRegistration'], 'RequireConfirmation' => $authenticationSettings['RequireConfirmation'],
     'EmailAvailable' => (emailCoreIsLoaded() && $emailIsAvailable), 'MinimumPasswordLength' => $authenticationSettings['MinimumPasswordLength'],
     'KeyLifetime' => $authenticationSettings['KeyLifetime'], 'ExchangeInterval' => $authenticationSettings['ExchangeInterval'],
-    'FileLifetimes' => accountFileLifetimes(), 'FileLifetime' => 0, 'Address' => '');
+    'FileLifetimes' => accountFileLifetimes(), 'FileLifetime' => 0, 'Address' => '', 'UserKeys' => FALSE, 'HasRecoveryKey' => FALSE, 'LockedKeys' => 0,
+    'RecoveryKeys' => $authenticationSettings['RecoveryKeys'], 'Agreement' => array('Terms' => FALSE, 'Privacy' => FALSE, 'Required' => FALSE, 'Hash' => ''),
+    'Document' => array('Kind' => '', 'Offered' => FALSE, 'Text' => ''));
   if ($authenticationSettings['Enabled'] && !$RunningFromCLI && (string)$CurrentUser === (string)$ApacheUser) {
     if (!sendOpenerPolicy()) warningEntry('This page was sent without Cross-Origin-Opener-Policy, because something was written before its headers. A page of another site could reach the key a signed in tab holds.');
+    if (!sendFramingPolicy()) warningEntry('This page was sent without a policy that keeps it out of a frame of another site, because something was written before its headers. A page of another site could hold it in a frame.');
     list ($saltIsReady, $accountsSalt) = accountsSalt();
     $accountsAreAvailable = ($saltIsReady && $authenticationSettings['UserLoc'] !== '' && is_dir($authenticationSettings['UserLoc']) && !is_link($authenticationSettings['UserLoc']) && is_writable($authenticationSettings['UserLoc']));
     $EnginePageState['Available'] = $accountsAreAvailable;
@@ -1515,6 +2526,10 @@ function adoptAuthenticationIdentity() {
       $authenticationReply = $accountsAreAvailable ? answerAuthenticationAction($authenticationAction) : array('Outcome' => 'unavailable', 'Key' => '', 'Life' => $authenticationSettings['KeyLifetime'], 'Interval' => $authenticationSettings['ExchangeInterval']);
       if (printAuthenticationReply($authenticationReply)) $EngineAnswer = 'answered'; }
     else {
+      // / The documents a user may be asked to agree to, from v5.1.0.
+      list ($agreementDocuments, $agreementHash, $documentsAreWhole) = agreementDocuments();
+      $EnginePageState['Agreement'] = array('Terms' => $agreementDocuments['terms']['Offered'], 'Privacy' => $agreementDocuments['privacy']['Offered'],
+        'Required' => ($authenticationSettings['RequireAgreement'] && $agreementHash !== ''), 'Hash' => $agreementHash);
       if ($accountsAreAvailable && $keyIsUsable) list ($keyIsValid, $accountRecord, $accountName, $signInId) = presentSignInKey($presentedKey);
       if ($keyIsValid) list ($folderIsReady, $folderPath) = accountFolderPath($accountRecord);
       if ($keyIsValid && !$folderIsReady) errorEntry('The folder for the files of '.(string)($accountRecord['Username'] ?? '').' could not be made in '.$authenticationSettings['UserLoc'].', so they were not signed in!', 43001, FALSE);
@@ -1524,10 +2539,22 @@ function adoptAuthenticationIdentity() {
         list ($EnginePageState['SignedIn'], $EnginePageState['Username'], $EnginePageState['Role']) = array(TRUE, $SignedInAccount['Username'], $SignedInAccount['Role']);
         $EnginePageState['FileLifetime'] = in_array((int)($accountRecord['FileLifetime'] ?? 0), accountFileLifetimes(), TRUE) ? (int)($accountRecord['FileLifetime'] ?? 0) : 0;
         // / The address the account keeps, so the signed in user's own page can show it, from v5.0.0. It is never logged.
-        $EnginePageState['Address'] = (string)($accountRecord['Email'] ?? ''); }
-      if (!$EnginePageState['SignedIn'] && $actionIsUsable && $pageIsUsable) list ($EnginePageState['Page'], $EngineAnswer) = array($requestedPage, 'page');
+        $EnginePageState['Address'] = (string)($accountRecord['Email'] ?? '');
+        // / Which encryption keys the account has & which are locked, from v5.1.0, so a library can say which of its files are
+        // / locked without opening a key, & what the user's own page may show of them. No key is read here.
+        list ($keysWereRead, $keyRecord) = readAccountKeys($accountName);
+        list ($keyIds, $lockedIds) = accountKeyIds($keyRecord);
+        list ($SignedInAccount['KeyIds'], $SignedInAccount['LockedKeys'], $SignedInAccount['KeysWereRead']) = array($keyIds, $lockedIds, $keysWereRead);
+        $SignedInAccount['HasRecoveryKey'] = ($keysWereRead && (string)$keyRecord['Recovery'] !== '');
+        $EnginePageState['UserKeys'] = (count($keyIds) > 0 or accountKeysAreOffered());
+        list ($EnginePageState['HasRecoveryKey'], $EnginePageState['LockedKeys']) = array($SignedInAccount['HasRecoveryKey'], count($lockedIds)); }
+      if ($actionIsUsable && $pageIsUsable && ($requestedPage === 'terms' or $requestedPage === 'privacy')) {
+        list ($EnginePageState['Page'], $EngineAnswer) = array($requestedPage, 'page');
+        $EnginePageState['Document'] = array('Kind' => $requestedPage, 'Offered' => $agreementDocuments[$requestedPage]['Offered'], 'Text' => $agreementDocuments[$requestedPage]['Text']); }
+      else if (!$EnginePageState['SignedIn'] && $actionIsUsable && $pageIsUsable) list ($EnginePageState['Page'], $EngineAnswer) = array($requestedPage, 'page');
       else if (!$EnginePageState['SignedIn'] && !$authenticationSettings['AllowAnonymous']) list ($EnginePageState['Page'], $EngineAnswer) = array('signin', 'page');
       if (!$accountsAreAvailable && !$authenticationSettings['AllowAnonymous']) errorEntry('A visitor must sign in & nobody can, because the accounts folder or the users folder is missing or cannot be written. Run -fp as root!', 43000, FALSE); } }
+  purgeSensitiveMemory($EnableMemoryProtection, $keyRecord, $keyIds, $lockedIds, $keysWereRead, $agreementDocuments, $agreementHash, $documentsAreWhole);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $authenticationReply, $accountRecord, $authenticationAction, $presentedKey, $requestedPage, $accountName, $signInId, $folderPath, $emailReason, $actionIsUsable, $keyIsUsable, $pageIsUsable, $keyIsValid, $folderIsReady, $saltIsReady, $accountsAreAvailable, $emailIsAvailable, $accountsSalt);
   return $EngineAnswer; }
@@ -1553,7 +2580,8 @@ function adoptWorkerIdentity($accountName) {
     if ($accountWasRead && empty($accountRecord['Disabled'])) list ($folderIsReady, $folderPath) = accountFolderPath($accountRecord);
     if (!$folderIsReady) warningEntry('A workflow worker was handed an account that is gone or disabled or has no folder, so it acts for nobody.');
     else {
-      $SignedInAccount = array('Name' => (string)$accountName, 'Username' => (string)($accountRecord['Username'] ?? ''), 'Role' => (((string)($accountRecord['Role'] ?? '') === 'admin') ? 'admin' : 'user'), 'Folder' => (string)($accountRecord['Folder'] ?? ''), 'SignIn' => '');
+      $SignedInAccount = array('Name' => (string)$accountName, 'Username' => (string)($accountRecord['Username'] ?? ''), 'Role' => (((string)($accountRecord['Role'] ?? '') === 'admin') ? 'admin' : 'user'), 'Folder' => (string)($accountRecord['Folder'] ?? ''), 'SignIn' => '', 'KeyIds' => array(), 'LockedKeys' => array(), 'KeysWereRead' => FALSE,
+        'HasRecoveryKey' => FALSE);
       $SignedInFolder = $folderPath;
       $IdentityWasAdopted = TRUE;
       logEntry('A workflow worker acts for '.$SignedInAccount['Username'].'.'); } }

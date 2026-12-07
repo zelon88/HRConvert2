@@ -1,5 +1,5 @@
 <?php
-// HRProprietary Engine, from HRConvert2 v4.4.2. The suite of the dependency approval records, as the Engine reads them & acts on them.
+// HRProprietary Engine, from v5.1.0. The suite of the dependency approval records, as the Engine reads them & acts on them.
 //
 //   sudo bash Documentation/Build/Tests/contained.sh php Documentation/Build/Tests/test_approvals-cli.php
 // Run it from the root of the application under test. A tree named after it is tested instead, & must be that root.
@@ -274,9 +274,22 @@ foreach ($toolOnTree as $recordPath => $recordStates) {
 check('3.2 the tool & the Engine judge every one of the '.count($toolOnTree).' records the tree should hold alike', $treeAgrees && count($toolOnTree) > 0, implode(', ', $treeDisagreements));
 check('3.3 the tree\'s records were read rather than found missing', !isset($treeStateCounts['unread']) && array_sum($treeStateCounts) > 0, json_encode($treeStateCounts));
 list ($checkStatus, $checkSaid) = runCommand(array('env', 'TZ='.$timeZone, 'python3', '-I', '-B', $approvalsTool, '--check'));
-$checkFindings = (preg_match('/^(\d+) finding\(s\)\./m', $checkSaid, $findingMatch) === 1 ? (int)$findingMatch[1] : (strpos($checkSaid, 'No finding.') !== FALSE ? 0 : -1));
-check('3.4 --check counts a finding for each approval --states finds unaudited, lapsed or invalid in the tree',
-  $checkFindings >= 0 && $checkFindings >= ($treeStateCounts['unaudited'] ?? 0) + ($treeStateCounts['lapsed'] ?? 0) + ($treeStateCounts['invalid'] ?? 0), substr($checkSaid, -300));
+// --check reads the dependencies the tool plans for each record, & --states every section a record holds, which are the same once the
+// tool has refreshed the records for the tree's manifest. A tree whose records were written for another manifest, as a kit's Starter
+// is, holds sections its plan does not name, & --check is not asked about those. So the plan is read from the tool itself, & every
+// approval it plans that --states finds unaudited, lapsed or invalid must be a finding --check prints.
+list ($planStatus, $planSaid) = runCommand(array('python3', '-I', '-B', '-c', "import importlib.util, json, sys\nspec = importlib.util.spec_from_file_location('approvals', sys.argv[1])\n"
+  ."tool = importlib.util.module_from_spec(spec)\nspec.loader.exec_module(tool)\nprint(json.dumps([[planned[0], name] for planned in tool.plan_records(sys.argv[2]) for name in planned[3]]))", $approvalsTool, $tree));
+$plannedPairs = json_decode(trim($planSaid), TRUE);
+$unreportedPairs = array();
+$reportablePairs = 0;
+if (is_array($plannedPairs)) foreach ($plannedPairs as $plannedPair) {
+  if (!in_array($toolOnTree[$plannedPair[0]][$plannedPair[1]][0] ?? '', array('unaudited', 'lapsed', 'invalid'), TRUE)) continue;
+  $reportablePairs++;
+  $shownRecord = substr($plannedPair[0], strlen($tree) + 1);
+  if (preg_match('/^  [A-Z]+ +'.preg_quote($shownRecord, '/').' :: '.preg_quote($plannedPair[1], '/').'( |$)/m', $checkSaid) !== 1) $unreportedPairs[] = $shownRecord.' :: '.$plannedPair[1]; }
+check('3.4 --check names every approval it plans that --states finds unaudited, lapsed or invalid in the tree',
+  $planStatus === 0 && is_array($plannedPairs) && count($plannedPairs) > 0 && $unreportedPairs === array(), $reportablePairs.' to report. '.implode(' | ', array_slice($unreportedPairs, 0, 4)).' '.substr($planSaid, 0, 300));
 
 
 // Part 4. checkApprovals() & showApprovalFindings(), what --setup --check-depends prints.
@@ -438,5 +451,36 @@ check('7.3 each record that holds one not current names them by state in a line 
   && preg_match('/^  No Record {19}NO RECORD, its DEPENDENCY_APPROVALS\.txt cannot be read$/m', $sectionText) === 1, $sectionText);
 check('7.3a a name as long as the column is still followed by a space', preg_match('/^  Optical Character Recognition NOT YET AUDITED, Never$/m', $sectionText) === 1, $sectionText);
 check('7.4 a record whose every approval is current has no line, & no line says FAILED', preg_match('/^  Same Name {19}/m', $sectionText) === 0 && strpos($sectionText, 'FAILED') === FALSE, $sectionText);
+
+// Part 8. The approvals tool's --refresh & --readme leave as it is what names a dependency the tree's manifest does not hold, from v5.1.0.
+// A tree that carries pipelines it does not accept, as the kit's Starter does, has a manifest that does not hold what their records name.
+// A refresh there dropped every such section & the approval in it, & HRCloud3 lost 27 records' sections that way. This tree is made up.
+$refreshTree = scratchPath('refresh-tree');
+foreach (array('Documentation/Build', 'Resources/Engine', 'Resources/Contract', 'Resources/Pipelines/Known', 'Resources/Pipelines/Carried') as $refreshFolder) makeFolder($refreshTree.'/'.$refreshFolder, 0755);
+writeScratchFile($refreshTree.'/Documentation/Build/hrconvert2-approvals.py', (string)file_get_contents($approvalsTool), 0644);
+writeScratchFile($refreshTree.'/Resources/Engine/depends.php', (string)file_get_contents($tree.'/Resources/Engine/depends.php'), 0644);
+writeScratchFile($refreshTree.'/Resources/Contract/depends.php', "<?php\n\$DependsManifest = array(\n  array('Name' => 'Known Tool', 'Binary' => 'knowntool', 'Type' => 'apt', 'Package' => 'knowntool', 'MinimumVersion' => '',\n"
+  ."    'VersionCommand' => 'knowntool --version', 'Subsystem' => 'Suite Things', 'Required' => FALSE, 'License' => 'MIT',\n    'Source' => 'https://example.com/known', 'Purpose' => 'Is known to this tree.'));\n", 0644);
+foreach (array('Known' => array('Known Tool', 'Suite Things'), 'Carried' => array('Absent Tool', 'Absent Things')) as $refreshPipeline => $refreshFacts) {
+  writeScratchFile($refreshTree.'/Resources/Pipelines/'.$refreshPipeline.'/pipelineConfig.php', "<?php\n\$PipelineVersion = 'v1.0.0';\n\$PipelineDisplayName = '".$refreshPipeline."';\n"
+    ."\$PipelineSubsystem = '".$refreshFacts[1]."';\n\$PipelineDependencies = array('".$refreshFacts[0]."');\n", 0644);
+  writeScratchFile($refreshTree.'/Resources/Pipelines/'.$refreshPipeline.'/README.md', 'A README written by hand for '.$refreshPipeline.".\n", 0644); }
+$carriedRecord = recordText(array('Absent Tool' => approvalLines('ADOPTED', $future)));
+$knownRecord = str_replace('Does what the test needs.', 'A fact the manifest no longer says.', recordText(array('Known Tool' => approvalLines('ADOPTED', $future))));
+writeScratchFile($refreshTree.'/Resources/Pipelines/Carried/DEPENDENCY_APPROVALS.txt', $carriedRecord, 0644);
+writeScratchFile($refreshTree.'/Resources/Pipelines/Known/DEPENDENCY_APPROVALS.txt', $knownRecord, 0644);
+list ($refreshStatus, $refreshSaid) = runCommand(array('python3', '-I', '-B', $refreshTree.'/Documentation/Build/hrconvert2-approvals.py', '--refresh'));
+$carriedAfter = (string)file_get_contents($refreshTree.'/Resources/Pipelines/Carried/DEPENDENCY_APPROVALS.txt');
+$knownAfter = (string)file_get_contents($refreshTree.'/Resources/Pipelines/Known/DEPENDENCY_APPROVALS.txt');
+check('8.1 a refresh leaves byte for byte a record that names a dependency the manifest does not hold, & says which', $refreshStatus === 0 && $carriedAfter === $carriedRecord
+  && strpos($refreshSaid, "Left Resources/Pipelines/Carried/DEPENDENCY_APPROVALS.txt as it is, because this tree's manifest does not hold Absent Tool.") !== FALSE, $refreshSaid);
+check('8.2 a record whose every dependency the manifest holds is rewritten from it, & keeps its approval', $knownAfter !== $knownRecord && strpos($knownAfter, 'Is known to this tree.') !== FALSE
+  && strpos($knownAfter, 'A fact the manifest no longer says.') === FALSE && engineStates($refreshTree.'/Resources/Pipelines/Known/DEPENDENCY_APPROVALS.txt') === array('Known Tool' => array('current', $future)),
+  json_encode(engineStates($refreshTree.'/Resources/Pipelines/Known/DEPENDENCY_APPROVALS.txt')));
+list ($readmeStatus, $readmeSaid) = runCommand(array('python3', '-I', '-B', $refreshTree.'/Documentation/Build/hrconvert2-approvals.py', '--readme'));
+check('8.3 --readme leaves the README of a pipeline that declares a dependency the manifest does not hold, & says so, & writes the other',
+  $readmeStatus === 0 && (string)file_get_contents($refreshTree.'/Resources/Pipelines/Carried/README.md') === "A README written by hand for Carried.\n"
+  && (string)file_get_contents($refreshTree.'/Resources/Pipelines/Known/README.md') !== "A README written by hand for Known.\n"
+  && strpos($readmeSaid, "Left Resources/Pipelines/Carried/README.md as it is, because this tree's manifest does not hold Absent Tool.") !== FALSE, $readmeSaid);
 
 finish('test_approvals');

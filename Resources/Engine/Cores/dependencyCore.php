@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.0.0ur.
+// / v5.1.0.
 // / A detachable dependency management component. convertCore.php runs without it.
 // / This file defines functions only. setupCore.php & convertCore.php dispatch into them.
 // /
@@ -20,7 +20,7 @@
 // / A separate process would need a startup key to prove who launched it, & a required component inherits the caller's authorization.
 // / A key is still required to change anything.
 // / checkDepends reads the machine & needs nothing.
-// / checkApprovals reads the dependency approval records & needs nothing either, from HRConvert2 v4.4.2. It reads a record as the
+// / checkApprovals reads the dependency approval records & needs nothing either, from v5.1.0. It reads a record as the
 // / approvals tool in Documentation/Build reads one, & judges each approval as the tool's --check does.
 // / installDepends, updateDepends & uninstallDepends refuse without a token convertCore.php derived from the install secret.
 // / A component reached some way nobody anticipated still cannot install a package.
@@ -46,7 +46,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A c
 
 // / -----------------------------------------------------------------------------------
 // / The component version. convertCore.php reads this without executing the file.
-$DependencyCoreVersion = 'v5.0.0ur';
+$DependencyCoreVersion = 'v5.1.0';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -1436,7 +1436,7 @@ function dependencyProblemWeight($dependencyFinding) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to say why an optional dependency that is part of the operating system is not needed on this host, from HRConvert2 v4.4.0.
+// / A function to say why an optional dependency that is part of the operating system is not needed on this host, from v5.1.0.
 // / Accepts a manifest entry. Returns the reason, or an empty string where it may be needed.
 // / A host installs through one package manager, the one detectPackageManager() names, so every other one the manifest declares is
 // / not needed, & is said to be in one line rather than called absent with a note beneath it. A host where none was found keeps the
@@ -1460,7 +1460,7 @@ function systemEntryIsUnneeded($dependencyEntry) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to name a number of dependencies in a sentence, from HRConvert2 v4.4.0.
+// / A function to name a number of dependencies in a sentence, from v5.1.0.
 // / Accepts the number. Returns text such as 1 dependency or 3 dependencies.
 function dependencyCountText($dependencyCount) {
   // / Set variables.
@@ -1473,7 +1473,7 @@ function dependencyCountText($dependencyCount) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to ask the package manager which version of a package it would install, from HRConvert2 v4.4.0.
+// / A function to ask the package manager which version of a package it would install, from v5.1.0.
 // / Accepts the package manager & the package. Returns the version's numbers, such as 7.6.0, or an empty string where it cannot say.
 // / Only APT is asked, through apt-cache policy, which changes nothing. Its candidate loses any epoch & everything after the numbers,
 // / so 4:24.2.7-0ubuntu0.24.04.4 is 24.2.7. Any other manager, & a package APT names no candidate for, is answered with nothing,
@@ -1571,7 +1571,7 @@ function checkDepends($subsystemFilter) {
         'Fallback' => $stateMap[(string)$dependencyEntry['Name']][5],
         'SystemVersion' => $stateMap[(string)$dependencyEntry['Name']][6],
         'FetchesRelease' => $stateMap[(string)$dependencyEntry['Name']][7],
-        // / A package manager this host does not use is said to be not needed, from HRConvert2 v4.4.0.
+        // / A package manager this host does not use is said to be not needed, from v5.1.0.
         'Unneeded' => ($dependencyStatus === 'absent' ? systemEntryIsUnneeded($dependencyEntry) : ''));
       if (dependencyProblemWeight($finding) === 'required') $DependenciesAreReady = FALSE;
       $DependencyFindings[] = $finding; } }
@@ -1601,7 +1601,7 @@ function showDependencyFindings($dependencyFindings) {
   // / 'unknown-version (optional)unknown'.
   print($Lol.str_pad('DEPENDENCY', 20).str_pad('STATUS', 17).str_pad('NEEDED', 10).str_pad('FOUND', 12).str_pad('MINIMUM', 12).'SUBSYSTEM'.$Lol);
   foreach ($dependencyFindings as $finding) {
-    // / A package manager this host does not use is not needed, & says so in one line, from HRConvert2 v4.4.0.
+    // / A package manager this host does not use is not needed, & says so in one line, from v5.1.0.
     // / It is no problem, as dependencyProblemWeight() says, so nothing below needs to count it.
     if (!empty($finding['Unneeded'])) {
       print(str_pad($finding['Name'], 20).str_pad('not needed', 17).(string)$finding['Unneeded'].$Lol);
@@ -1613,7 +1613,7 @@ function showDependencyFindings($dependencyFindings) {
       .str_pad($finding['Detected'], 12)
       .str_pad($finding['Minimum'], 12)
       .$finding['Subsystem'].$Lol);
-    // / What it waits on is said only where something waits, from HRConvert2 v4.4.0. One that is usable is installed already.
+    // / What it waits on is said only where something waits, from v5.1.0. One that is usable is installed already.
     if (!empty($finding['Missing']) && $finding['Status'] !== 'ok' && $finding['Status'] !== 'unknown-version') print(str_pad('', 20).'waiting on '.implode(', ', $finding['Missing']).$Lol);
     // / A version command that ran & produced something the pattern did not match. Showing
     // / what it actually printed is the only way to correct the pattern in depends.php.
@@ -1648,7 +1648,7 @@ function showDependencyFindings($dependencyFindings) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to name a list of names in a sentence, from HRConvert2 v4.4.2.
+// / A function to name a list of names in a sentence, from v5.1.0.
 // / Accepts the names. Returns them as text such as Calibre, or Calibre & XZ Utils, or Calibre, libEGL & XZ Utils, or an empty string
 // / where there are none.
 function namesInSentence($nameList) {
@@ -1665,7 +1665,7 @@ function namesInSentence($nameList) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to name the labels a dependency approval record writes a value beside, from HRConvert2 v4.4.2.
+// / A function to name the labels a dependency approval record writes a value beside, from v5.1.0.
 // / Accepts nothing. Returns the labels, longest first, so a label is never taken for a shorter one it begins with.
 // / They are exactly the ANSWER_LABELS of the approvals tool, Documentation/Build/hrconvert2-approvals.py, which writes every record.
 // / The Engine reads Status & Expires on alone, & still needs every label, because a line that begins with one ends the field above it,
@@ -1691,7 +1691,7 @@ function approvalRecordLabels() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to strip whitespace from both ends of a line of a dependency approval record, from HRConvert2 v4.4.2.
+// / A function to strip whitespace from both ends of a line of a dependency approval record, from v5.1.0.
 // / Accepts the text. Returns it without the whitespace at either end, exactly as Python's str.strip() leaves it, because the approvals
 // / tool reads a record with that. Whitespace is what Python calls whitespace: the ASCII space, tab & breaks, the four separators 0x1C
 // / to 0x1F, & in UTF-8 the next line character, the no-break spaces & every separator Unicode calls a space. A NUL is not one.
@@ -1719,7 +1719,7 @@ function stripApprovalText($approvalText) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to read a date a dependency approval record writes, from HRConvert2 v4.4.2.
+// / A function to read a date a dependency approval record writes, from v5.1.0.
 // / Accepts the date as written. Returns it as YYYY-MM-DD, which sorts as the calendar does, or an empty string where it cannot be read.
 // / A date is YYYY-MM-DD, or M/D/YYYY read month first, as the approvals tool reads one with Python's strptime(), & each part takes what
 // / strptime() takes. A month or a day is one digit or two, a day of one digit may follow a space, a year is four, & the date must be
@@ -1739,7 +1739,7 @@ function readApprovalDate($writtenDate) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to read the approval of every dependency a dependency approval record holds, from HRConvert2 v4.4.2.
+// / A function to read the approval of every dependency a dependency approval record holds, from v5.1.0.
 // / Accepts the text of the record. Returns whether it reads as a record, & each dependency's Status & Expires on as written, keyed by
 // / its name, in the order the record holds them, in that order. A field a record leaves unanswered is not there.
 // / It reads a record exactly as the approvals tool's read_existing_answers() does, so the two never disagree about what one says.
@@ -1795,7 +1795,7 @@ function parseApprovalRecord($recordText) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to judge one dependency's approval, from HRConvert2 v4.4.2.
+// / A function to judge one dependency's approval, from v5.1.0.
 // / Accepts its Status & Expires on as parseApprovalRecord() read them, & today's date as YYYY-MM-DD, in that order.
 // / Returns its state & the reason, in that order. The state is one of four, exactly as the approvals tool's approval_state() says.
 // /   current     ADOPTED or OWNED, in any case, & an expiry of today or later, or one that begins NOT APPLICABLE on an OWNED dependency.
@@ -1831,7 +1831,7 @@ function approvalState($approvalFields, $todayDate) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to read a dependency approval record & judge every approval it holds, from HRConvert2 v4.4.2.
+// / A function to read a dependency approval record & judge every approval it holds, from v5.1.0.
 // / Accepts the record's path & today's date as YYYY-MM-DD, in that order.
 // / Returns whether the record was read, & its approvals keyed by dependency name, in the order the record holds them, in that order.
 // / Each approval holds its State & Reason, as approvalState() gives them, & Expires, the expiry as written.
@@ -1861,7 +1861,7 @@ function readApprovalRecord($recordPath, $todayDate) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to name the dependency approval record of the application itself, from HRConvert2 v4.4.2.
+// / A function to name the dependency approval record of the application itself, from v5.1.0.
 // / Accepts nothing. Returns the path of Documentation/DEPENDENCY_APPROVALS.txt, which holds the dependencies no single pipeline owns.
 function applicationApprovalRecordPath() {
   // / Set variables.
@@ -1874,7 +1874,7 @@ function applicationApprovalRecordPath() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to report every approval the dependency approval records in use hold, from HRConvert2 v4.4.2.
+// / A function to report every approval the dependency approval records in use hold, from v5.1.0.
 // / Accepts the records, each path keyed by what the record covers, & a subsystem filter, which may be empty for all of them, in that order.
 // / Returns the findings, one for every approval & one for every record that could not be read, each with Record, Path, Name, State,
 // / Reason & Expires. A record that could not be read has no Name & the State unread, & is reported only where nothing is filtered.
@@ -1903,7 +1903,7 @@ function checkApprovals($approvalRecords, $subsystemFilter) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to print the approvals checkApprovals() found that are not current, after the dependency report, from HRConvert2 v4.4.2.
+// / A function to print the approvals checkApprovals() found that are not current, after the dependency report, from v5.1.0.
 // / Accepts the findings. Returns the number of lines printed in the table.
 // / One line is printed for each dependency, state & expiry, naming every record that holds it so, & an invalid approval says why
 // / beneath it. Then the counts, & what --Require Current Dependency Approvals-- does with them.
@@ -2282,7 +2282,7 @@ function turnOffApacheConfsInstallEnabled($enabledBefore, $unwantedConfs) {
 // / A dependency install or update is one of the two times the copy changes, & an application
 // / update is the other. It runs when the filter covers bubblewrap's entry, &
 // / installSandboxBinary() says what it did on a line of the dependency list.
-// / The filter covers it where it names the subsystem bubblewrap is listed in, & from HRConvert2 v4.4.1 where what it names requires
+// / The filter covers it where it names the subsystem bubblewrap is listed in, & from v5.1.0 where what it names requires
 // / bubblewrap, as subsystemInstallNames() says, because an install for such a subsystem installs bubblewrap too.
 function refreshSandboxBinary($dependsManifest, $subsystemFilter) {
   // / Set variables.
@@ -2299,12 +2299,12 @@ function refreshSandboxBinary($dependsManifest, $subsystemFilter) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to name every dependency an install for a subsystem covers, from HRConvert2 v4.4.1.
+// / A function to name every dependency an install for a subsystem covers, from v5.1.0.
 // / Accepts the manifest & the subsystem filter, in that order. Returns an array keyed by the name of every entry covered, in the
 // / order each was found. The value is empty for an entry the filter names, & names the entry that requires it for one another
 // / subsystem declares.
 // / A subsystem cannot be used without what its entries require, wherever that is filed, so it is installed with the subsystem.
-// / Calibre requires libOpenGL, which 3D Models declares, & an install of Ebooks alone left Calibre waiting on it until v4.4.1.
+// / Calibre requires libOpenGL, which 3D Models declares, & an install of Ebooks alone left Calibre waiting on it until v5.1.0.
 // / A requirement is followed to its own requirements, & each name is covered once. A name the manifest does not hold is left out,
 // / because there is nothing to install, & --check-depends names it.
 // / --uninstall-depends is not given this, so a subsystem removes only what it declares itself, & never what another one needs.
@@ -2343,7 +2343,7 @@ function subsystemInstallNames($dependsManifest, $subsystemFilter) {
 // / The manifest order is the install order & is followed exactly.
 // / A dependency whose own requirements failed is skipped rather than attempted, because
 // / installing it would fail & would bury the reason under a second error.
-// / A subsystem's install covers what its entries require from another subsystem, from HRConvert2 v4.4.1, as subsystemInstallNames()
+// / A subsystem's install covers what its entries require from another subsystem, from v5.1.0, as subsystemInstallNames()
 // / says, & names those once before the list.
 function installDepends($authorizationToken, $subsystemFilter, $operatorConfirmed) {
   // / Set variables.
@@ -2387,7 +2387,7 @@ function installDepends($authorizationToken, $subsystemFilter, $operatorConfirme
         foreach ($dependsManifest as $dependencyEntry) {
           list ($dependencyIsPresent, $detectedVersion, $dependencyStatus, $rawOutput) = resolveDependencyChoice($dependencyEntry);
           if ($dependencyStatus === 'ok' or $dependencyStatus === 'unknown-version') $installedNames[(string)$dependencyEntry['Name']] = TRUE; }
-        // / What the filter names requires from another subsystem is covered too, from HRConvert2 v4.4.1, & said once here.
+        // / What the filter names requires from another subsystem is covered too, from v5.1.0, & said once here.
         $coveredNames = subsystemInstallNames($dependsManifest, $subsystemFilter);
         $borrowedNames = array_keys(array_filter($coveredNames, 'strlen'));
         print($Lol.'Installing dependencies in manifest order.'.$Lol);
@@ -2410,7 +2410,7 @@ function installDepends($authorizationToken, $subsystemFilter, $operatorConfirme
           // / A dependency that is part of the operating system is never installed, from v4.3.4.
           // / An optional one that is not here is a fact about this host, & is named without a failure, as dnf is on a host using apt.
           // / A required one goes to installOneDependency(), which runs nothing for it, so the run fails & says why.
-          // / A package manager this host does not use is not needed, & says so, from HRConvert2 v4.4.0.
+          // / A package manager this host does not use is not needed, & says so, from v5.1.0.
           if ((string)$dependencyEntry['Type'] === 'system' && !$dependencyEntry['Required']) {
             $unneededReason = ($dependencyStatus === 'absent' ? systemEntryIsUnneeded($dependencyEntry) : '');
             print('  '.str_pad((string)$dependencyEntry['Name'], 20).($unneededReason !== '' ? 'not needed, '.$unneededReason : $dependencyStatus.', part of the operating system & optional').$Lol);
@@ -2442,7 +2442,7 @@ function installDepends($authorizationToken, $subsystemFilter, $operatorConfirme
             if ($dependencyEntry['Required']) $InstallSucceeded = FALSE;
             warningEntry('Dependency '.(string)$dependencyEntry['Name'].' was not built, because the build that makes it failed for '.$failedBuildCommands[(string)$dependencyEntry['BuildCommand']].' in this run.');
             continue; }
-          // / A package manager with nothing new enough is not asked to install anything, from HRConvert2 v4.4.0. It reported success for
+          // / A package manager with nothing new enough is not asked to install anything, from v5.1.0. It reported success for
           // / the version it had, the entry stayed outside its window, & every run installed it again & failed it again. An entry that
           // / has an own build here is installed as before, because settling the own build is what follows the package manager.
           $candidateVersion = '';

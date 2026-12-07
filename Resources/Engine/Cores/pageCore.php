@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.0.0r.
+// / v5.0.0.
 // / The Page Core, one of the Engine's cores, from v5.0.0.
 // / It builds a page for a browser from the components of an interface, & holds no markup of its own.
 // / An interface is a folder of components in the application's interface folder, which an administrator may add, choose or remove.
@@ -40,7 +40,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A c
 
 // / -----------------------------------------------------------------------------------
 // / The version of this component. Read by the application without executing this file.
-$PageCoreVersion = 'v5.0.0r';
+$PageCoreVersion = 'v5.0.0';
 // / -----------------------------------------------------------------------------------
 
 

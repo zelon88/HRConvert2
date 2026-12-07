@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.0.0ur.
+// / v5.1.0.
 // / THIS IS THE ENGINE'S HALF OF THE CONFIGURATION TEMPLATE, & everything below the marker is a
 // / real config.php fragment at the Engine's default values. Not a description of one.
 // / Every setting the kernel or the Engine reads is here, with its documentation, & nowhere else.
@@ -453,6 +453,15 @@ $UnconfirmedAccountLifetime = 86400;
 // /   Valid options are integers 300 and larger.
 // /   Default is 1800, which is thirty minutes.
 $RecoveryCodeLifetime = 1800;
+// /  --Recovery Keys--
+// /   Whether a user may make a recovery key, which unlocks what their own encryption key seals
+// /   after a password reset. offered lets them. required seals nothing with a user's key until
+// /   they have made one, so what they add at the user level waits for it. forbidden makes none,
+// /   & lets go of one made before as its user next signs in, so a reset loses what it seals.
+// /   Requires --Enable Authentication--.
+// /   Valid options are offered, required & forbidden.
+// /   Default is offered.
+$RecoveryKeys = 'offered';
 // /  --Email Sender--
 // /   The address the emails this server sends are from. Leave it empty to let this host's
 // /   mail system name the sender.

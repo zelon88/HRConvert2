@@ -159,6 +159,22 @@ $RequireSandbox = TRUE;
 // /   Valid options are TRUE or FALSE.
 // /   Default is FALSE.
 $RequireSandboxOnDocker = FALSE;
+// /  --Require Current Dependency Approvals--
+// /   Whether a pipeline is offered only while its record approves everything it runs.
+// /   Each pipeline's folder holds a DEPENDENCY_APPROVALS.txt, a record of the dependencies it runs that says, for each one,
+// /   who audited it, when, & when that approval expires. See Documentation/ABOUT_DEPENDENCIES.txt.
+// /   An approval is current where its status is ADOPTED or OWNED & it has not expired. It holds through the day it
+// /   expires on, & an ADOPTED one expires on 1 January of the year after it was given.
+// /   If set to TRUE, a pipeline whose record holds an approval that is not current, or that cannot be read, is offered
+// /   nowhere, & a request for it is refused with a warning.
+// /   A virus scanner is a pipeline too. With --Virus Scanning-- TRUE, an upload or a conversion its scanner cannot scan is
+// /   refused, so the record of the scanner --Default Virus Scanner-- names must approve what it runs before this is TRUE.
+// /   If set to FALSE, every pipeline is offered whatever its record says, & one that runs on an approval that has lapsed
+// /   writes a warning, once a request.
+// /   Either way, -v & --setup --check-depends name every approval that is not current.
+// /   Valid options are TRUE or FALSE.
+// /   Default is FALSE.
+$RequireCurrentDependencyApprovals = FALSE;
 // /  --Throw Sandbox Warning--
 // /   Whether an unprotected conversion writes a warning to the log.
 // /   A conversion runs unprotected only when bubblewrap is unavailable & --Require Sandbox--
@@ -442,6 +458,15 @@ $UnconfirmedAccountLifetime = 86400;
 // /   Valid options are integers 300 and larger.
 // /   Default is 1800, which is thirty minutes.
 $RecoveryCodeLifetime = 1800;
+// /  --Recovery Keys--
+// /   Whether a user may make a recovery key, which unlocks what their own encryption key seals
+// /   after a password reset. offered lets them. required seals nothing with a user's key until
+// /   they have made one, so what they add at the user level waits for it. forbidden makes none,
+// /   & lets go of one made before as its user next signs in, so a reset loses what it seals.
+// /   Requires --Enable Authentication--.
+// /   Valid options are offered, required & forbidden.
+// /   Default is offered.
+$RecoveryKeys = 'offered';
 // /  --Email Sender--
 // /   The address the emails this server sends are from. Leave it empty to let this host's
 // /   mail system name the sender.

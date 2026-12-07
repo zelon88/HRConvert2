@@ -26,6 +26,19 @@ The authoritative list of dependencies is Resources/Engine/depends.php & Resourc
 
 
 --------------------
+COMMIT 12/7/2026
+v4.4.3 - Take the HRProprietary Engine v5.1.1.
+
+-v4.4.3.
+-The Kernel & the Engine are canon v5.1.1's, which carries HRConvert2's v4.3.9 to v4.4.2. No Engine file carries a change of HRConvert2's own, & every pin is canon's stamp.
+-Disabling or enabling an account ends every sign in it had.
+-While accounts are on, every page is sent with one more protection.
+-New --Recovery Keys--, for libraries an Encryption Core seals. HRConvert2 seals none. Run --config --repair once after unpacking the drop in.
+-The Engine requires PHP 8.1 or later.
+-The approval records are refreshed by the v5.1.0 approvals tool, & name PHP Sodium.
+-ERROR_DESCRIPTIONS, DEVELOPMENT_NOTES, the Engine's documents, INSTALLATION_INSTRUCTIONS & ENGINE_RECONCILIATION_HRCONVERT2 follow.
+
+--------------------
 COMMIT 12/4/2026
 v4.4.2 - Report every dependency approval that is not current, & refuse what a record does not approve where asked to.
 

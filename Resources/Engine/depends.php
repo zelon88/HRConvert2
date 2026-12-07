@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.0.0ur.
+// / v5.1.0.
 // / THIS IS THE ENGINE'S HALF OF THE DEPENDENCY MANIFEST, & it lists what the Engine needs whatever application bundles it.
 // / This file is data. It defines nothing & does nothing.
 // / The Engine's verifyDependsManifest() reads it, & nothing else may.
@@ -50,7 +50,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, The
 
 // / -----------------------------------------------------------------------------------
 // / The version of this half. The Engine reads it without executing the file, & pins it exactly.
-$EngineDependsVersion = 'v5.0.0ur';
+$EngineDependsVersion = 'v5.1.0';
 // / -----------------------------------------------------------------------------------
 
 
@@ -102,7 +102,7 @@ $EngineDependsManifest = array(
   // / ---- Package managers, from v4.3.4. ----
   // / The Dependency Core installs through whichever one the host has, & the Environment Core asks dpkg-query, or rpm where
   // / there is none, which package a file belongs to. A host has one of them at most.
-  // / apt-cache is APT's too, & the Dependency Core asks it which version APT would install, from HRConvert2 v4.4.0.
+  // / apt-cache is APT's too, & the Dependency Core asks it which version APT would install, from v5.1.0.
   array('Name' => 'APT', 'Binary' => 'apt-get', 'Programs' => array('apt-cache', 'dpkg-query'), 'Type' => 'system', 'Package' => 'apt dpkg',
     'MinimumVersion' => '', 'VersionCommand' => 'apt-get --version', 'VersionPattern' => '/^apt (\d+\.\d+)/',
     'Required' => FALSE, 'Subsystem' => 'Core', 'Requires' => array(),
@@ -131,8 +131,10 @@ $EngineDependsManifest = array(
 
   // / ---- Core. Nothing else can be installed or run without these. ----
   // / mbstring is the Authentication Core's, which counts the characters in a password.
+  // / PHP 8.1 is the oldest, from v5.1.0, because a key & what encrypting a file sets aside are handed to the disk with fsync()
+  // / before anything depends on them, & PHP has it from 8.1.
   array('Name' => 'PHP', 'Binary' => 'php', 'Type' => 'apt', 'Package' => 'php-cli php-mbstring',
-    'MinimumVersion' => '8.0', 'VersionCommand' => 'php -v', 'VersionPattern' => '/^PHP (\d+\.\d+)/',
+    'MinimumVersion' => '8.1', 'VersionCommand' => 'php -v', 'VersionPattern' => '/^PHP (\d+\.\d+)/',
     'Required' => TRUE, 'Subsystem' => 'Core', 'Requires' => array(),
     'License' => 'PHP-3.01', 'Source' => 'https://www.php.net', 'Purpose' => 'Runs the application.'),
   // / A PHP extension is not proved by the PHP binary being present. It is asked for by name, from PHP itself,
@@ -152,6 +154,13 @@ $EngineDependsManifest = array(
     'MinimumVersion' => '', 'VersionCommand' => 'php -r "exit(extension_loaded(\'posix\') ? 0 : 1);"', 'VersionPattern' => '',
     'Required' => FALSE, 'Subsystem' => 'Core', 'Requires' => array('PHP'),
     'License' => 'PHP-3.01', 'Source' => 'https://www.php.net/manual/en/book.posix.php', 'Purpose' => 'Names accounts & lets root run a command as the web server account. Without it that command is refused.'),
+  // / The Encryption Core seals & opens every file a library at the install level keeps with sodium's XChaCha20-Poly1305, from v5.1.0.
+  // / From v5.1.0 it keeps each user's own key for a library at the user level too, with sodium's Argon2id & sealed boxes.
+  // / PHP has carried it since 7.2 & a distribution builds it in, so it is seldom missing. Without it no library is encrypted.
+  array('Name' => 'PHP Sodium', 'Binary' => '', 'Type' => 'php-extension', 'Package' => 'sodium',
+    'MinimumVersion' => '', 'VersionCommand' => 'php -r "exit(extension_loaded(\'sodium\') ? 0 : 1);"', 'VersionPattern' => '',
+    'Required' => FALSE, 'Subsystem' => 'Encryption', 'Requires' => array('PHP'),
+    'License' => 'PHP-3.01', 'Source' => 'https://www.php.net/manual/en/book.sodium.php', 'Purpose' => 'Encrypts & decrypts every file a library at the install or the user level keeps, & keeps each user\'s own key. Without it nothing is written to such a library.'),
   // / The Engine tests & reloads the configuration it writes with apachectl, or apache2ctl where that is all there is, & turns
   // / off a configuration an install turned on with a2disconf. All three come with the package that brings apache2.
   array('Name' => 'Apache', 'Binary' => 'apache2', 'Programs' => array(array('apachectl', 'apache2ctl'), 'a2disconf'), 'Type' => 'apt', 'Package' => 'apache2 libapache2-mod-php',

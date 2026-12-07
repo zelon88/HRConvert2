@@ -8,7 +8,7 @@
 # / https://www.gnu.org/licenses/gpl-3.0.html
 # /
 # / FILE INFORMATION ...
-# / v4.4.2.
+# / v5.1.0.
 # / This file writes the two documents that ship beside every pipeline. The dependency
 # / approval record, & the README that introduces the pipeline & lists what it depends on.
 # /
@@ -35,7 +35,7 @@
 # / under. That field may run over several lines. A line indented to the value column with no
 # / label of its own continues the field above it, & a refresh keeps every line of it.
 # /
-# / THE ENGINE READS EVERY RECORD TOO, FROM HRConvert2 v4.4.2.
+# / THE ENGINE READS EVERY RECORD TOO, FROM v5.1.0.
 # / Its Dependency Core reads Status & Expires on, & judges each approval current, lapsed, unaudited or invalid, for -v,
 # / --setup --check-depends, a pipeline that runs on a lapsed approval & --Require Current Dependency Approvals--.
 # / approval_state() below is that judgement, & --check reports from it. --states prints it for every section of every record named,
@@ -46,6 +46,7 @@
 # /   python3 hrconvert2-approvals.py --refresh    Rewrite the facts & keep the answers.
 # /   python3 hrconvert2-approvals.py --check      Report gaps & expiries. Exit 1 on a finding.
 # /   python3 hrconvert2-approvals.py --readme     Rewrite every pipeline README.md.
+# /   --refresh & --readme leave a record or a README as it is where it names a dependency this tree's manifest does not hold, & say so.
 # /   python3 hrconvert2-approvals.py --states [RECORD ...]
 # /                                                Print the state of every approval in each record named, or in every record
 # /                                                this tree should hold, as the Engine judges it, one JSON list a line.
@@ -62,7 +63,7 @@ import datetime
 
 # / The version every record is written with. It moves only when what this writes into a record does, so a release that changes
 # / how a record is read or checked & not how one is written leaves every record as it was.
-TOOL_VERSION = 'v4.3.4'
+TOOL_VERSION = 'v5.1.0'
 # / The rule every document in Documentation is drawn with.
 RULE = '-' * 160
 UNANSWERED = 'NOT YET ANSWERED'
@@ -120,18 +121,19 @@ LABELS_LONGEST_FIRST = sorted(ANSWER_LABELS, key=len, reverse=True)
 # / The formats a date may be written in. M/D/YYYY is how the changelog writes a date, so a
 # / record may use it too. A date written with slashes is always read month first.
 DATE_FORMATS = ('%Y-%m-%d', '%m/%d/%Y')
-# / An audited dependency fills in Approved on, Expires on & Audited by, & each of them & Status holds a single line, from v4.4.2
+# / An audited dependency fills in Approved on, Expires on & Audited by, & each of them & Status holds a single line, from v5.1.0
 # / as approval_state() & check_approval() say. Audit outcome & Notes or Conditions may be left empty or run across several lines.
 # / An expiry that begins with this is exempt from the calendar. An owned dependency uses it.
 NO_EXPIRY = 'NOT APPLICABLE'
-# / The statuses that approve a dependency, from v4.4.2. Any other status a person writes approves nothing, & --check says so.
+# / The statuses that approve a dependency, from v5.1.0. Any other status a person writes approves nothing, & --check says so.
 APPROVING_STATUSES = ('ADOPTED', 'OWNED')
 # / The section every record opens with, which says what the record covers & is no dependency's.
 ABOUT_SECTION = 'About This Record'
 
 # / A subsystem that belongs to the application rather than to any single pipeline. These are
 # / recorded once in Documentation rather than repeated in every pipeline folder.
-APPLICATION_SUBSYSTEMS = ('Core', 'Updates', 'Resource Awareness', 'Sandbox')
+# / Encryption is the Engine's, from v5.1.0, whose Encryption Core needs PHP's sodium extension whatever pipeline runs.
+APPLICATION_SUBSYSTEMS = ('Core', 'Updates', 'Resource Awareness', 'Sandbox', 'Encryption')
 
 # / Bubblewrap is the exception to the rule above. It is a Sandbox dependency, & every
 # / pipeline that isolates a command genuinely cannot run without it, so it is recorded with
@@ -417,7 +419,7 @@ def read_existing_answers(path):
 
 
 # / -----------------------------------------------------------------------------------
-# / A function to read the sections a record holds, from v4.4.2.
+# / A function to read the sections a record holds, from v5.1.0.
 # / Accepts a path. Returns whether it is a record, & the name of each section but About This Record, once each, in the order written.
 # / A section is a heading, as read_existing_answers() finds one, whether or not anything is written beneath it. A file that holds
 # / no About This Record is not a record, because this tool writes that section first in every one, & the Engine reads it as one
@@ -573,7 +575,7 @@ def plan_records(root):
 # / -----------------------------------------------------------------------------------
 # / A function to read a date written in any accepted format.
 # / Accepts the date as written. Returns the date, or None when no accepted format reads it.
-# / A date is written in the digits 0 to 9, from v4.4.2. strptime() reads a digit of any script, & the Engine reads those ten
+# / A date is written in the digits 0 to 9, from v5.1.0. strptime() reads a digit of any script, & the Engine reads those ten
 # / alone, so a date in another script's digits is one neither reads.
 # / -----------------------------------------------------------------------------------
 def read_date(written):
@@ -588,7 +590,7 @@ def read_date(written):
 
 
 # / -----------------------------------------------------------------------------------
-# / A function to judge one approval, from v4.4.2.
+# / A function to judge one approval, from v5.1.0.
 # / Accepts its answers & today's date. Returns its state, the word --check reports it with & the reason, in that order.
 # / The state is one of four, & the Engine's approvalState() gives exactly the same one.
 # /   current     ADOPTED or OWNED, in any case, & an expiry of today or later, or one that begins NOT APPLICABLE on an OWNED
@@ -632,7 +634,7 @@ def approval_state(written, today):
 # / -----------------------------------------------------------------------------------
 def check_approval(shown, name, written, today):
     findings = 0
-    # / Status & Expires on decide whether the approval is current, as the Engine reads it, so approval_state() judges both, from v4.4.2.
+    # / Status & Expires on decide whether the approval is current, as the Engine reads it, so approval_state() judges both, from v5.1.0.
     state, finding, reason = approval_state(written, today)
     if state != 'current':
         print('  ' + finding.ljust(9) + ' ' + shown + ' :: ' + name + ' ' + reason)
@@ -726,6 +728,13 @@ def main():
             declaration = re.search(r"\$PipelineDependencies\s*=\s*array\(([^)]*)\)",
                                     open(config, encoding='utf-8', errors='replace').read())
             declared = re.findall(r"'([^']+)'", declaration.group(1)) if declaration else []
+            # / A pipeline that declares a dependency this tree's manifest does not hold cannot be described here, from v5.1.0.
+            # / Its README is left as it is, because one written here would leave that dependency out.
+            undeclared = [name for name in declared if name not in manifest]
+            if undeclared and os.path.exists(os.path.join(full, 'README.md')):
+                print('Left ' + os.path.relpath(os.path.join(full, 'README.md'), root) + ' as it is, because this tree\'s manifest does not hold '
+                      + ', '.join(undeclared) + '.')
+                continue
             names = dependencies_for_pipeline(full, manifest, facts['PipelineSubsystem'], declared)
             open(os.path.join(full, 'README.md'), 'w', encoding='utf-8', newline='').write(
                 render_readme(folder, facts, names, manifest))
@@ -739,6 +748,17 @@ def main():
         if os.path.exists(path) and not refresh:
             kept += 1
             continue
+        # / A record that names a dependency this tree's manifest does not hold is left as it is, from v5.1.0. That section's
+        # / facts cannot be written here, & a record written here would drop it & the approval it holds. A tree that carries
+        # / pipelines it does not accept, as the kit's Starter does, holds such records, & HRCloud3 lost 27 records' sections
+        # / to a refresh that way. A record is refreshed where the manifest declares everything it names.
+        if refresh and os.path.exists(path):
+            is_record, recorded = read_sections(path)
+            missing = [name for name in recorded if name not in manifest]
+            if missing:
+                print('Left ' + os.path.relpath(path, root) + ' as it is, because this tree\'s manifest does not hold ' + ', '.join(missing) + '.')
+                kept += 1
+                continue
         answers = read_existing_answers(path) if refresh else {}
         open(path, 'w', encoding='utf-8', newline='').write(render_file(title, explanation, names, manifest, answers))
         written += 1

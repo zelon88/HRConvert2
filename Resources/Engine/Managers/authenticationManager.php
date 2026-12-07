@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.0.0r.
+// / v5.1.1.
 // / This file is the Authentication Manager. It looks after accounts over time, where the Authentication Core answers a request.
 // /
 // / It is not a manager in the sense the four the listener dispatches are. It opens no socket & runs as no role of its own.
@@ -18,6 +18,8 @@
 // / The Engine loads it for --account, the administrator's command for accounts.
 // / Everything it reads & writes is the web server account's, below Accounts & Users, so root hands --account to that account.
 // / Removing an account removes its spaces in the libraries too, through the Engine, which are that account's as well, from v5.0.0.
+// / A new password an administrator gives an account locks its encryption keys, as a password reset does, & removing an account takes
+// / its keys away, from v5.1.0. Disabling an account, & enabling it again, ends every sign in it had, from v5.1.1, as -h says.
 // / It relies on the Authentication Core for every record, & is never loaded where that core is not.
 // / See Documentation/ABOUT_AUTHENTICATION.txt.
 // /
@@ -33,7 +35,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A m
 
 // / -----------------------------------------------------------------------------------
 // / The version of this manager. Read by the Engine WITHOUT executing this file.
-$ManagerVersion = 'v5.0.0r';
+$ManagerVersion = 'v5.1.1';
 // / -----------------------------------------------------------------------------------
 
 
@@ -284,24 +286,29 @@ function generateAccountPassword() {
 // / A function to change one account on an administrator's word.
 // / Accepts the username & the change, which is confirm, disable, enable, admin, user or password. Returns whether it was made & a new password, in that order.
 // / A disabled account signs nothing in from the next request, & a new password ends every sign in made before it.
+// / From v5.1.1 disable & enable move the account's Generation on as well, as a new password does, so every sign in made
+// / before either is ended for good, & enabling an account revives none, even one an older Engine left when it disabled it.
 // / A new password is made here & handed back once, & is never written anywhere but as its hash.
+// / A new password locks the account's encryption keys first, from v5.1.0, as lockKeysOfAccount() says, because the
+// / administrator does not know the old one, & the user's recovery key unlocks them once they sign in.
 function changeAccountByAdministrator($accountUsername, $accountChange) {
   // / Set variables.
   global $EnableMemoryProtection;
   $ChangeWasMade = FALSE;
   $NewPassword = '';
   $accountRecord = $lockedRecord = array();
-  $accountWasFound = $recordWasRead = FALSE;
+  $accountWasFound = $recordWasRead = $keysAreLocked = FALSE;
   $accountName = $accountPath = $passwordHash = $passwordScheme = '';
   $accountHandle = NULL;
   list ($accountWasFound, $accountRecord, $accountName, $accountPath) = accountByUsername($accountUsername);
   if ($accountWasFound) list ($accountHandle, $recordWasRead, $lockedRecord) = lockAuthenticationRecord($accountPath, FALSE);
   if ($recordWasRead) {
     if ($accountChange === 'confirm') $lockedRecord['Confirmed'] = TRUE;
-    else if ($accountChange === 'disable') $lockedRecord['Disabled'] = TRUE;
-    else if ($accountChange === 'enable') $lockedRecord['Disabled'] = FALSE;
+    else if ($accountChange === 'disable') list ($lockedRecord['Disabled'], $lockedRecord['Generation']) = array(TRUE, (int)($lockedRecord['Generation'] ?? 1) + 1);
+    else if ($accountChange === 'enable') list ($lockedRecord['Disabled'], $lockedRecord['Generation']) = array(FALSE, (int)($lockedRecord['Generation'] ?? 1) + 1);
     else if ($accountChange === 'admin' or $accountChange === 'user') $lockedRecord['Role'] = $accountChange;
     else if ($accountChange === 'password') {
+      $keysAreLocked = lockKeysOfAccount($accountName, (string)$accountUsername);
       $NewPassword = generateAccountPassword();
       list ($passwordHash, $passwordScheme) = hashAccountPassword($NewPassword);
       list ($lockedRecord['PasswordHash'], $lockedRecord['PasswordScheme']) = array($passwordHash, $passwordScheme);
@@ -310,6 +317,7 @@ function changeAccountByAdministrator($accountUsername, $accountChange) {
     if ($ChangeWasMade) warningEntry('Command line invocation. The account '.(string)$accountUsername.' was changed by an administrator: '.$accountChange.'.'); }
   else releaseAuthenticationRecord($accountHandle);
   if (!$ChangeWasMade) $NewPassword = '';
+  purgeSensitiveMemory($EnableMemoryProtection, $keysAreLocked);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $accountRecord, $lockedRecord, $accountWasFound, $recordWasRead, $accountName, $accountPath, $passwordHash, $passwordScheme, $accountHandle, $accountUsername, $accountChange);
   return array($ChangeWasMade, $NewPassword); }
@@ -347,12 +355,13 @@ function addAccountByAdministrator($accountUsername, $emailAddress) {
 // / Its sign ins end with it, because a sign in whose account is gone signs nothing in. Its codes are left to expire & be swept.
 // / The files are removed through cleanFiles(), which refuses anything outside the users folder.
 // / What the user kept in an application's libraries goes too, through the Engine's removeAccountLibraries(), from v5.0.0.
+// / Its encryption keys go with it, from v5.1.0, & one that cannot be taken away is a warning.
 function removeAccountByAdministrator($accountUsername) {
   // / Set variables.
   global $EnableMemoryProtection;
   $AccountWasRemoved = FALSE;
   $authenticationSettings = $accountRecord = $lockedRecord = array();
-  $accountWasFound = $recordWasRead = $folderIsReady = $librariesWereRemoved = FALSE;
+  $accountWasFound = $recordWasRead = $folderIsReady = $librariesWereRemoved = $keysWereRemoved = FALSE;
   $accountName = $accountPath = $folderPath = $accountFolder = '';
   $accountHandle = NULL;
   $authenticationSettings = authenticationSettings();
@@ -365,8 +374,11 @@ function removeAccountByAdministrator($accountUsername) {
     if ($AccountWasRemoved && $folderIsReady && function_exists('cleanFiles')) cleanFiles(rtrim($folderPath, DIRECTORY_SEPARATOR), array($authenticationSettings['UserLoc']));
     // / The Engine has said why any library space was left, so it is not said twice here.
     if ($AccountWasRemoved && function_exists('removeAccountLibraries')) $librariesWereRemoved = removeAccountLibraries($accountFolder);
+    if ($AccountWasRemoved) $keysWereRemoved = removeAccountKeys($accountName);
+    if ($AccountWasRemoved && !$keysWereRemoved) warningEntry('The encryption keys of the removed account '.(string)$accountUsername.' could not be taken away from '.authenticationRecordPath('Keys', $accountName).'.');
     if ($AccountWasRemoved) warningEntry('Command line invocation. The account '.(string)$accountUsername.' & its files were removed by an administrator.'); }
   else releaseAuthenticationRecord($accountHandle);
+  purgeSensitiveMemory($EnableMemoryProtection, $keysWereRemoved);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $accountRecord, $lockedRecord, $accountWasFound, $recordWasRead, $folderIsReady, $librariesWereRemoved, $accountName, $accountPath, $folderPath, $accountFolder, $accountHandle, $accountUsername);
   return $AccountWasRemoved; }

@@ -403,6 +403,12 @@ on a desktop is most of the desktop, & on a server running HRConvert2 includes C
 Tar is the Engine's now & part of the operating system, so --install-depends never installs it &
 --uninstall-depends never removes it.
 
+RUN  'sudo php convertCore.php --config --repair'  ONCE AFTER UNPACKING THE v4.4.3 DROP IN, &
+BEFORE -fp. v4.4.3 takes the HRProprietary Engine v5.1.1, which adds --Recovery Keys--, & every other
+command refuses with error 28000 until it has run. HRConvert2 seals no library, so the setting
+changes nothing it does. From v4.4.3 the Engine requires PHP 8.1 or later. config.php stays v4.2.8.
+Where accounts are on, disabling or enabling an account now ends every sign in it had.
+
 RUN  'sudo php convertCore.php --config --repair'  ONCE AFTER UNPACKING THE v4.4.2 DROP IN, &
 BEFORE -fp. v4.4.2 adds the Engine's --Require Current Dependency Approvals--, & every other command
 refuses with error 28000 until it has run. -u adds it by itself. It is FALSE, so nothing is refused

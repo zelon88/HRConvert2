@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / Fileinformation ...
-// / v5.0.0ur.
+// / v5.1.0.
 // / HRConvert2 Setup Core.
 // / A detachable installation & configuration component. convertCore.php runs without it.
 // / This file defines functions only. convertCore.php dispatches into them.
@@ -39,7 +39,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A c
 
 // / -----------------------------------------------------------------------------------
 // / The component version. convertCore.php reads this without executing the file.
-$SetupCoreVersion = 'v5.0.0ur';
+$SetupCoreVersion = 'v5.1.0';
 // / -----------------------------------------------------------------------------------
 
 
@@ -516,7 +516,7 @@ function escapeConfigString($rawValue) {
 // / A default comes from the template as it is written there, so a quoted value arrives with its quotes, & '' is an empty one.
 // / A quoted value is read as the literal it is, & the value between the quotes is the one written, so it is never quoted twice.
 // / An administrator who types a value with quotes around it is read the same way.
-// / An expression is written as it is, from HRConvert2 v4.4.0, where it is a quoted value, or a setting the file holds alone or joined to
+// / An expression is written as it is, from v5.1.0, where it is a quoted value, or a setting the file holds alone or joined to
 // / quoted values with a dot, which are the forms the templates use. Until then it was written as a quoted value, so a reset of $LogDir
 // / wrote the text $ConvertLoc.'/Logs' as the folder, & a reset of $SpinnerColor the text $ButtonStyle as the colour.
 function formatConfigValue($valueType, $rawValue) {
@@ -548,7 +548,7 @@ function formatConfigValue($valueType, $rawValue) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to say whether a setting is changed only by editing config.php, from HRConvert2 v4.4.0.
+// / A function to say whether a setting is changed only by editing config.php, from v5.1.0.
 // / Accepts the setting's model. Returns TRUE where the model marks it ByHand.
 // / The utility shows such a setting & never sets or resets it, & a repair still adds it where it is missing, as it adds a setting to a
 // / section the utility only displays. Each lets the application change itself or the host without a person, or decides what keeps a
@@ -742,7 +742,7 @@ function applyConfigChanges($configPath, $detectedSections, $pendingChanges) {
   $backupNumber = 0;
   if (empty($pendingChanges)) print($Lol.'No changes were queued. Nothing was written.'.$Lol);
   else {
-    // / Two changes made in one second each keep a backup of their own, from HRConvert2 v4.4.0. Both were named for the second
+    // / Two changes made in one second each keep a backup of their own, from v5.1.0. Both were named for the second
     // / until then, so the second was refused with 32002 & a script that made two changes in a row lost the second.
     $backupStamp = $configPath.'.'.engineApplicationSlug().'-'.date('Y-m-d-His');
     $backupPath = $backupStamp.'.bak';
@@ -1663,7 +1663,7 @@ function runConfigUtility($suppliedPath, $utilityMode, $modeTarget, $operatorCon
               if ($utilityMode === 'reset-section' && strtolower($sectionName) !== strtolower((string)$modeTarget)) continue;
               foreach ($sectionModel['Variables'] as $variableName => $variableModel) {
                 if ((string)$variableModel['Default'] === '') continue;
-                // / A setting changed only by hand is never reset, from HRConvert2 v4.4.0, & a repair still adds it where it is missing.
+                // / A setting changed only by hand is never reset, from v5.1.0, & a repair still adds it where it is missing.
                 if ($utilityMode !== 'repair' && configVariableIsByHand($variableModel)) continue;
                 // / A repair touches only what is absent or unreadable, & a reset touches everything.
                 // / Adding what is missing is the point of a repair, so a coherent file crosses a release that added a required setting without one existing value changing.
@@ -3117,17 +3117,22 @@ function placeStagedTree($stagedPath, $applicationPath, $asidePath) {
 // / An update that carries only the files that changed runs nothing on its own, & unpacked where older releases went, -fp would install it in place of the whole application.
 // / So every PHP file the installation holds in Resources & UI must be in the tree that replaces it.
 // / Documentation is not compared, because a release may drop a document.
-// / A release that drops code on purpose installs once the installation it replaces has been moved aside by hand.
+// / A release that drops code on purpose names it in $EngineRetiredPaths, & from v5.1.0 nothing at or beneath a path the running
+// / contract retires is looked for in the tree, because -fp takes those paths away itself. Until then a release that retired code was
+// / refused where it was unpacked over the hosted location, naming what it retired, & installed once the installation it replaces
+// / had been moved aside by hand, as one that drops code without naming it still does.
 // / The installed tree is root's & is walked with lstat, so no link is followed.
 function codeMissingFromTree($installedTree, $candidateTree) {
   // / Set variables.
   global $EnableMemoryProtection;
   $TreeWasRead = TRUE;
   $MissingCode = array();
-  $installedPath = $candidatePath = $topFolder = $currentFolder = $folderEntry = $entryPath = $relativePath = '';
-  $pendingFolders = $folderEntries = $entryStatus = array();
+  $installedPath = $candidatePath = $topFolder = $currentFolder = $folderEntry = $entryPath = $relativePath = $retiredPath = '';
+  $pendingFolders = $folderEntries = $entryStatus = $retiredPaths = array();
+  $entryIsRetired = FALSE;
   $installedPath = rtrim((string)$installedTree, DIRECTORY_SEPARATOR);
   $candidatePath = rtrim((string)$candidateTree, DIRECTORY_SEPARATOR);
+  $retiredPaths = retiredPathsIn($installedPath);
   foreach (array('Resources', 'UI') as $topFolder) {
     $entryStatus = @lstat($installedPath.DIRECTORY_SEPARATOR.$topFolder);
     if (is_array($entryStatus) && ((int)$entryStatus['mode'] & 0170000) === 0040000) $pendingFolders[] = $installedPath.DIRECTORY_SEPARATOR.$topFolder; }
@@ -3138,6 +3143,9 @@ function codeMissingFromTree($installedTree, $candidateTree) {
     else foreach ($folderEntries as $folderEntry) {
       if ($folderEntry === '.' or $folderEntry === '..') continue;
       $entryPath = $currentFolder.DIRECTORY_SEPARATOR.$folderEntry;
+      $entryIsRetired = FALSE;
+      foreach ($retiredPaths as $retiredPath) if ($entryPath === $retiredPath or strpos($entryPath, $retiredPath.DIRECTORY_SEPARATOR) === 0) $entryIsRetired = TRUE;
+      if ($entryIsRetired) continue;
       $entryStatus = @lstat($entryPath);
       if (!is_array($entryStatus)) $TreeWasRead = FALSE;
       else if (((int)$entryStatus['mode'] & 0170000) === 0040000) $pendingFolders[] = $entryPath;
@@ -3147,7 +3155,7 @@ function codeMissingFromTree($installedTree, $candidateTree) {
   sort($MissingCode);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $TreeWasRead & $MissingCode are not purged, because they are the return values.
-  purgeSensitiveMemory($EnableMemoryProtection, $installedPath, $candidatePath, $topFolder, $currentFolder, $folderEntry, $entryPath, $relativePath, $pendingFolders, $folderEntries, $entryStatus, $installedTree, $candidateTree);
+  purgeSensitiveMemory($EnableMemoryProtection, $installedPath, $candidatePath, $topFolder, $currentFolder, $folderEntry, $entryPath, $relativePath, $pendingFolders, $folderEntries, $entryStatus, $retiredPaths, $retiredPath, $entryIsRetired, $installedTree, $candidateTree);
   return array($TreeWasRead, $MissingCode); }
 // / -----------------------------------------------------------------------------------
 
@@ -4036,7 +4044,7 @@ function updateApplication($requestedVersion) {
   $backupStatus = array();
   // / An update must be explicitly enabled. A server that does not want this cannot get it.
   // / It is off by default from v4.2.3, so the refusal says how to turn it on, with this installation's own path.
-  // / --config named it too until HRConvert2 v4.4.0, from which the setting is changed only by editing config.php.
+  // / --config named it too until v5.1.0, from which the setting is changed only by editing config.php.
   if (!$EnableAutoUpdates) {
     errorEntry('Automatic updates are disabled in config.php!', 29009, FALSE);
     print($Lol.'Automatic updates are off on this server. Nothing was downloaded or changed.'.$Lol
@@ -4350,7 +4358,7 @@ function refreshEnvironmentTimer() {
 // / A listener running as the tree is installed still runs the release it started with, & is said to.
 // / The installed copy's -fp says so only when it changes the unit, & the unit names the installed copy either way, so it is said here when the unit did not change.
 // / It is not restarted, for the reason installListenerService() gives.
-// / A command that moves the installation, which -u does as well, says where it left the operator's shell, from HRConvert2 v4.4.0.
+// / A command that moves the installation, which -u does as well, says where it left the operator's shell, from v5.1.0.
 // / The folder the shell was in is the kernel's $OperatorFolder, & is named where what is at that path is no longer the folder the
 // / shell holds, by device & inode. A shell inside the installation holds the installation it replaced, or no folder at all once a
 // / later run has removed that, & the prompt still names the old path either way.

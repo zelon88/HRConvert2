@@ -8,8 +8,8 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.0.1ur.
-// / The Gate Core, one of the Engine's cores, from HRConvert2 v4.3.9.
+// / v5.1.0.
+// / The Gate Core, one of the Engine's cores, from v5.1.0.
 // / It judges what a file holds before the pipeline that will read it opens it, so a file a reader cannot safely take never reaches it.
 // / It is the fabric of the gate, & a gate program is what it runs. The fabric is the same for every format & every application: it
 // / loads a program at the version the application pins, gives it blocks for reading a file safely, & acts on its verdict. A program
@@ -40,7 +40,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A c
 
 // / -----------------------------------------------------------------------------------
 // / The version of this component. Read by the application without executing this file.
-$GateCoreVersion = 'v5.0.1ur';
+$GateCoreVersion = 'v5.1.0';
 // / -----------------------------------------------------------------------------------
 
 
@@ -82,7 +82,7 @@ function readGateDeclarations($programText) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to say what -v reports of each gate program the application accepts, without loading any, from HRConvert2 v4.3.9.
+// / A function to say what -v reports of each gate program the application accepts, without loading any, from v5.1.0.
 // / Accepts no arguments. Returns a list of each program's file name, whether it would load & what -v says of it, in that order.
 // / A program would load where it is installed, its declarations read & its version is the one pinned, as loadGateProgram() judges.
 function reportGatePrograms() {
@@ -319,12 +319,12 @@ function gateNextLine($fileHandle, $lengthLimit) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A block of the gate. A function to say whether a file names another by a plain file name, from HRConvert2 v4.3.2.
+// / A block of the gate. A function to say whether a file names another by a plain file name, from v5.1.0.
 // / Accepts the name as the file writes it. Returns TRUE for a plain file name & for an empty name, & FALSE for anything else.
 // / A plain file name has no slash, no backslash, no colon & no NUL, & is not . or .., as written & once percent encoding is undone.
 // / A slash or a backslash reaches another folder, a colon a drive or a scheme, & . & .. a folder itself or the one above it.
 // / A plain name is looked for beside the file, which is alone in its folder, so it finds nothing. An empty name opens nothing.
-// / It was the Model pipeline's referenceIsPlainName() until HRConvert2 v4.3.9.
+// / It was referenceIsPlainName() in HRConvert2's Model pipeline until the Gate Core took it.
 function gatePlainName($referenceName) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -361,12 +361,12 @@ function gateReadBudget() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A block of the gate. A function to count the keys of every object in a decoded JSON value, from HRConvert2 v4.3.2.
+// / A block of the gate. A function to count the keys of every object in a decoded JSON value, from v5.1.0.
 // / Accepts the value json_decode() returned, with each object as an object. Returns the number of keys.
 // / PHP keeps one value for a key an object names twice, so a document naming one twice has fewer keys here than in its text.
 // / Each object & list is visited once, from a list of those left to visit, & never by recursion, because a count that purged each
 // / one it was handed would shred a copy of everything below it at every depth, & write a line to the log for every object.
-// / It was the Model pipeline's countDecodedJsonKeys() until HRConvert2 v4.3.9.
+// / It was countDecodedJsonKeys() in HRConvert2's Model pipeline until the Gate Core took it.
 function gateCountJsonKeys($decodedValue) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -399,8 +399,8 @@ function gateCountJsonKeys($decodedValue) {
 // / escapes, & compared with the keys PHP decoded.
 // / The text is the caller's to bound, with gateReadBudget(). What it decodes to is bounded here, because PHP holds a decoded value
 // / in several times the bytes its text takes. Before it is decoded it is weighed at its own length, 48 bytes for each comma & colon
-// / & 128 for each brace & bracket, & refused where that is more than gateReadBudget(). The checks were the Model pipeline's until
-// / HRConvert2 v4.3.9.
+// / & 128 for each brace & bracket, & refused where that is more than gateReadBudget(). The checks were in
+// / HRConvert2's Model pipeline until the Gate Core took them.
 function gateReadJson($jsonText) {
   // / Set variables.
   global $EnableMemoryProtection;

@@ -212,6 +212,9 @@ component it will not call. Only the Engine, its Environment Core & the Pipeline
   storageCore.php        Resolved by the Engine's loadStorageCore(), where an application offers libraries &
                          accounts are on, to answer a page that asks a library for something & to sweep, & by
                          -v & removing an account whether or not they are. From v5.0.0. See ABOUT_STORAGE.txt.
+  encryptionCore.php     Resolved by the Engine's loadEncryptionCore(), where an application that offers libraries
+                         pins it, as the Storage Core first needs it for a library or a file, & by -fp & -v. From
+                         v5.1.0. See ABOUT_ENCRYPTION.txt.
   setupCore.php          Loaded by --config, & by -fp for resource limits & the service unit.
   dependencyCore.php     Loaded by --setup.
   Managers/<role>.php    Loaded by loadEngineManager, only in a process running as that role.

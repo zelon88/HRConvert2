@@ -12,16 +12,16 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.0.0ur.
+// / v5.1.0.
 // / The Pipeline Core, one of the Engine's cores.
 // / It verifies, describes & dispatches the pipelines under Resources/Pipelines, each at the exact version the application pins.
 // / Which pipelines are accepted is the application's decision, read from its contract, so this file names none of them.
 // / The application pins it exactly via $RequiredPipelineCoreVersion, & the Engine's startEngine() loads it as the Engine starts, from v4.2.4.
 // / Without an Engine nothing converts, so nothing needs the pipeline list without one either.
 // / A pipeline names the gate program that judges each of its inputs, & the Gate Core runs it at dispatch, before the pipeline opens
-// / the file, from HRConvert2 v4.3.9. See Documentation/ABOUT_THE_GATE.txt.
+// / the file, from v5.1.0. See Documentation/ABOUT_THE_GATE.txt.
 // / A pipeline's folder holds the record of who approved what it runs, & where --Require Current Dependency Approvals-- is TRUE a
-// / pipeline is offered & run only while that record holds a current approval of each, from HRConvert2 v4.4.2. See ABOUT_DEPENDENCIES.txt.
+// / pipeline is offered & run only while that record holds a current approval of each, from v5.1.0. See ABOUT_DEPENDENCIES.txt.
 // / Error block 34000 through 34019 is reserved, & 34001 through 34008, 34010 & 34011 are used here.
 // / 34000 is the direct load guard of every pipeline file, which stay outside the Engine.
 // / See Documentation/ABOUT_PIPELINE_COMPONENTS.txt for the contracts this file enforces.
@@ -41,7 +41,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A c
 
 // / -----------------------------------------------------------------------------------
 // / The version of this component. Read by convertCore.php WITHOUT executing this file.
-$PipelineCoreVersion = 'v5.0.0ur';
+$PipelineCoreVersion = 'v5.1.0';
 // / -----------------------------------------------------------------------------------
 
 
@@ -194,7 +194,7 @@ function verifyPipelineComponent($pipelineFolderName, $requiredPipelineVersion) 
           $PipelineRecord['Version'] = $cleanDetected;
           // / What the pipeline cannot run without, from v4.2.1. It decides where the pipeline is offered & never whether it is verified.
           $PipelineRecord['Required'] = readPipelineRequirements($pipelineFolderName, $PipelineRequiredDependencies);
-          // / The gate program that judges each input before the pipeline opens it, from HRConvert2 v4.3.9.
+          // / The gate program that judges each input before the pipeline opens it, from v5.1.0.
           $PipelineRecord['Gates'] = readPipelineGates($pipelineFolderName, $PipelineGates, $PipelineRecord['Input']);
           $PipelineIsAvailable = TRUE; } } } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
@@ -313,10 +313,10 @@ function readPipelineRequirements($pipelineFolderName, $declaredRequirements) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to read which gate program a pipeline names for each of its inputs, from HRConvert2 v4.3.9.
+// / A function to read which gate program a pipeline names for each of its inputs, from v5.1.0.
 // / Accepts the folder name, the $PipelineGates the pipeline declared & the inputs it declared, in that order.
 // / Returns the programs keyed by input extension, lowercased.
-// / A pipeline that declares nothing has every input open, as every pipeline was before v4.3.9, & an input it names no program for is open.
+// / A pipeline that declares nothing has every input open, as every pipeline was before v5.1.0, & an input it names no program for is open.
 // / An entry for an extension the pipeline does not read is left out with a warning, because nothing would ever be judged by it.
 // / An entry for an input it does read is kept whatever it names, so a program it names wrongly is refused when the gate loads it &
 // / the input is refused with it. Leaving such an entry out would hand that input to the pipeline unjudged.
@@ -337,7 +337,7 @@ function readPipelineGates($pipelineFolderName, $declaredGates, $inputExtensions
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to have the gate judge one input for one pipeline, before that pipeline opens it, from HRConvert2 v4.3.9.
+// / A function to have the gate judge one input for one pipeline, before that pipeline opens it, from v5.1.0.
 // / Accepts the pipeline's folder name, the input's path & its extension, in that order.
 // / Returns the gate's outcome, the path the pipeline is to read & the gate's folder, in that order, as gateUpload() gives them.
 // / An input the pipeline names no program for is open, & read where it is. One it names a program for where no Gate Core is loaded
@@ -663,7 +663,7 @@ function loadPipelineCore($pipelineFolderName) {
     // / caller mistake, & the caller is told without it taking anything else down.
     $activeSurface = (isset($EngineActiveSurface) && is_string($EngineActiveSurface)) ? trim(strtolower($EngineActiveSurface)) : '';
     if ($activeSurface !== '' && !empty($pipelineRecord['Usage']) && !in_array($activeSurface, $pipelineRecord['Usage'], TRUE)) warningEntry('The '.$pipelineFolderName.' pipeline permits '.implode(', ', $pipelineRecord['Usage']).' & was asked for from '.$activeSurface.'. It was refused.');
-    // / A pipeline whose approvals do not let it run is refused here, from HRConvert2 v4.4.2, so a request for one no page offered is
+    // / A pipeline whose approvals do not let it run is refused here, from v5.1.0, so a request for one no page offered is
     // / refused as well. approvalsLetPipelineRun() has said why.
     else if (!approvalsLetPipelineRun($pipelineFolderName)) $PipelineIsReady = FALSE;
     else {
@@ -693,7 +693,7 @@ function loadPipelineCore($pipelineFolderName) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to decide whether a pipeline's approvals let it run, & to say where they fall short, from HRConvert2 v4.4.2.
+// / A function to decide whether a pipeline's approvals let it run, & to say where they fall short, from v5.1.0.
 // / Accepts the pipeline's folder name. Returns TRUE where it may run.
 // / Where --Require Current Dependency Approvals-- is TRUE, a pipeline runs only where every dependency its record names holds a current
 // / approval, & one that is refused says why. Where it is FALSE, every pipeline runs, & one whose record holds an approval that has
@@ -806,7 +806,7 @@ function pipelineToolsAreInstalled($pipelineFolderName) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to name the dependency approval record a pipeline carries, from HRConvert2 v4.4.2.
+// / A function to name the dependency approval record a pipeline carries, from v5.1.0.
 // / Accepts the pipeline's folder name. Returns the path of the DEPENDENCY_APPROVALS.txt in its folder, which may not exist.
 // / A pipeline is detachable, so the record of what it runs & who approved it travels in its folder. See ABOUT_DEPENDENCIES.txt.
 function pipelineApprovalRecordPath($pipelineFolderName) {
@@ -820,7 +820,7 @@ function pipelineApprovalRecordPath($pipelineFolderName) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to say whether every dependency a pipeline's record names holds a current approval, from HRConvert2 v4.4.2.
+// / A function to say whether every dependency a pipeline's record names holds a current approval, from v5.1.0.
 // / Accepts the pipeline's folder name.
 // / Returns whether every one does, each approval that is not current keyed by the dependency's name, & whether the record was read,
 // / in that order. Each approval holds its State, Reason & Expires, as the Dependency Core's readApprovalRecord() gives them.
@@ -849,7 +849,7 @@ function pipelineApprovalsAreCurrent($pipelineFolderName) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to say whether a pipeline may be offered, from HRConvert2 v4.4.2.
+// / A function to say whether a pipeline may be offered, from v5.1.0.
 // / Accepts the pipeline's folder name.
 // / Returns whether it may be, each requirement that is not installed, each approval that is not current keyed by the dependency's name,
 // / & whether its record was read, in that order. The approvals are empty, & the record is said to be read, where they were not asked.
@@ -903,7 +903,7 @@ function verifiedToolPath($manifestName) {
       // / application's own build where it has one, so the program verified is the program run.
       list ($dependencyIsPresent, $detectedVersion, $dependencyStatus, $rawOutput, $binaryPath, $binaryOrigin) = resolveDependencyChoice($manifestEntry);
       // / The verdict is kept for verifiedToolVerdict(), so a pipeline that is refused a tool can say why.
-      // / The version found is kept third, from HRConvert2 v4.4.0, so -v can say what it found, through the Engine's toolShortfall().
+      // / The version found is kept third, from v5.1.0, so -v can say what it found, through the Engine's toolShortfall().
       if (!isset($ToolVerdicts) or !is_array($ToolVerdicts)) $ToolVerdicts = array();
       $ToolVerdicts[(string)$manifestName] = array((string)$dependencyStatus, (string)$rawOutput, (string)$detectedVersion);
       // / ok is the only status a pipeline may run on. absent, outdated, too-new,
@@ -1235,7 +1235,7 @@ function scannerIsInstalled($scannerName) {
   $scannerFolder = '';
   $unmetRequirements = $lackingApprovals = array();
   $scannerFolder = scannerPipelineFolder($scannerName);
-  // / A scanner is offered as any pipeline is, from HRConvert2 v4.4.2, so one whose record does not approve what it runs is left out where approvals are required.
+  // / A scanner is offered as any pipeline is, from v5.1.0, so one whose record does not approve what it runs is left out where approvals are required.
   if ($scannerFolder !== '') list ($ScannerIsInstalled, $unmetRequirements, $lackingApprovals, $recordWasRead) = pipelineMayBeOffered($scannerFolder);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $scannerFolder, $unmetRequirements, $lackingApprovals, $recordWasRead, $scannerName);
@@ -1305,7 +1305,7 @@ function runOperationPipeline($operationFamily, $selectedFiles, $userFilename, $
 // / did not clear the path first would inherit it & report a success that never happened.
 // /
 // / Each candidate has its input judged by the gate program it names for the format, before it
-// / opens the file, from HRConvert2 v4.3.9. A refusal ends the conversion, because the file is
+// / opens the file, from v5.1.0. A refusal ends the conversion, because the file is
 // / what was wrong & the next candidate would be handed the same file. A gate that could not judge
 // / the file costs that candidate the conversion as a missing tool does, so it is a warning while
 // / another candidate is behind it, & error 34011 once none is. A copy the gate rewrote is what the
@@ -1332,7 +1332,7 @@ function runConversion($conversionFamily, $pathname, $newPathname, $extension, $
     foreach ($candidateFolders as $candidateFolder) {
       $attemptCount++;
       list ($pipelineIsReady, $entryPointName) = loadPipelineCore($candidateFolder);
-      // / A candidate that is not ready has said why, as loadPipelineCore() always does, so from HRConvert2 v4.4.2 it is a reason given,
+      // / A candidate that is not ready has said why, as loadPipelineCore() always does, so from v5.1.0 it is a reason given,
       // / never the silence 34003 reports. A pipeline its approvals do not let run is one.
       if (!$pipelineIsReady) {
         $ConversionErrors = TRUE;

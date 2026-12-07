@@ -11,12 +11,12 @@
 // checkDepends(), showDependencyFindings(), installDepends() & uninstallDepends() are lifted out of the tree's own Dependency Core,
 // exactly as the tree has it, into a namespace where a stand-in answers for every function that would look at the host or change it.
 // A stand-in says what is installed. Each function a stand-in replaces stops the suite if it is ever reached for real.
-// From HRConvert2 v4.4.0 systemEntryIsUnneeded(), dependencyCountText(), dependencyWindowText() & ownBuildIsAlways() are lifted with
+// From v5.1.0 systemEntryIsUnneeded(), dependencyCountText(), dependencyWindowText() & ownBuildIsAlways() are lifted with
 // them, & packageCandidateVersion() has a stand-in, so a package manager the host does not use & what APT offers are tested too. The
 // real packageCandidateVersion() is lifted on its own, & asks a stand-in apt-cache this suite writes in its scratch folder.
-// From HRConvert2 v4.4.1 subsystemInstallNames() is lifted with them, & the real refreshSandboxBinary() is lifted on its own, with a
+// From v5.1.0 subsystemInstallNames() is lifted with them, & the real refreshSandboxBinary() is lifted on its own, with a
 // stand-in for installSandboxBinary(), so what a subsystem's install covers is tested too.
-// From HRConvert2 v4.4.2 namesInSentence() is lifted with them, because resolveDependencyState() & installDepends() name a list with it.
+// From v5.1.0 namesInSentence() is lifted with them, because resolveDependencyState() & installDepends() name a list with it.
 // The dependency approval records are test_approvals-cli.php's.
 //
 // It installs, upgrades & removes nothing, runs no package manager, & writes & removes nothing.
@@ -338,7 +338,7 @@ check('--uninstall-depends skips an entry of Type system, saying why, & asks no 
 setHooks(array());
 
 
-// Part 8. A package manager this host does not use, what is waited on, & the words a count is given, from HRConvert2 v4.4.0.
+// Part 8. A package manager this host does not use, what is waited on, & the words a count is given, from v5.1.0.
 $managerLike = array_merge(fakeEntry('DNF', 'system', FALSE, 'absent'), array('Binary' => 'dnf'));
 setHooks(array('detectPackageManager' => function ($arguments) { return array('answer', 'apt-get'); }));
 check('a package manager the host does not use is not needed, & the one it uses is named', \deps\systemEntryIsUnneeded($managerLike) === 'this host uses APT');
@@ -380,7 +380,7 @@ check('--install-depends says a package manager the host does not use is not nee
 check('& its closing count is plural for none', strpos($installText, 'Installed 0 dependencies.') !== FALSE, $installText);
 
 
-// Part 9. APT is asked which version it offers before it is asked to install an entry that declares a floor, from HRConvert2 v4.4.0.
+// Part 9. APT is asked which version it offers before it is asked to install an entry that declares a floor, from v5.1.0.
 // Each stand-in for an install says it worked, so an install that goes ahead is seen by the call it makes.
 $CandidateAsked = array();
 function candidateHooks($fakeManifest, $offeredVersion, $extraHooks) {
@@ -422,7 +422,7 @@ foreach ($notAsked as $what => $case) {
   check('APT is not asked about '.$what, $CandidateAsked === array() && !isset($TestHookCalls['packageCandidateVersion']), json_encode($CandidateAsked)); }
 
 
-// Part 10. packageCandidateVersion() itself, from HRConvert2 v4.4.0. It runs apt-cache policy, & a stand-in apt-cache written in the
+// Part 10. packageCandidateVersion() itself, from v5.1.0. It runs apt-cache policy, & a stand-in apt-cache written in the
 // scratch folder answers, on a PATH that finds it first. It records what it was asked & prints what the check put in policy.txt.
 liftFunctionsInto('cand', $dependencyFile, array('packageCandidateVersion'), array('exec'));
 $fakeBin = makeFolder(scratchPath('fake-apt'), 0700);
@@ -445,7 +445,7 @@ check('a name that is not a package\'s is never handed to apt-cache', candidateF
 check('& no package manager but APT is asked', candidateFrom($policyOf('7.6.0'), 0, 'dnf', 'calibre') === array('', '') && candidateFrom($policyOf('7.6.0'), 0, '', 'calibre') === array('', ''));
 
 
-// Part 11. A subsystem's install covers what its entries require from another subsystem, from HRConvert2 v4.4.1, & its removal does not.
+// Part 11. A subsystem's install covers what its entries require from another subsystem, from v5.1.0, & its removal does not.
 // Calibre requires libOpenGL, which 3D Models declares, & an install of Ebooks alone left Calibre waiting on it until then.
 function subsystemEntry($entryName, $subsystemName, $foundStatus, $requiredNames) {
   return array_merge(fakeEntry($entryName, 'apt', FALSE, $foundStatus), array('Subsystem' => $subsystemName, 'Requires' => $requiredNames)); }

@@ -11,7 +11,7 @@
 # / on a server for users of any web browser without authentication.
 # /
 # / File Information ...
-# / v4.4.4.
+# / v4.4.6.
 # / This file tests a cumulative drop in, the archive a release of HRConvert2 is handed over as. It was the HRConvert2 chat's
 # / drop in check, one per release, until v4.4.4, when Purple_Team NCR-0010 asked for it here.
 # /
@@ -23,9 +23,13 @@
 # / Part 1, with --base & --release. The archive unpacked over a copy of the base, the release it was cut against, must leave
 # /         exactly the release, but for Resources/config.php, which a drop in never holds. Every file it holds must differ from the
 # /         base, or be new, so it carries nothing it did not change, & none may reach outside the folder it is unpacked into.
-# / Part 2, with --installed & --hosted, as root. The upgrade an administrator makes: the archive unpacked into the installed
-# /         Application folder keeping config.php, --config --repair where every command refuses with 28000 until it has run,
-# /         -fp from /, the web server restarted with the command given, & -v naming the version the release must be.
+# / Part 2, with --installed & --hosted, as root. The upgrade an administrator makes, by the route INSTALLATION_INSTRUCTIONS gives:
+# /         the archive unpacked into the installed Application folder with --touch, keeping config.php & leaving .github out, so
+# /         every file it holds has the time it was unpacked & PHP reads it again, then --config --repair, -fp from /, a listener
+# /         that is running restarted, & -v naming the version the release must be. --restart runs a command of the host's own
+# /         once -fp has run, such as a web server's restart, which the route does not ask for. Until v4.4.6 it unpacked without
+# /         --touch, ran --config --repair only where every command refused with 28000, & restarted the web server & never the
+# /         listener, Purple_Team REL-HRConvert2-v4.4.4 finding 11.
 # /         It changes the installation, because that is what it tests, so run it only on an installation kept for testing.
 # /
 # / It exits 0 when every check passed, 1 when any failed, & 2 when it could not start. The last line is the count.
@@ -40,7 +44,7 @@
 # /
 # / <3 Open-Source
 # / -----------------------------------------------------------------------------------
-import filecmp, hashlib, os, re, shutil, subprocess, sys, tarfile, tempfile
+import filecmp, hashlib, os, re, shutil, subprocess, sys, tarfile, tempfile, time
 
 # / -----------------------------------------------------------------------------------
 # / Prints how this file is used, which is its header from Usage to its hardware requirements, so the two never differ.
@@ -144,25 +148,34 @@ def hrc(*arguments, answer=None):
 
 # / -----------------------------------------------------------------------------------
 # / Part 2. The upgrade an administrator makes.
-def part_two():
+def part_two(members):
   installed = OPTIONS['installed']
   version = OPTIONS['expect-version'].lstrip('vV')
   config_before = digest(os.path.join(installed, CONFIG))
-  unpacked = subprocess.run(['tar', '-xzf', OPTIONS['archive'], '-C', installed, '--exclude=./' + CONFIG, '--exclude=' + CONFIG], capture_output=True, text=True)
-  check('2.1 the archive unpacks into the installed Application folder', unpacked.returncode == 0, unpacked.stderr)
+  names = [member.name[2:] if member.name.startswith('./') else member.name for member in members if member.isfile() and member.name not in ('./' + CONFIG, CONFIG)]
+  names = [name for name in names if name != '.github' and not name.startswith('.github/')]
+  # / The time is taken a second early, because a file system may keep a file's time to the second.
+  started = time.time() - 1
+  unpacked = subprocess.run(['tar', '--touch', '-xzf', OPTIONS['archive'], '-C', installed, '--exclude=./' + CONFIG, '--exclude=' + CONFIG, '--exclude=./.github', '--exclude=.github'], capture_output=True, text=True)
+  check('2.1 the archive unpacks into the installed Application folder, as INSTALLATION_INSTRUCTIONS unpacks it', unpacked.returncode == 0, unpacked.stderr)
   check('2.2 config.php is as it was', digest(os.path.join(installed, CONFIG)) == config_before and config_before != '')
-  status, report = hrc('-v')
-  if status != 0 and '28000' in report:
-    status, repaired = hrc('--config', '--repair', answer='YES\n')
-    check('2.3 --config --repair adds what the release asks for, where every command refused with 28000', status == 0, repaired[-500:])
+  stale = [name for name in names if not os.path.isfile(os.path.join(installed, name)) or os.path.getmtime(os.path.join(installed, name)) < started]
+  check('2.3 every file it holds has the time it was unpacked, so PHP reads it again', names != [] and stale == [], stale[:10])
+  status, repaired = hrc('--config', '--repair', answer='YES\n')
+  check('2.4 --config --repair finishes, as INSTALLATION_INSTRUCTIONS runs it after every drop in', status == 0, repaired[-500:])
   fixed = subprocess.run(['php', os.path.join(installed, 'convertCore.php'), '-fp'], cwd='/', capture_output=True, text=True, timeout=7200)
-  check('2.4 -fp from / finishes', fixed.returncode == 0, fixed.stdout[-500:] + fixed.stderr[-300:])
+  check('2.5 -fp from / finishes', fixed.returncode == 0, fixed.stdout[-500:] + fixed.stderr[-300:])
+  listening = shutil.which('systemctl') is not None and subprocess.run(['systemctl', 'is-active', '--quiet', 'hrconvert2-listener'], capture_output=True).returncode == 0
+  if listening:
+    restarted = subprocess.run(['systemctl', 'restart', 'hrconvert2-listener'], capture_output=True, text=True, timeout=600)
+    check('2.6 the listener that is running restarts', restarted.returncode == 0, restarted.stdout[-300:] + restarted.stderr[-300:])
+  else: print('No listener is running, so none was restarted.', flush=True)
   if OPTIONS['restart'] != '':
     restarted = subprocess.run(OPTIONS['restart'], shell=True, capture_output=True, text=True, timeout=600)
-    check('2.5 the web server restarts', restarted.returncode == 0, restarted.stdout[-300:] + restarted.stderr[-300:])
+    check('2.7 the command given with --restart finishes', restarted.returncode == 0, restarted.stdout[-300:] + restarted.stderr[-300:])
   status, report = hrc('-v')
-  check('2.6 -v names ' + version, status == 0 and re.search(r'^HRConvert2 ' + re.escape(version) + r'$', report, re.M) is not None, report[:300])
-  check('2.7 -v raises nothing in PHP', re.search(r'PHP (Warning|Notice|Fatal error|Deprecated)', report) is None, report[-300:])
+  check('2.8 -v names ' + version, status == 0 and re.search(r'^HRConvert2 ' + re.escape(version) + r'$', report, re.M) is not None, report[:300])
+  check('2.9 -v raises nothing in PHP', re.search(r'PHP (Warning|Notice|Fatal error|Deprecated)', report) is None, report[-300:])
 # / -----------------------------------------------------------------------------------
 
 # / -----------------------------------------------------------------------------------
@@ -173,7 +186,7 @@ except (tarfile.TarError, OSError) as error:
   print('The archive could not be read: ' + str(error))
   sys.exit(2)
 if PART_ONE: part_one(MEMBERS)
-if PART_TWO: part_two()
+if PART_TWO: part_two(MEMBERS)
 print('hrconvert2-test-dropin: %d checks, %d passed, %d failed.' % (CHECKS, CHECKS - FAILURES, FAILURES), flush=True)
 sys.exit(0 if FAILURES == 0 else 1)
 # / -----------------------------------------------------------------------------------

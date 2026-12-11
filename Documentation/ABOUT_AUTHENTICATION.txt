@@ -132,8 +132,16 @@ Until v4.4.4 a page left while a trade was in flight lost the answer with the pa
 page traded the key that trade had spent, which ended the sign in. Every form the page sends to
 its own core waits for a trade under way, one a script sends as well as one a user does, so the
 next page carries the newest key. Once a form that takes the page away is sent, no trade is begun
-for ten seconds, & the next page trades the key it was sent with. A form sent to a new tab carries
-no key & waits for nothing, because the tab it opens holds none.
+for ten seconds, & the next page trades the key it was sent with. A form sent out of the page & its
+frames carries no key & waits for nothing, because the page it opens holds none.
+
+A FORM SENT OUT OF THE PAGE CARRIES NO KEY, WHEREVER ITS TARGET SENDS IT, FROM HRConvert2 v4.4.6.
+The target is the formtarget of the button that sent it, else the form's own, else the page's base
+target, & a browser reads its keywords in any case. _blank, & a name no frame of the page carries,
+which opens a window by that name, each send a form out of the page, & a key an earlier sending
+left in it is taken out first. Until v4.4.6 only a target written _blank was let go, so a form sent
+to _BLANK or to a window by name carried the key out of the page. hrconvert2-test-signin.py's
+checks 2.9 to 2.12 send each.
 
 A SIGN IN ENDS WHEN
   The user signs out, which removes it.

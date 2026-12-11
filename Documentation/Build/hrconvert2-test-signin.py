@@ -11,7 +11,7 @@
 # / on a server for users of any web browser without authentication.
 # /
 # / File Information ...
-# / v4.4.4.
+# / v4.4.6.
 # / This file tests the page's half of signing in, UI/<pack>/Resources/JS/HRC2-SignIn.js, in a real browser, against a running
 # / installation with accounts on. It is the HRConvert2 chat's browser check, committed at v4.4.4 under Purple_Team NCR-0010.
 # /
@@ -26,7 +26,8 @@
 # / Part 1  Signing in with the form, the key kept in the tab, a trade on the timer & no error in the console.
 # / Part 2  Leaving a page while a key is traded, which ended the sign in before v4.4.4. A form a script sends waits for a trade
 # /         under way, no trade is begun while a form takes the page away, & a timer worker that cannot start is replaced by the
-# /         page's own timer.
+# /         page's own timer. From v4.4.6, a form sent out of the page carries no key, whether its target is _BLANK, a window by
+# /         name, or its button's formtarget, & one sent into a frame of the page still does.
 # / Part 3  Frames. With the server's headers a page of another site cannot frame the page. With them taken off, as a browser that
 # /         does not enforce them would, the page takes up no key that site named the frame with, & keeps none signed in inside it.
 # /         A page of the same site still may frame it, & a key it names the frame with is taken up.
@@ -36,7 +37,9 @@
 # / other site frames is fetched through the browser's route, because a browser refuses a page of another site that frames a
 # / local address by rules of its own, & only the headers may decide.
 # /
-# / It signs the account in several times, & each sign in it makes is signed out or left to lapse. It changes no setting & no file.
+# / It signs the account in several times, & each sign in it makes is signed out or left to lapse. It changes no setting, & leaves
+# / what any sign in leaves: the account's sign in records & last sign in time, the sessions its pages opened & their log lines.
+# / Every route it sets in the browser is let go before the context it is in closes, so a held answer never outlives its page.
 # / It exits 0 when every check passed, 1 when any failed, & 2 when it could not start: no browser, no sign in offered, or no
 # / sign in that worked. Each failing check is printed, & the last line is the count.
 # /
@@ -99,6 +102,21 @@ NO_SUCH_TIMER = ORIGIN + '/hrconvert2-test-signin-no-such-timer.js'
 WORKER_REFUSED = ("(function () { var RealWorker = window.Worker; if (!RealWorker) return; window.hrc2TestWorkerErrors = 0; "
   "window.Worker = function (path, options) { var refused = new RealWorker('" + NO_SUCH_TIMER + "', options); "
   "refused.addEventListener('error', function () { window.hrc2TestWorkerErrors++; }); return refused; }; })();")
+# / A frame of the page, by name, for check 2.12, & a form sent to the core with a marker, by form.submit(), by requestSubmit() or by a
+# / button's formtarget, holding a key as an earlier sending would have left it where asked.
+SEND_FORM_FRAME = ("() => { var frame = document.createElement('iframe'); frame.setAttribute('name', 'hrc2TestFrame'); frame.style.display = 'none'; "
+  "document.body.appendChild(frame); }")
+SEND_FORM = ("([target, how, stale]) => { var form = document.createElement('form'); form.method = 'post'; form.action = HRC2SignIn.endpoint; "
+  "if (how !== 'button') form.setAttribute('target', target); var marker = document.createElement('input'); marker.type = 'hidden'; "
+  "marker.name = 'HRC2TestTarget'; marker.value = target + ':' + how; form.appendChild(marker); "
+  "if (stale) { var old = document.createElement('input'); old.type = 'hidden'; old.name = 'SignInKey'; old.value = HRC2SignIn.presentable(); form.appendChild(old); } "
+  "document.body.appendChild(form); if (how === 'submit') { form.submit(); return; } "
+  "if (how === 'button') { var button = document.createElement('button'); button.type = 'submit'; button.setAttribute('formtarget', target); "
+  "form.appendChild(button); form.requestSubmit(button); return; } form.requestSubmit(); }")
+SENT_FORMS = [('_BLANK', 'submit', False, '2.9 a form sent to _BLANK carries no key', False),
+  ('hrc2TestWindow', 'request', False, '2.10 a form sent to a window by name carries no key', False),
+  ('hrc2TestButtonWindow', 'button', True, '2.11 a form its button sends to a window by name carries no key, & none an earlier sending left in it', False),
+  ('hrc2TestFrame', 'request', False, '2.12 a form sent into a frame of the page carries the key', True)]
 CHECKS = FAILURES = 0
 # / -----------------------------------------------------------------------------------
 
@@ -110,6 +128,19 @@ def check(label, passed, detail=''):
   if passed is not True:
     FAILURES += 1
     print('FAIL  ' + label + (('  [' + str(detail).replace('\n', ' | ')[:600] + ']') if detail else ''), flush=True)
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Closes a context once every route in it & in its pages is let go, ignoring what a route still holding an answer then raises.
+# / A held trade answered after its context closed raised Fetch response has been disposed in the next call the run made, & ended
+# / the run with no count line, though no check had failed. Purple_Team REL-HRConvert2-v4.4.4 finding 2.
+async def close_context(context):
+  for page in context.pages:
+    try: await page.unroute_all(behavior='ignoreErrors')
+    except Exception: pass
+  try: await context.unroute_all(behavior='ignoreErrors')
+  except Exception: pass
+  await context.close()
 # / -----------------------------------------------------------------------------------
 
 # / -----------------------------------------------------------------------------------
@@ -132,7 +163,7 @@ async def key_by_protocol(browser):
     except ValueError: continue
     if isinstance(reply, dict) and isinstance(reply.get('SignIn'), dict) and reply['SignIn'].get('Outcome') == 'signed-in': key = str(reply['SignIn'].get('Key', ''))
     break
-  await context.close()
+  await close_context(context)
   return key
 # / -----------------------------------------------------------------------------------
 
@@ -186,10 +217,10 @@ async def signed_in_page(browser, worker_refused=False):
   page = await context.new_page()
   await page.goto(URL)
   if await page.locator('#hrc2SignInLink').count() == 0:
-    await context.close()
+    await close_context(context)
     return None, None
   if not await sign_in_with_form(page):
-    await context.close()
+    await close_context(context)
     return None, None
   return context, page
 # / -----------------------------------------------------------------------------------
@@ -207,13 +238,13 @@ async def part_one(browser):
   check('1.1 the page offers a sign in, so accounts are on', offered)
   if not offered:
     print('The page offers no sign in. Turn accounts on & run -fp, then run this again.')
-    await context.close()
+    await close_context(context)
     return False
   signed_in = await sign_in_with_form(page)
   check('1.2 signing in with the form brings the page home signed in', signed_in and await page.evaluate('HRC2SignIn.signedIn') is True)
   if not signed_in:
     print('The account could not sign in. Check --user & HRC2_TEST_PASSWORD.')
-    await context.close()
+    await close_context(context)
     return False
   key_before = await settled_key(page)
   check('1.3 the key is kept in the tab, & only there', KEY_PATTERN.match(key_before) is not None, key_before[:30])
@@ -221,7 +252,7 @@ async def part_one(browser):
   key_after = await key_after_trade(page, key_before, interval * 3)
   check('1.4 the key is traded on the timer, & the page stays signed in', key_after != key_before and KEY_PATTERN.match(key_after) is not None and await page.evaluate('HRC2SignIn.signedIn') is True)
   check('1.5 nothing was written to the console as an error', console_errors == [], console_errors)
-  await context.close()
+  await close_context(context)
   return True
 # / -----------------------------------------------------------------------------------
 
@@ -267,7 +298,7 @@ async def part_two(browser):
   check('2.2 a form a script sends waits for a trade under way', held != [] and released != [] and left != [] and held[0] < left[0][1] and left[0][1] >= released[0], events)
   check('2.3 the page left with the key that trade gave', traded_key['value'] != '' and left != [] and ('SignInKey=' + traded_key['value']) in left[0][2], (traded_key['value'][:12], [event[2][-120:] for event in left]))
   check('2.4 the page it went to is signed in', await page.locator('#hrc2SignOut').count() > 0)
-  await context.close()
+  await close_context(context)
   # / 2.5 No trade is begun while a form takes the page away, so the page it goes to carries a key nothing spent.
   context, page = await signed_in_page(browser)
   if page is None:
@@ -291,7 +322,7 @@ async def part_two(browser):
   await page.wait_for_load_state()
   check('2.5 no trade is begun while a form takes the page away', trades_while_leaving == [], len(trades_while_leaving))
   check('2.6 the page it went to is signed in', await page.locator('#hrc2SignOut').count() > 0)
-  await context.close()
+  await close_context(context)
   # / 2.7 A timer worker that cannot start is replaced by the page's own timer.
   context, page = await signed_in_page(browser, worker_refused=True)
   if page is None:
@@ -303,7 +334,35 @@ async def part_two(browser):
   check('2.7 the page\'s timer worker was refused, as this check means it to be', int(await page.evaluate('window.hrc2TestWorkerErrors || 0')) > 0)
   check('2.8 with its timer worker refused, the page still trades its key on a timer of its own', key_after != key_before and KEY_PATTERN.match(key_after) is not None,
     (await page.evaluate('[!!HRC2SignIn.worker, !!HRC2SignIn.ticker]')))
-  await context.close()
+  await close_context(context)
+  # / 2.9 to 2.12. A form sent out of the page carries no key, wherever its target sends it, & one sent into a frame of the page does.
+  context, page = await signed_in_page(browser)
+  if page is None:
+    check('2.9 a page could be signed in for the forms sent out of it', False)
+    return
+  sent = {}
+  # / Each form carries a marker, & the core's answer to it is made up here, so no window a form opens loads a page of the core.
+  async def answer_marked(route):
+    posted = route.request.post_data or ''
+    marker = re.search(r'(?:^|&)HRC2TestTarget=([^&]*)', posted)
+    if route.request.method == 'POST' and marker is not None:
+      sent[urllib.parse.unquote_plus(marker.group(1))] = posted
+      await route.fulfill(status=200, content_type='text/html', body='<!DOCTYPE html><html><head><meta charset="utf-8"><title>Sent</title></head><body></body></html>')
+      return
+    await route.continue_()
+  await context.route(URL + '*', answer_marked)
+  await page.wait_for_function('HRC2SignIn.waiting === null', timeout=30000)
+  await page.evaluate(SEND_FORM_FRAME)
+  for target, how, stale, label, wants_key in SENT_FORMS:
+    marker = target + ':' + how
+    await page.evaluate(SEND_FORM, [target, how, stale])
+    for _ in range(40):
+      if marker in sent: break
+      await asyncio.sleep(0.25)
+    posted = sent.get(marker, '')
+    carries_key = re.search(r'(?:^|&)SignInKey=[^&]', posted) is not None
+    check(label, marker in sent and carries_key == wants_key, ('sent' if marker in sent else 'never sent', 'with a key' if carries_key else 'with no key'))
+  await close_context(context)
 # / -----------------------------------------------------------------------------------
 
 # / -----------------------------------------------------------------------------------
@@ -364,7 +423,7 @@ async def part_three(browser):
       try: shown = shown or (await frame.locator('#hrc2SignInLink').count() > 0)
       except Exception: pass
   check('3.1 with the server\'s headers, a page of another site cannot frame the page', fetched != [] and not shown, (fetched, shown))
-  await context.close()
+  await close_context(context)
   # / 3.2 With the headers taken off, a key the other site names the frame with is not taken up.
   named_key = await key_by_protocol(browser)
   check('3.2 a key could be had by the protocol for the frame\'s name', named_key != '')
@@ -389,7 +448,7 @@ async def part_three(browser):
     frame = await framed_frame(page)
     check('3.7 signing in inside a page of another site keeps no key', frame is not None and KEY_PATTERN.match(str(await frame.evaluate('window.name'))) is None and await frame.locator('#hrc2SignOut').count() == 0,
       (signed_in, str(await frame.evaluate('window.name'))[:30] if frame is not None else 'no frame'))
-  await context.close()
+  await close_context(context)
   # / 3.8 A page of the same site may still frame it, & a key it names the frame with is taken up.
   named_key = await key_by_protocol(browser)
   context = await browser.new_context()
@@ -401,7 +460,7 @@ async def part_three(browser):
   await asyncio.sleep(6)
   frame = await framed_frame(page)
   check('3.8 a page of the same site may frame it, & the key it names the frame with is taken up', frame is not None and len(trades) > 0 and any(named_key in posted for posted in trades), (frame is not None, len(trades)))
-  await context.close()
+  await close_context(context)
 # / -----------------------------------------------------------------------------------
 
 # / -----------------------------------------------------------------------------------
@@ -420,7 +479,7 @@ async def part_four(browser):
     except Exception: pass
   check('4.1 signing out brings the page home signed out', await page.locator('#hrc2SignInLink').count() > 0)
   check('4.2 signing out forgets the key in the tab', KEY_PATTERN.match(str(await page.evaluate('window.name'))) is None)
-  await context.close()
+  await close_context(context)
 # / -----------------------------------------------------------------------------------
 
 # / -----------------------------------------------------------------------------------

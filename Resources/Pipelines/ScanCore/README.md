@@ -21,7 +21,7 @@ so it cannot drift from either. Do not edit it by hand.
 - **Bubblewrap** (required, 0.4 or newer, LGPL-2.0). Isolates every conversion from the host & the network.
 - **Curl** (required, 7.0 or newer, curl). Fetches update packages & remote streams.
 - **Git** (optional, 2.0 or newer, GPL-2.0). Clones ScanCore's update repository, where ScanCore's UpdateMethod is git.
-- **PHP** (required, 8.0 or newer, PHP-3.01). Runs the application.
+- **PHP** (required, 8.1 or newer, PHP-3.01). Runs the application.
 - **PHP Zlib** (optional, PHP-3.01). Lets ScanCore read compressed container members & png chunks, which it reports as incomplete without it.
 - **ScanCore** (optional, 2.0 or newer, GPL-3.0). Scans every uploaded file. Written & distributed by this project.
 

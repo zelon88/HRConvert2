@@ -402,6 +402,14 @@ HOW LONG AN UPLOAD MAY TAKE IS THE ADMINISTRATOR'S CALL.
 A slow upload holds an Apache worker for as long as it lasts, & 150 of them hold every worker.
 RequestReadTimeout bounds it & applies to every site on the server, so HRConvert2 documents it
 rather than writing it. See ABOUT_RESOURCE_RATE_LIMITING.txt.
+
+AN UPLOAD WHOSE NAME IS NOT UTF-8 IS REFUSED. v4.4.6.
+A browser sends a file's name as UTF-8, & sanitize() leaves a byte above 127 in place, so a name
+another client sent in Latin-1 was kept as it came. PHP's json_encode() gives nothing for a string
+that is not UTF-8, so the file list wrote HRC2.configure() with no files in it, & every script that
+named that file was left without its last argument. uploadFiles() refuses such a name with 6000,
+& the two places that hand the page every file's name write a stand in for what will not encode, as
+the footer does, so a name that arrives another way costs that file its tools & no other.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -833,6 +841,15 @@ encrypting a file sets aside to the disk with it before anything depends on them
 floor for that. Canon takes the floor for every application rather than only where a library
 encrypts, because one entry carries one minimum, & 8.0 has no security support left. A host on 8.0
 is told PHP is too old by -v & --check-depends.
+
+LIBOPENGL IS DECLARED UNDER EBOOKS, & LIBGL & PHP XML NOT AT ALL. v4.4.6.
+HRConvert2's build of PyMeshLab linked libGL & libOpenGL, & PHP's XML extension read a dae for its
+gate program. trimesh links neither & nothing reads a dae now, so libGL & PHP XML are not declared,
+& an installation that has them keeps them, because --uninstall-depends removes only what a
+subsystem declares. Calibre's Qt still links libOpenGL, so it is declared under Ebooks beside
+libEGL, where it belongs, & an install of Ebooks installs it, as one has since v4.4.1 by following
+Calibre's Requires. Removing Ebooks removes it now, & removing 3D Models does not. trimesh is a
+source entry in 3D Models, & requires Python 3.14, pip & NumPy. NumPy is still installed by name.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -1535,6 +1552,62 @@ GLTF & GLB ARE GLTF 2.0, & DAE IS COLLADA. v4.3.2.
 The pipeline asked Assimp for gltf & glb by their extensions, which are Assimp's names for glTF 1.0,
 which Khronos superseded in 2017, so every gltf & glb it wrote was glTF 1.0. It asks for gltf2 &
 glb2. dae is no name of Assimp's, & Assimp said so & guessed Collada from the extension.
+
+TRIMESH TAKES MESHLAB'S PLACE. v4.4.6.
+The Owner did not renew MeshLab or PyMeshLab, Purple_Team MN-0003, so both approvals lapse on
+01/01/2027, & the Model pipeline with them wherever current approvals are required. WO-0007 asks for
+one that runs neither. trimesh reads stl, ply & off, & writes stl, ply & off, where HRConvert2's
+build of PyMeshLab did, & Assimp reads & writes what it did. trimesh is Python on NumPy, & its wheel
+holds no compiled code, so what an upload holds is read by Python & NumPy alone. The manifest installs
+5.2.4 from PyPI by its address, & pip checks it against the SHA-256 the manifest pins before it
+installs anything, with --no-deps, so none of trimesh's optional packages is installed. It accepts
+5.2.4 & any later 5.2, & refuses 5.3 & later, which no audit has seen. It runs under a profile of its
+own, trimesh, always in a sandbox, as the Engine's own account, & held to the memory a model is
+allowed, as PyMeshLab was. A binary STL of 1,310,720 triangles, 66 MB, converts to ply, off, stl &
+glb under the limit, peaking at 758 MiB, in 2 to 4 seconds on two x86 cores. Without its optional
+packages trimesh reads no 3ds & no dae, & writes no dxf, wrl or ctm, so 3ds & dae are no longer read,
+& dxf, wrl & ctm no longer written. config-template.php & the settings model drop them. config.php
+is never shipped, so an installation offers them until its administrator removes them, & the
+pipeline refuses each with 9005 or 9004, as it refused x3d & ctm from v4.3.7.
+
+TRIMESH WRITES NOTHING FOR A MODEL OF NO FACE. v4.4.6.
+trimesh is asked for one mesh, so what a file holds as several is merged, & it reads a cloud of
+points as a mesh of no faces, which it exports as an empty model. Every format it writes here holds
+faces, so the program it runs writes nothing where the mesh holds none, & says so, & the conversion
+fails with 9000 rather than handing back an empty file. The program is one fixed line, & both paths
+reach it as arguments, so no path is ever read as Python.
+
+A GLB CARRIES A MODEL BETWEEN ASSIMP & TRIMESH, BOTH WAYS. v4.4.6.
+Assimp wrote a 3ds for MeshLab, & MeshLab an obj for Assimp, because meshlabserver 2020.09 read no
+obj. Both Assimp & trimesh read & write glb, glTF 2.0 in one file, so a model crosses as a glb
+either way. A glb holds a model's names as JSON strings, which both writers escape, so no name
+becomes a line or a tag the second program reads, as one in an obj could. An obj's object named with
+a quote, a backslash, a control character & a < reached Assimp's glb as that name, & trimesh read
+it. trimesh writes a glb with no material, & a mesh's vertex colours cross to Assimp. Assimp gives
+every model a material, & trimesh keeps colours apart from a mesh that has one, so none reach an
+stl, ply or off from a glb Assimp wrote, as none crossed in the 3ds before. trimesh opens no texture
+a glb names, because the image library it would open one with is one of the packages not installed.
+
+FOUND BY TESTING. THE GATE PASSES THREE KINDS OF FILE TRIMESH REFUSES. v4.4.6.
+The gate programs for stl, ply & off still judge a file as MeshLab's readers would, & MeshLab read
+three kinds of file trimesh fails on: a ply whose header holds text that is not UTF-8, an off or a
+text stl that holds any, & a binary stl not exactly as long as its triangles take. trimesh reads a
+ply's header as UTF-8 alone, guesses another encoding for the rest with charset_normalizer, which is
+not installed, & reads a binary stl whose length is not exact as text. Each fails with 9000, so
+nothing the gate refuses is read, & these three are refused later than they should be. The gate
+programs are judged again once the Model pipeline's readers are settled.
+
+A RETIRED PIPELINE IS KEPT IN UNAPPROVED. v4.4.6.
+At the Owner's request, a pipeline with no current approval is kept whole beneath
+Resources/Pipelines/UNAPPROVED, with what it last ran on & a REACTIVATE.md that puts back its pin, its
+manifest entries & its sandbox profile, so its code is not lost & anyone may try it. The Model
+pipeline that ran PyMeshLab is the first, in UNAPPROVED/ModelMeshLab, as v4.4.5 shipped it. Nothing
+there loads. The Pipeline Core loads only a name $EngineAcceptedPipelines pins, & a name with a slash
+in it is refused, & each parked PHP file ends in .parked, so no linter reads it twice & no checker
+finds a version nothing pins. The approvals tool & the documentation checker read a record one folder
+down, so a parked record is neither refreshed nor checked, & -v never reports it. Bringing a pipeline
+back skips none of its approvals, & nothing embargoed is kept there. It is an Engine convention
+HRConvert2 builds first, & ENGINE_RECONCILIATION_HRCONVERT2.txt asks canon to take it.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -2881,6 +2954,52 @@ screenshots were taken again with it, by the script v4.2.1 took them with. The p
 Delete my files above the logo now, so its side of v4-accounts is cut lower, & v4-phone, which
 no page shows, is cut to the card. v4-workflows holds no logo, & came out as it was. Gemini &
 Claude Sonnet drew the logo, & ICON_CREDITS.txt credits both.
+
+THE APPLICATION'S NAME & TITLE ARE config.php's. v4.4.6.
+buildGUI() declares $ApplicationName & $ApplicationTitle global, so --Application Name String-- &
+--Application Title String-- reach every page. Until v4.4.6 neither was declared, so each was a local
+of the call that a language pack's own default filled. The baseline pack loads first, so most pages
+showed the English pack's title whatever their language & whatever config.php said. A pack's default
+still fills either where config.php lacks it. The header escapes the title it prints, because it is
+an administrator's text now & not a pack's. Purple_Team REL-HRConvert2-v4.4.5 finding 7.
+
+THE PAGES A USER REACHES PASS THE NU HTML CHECKER AS DRAWN. v4.4.6.
+Until v4.4.6 only the pages a fresh visitor is sent were validated, & the file list a page's script
+fetches & draws was never a page anybody validated. Drawn, with nine files, it held 141 errors in
+each interface: every div & p of a file's row carried a name, which HTML allows on neither, its three
+status pictures had no alt text, & the box for an audio bitrate carried a size, which a box for a
+number takes no more than a div takes a name. Signed in, the account's panel carried a name as well,
+& as sent, the file list page's own three status pictures had no alt text. Nothing read any of the
+names, as nothing read Start Over's, so each is gone. Each status picture's alt text comes from
+strings every pack holds: Waiting for the server., Finished. & Operation Failed!. The boxes for an
+image's size & rotation, & for an SVG's size, took a size too. Their panels are not drawn where their
+tools are not ready, as on the host the tool was written on, so they were found by reading the file.
+No box for a number carries a size now. hrconvert2-test-html.py found the rest.
+
+EVERY LANGUAGE'S PAGES PASS IT TOO. v4.4.6.
+Drawn in all 26 languages, 168 of 624 pages still failed, in 14 of them. Nine packs close the
+footer's last link themselves, because their words follow it, & the footer closed it again, so every
+page they sent held a stray end tag. A browser drops it, so the page as drawn passed. The footer
+closes the link now only where the pack left it open, as the English pack does. Five packs broke the
+address of the author's page with a space, & the Bengali upload page's heading ended in a stray <.
+Each is put right in both interfaces. The packs hold the same strings as before, so they stay v4.3.0.
+
+EVERY PAGE NAMES ITS LANGUAGE. v4.4.6.
+The html tag carried a direction & no language, so a screen reader read every page in its own
+voice, & no page met WCAG 2.1's 3.1.1, Language of Page. It carries the pack's code as lang now,
+which is the code the settings' choices already carried.
+
+THE DROP ZONE'S WORDS ARE A JSON STRING. v4.4.6.
+header.php wrote the pack's words for the drop zone between single quotes in a script, so an
+apostrophe in a translation would have ended the string & the script, & the drop zone with it. No
+pack holds one today. They are written by json_encode() now, as every other string a page hands its
+scripts is.
+
+THE UPLOAD PAGE LISTS WHAT OCR READS & WRITES FROM THE SETTINGS. v4.4.6.
+Its lists were written out by hand, & matched --Supported OCR Formats-- & no setting at all, so an
+administrator who changed either saw the page say otherwise. It lists --Supported OCR Formats-- & PDF
+with --Supported Document Output Formats--, which are what the file list offers. A hand read of
+the page found it, as SOP-006 asks of a quality pass.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -3370,6 +3489,14 @@ it off, & a frame is the one place a page of another site keeps a hold on a name
 script refuses a key there as well. A frame of this site's own is allowed, as the headers allow it,
 & a page above it that the script may not read is another site's, because a browser refuses that
 read only across origins.
+
+A FORM SENT OUT OF THE PAGE CARRIES NO KEY, WHEREVER ITS TARGET SENDS IT. v4.4.6.
+Until v4.4.6 the script let go only a form whose target was written _blank. A browser reads _blank &
+the other keywords in any case, opens a window for a name no frame carries, & sends a form where its
+button's formtarget says before its own target, & to the page's base target where it has neither. So
+the script reads all three as attributes, because a field named target stands in for the form's own
+property, & a form sent anywhere but this page or a frame of it goes with no key, after any key an
+earlier sending left in it is taken out. Purple_Team REL-HRConvert2-v4.4.4 finding 6.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -3567,12 +3694,15 @@ tree or in an installation kept for testing, & puts back & checks every file it 
 
 HRCONVERT2 TOOK v5.1.4'S RENEWALS BY THEIR ANSWERS. v4.4.5.
 Fourteen of HRConvert2's records were canon's base byte for byte, & took canon v5.1.4's whole. The
-fourteen that differ carry HRConvert2's own facts, such as its own builds of Assimp, PyMeshLab &
-Calibre, so each renewed dependency took canon's answers alone, & the record was rendered by the
-tree's own approvals tool from HRConvert2's manifest. Canon's answers for Assimp, PyMeshLab & Calibre
-approve HRConvert2's own artifacts, which are what these facts describe. Every other section, every
-facts block & every header stayed byte for byte, a refresh changes none of the 29 records, & --states
-gives every dependency HRConvert2 shares with canon canon's state.
+fourteen that differed took the renewals by their answers: each renewed dependency took canon's
+answers alone, & the record was rendered by the tree's own approvals tool from HRConvert2's manifest.
+Thirteen of them carry HRConvert2's own facts, such as its own builds of Assimp, PyMeshLab & Calibre.
+The Image record differed only in ImageMagick's answers, which the renewal replaced, so it is canon's
+byte for byte now. Canon's answers for Assimp, PyMeshLab & Calibre approve HRConvert2's own artifacts,
+which are what these facts describe. Every other section, every facts block & every header stayed
+byte for byte, a refresh changes none of the 29 records, & --states gives every dependency HRConvert2
+shares with canon canon's state. Until v4.4.6 this note said all fourteen carry HRConvert2's own
+facts, Purple_Team REL-HRConvert2-v4.4.5 finding 4.
 
 FOUND BY PLANTING. THE BROWSER'S FRAME CHECK COULD NOT FAIL. v4.4.4.
 hrconvert2-test-signin.py's first frame check passed with both framing headers taken out of the
@@ -3592,4 +3722,54 @@ With a fault planted in redeclare(), an emptied array handed to array_merge() st
 hrconvert2-test-redeclare-cli.php with PHP's own error, before the idioms after it ran & before its
 count. Each idiom runs alone now, one that stops PHP is reported failing with what stopped it, & the
 count is always printed.
+
+A ROUTE IS LET GO BEFORE ITS CONTEXT CLOSES. v4.4.6.
+hrconvert2-test-signin.py holds a trade's answer for 2.5 seconds to see a form wait for it, & the page
+trades every 6 seconds. A trade begun just before a context closed was still held when it closed, &
+answering it raised Playwright's Fetch response has been disposed in the next call the run made, so
+the run ended in a traceback with no count line though no check had failed. It ended one of the
+Inspector's 30 runs of Part 2 in Chrome for Testing 160, & 2 of 4 in Chrome Headless Shell 158 here.
+Every context closes through close_context() now, which lets every route in it & its pages go &
+ignores what a route still holding an answer raises. Purple_Team REL-HRConvert2-v4.4.4 finding 2.
+
+THE PLANTER KEEPS WHAT EACH RUN PRINTED. v4.4.6.
+Two runs failed in the planter's first round of that inspection, & the planter kept nothing of a run
+with its fault taken out, so what failed is not known. It keeps each run's output now, with the fault
+& with it taken out, in a folder of its own in /tmp, & a NO PASS line shows how the run taken out
+ended. hrconvert2-faults.txt gives every fault its tool's register ID, as its header always said, & F15
+& F16 plant the old form rule & a key left in a form. Purple_Team REL-HRConvert2-v4.4.4 findings 2 & 4.
+
+THE DROP IN TEST UPGRADES AS AN ADMINISTRATOR IS TOLD TO. v4.4.6.
+Its second part unpacked without --touch, ran --config --repair only where every command refused with
+28000, & restarted the web server & never the listener, so it proved a route INSTALLATION_INSTRUCTIONS
+does not give. It unpacks with --touch now, checks that every file it holds has the time it was
+unpacked, which is what makes PHP read it again, runs --config --repair every time, & restarts a
+listener that is running. A command of the host's own, such as a web server's restart, is still
+--restart's. Purple_Team REL-HRConvert2-v4.4.4 finding 11.
+
+THE PAGES ARE VALIDATED AS SENT & AS DRAWN. v4.4.6.
+HRConvert2 v4.4.4 ran the Nu Html Checker in the chat's workspace & committed nothing to run it, so
+its HTML evidence counted for nothing under SOP-007, & what it validated was a fresh visitor's pages.
+hrconvert2-test-html.py reaches each page as a user does, in a browser: the upload page, the same page
+once the session holds files, the file list by Continue, the sign in page by the bar's button, & the
+upload page & file list signed in. It keeps each as the server sent it & as the browser held it once
+its scripts had drawn it, & has vnu validate both, errors alone. The list a page fetches is only in
+the page as drawn. It uploads nine small files of its own, one of each kind the list draws panels of
+its own for, & uploads nothing signed in. A panel opened by a click, & a panel for a kind whose tools
+-v does not report ready, are not drawn, so neither is seen. F17 & F18 plant Start Over's name & a
+file's name again: the first fails the page as sent, the second only as drawn. Purple_Team
+REL-HRConvert2-v4.4.4 finding 1 & NCR-0020 item 1.
+
+THE END TO END TEST CONVERTS A MODEL BY EACH ROUTE THROUGH TRIMESH. v4.4.6.
+hrconvert2-test-e2e.py converted one model, an obj to an stl, which is Assimp then trimesh from
+v4.4.6. It converts the same solid as an stl to a ply, trimesh alone, & as an off to a glb, trimesh
+then Assimp, as well, & a ply & a glb must begin as their formats do. F19 plants a trimesh program
+that writes nothing, & the stl to ply check fails.
+
+THE PAGE TOOL HOLDS EVERY PAGE TO A QUIET CONSOLE. v4.4.6.
+CODING_CONVENTIONS rule 16 allows no error in a browser's console, & only the sign in test looked,
+& only while signing in. hrconvert2-test-html.py gives each page a third check, that no error
+reached the console on the way to it, which takes in a script that would not run & a file a page
+asked for that did not come. F20 points the page at a script library that is not there, & the
+upload page's console check fails.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

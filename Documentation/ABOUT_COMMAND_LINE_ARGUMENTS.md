@@ -169,7 +169,7 @@ It analyzes and reports:
 ### ❓ About `-h`, `--help` and `--help-all`
 Displays the built-in help message. It lists every supported argument and references the relevant in-depth manuals located in the `Documentation` folder.
 
-* **One Table, By Section:** From v4.4.4 the help is one table. Information, Installation, Updates, Sessions, Listener, Accounts, Pipelines & workflows, Storage where it is offered, and Development each hold their commands, with what each does beside it, and HRConvert2's own arguments follow under **HRConvert2**.
+* **One Table, By Section:** From v4.4.4 the help is one table. Information, Installation, Updates, Sessions, Listener, Accounts, Pipelines & workflows, Storage where it is offered, and Development each hold their commands, with what each does beside it. An application's own arguments follow under its name, and HRConvert2 has none yet, so the help prints no section for it.
 * **Every Option:** `--help-all` prints the same table with every option of `--setup`, `--config` and `--pipeline` beneath its command. `-h` names it under **Usage**.
 * **An Option `--pipeline` Does Not Know:** is refused with every option it does know, and exits `2`.
 

@@ -28,7 +28,7 @@ so it cannot drift from either. Do not edit it by hand.
 - **Calibre** (optional, 9.13 or newer, GPL-3.0). Converts between ebook formats.
 - **XZ Utils** (optional, 0BSD). Unpacks the tar.xz Calibre publishes when this application fetches its own copy of Calibre.
 - **libEGL** (optional, MIT). Gives the Qt in Calibre's release the libEGL.so.1 it links & the release does not carry.
-- **libOpenGL** (optional, MIT). Gives PyMeshLab's readers & Calibre's Qt the libOpenGL.so.0 they link & do not carry.
+- **libOpenGL** (optional, MIT). Gives the Qt in Calibre's release the libOpenGL.so.0 it links & the release does not carry.
 
 ## Approval
 

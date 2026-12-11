@@ -403,14 +403,37 @@ on a desktop is most of the desktop, & on a server running HRConvert2 includes C
 Tar is the Engine's now & part of the operating system, so --install-depends never installs it &
 --uninstall-depends never removes it.
 
+THE v4.4.6 DROP IN NEEDS NO REPAIR. It adds no setting & changes none, & config.php stays v4.2.8.
+Run -fp, as after any drop in. Both interfaces are v4.4.6, & the core requires that version exactly,
+so move a GUI of your own to v4.4.6 with the new HRC2-SignIn.js, as CREATING_GUIS says. Pages now
+show --Application Name String-- & --Application Title String-- as config.php sets them, in every
+language. Until v4.4.6 a language pack's own default stood in for each, whatever config.php said.
+RUN  'sudo php convertCore.php --setup --install-depends --subsystem="3D Models"'  ONCE AFTER
+UNPACKING IT, where this host converts 3D models. trimesh reads stl, ply & off, & writes stl, ply &
+off, in place of HRConvert2's build of PyMeshLab, which the Owner did not renew, Purple_Team
+WO-0007. The command installs the trimesh release its entry pins from PyPI, checked against its
+SHA-256, into the Python 3.14 PyMeshLab ran in. Until it has run, -v says FAILED beside trimesh, &
+the Model pipeline converts only what Assimp reads & writes. So PyMeshLab's approval, which lapses on
+01/01/2027, no longer touches the Model pipeline, & neither does the warning the v4.4.5 note gives.
+Nothing reads 3ds or dae from v4.4.6, & nothing writes dxf, wrl or ctm. config.php stays v4.2.8, so
+an existing one keeps them, & a request for one is refused with error 9005 or 9004. Take 3ds & dae
+out of --Supported Model Formats-- & --Supported Model Input Formats--, & dxf, wrl & ctm out of
+--Supported Model Output Formats--, by hand. The pipeline that read & wrote them is kept, unloaded,
+in Resources/Pipelines/UNAPPROVED/ModelMeshLab, & its REACTIVATE.md says what brings it back.
+PyMeshLab, libgl1 & php-xml are left installed, & nothing in HRConvert2 runs or removes any of them
+now. libOpenGL is declared under Ebooks from v4.4.6, because Calibre is all that needs it, so
+--uninstall-depends --subsystem=Ebooks removes libopengl0 with libegl1, & --subsystem="3D Models"
+removes neither libopengl0 nor libgl1. Read the warnings above before running either.
+
 THE v4.4.5 DROP IN NEEDS NO REPAIR. It adds no setting & changes none, & config.php stays v4.2.8.
 Run -fp, as after any drop in. It carries v4.4.4 as well, so the note below applies too.
 PYMESHLAB'S APPROVAL EXPIRES ON 01/01/2027. It was renewed to that day only, by the Owner's
-decision, & a 3D Model pipeline without it is under way, Purple_Team WO-0007. After that day -v
-reports the 3D Model record LAPSED, & each request that converts a model writes a warning that the
-pipeline runs on a lapsed approval. Nothing is refused for it unless --Require Current Dependency
-Approvals-- is TRUE, which withholds the pipeline already, because its record names dependencies
-nobody has audited yet.
+decision, & a 3D Model pipeline without it is under way, Purple_Team WO-0007. After that day in
+the zone PHP keeps, -v reports the 3D Model record LAPSED, & each request that converts a model
+writes a warning that the pipeline runs on a lapsed approval. PHP keeps UTC unless date.timezone
+names another zone, so a New York host whose PHP keeps UTC sees it from 19:00 on 01/01. Nothing is
+refused for it unless --Require Current Dependency Approvals-- is TRUE, which withholds the
+pipeline already, because its record names dependencies nobody has audited yet.
 
 THE v4.4.4 DROP IN NEEDS NO REPAIR. It adds no setting & changes none, & config.php stays v4.2.8.
 Run -fp, as after any drop in. Both interfaces are v4.4.4, & the core requires that version exactly.

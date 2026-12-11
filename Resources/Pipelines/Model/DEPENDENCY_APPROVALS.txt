@@ -226,14 +226,16 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Approval record
     Status                                        ADOPTED
-    Approved on                                   12/10/2026
+    Approved on                                   12/11/2026
     Expires on                                    01/01/2028
     Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
     Audit outcome                                 PASSED WITH CONDITIONS
-    Notes or Conditions                           Approved as the newest release PyPI serves for Python 3.14 when the application installs it, 2.5.4 on
-                                                  12/10/2026, imported by PyMeshLab inside the pymeshlab sandbox profile & by nothing else. It is fetched by
-                                                  name with no pinned hash, so its integrity rests on PyPI & TLS, & pinning it by hash, as PyMeshLab is, is
-                                                  proposed. A fresh audit is due if anything but PyMeshLab imports it.
+    Notes or Conditions                           Approved as the newest release PyPI serves for Python 3.14 when the application installs it, 2.5.5 on
+                                                  12/11/2026, imported by trimesh inside the trimesh sandbox profile & by nothing else, from v4.4.6. trimesh
+                                                  hands it what an upload holds, so its own parsers read upload text now. It is fetched by name with no pinned
+                                                  hash & without --isolated, so its integrity rests on PyPI, TLS & the host's pip configuration, & pinning it by
+                                                  hash, as trimesh is, is proposed. A fresh audit is due if anything but trimesh imports it, or when PyPI serves
+                                                  a NumPy 3.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        -
@@ -246,144 +248,42 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     License                                       BSD-3-Clause
     Depends on                                    Python 3.14, pip 3.14
     Source                                        https://numpy.org
-    Purpose                                       Imported by PyMeshLab. On arm pip often has no wheel & compiles it, which takes a long time on a small board.
+    Purpose                                       Imported by trimesh. On arm pip often has no wheel & compiles it, which takes a long time on a small board.
 
   Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        Yes. A numerical library that reads nothing from an upload itself. PyMeshLab hands it arrays.
-    1b Recent CVEs, issues or exploits            None published against NumPy itself in 2026 that this audit found. The CVEs on record are from 2021 &
-                                                  earlier.
-    1c Development activity & breakage risk       Active: 2.5.0 in June 2026, then patch releases to 2.5.4 in October. 2.5 dropped Python 3.11.
-    1d What it needs to function                  Python 3.14 & pip. On arm, pip may build it from source, which takes a long time on a small board.
-    1e Can it be sandboxed or isolated            Yes. It runs only inside PyMeshLab's interpreter, under the pymeshlab profile. bisect.sh has not been run on
-                                                  it.
-    1f Security options & hardened configuration  None of its own. Its exposure is what PyMeshLab passes it.
-    1g Could another dependency do this better    No. PyMeshLab requires it.
-    1h Origin & supply chain risk                 PyPI, fetched by pip over TLS, by name & unpinned. pip checks no signature on its wheels.
-    1i Dependency traps for existing installs     Each install takes whatever PyPI serves that day, so two installs can differ. On arm, a source build runs
-                                                  NumPy's build code as root during setup.
+    1a Security design is amenable to ours        Yes, with care. trimesh hands it what an upload holds: the bytes of a binary stl, ply or glb, read as arrays
+                                                  of the types each format allows, & the numbers of an ascii stl, ply or off, which its fromstring & array
+                                                  conversions parse in C. Before v4.4.6 it read nothing from an upload, because PyMeshLab parsed the file &
+                                                  handed it arrays.
+    1b Recent CVEs, issues or exploits            None published since 2022. OSV's entries for NumPy are from 2022 & earlier, & each is fixed in releases years
+                                                  older than 2.5. OSS-Fuzz carries a project for it.
+    1c Development activity & breakage risk       Active: 2.5.0 on 06/21/2026, then a patch release about every month to 2.5.5 on 11/15/2026. 2.5 needs Python
+                                                  3.12 or later. trimesh asks only 1.21 or later, so nothing would stop a NumPy 3 at the next update.
+    1d What it needs to function                  Python 3.14 & pip, & the OpenBLAS its wheel bundles. On x86_64 & arm64 PyPI serves a wheel for 3.14, & on 32
+                                                  bit arm none, so pip builds it there, which takes a long time on a small board. No network & no display when
+                                                  it runs.
+    1e Can it be sandboxed or isolated            Yes. It runs only inside trimesh's interpreter, under the trimesh profile, with no network & its memory held.
+                                                  Its version command imports it outside the sandbox & reads nothing. bisect.sh has not been run on it.
+    1f Security options & hardened configuration  None of its own. Its exposure is what trimesh's readers hand it.
+    1g Could another dependency do this better    No. trimesh requires it.
+    1h Origin & supply chain risk                 PyPI, fetched by pip over TLS, by name & unpinned, & without --isolated, so the host's pip configuration can
+                                                  choose another index. PyPI holds a publish attestation for the 2.5.5 wheel an x86_64 host takes, from
+                                                  numpy/numpy-release's wheels workflow, & the install checks no hash.
+    1i Dependency traps for existing installs     Each install takes whatever PyPI serves that day, so two installs can differ, & --update-depends moves it
+                                                  under the pinned trimesh. On 32 bit arm a source build runs NumPy's build code as root during setup. pip
+                                                  writes f2py & numpy-config into /usr/local/bin, which nothing here runs.
     2a System package versus a source build       PyPI's wheel. A source build gains nothing here.
-    2b Build flags, libraries & features          PyPI's wheel, or on arm a source build with pip's defaults.
-    2c Minimum version & version edge cases       The manifest names no floor. Whatever PyPI serves for Python 3.14, 2.5.4 on 12/10/2026.
+    2b Build flags, libraries & features          PyPI's wheel, with the OpenBLAS it bundles, or on 32 bit arm a source build with pip's defaults.
+    2c Minimum version & version edge cases       The manifest names no floor. Whatever PyPI serves for Python 3.14, 2.5.5 on 12/11/2026, & trimesh needs 1.21
+                                                  or later.
     2d Licensing implications of the build        BSD-3-Clause, compatible with GPLv3.
     3a Distribution method                        pip, from PyPI, into the application's Python 3.14.
     3b Download source used                       pypi.org.
-    3c How an installer obtains this version      python3.14 -m pip install --upgrade numpy, which --setup --install-depends runs.
+    3c How an installer obtains this version      python3.14 -m ensurepip --upgrade, then python3.14 -m pip install --upgrade numpy, with --prefer-binary on arm
+                                                  & arm64, which --setup --install-depends runs.
     3d Inspection of any bundled binary or code   Nothing is bundled.
-    3e Sanity check of the build system           NumPy's own release builds the wheels PyPI serves.
+    3e Sanity check of the build system           NumPy's own release workflow builds the wheels PyPI serves.
     3f Build script provided                      No.
-----------------------------------------------------------------------------------------------------------------------------------------------------------------
-
-----------------------------------------------------------------------------------------------------------------------------------------------------------------
---PHP XML--
-
-  Approval record
-    Status                                        NOT YET AUDITED
-    Approved on                                   NOT YET AUDITED
-    Expires on                                    NOT YET AUDITED
-    Audited by                                    NOT YET AUDITED
-    Audit outcome                                 NOT YET AUDITED
-    Notes or Conditions                           NOT YET AUDITED
-
-  Manifest facts, read from Resources/Contract/depends.php
-    Binary                                        -
-    Programs                                      -
-    Install type                                  php-extension
-    Package                                       xml
-    Minimum version                               -
-    Required                                      NO
-    Subsystem                                     3D Models
-    License                                       PHP-3.01
-    Depends on                                    PHP
-    Source                                        https://www.php.net/manual/en/book.dom.php
-    Purpose                                       Reads a Collada document for the DAE gate program. Without it no dae is converted.
-
-  Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        Yes. It is PHP's DOM extension over libxml2, which the DAE gate program reads a Collada document with before MeshLab
-                                                  opens it. gateReadXml() refuses a document type & any entity before libxml2 parses, passes LIBXML_NONET so nothing is
-                                                  read from the network, & reads no document whose text, or whose tree once parsed, would be larger than
-                                                  gateReadBudget(). libxml2 holds the tree outside PHP's memory limit, so the tree is weighed before it is built.
-    1b Recent CVEs, issues or exploits            libxml2 has a steady record of CVEs, most of them in features the gate does not reach: DTDs, entities, XInclude,
-                                                  XPath & the HTML parser. The distribution's security updates carry its fixes. A parser fault would end the request
-                                                  that met it, which is why a document type is refused before parsing.
-    1c Development activity & breakage risk       Low. The DOM extension ships with PHP & is maintained with it. libxml2 is maintained, & the package manager keeps
-                                                  both current.
-    1d What it needs to function                  libxml2, which its package brings. No network.
-    1e Can it be sandboxed or isolated            No. It runs inside PHP, as every PHP extension does, so the web server's own confinement is what holds it. The gate
-                                                  reads only the staged upload, & reads it whole before anything runs on it.
-    1f Security options & hardened configuration  LIBXML_NONET on every load. No document type & no entity is processed, because gateReadXml() refuses a document
-                                                  that declares one before it parses, & no XInclude, because nothing asks libxml2 for one. LIBXML_PARSEHUGE lifts
-                                                  libxml2's limits on a text's length & on nesting, so a long list of numbers is read. gateReadXml() bounds the tree
-                                                  by gateReadBudget() before parsing instead, & the DAE program walks it without recursion & refuses nesting deeper
-                                                  than 256 itself.
-    1g Could another dependency do this better    No. A pure PHP reader would be slower & less tested, & XMLReader, which streams, comes from the same package.
-    1h Origin & supply chain risk                 Low. It comes from the distribution's signed archive, as every apt dependency does, & is updated with the host.
-    1i Dependency traps for existing installs     One. Most PHP installations already load dom & xml, & then nothing changes. Where it is missing, no dae converts
-                                                  until --setup --install-depends --subsystem="3D Models" installs php-xml & the web server is restarted.
-                                                  Removing 3D Models with --uninstall-depends removes php-xml, which other PHP applications on the host may use.
-    2a System package versus a source build       The system package, always. It is php-xml on Debian & Ubuntu. An official PHP container image already has it.
-    2b Build flags, libraries & features          As the distribution builds it.
-    2c Minimum version & version edge cases       None. The entry asks only that PHP loads the dom extension.
-    2d Licensing implications of the build        PHP-3.01 for the extension, MIT for libxml2. Compatible with GPLv3, because HRConvert2 only calls them.
-    3a Distribution method                        The distribution's package, & never bundled.
-    3b Download source used                       The host's package archive.
-    3c How an installer obtains this version      sudo php convertCore.php --setup --install-depends --subsystem="3D Models". Dependency Core installs php-xml with
-                                                  the package manager, or with docker-php-ext-install in an official container image, & asks PHP whether it loads.
-    3d Inspection of any bundled binary or code   Nothing is bundled.
-    3e Sanity check of the build system           The version command asks PHP whether it has loaded the dom extension, & exits 1 where it has not.
-    3f Build script provided                      No, & none is needed, because it is the distribution's package.
-----------------------------------------------------------------------------------------------------------------------------------------------------------------
-
-----------------------------------------------------------------------------------------------------------------------------------------------------------------
---PyMeshLab--
-
-  Approval record
-    Status                                        ADOPTED
-    Approved on                                   12/10/2026
-    Expires on                                    01/01/2027
-    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
-    Audit outcome                                 PASSED WITH CONDITIONS
-    Notes or Conditions                           Approved as HRConvert2's own build, installed from the release of its fork at github.com/zelon88/PyMeshLab,
-                                                  pinned by SHA-256, & run under the pymeshlab sandbox profile. Any other PyMeshLab is refused, & a tree whose
-                                                  manifest still declares a bundled one, as canon's copy does until it takes HRConvert2's Model work, runs
-                                                  outside this approval. Approved through 01/01/2027 only. It is not renewed past that date.
-
-  Manifest facts, read from Resources/Contract/depends.php
-    Binary                                        -
-    Programs                                      -
-    Install type                                  source
-    Package                                       -
-    Minimum version                               1
-    Required                                      NO
-    Subsystem                                     3D Models
-    License                                       GPL-3.0
-    Depends on                                    Assimp, Python 3.14, pip 3.14, NumPy 3.14, libGL, libOpenGL
-    Source                                        https://github.com/zelon88/PyMeshLab
-    Purpose                                       Reads stl, ply, off, 3ds & dae, & writes stl, ply, off, dxf, wrl & ctm, as HRConvert2's own build of MeshLab's readers & writers.
-
-  Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        Yes, as HRConvert2 builds it: MeshLab's readers & writers as a Python library, from HRConvert2's fork.
-    1b Recent CVEs, issues or exploits            MeshLab's readers have a history of published flaws. HRConvert2 runs its own build alone, & runs it under
-                                                  the pymeshlab profile.
-    1c Development activity & breakage risk       Upstream is active. The fork's release is pinned by hash, & moves only by a change to the manifest.
-    1d What it needs to function                  Python 3.14, NumPy, libGL & libOpenGL, the file it reads & a folder to write in. No network & no display.
-    1e Can it be sandboxed or isolated            Yes, & it is never run without one: the pymeshlab profile sets RequireSandbox & AddressSpaceLimit, & runs it
-                                                  as no root. bisect.sh has not been run on it.
-    1f Security options & hardened configuration  The hardening is the build's & the pipeline's, which judges every model before PyMeshLab opens it.
-    1g Could another dependency do this better    For stl, ply, off, 3ds & dae, nothing smaller reads as many, & Assimp's build reads the rest.
-    1h Origin & supply chain risk                 github.com/zelon88/PyMeshLab, HRConvert2's fork, installed as the wheel its release publishes for the
-                                                  machine & checked against the SHA-256 the manifest pins.
-    1i Dependency traps for existing installs     Any other PyMeshLab, PyPI's included, is refused, & so is meshlabserver. A host without the build converts
-                                                  only what Assimp reads & writes.
-    2a System package versus a source build       HRConvert2's own build, from its fork's release.
-    2b Build flags, libraries & features          Those of the fork's release.
-    2c Minimum version & version edge cases       The build HRCONVERT2_BUILD.txt names, as the manifest requires.
-    2d Licensing implications of the build        GPL-3.0.
-    3a Distribution method                        A wheel for each machine, from the fork's release, & never bundled.
-    3b Download source used                       The releases of github.com/zelon88/PyMeshLab.
-    3c How an installer obtains this version      The application's --setup --install-depends --subsystem="3D Models", with pip, --require-hashes.
-    3d Inspection of any bundled binary or code   Nothing is bundled. The wheel is checked against its pinned SHA-256 before it is installed.
-    3e Sanity check of the build system           The wheels are built from the fork, outside this repository, & each is checked here by its hash.
-    3f Build script provided                      No. The wheel is installed, not built.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -391,15 +291,16 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Approval record
     Status                                        ADOPTED
-    Approved on                                   12/10/2026
+    Approved on                                   12/11/2026
     Expires on                                    01/01/2028
     Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
     Audit outcome                                 PASSED WITH CONDITIONS
     Notes or Conditions                           Approved as CPython 3.14 built from python.org's source by Documentation/Build/hrconvert2-python-build.sh at
-                                                  the newest 3.14 release python.org lists, & used only to run PyMeshLab under the pymeshlab sandbox profile.
-                                                  Holds at 3.14.10 or later, the release that blocks the compromised eMudhra CA keys, so an installation built
-                                                  earlier is outside it until its dependencies are updated. The source is fetched over TLS & checked against
-                                                  nothing, & checking it with Sigstore or a pinned hash is proposed.
+                                                  the newest 3.14 release python.org lists, 3.14.11 on 12/11/2026, & used only to run trimesh under the trimesh
+                                                  sandbox profile, with -I, & pip during setup, from v4.4.6. Holds at 3.14.10 or later, the release that blocks
+                                                  the compromised eMudhra CA keys, so an installation built earlier is outside it until its dependencies are
+                                                  updated. The source is fetched over TLS & checked against nothing, & checking it against the Sigstore bundle
+                                                  python.org publishes is proposed. A fresh audit is due if anything but trimesh & pip runs in it.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        python3.14
@@ -412,26 +313,33 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     License                                       PSF-2.0
     Depends on                                    -
     Source                                        https://www.python.org
-    Purpose                                       Runs HRConvert2's build of PyMeshLab.
+    Purpose                                       Runs trimesh, which reads & writes stl, ply & off for the Model pipeline.
 
   Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        Yes, as an interpreter that runs one program, PyMeshLab, & reads no upload itself.
-    1b Recent CVEs, issues or exploits            3.14's 2026 releases fixed several, among them CVE-2026-19445 in 3.14.8, rated critical, in ssl's SNI
-                                                  callback, & 3.14.10 blocked the compromised eMudhra CA keys. PyMeshLab drives neither path. The newest
-                                                  release this audit found is 3.14.10, of 10/25/2026.
+    1a Security design is amenable to ours        Yes, as an interpreter that runs one fixed program, trimesh's, & pip during setup. Its own json, codecs & re
+                                                  read upload content as trimesh's readers ask, where PyMeshLab's C++ readers did before v4.4.6.
+    1b Recent CVEs, issues or exploits            3.14.10, of 10/25/2026, blocks the compromised eMudhra CA keys, which guards pip's downloads during setup.
+                                                  3.14.11, of 12/08/2026 & the newest, fixes flaws in its libexpat, http.cookies, socket, the archive command
+                                                  lines & a bytearray built from an iterator, among others. None is in what trimesh's readers run.
     1c Development activity & breakage risk       Active. 3.14 takes bugfix releases until October 2027, then security fixes until October 2030.
-    1d What it needs to function                  A compiler & the build dependencies the script installs, then nothing but the files it runs. PyMeshLab runs
-                                                  in it with no network.
-    1e Can it be sandboxed or isolated            Yes. It runs PyMeshLab under the pymeshlab profile & nothing else, with -I, which ignores the environment &
-                                                  the user's site folder. bisect.sh has not been run on it.
+    1d What it needs to function                  A compiler & the build dependencies the script installs, then nothing but the files it runs. trimesh runs in
+                                                  it with no network & no display.
+    1e Can it be sandboxed or isolated            Yes for trimesh, which it runs under the trimesh profile with -I, which ignores the environment, the user's
+                                                  site folder & the folder it stands in. pip runs in it during setup, outside any sandbox, as pip's record says.
+                                                  bisect.sh has not been run on it.
     1f Security options & hardened configuration  Built --enable-shared into /usr/local, & run with -I.
-    1g Could another dependency do this better    No. PyMeshLab's wheels are built for 3.14.
-    1h Origin & supply chain risk                 python.org, over TLS. 3.14 publishes no PGP signatures, & the script checks no Sigstore bundle or hash, so
-                                                  the source is trusted on the certificate alone.
+    1g Could another dependency do this better    Not without cost. The system's Python is the distribution's, which packages may not be installed into, &
+                                                  Debian 12's 3.11 is older than NumPy 2.5 accepts. A build of its own keeps trimesh & NumPy apart from the
+                                                  host's packages.
+    1h Origin & supply chain risk                 python.org, over TLS, fetched with wget. 3.14 publishes Sigstore bundles & no PGP signatures, & the script
+                                                  checks neither a bundle nor a hash, so the source is trusted on the certificate alone.
     1i Dependency traps for existing installs     Each install builds the newest 3.14 that day, so two installs can differ by patch level, & an old install
-                                                  keeps its build until its dependencies are updated.
-    2a System package versus a source build       A source build, because PyMeshLab's wheels need 3.14 & neither Ubuntu 24.04 nor Debian 12 carries it.
-    2b Build flags, libraries & features          --enable-shared, so a compiled module can link against libpython, & the prefix /usr/local.
+                                                  keeps its build until its dependencies are updated. An install that ran PyMeshLab keeps it in this Python, &
+                                                  nothing runs it.
+    2a System package versus a source build       A source build, because neither Ubuntu 24.04 nor Debian 12 carries 3.14, & the system's Python is the
+                                                  distribution's own.
+    2b Build flags, libraries & features          --enable-shared & the prefix /usr/local, installed by make altinstall, which leaves every unversioned python
+                                                  name as it was.
     2c Minimum version & version edge cases       3.14 & below 3.15, as the manifest says, & 3.14.10 or later under this approval.
     2d Licensing implications of the build        PSF-2.0, compatible with GPLv3.
     3a Distribution method                        Built from source on each host, & never bundled.
@@ -444,136 +352,18 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
---libGL--
-
-  Approval record
-    Status                                        NOT YET AUDITED
-    Approved on                                   NOT YET AUDITED
-    Expires on                                    NOT YET AUDITED
-    Audited by                                    NOT YET AUDITED
-    Audit outcome                                 NOT YET AUDITED
-    Notes or Conditions                           NOT YET AUDITED
-
-  Manifest facts, read from Resources/Contract/depends.php
-    Binary                                        -
-    Programs                                      -
-    Install type                                  apt
-    Package                                       libgl1
-    Minimum version                               -
-    Required                                      NO
-    Subsystem                                     3D Models
-    License                                       MIT
-    Depends on                                    Python 3.14
-    Source                                        https://gitlab.freedesktop.org/glvnd/libglvnd
-    Purpose                                       Gives HRConvert2's build of PyMeshLab the libGL.so.1 it links & does not carry.
-
-  Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        Yes. libGL.so.1 is libglvnd's GL dispatch library, which HRConvert2's build of PyMeshLab links & loads with
-                                                  every import. It reads nothing a user uploads, & HRConvert2 draws nothing, so nothing it runs asks it to draw.
-    1b Recent CVEs, issues or exploits            CVE-2023-45924, a crash in its GLX code where an X server an attacker runs answers it, is disputed, & Ubuntu finds
-                                                  24.04's package not affected. It was the CVE found against libglvnd in November 2026. HRConvert2 opens no display,
-                                                  so no GLX call is made.
-    1c Development activity & breakage risk       libglvnd is maintained & changes rarely. The package manager keeps it current, & PyMeshLab needs only its soname,
-                                                  libGL.so.1.
-    1d What it needs to function                  libGLX & libGLdispatch, which its package brings. No display, no GPU & no network.
-    1e Can it be sandboxed or isolated            It runs inside PyMeshLab's process, so the pymeshlab profile holds it as it holds PyMeshLab: in the sandbox, with no
-                                                  network, as the Engine's own account, & with the Model type's address space. Its version command opens it outside
-                                                  the sandbox & calls nothing in it.
-    1f Security options & hardened configuration  None. It is used as its package ships it.
-    1g Could another dependency do this better    Not without another build of PyMeshLab, which links it by name. meshlab's package brought the same library until
-                                                  v4.3.7.
-    1h Origin & supply chain risk                 Low. It comes from the distribution's signed archive, as every apt dependency does, & is updated with the host.
-    1i Dependency traps for existing installs     Two. A host that installed 3D Models without the meshlab package before v4.3.8 has PyMeshLab reading as absent until
-                                                  --setup --install-depends --subsystem="3D Models" installs libgl1. Removing 3D Models with --uninstall-depends
-                                                  removes libgl1, & the package manager removes every package that needs it with it. On a desktop that is most of
-                                                  the desktop, & on a server running HRConvert2 it includes Calibre & OpenSCAD. 3D Models is not removed from a host
-                                                  that runs anything else.
-    2a System package versus a source build       The system package, always. It is libgl1 on Debian & Ubuntu.
-    2b Build flags, libraries & features          As the distribution builds it.
-    2c Minimum version & version edge cases       None. The entry asks only that libGL.so.1 opens, by its name, through the dynamic linker, as PyMeshLab's import
-                                                  opens it. Any libglvnd that provides the soname serves.
-    2d Licensing implications of the build        MIT, with Khronos headers under Apache-2.0, as the package's copyright file says. Compatible with GPLv3.
-    3a Distribution method                        The distribution's package, & never bundled.
-    3b Download source used                       The host's package archive.
-    3c How an installer obtains this version      sudo php convertCore.php --setup --install-depends --subsystem="3D Models". Dependency Core installs Python 3.14
-                                                  first, then libgl1 with the package manager, & checks it as PyMeshLab's import would before it installs PyMeshLab.
-    3d Inspection of any bundled binary or code   Nothing is bundled.
-    3e Sanity check of the build system           The version command opens libGL.so.1 by its name with Python 3.14's ctypes, through the dynamic linker, & exits
-                                                  with the reason where it cannot.
-    3f Build script provided                      No, & none is needed, because it is the distribution's package.
-----------------------------------------------------------------------------------------------------------------------------------------------------------------
-
-----------------------------------------------------------------------------------------------------------------------------------------------------------------
---libOpenGL--
-
-  Approval record
-    Status                                        NOT YET AUDITED
-    Approved on                                   NOT YET AUDITED
-    Expires on                                    NOT YET AUDITED
-    Audited by                                    NOT YET AUDITED
-    Audit outcome                                 NOT YET AUDITED
-    Notes or Conditions                           NOT YET AUDITED
-
-  Manifest facts, read from Resources/Contract/depends.php
-    Binary                                        -
-    Programs                                      -
-    Install type                                  apt
-    Package                                       libopengl0
-    Minimum version                               -
-    Required                                      NO
-    Subsystem                                     3D Models
-    License                                       MIT
-    Depends on                                    PHP
-    Source                                        https://gitlab.freedesktop.org/glvnd/libglvnd
-    Purpose                                       Gives PyMeshLab's readers & Calibre's Qt the libOpenGL.so.0 they link & do not carry.
-
-  Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        Yes. libOpenGL.so.0 is libglvnd's OpenGL dispatch library, which the readers of HRConvert2's build of
-                                                  PyMeshLab & the Qt in Calibre's release link, & the dynamic linker loads with them. It reads nothing a user
-                                                  uploads, & HRConvert2 draws nothing, so nothing it runs asks it to draw.
-    1b Recent CVEs, issues or exploits            None of its own. It is libglvnd's, as libGL.so.1 is, & holds no GLX code, so the GLX CVE the libGL record
-                                                  names does not reach it. HRConvert2 opens no display & no GL context in any case.
-    1c Development activity & breakage risk       libglvnd is maintained & changes rarely. The package manager keeps it current.
-    1d What it needs to function                  libGLdispatch, which its package brings. No display, no GPU & no network.
-    1e Can it be sandboxed or isolated            It runs inside the process that links it, so the pymeshlab & calibre profiles hold it as they hold PyMeshLab &
-                                                  Calibre: in the sandbox, with no network, as the Engine's own account. Its version command reads the dynamic
-                                                  linker's cache with PHP, from v4.4.1, & loads nothing.
-    1f Security options & hardened configuration  None. It is used as its package ships it.
-    1g Could another dependency do this better    Not without other builds of PyMeshLab & of Qt, each of which links it by name.
-    1h Origin & supply chain risk                 Low. It comes from the distribution's signed archive, as every apt dependency does, & is updated with the
-                                                  host.
-    1i Dependency traps for existing installs     Two. A host that installed 3D Models before v4.3.9 without libopengl0 imports PyMeshLab & reads no stl, ply or
-                                                  off with it until it is installed, & from v4.4.1 Calibre needs it too, so an install of Ebooks installs it.
-                                                  Removing 3D Models with --uninstall-depends removes libopengl0, & the package manager removes every package
-                                                  that needs it with it.
-    2a System package versus a source build       The system package, always. It is libopengl0 on Debian & Ubuntu.
-    2b Build flags, libraries & features          As the distribution builds it.
-    2c Minimum version & version edge cases       None. The entry asks only that the dynamic linker's cache names libOpenGL.so.0, alone or at the end of a path.
-                                                  Any libglvnd that provides the soname serves.
-    2d Licensing implications of the build        MIT, with Khronos headers under Apache-2.0, as libglvnd's copyright file says. Compatible with GPLv3.
-    3a Distribution method                        The distribution's package, & never bundled.
-    3b Download source used                       The host's package archive.
-    3c How an installer obtains this version      sudo php convertCore.php --setup --install-depends --subsystem="3D Models", or --subsystem=Ebooks from v4.4.1,
-                                                  because Calibre requires it. The Dependency Core installs libopengl0 with the package manager, & looks for
-                                                  libOpenGL.so.0 in /etc/ld.so.cache.
-    3d Inspection of any bundled binary or code   Nothing is bundled.
-    3e Sanity check of the build system           The version command reads /etc/ld.so.cache with PHP, & exits non zero, naming why, where it holds no
-                                                  libOpenGL.so.0. Python 3.14's ctypes opened it until v4.4.1.
-    3f Build script provided                      No, & none is needed, because it is the distribution's package.
-----------------------------------------------------------------------------------------------------------------------------------------------------------------
-
-----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --pip 3.14--
 
   Approval record
     Status                                        ADOPTED
-    Approved on                                   12/10/2026
+    Approved on                                   12/11/2026
     Expires on                                    01/01/2028
     Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
     Audit outcome                                 PASSED WITH CONDITIONS
-    Notes or Conditions                           Approved as the newest pip PyPI serves when the application installs it, 26.2 or later, & used only to
-                                                  install NumPy & PyMeshLab into Python 3.14 during setup. PyMeshLab is installed with --require-hashes &
-                                                  --no-deps, & NumPy is not.
+    Notes or Conditions                           Approved as the newest pip PyPI serves when the application installs it, 26.3.1 on 12/11/2026, & 26.2 or
+                                                  later, & used only to install itself, NumPy & trimesh into Python 3.14 during setup, from v4.4.6. trimesh is
+                                                  installed with --isolated, --require-hashes, --no-deps & --force-reinstall, & NumPy & pip itself by name,
+                                                  without --isolated. A fresh audit is due when it installs anything else.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        -
@@ -589,28 +379,119 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     Purpose                                       Installs the python packages this application needs. Bundled with CPython through ensurepip.
 
   Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        Yes. It installs two packages during setup & runs at no other time.
-    1b Recent CVEs, issues or exploits            CVE-2026-6357, fixed in 26.1, & CVE-2026-13346, fixed in 26.2, are fixed in what an install takes today. The
-                                                  pip that ensurepip brings is upgraded before it installs anything.
-    1c Development activity & breakage risk       Active, with a release every few months.
+    1a Security design is amenable to ours        Yes. It installs three packages during setup & runs at no other time, & nothing it handles was chosen by an
+                                                  upload.
+    1b Recent CVEs, issues or exploits            None open in what an install takes today. The newest, CVE-2026-13346, was fixed in 26.2, CVE-2026-8643 in
+                                                  26.1.2, CVE-2026-6357 & CVE-2026-3219 in 26.1, & CVE-2026-1703 in 26.0. The pip that ensurepip brings is
+                                                  upgraded before it installs anything.
+    1c Development activity & breakage risk       Active: 26.2 on 07/29/2026, 26.3 on 11/02/2026 & 26.3.1 on 12/10/2026.
     1d What it needs to function                  Python 3.14 & a route to PyPI, during setup alone.
-    1e Can it be sandboxed or isolated            No. It runs during setup, as root & outside any sandbox, which is why what it installs is pinned where it
-                                                  can be.
-    1f Security options & hardened configuration  PyMeshLab is installed --isolated, --require-hashes, --no-deps & --force-reinstall. NumPy is installed by
-                                                  name, unpinned.
+    1e Can it be sandboxed or isolated            No. It runs during setup, as root & outside any sandbox, from a folder private to root with HOME pointed at
+                                                  it, which is why what it installs is pinned where it can be.
+    1f Security options & hardened configuration  trimesh is installed --isolated, --require-hashes, --no-deps & --force-reinstall, so pip refuses any other
+                                                  file & fetches nothing else. NumPy & pip itself are installed by name, unpinned & without --isolated.
     1g Could another dependency do this better    No.
-    1h Origin & supply chain risk                 PyPI, through pip's own upgrade over TLS.
-    1i Dependency traps for existing installs     pip runs as root during setup, so a package it builds from source runs that package's build code as root, &
-                                                  on arm that includes NumPy.
+    1h Origin & supply chain risk                 PyPI, through pip's own upgrade over TLS. The host's /etc/pip.conf applies to every install, & PIP_ variables
+                                                  to all but trimesh's, which comes by its address & pinned hash whatever either says.
+    1i Dependency traps for existing installs     pip runs as root during setup, so a package it builds from source runs that package's build code as root, & on
+                                                  32 bit arm that includes NumPy. Its upgrade writes pip & pip3 into /usr/local/bin, which come before any of
+                                                  the system's in root's usual path.
     2a System package versus a source build       PyPI's, upgraded from the copy ensurepip brings.
     2b Build flags, libraries & features          None.
     2c Minimum version & version edge cases       The manifest's floor is 21.0, & 26.2 or later under this approval.
     2d Licensing implications of the build        MIT.
     3a Distribution method                        ensurepip, then pip's own upgrade from PyPI.
     3b Download source used                       pypi.org.
-    3c How an installer obtains this version      python3.14 -m ensurepip --upgrade, then python3.14 -m pip install --upgrade pip, which --setup
-                                                  --install-depends runs.
+    3c How an installer obtains this version      python3.14 -m ensurepip --upgrade, then python3.14 -m pip install --upgrade pip at the newest version pip
+                                                  index versions lists, which --setup --install-depends runs.
     3d Inspection of any bundled binary or code   Nothing is bundled.
     3e Sanity check of the build system           PyPA's own release.
     3f Build script provided                      No.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--trimesh--
+
+  Approval record
+    Status                                        ADOPTED
+    Approved on                                   12/11/2026
+    Expires on                                    01/01/2028
+    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
+    Audit outcome                                 PASSED WITH CONDITIONS
+    Notes or Conditions                           Approved as the 5.2.4 wheel the manifest pins by SHA-256
+                                                  7df0c41da5733bc55b701d2ad5a22f2100733c006d6a2a83177c39264d0d1b03, installed with --no-deps into Python 3.14, &
+                                                  run only by the Model pipeline's fixed program with python3.14 -I, under the trimesh sandbox profile, which
+                                                  never runs it without a sandbox & holds each process to the memory a Model conversion is allowed. Any other
+                                                  release, a later 5.2 the manifest's window admits included, is outside this approval. Holds while Python 3.14
+                                                  holds none of trimesh's optional packages: with Pillow it would decode the images a glb or a ply names, & with
+                                                  DracoPy the Draco geometry a glb carries, & neither is audited. A fresh audit is due when the pin, that
+                                                  program, the profile or the formats it is handed change.
+
+  Manifest facts, read from Resources/Contract/depends.php
+    Binary                                        -
+    Programs                                      -
+    Install type                                  source
+    Package                                       -
+    Minimum version                               5.2.4
+    Required                                      NO
+    Subsystem                                     3D Models
+    License                                       MIT
+    Depends on                                    Python 3.14, pip 3.14, NumPy 3.14
+    Source                                        https://github.com/mikedh/trimesh
+    Purpose                                       Reads stl, ply & off, & writes stl, ply & off, for the Model pipeline.
+
+  Audit answers. Every one is a judgement a person records here.
+    1a Security design is amenable to ours        Yes. A pure Python library on NumPy, with no compiled code, that reads the stl, ply & off an upload holds &
+                                                  the glb Assimp writes from one, & writes stl, ply, off & glb. Its readers hold what a file claims to what it
+                                                  holds, a binary stl's length & a binary ply's size to their headers & an off's faces to its points, & refuse
+                                                  what fails. From 5.0 its resolver refuses a name outside the folder the model is in. It runs no program &
+                                                  opens no socket for these four formats.
+    1b Recent CVEs, issues or exploits            None. On 12/11/2026 OSV, which gathers GitHub's & PyPA's advisories, PyPI & Safety list none against trimesh.
+                                                  The repository carries no SECURITY.md. It carries a fuzz harness for every loader, & neither its release
+                                                  workflow nor OSS-Fuzz runs it.
+    1c Development activity & breakage risk       Very active: 5.0.0 on 08/01/2026, then a release every few weeks to 5.2.4 on 12/10/2026, a hotfix for empty
+                                                  meshes, mostly by one maintainer, Michael Dawson-Haggerty. 5.2.1 & 5.2.2 changed its glTF & PLY readers, which
+                                                  is why this approval names one wheel. The pipeline calls trimesh.load with force, which trimesh keeps as a
+                                                  deprecated wrapper of load_mesh with no plan to remove it. Its release tests load stl, ply, off & glb with
+                                                  NumPy alone, as --no-deps leaves it, on Python 3.10 to 3.13 & not on 3.14.
+    1d What it needs to function                  Python 3.10 or later & NumPy 1.21 or later, which its wheel names as its one requirement, & nothing else for
+                                                  these formats. No display, no network & no program of its own. It reads the file it is handed & writes the one
+                                                  it is told to, & reads a buffer a glb names only from the folder the glb is in.
+    1e Can it be sandboxed or isolated            Yes, & it is never run without one. The trimesh profile sets RequireSandbox & AddressSpaceLimit, so it runs as
+                                                  the Engine's own account with no network, each process held to a Model conversion's memory, 2048 MiB by
+                                                  default, & each command to 300 seconds by default. The input's folder is bound read only & holds the input
+                                                  alone, so its resolver reaches nothing else. The profile adds nothing to the base sandbox but that ceiling, so
+                                                  bisect.sh has nothing to take away, & it has not been run on it.
+    1f Security options & hardened configuration  The pipeline's program is one fixed line run with python3.14 -I, so no PYTHON variable, user package or file
+                                                  beside it is imported, & each path reaches it as an argument. --no-deps leaves its optional packages out, so a
+                                                  text file that is not UTF-8 is refused rather than guessed, no image is decoded & no URL can be fetched, &
+                                                  loading from a URL is off by default. Handing trimesh.load skip_materials=True would keep images unread even
+                                                  where Pillow is present, & is proposed for the product team.
+    1g Could another dependency do this better    For these formats, not more safely. Its readers are Python, where those of the PyMeshLab build it replaced are
+                                                  C++, & Assimp's build leaves stl, ply & off out on purpose, so an upload still meets one reader.
+    1h Origin & supply chain risk                 PyPI, by the wheel's address & pinned SHA-256, which pip checks before it installs anything. trimesh's own
+                                                  release workflow on GitHub publishes it through PyPI's trusted publishing, & PyPI holds a publish attestation
+                                                  for this SHA-256 naming mikedh/trimesh & release.yml. A push to main releases, through no protected
+                                                  environment.
+    1i Dependency traps for existing installs     An install that ran PyMeshLab keeps it in Python 3.14 beside trimesh, & nothing runs it. NumPy is installed by
+                                                  name & unpinned, so --update-depends can move it under the pinned trimesh. pip writes a trimesh command into
+                                                  /usr/local/bin, which nothing here runs. Until --setup --install-depends --subsystem="3D Models" has run after
+                                                  the drop in, the Model pipeline converts only what Assimp reads & writes.
+    2a System package versus a source build       PyPI's wheel. No distribution carries trimesh for Python 3.14, & the wheel holds the same files as the tag.
+    2b Build flags, libraries & features          None. The wheel is py3-none-any, & --no-deps installs it without the optional packages its easy & recommend
+                                                  extras name.
+    2c Minimum version & version edge cases       5.2.4, the manifest's floor & the pin, below 5.3, which the manifest refuses. A later 5.2, which the window
+                                                  admits & only a hand install could bring, is not covered. It needs Python 3.10 & NumPy 1.21 or later.
+    2d Licensing implications of the build        MIT, compatible with GPLv3. HRConvert2 runs it as a separate program & does not redistribute it.
+    3a Distribution method                        pip, from PyPI, by the wheel's address, into the application's Python 3.14, & never bundled.
+    3b Download source used                       files.pythonhosted.org, PyPI's file host, at the address the manifest pins.
+    3c How an installer obtains this version      The application's --setup --install-depends --subsystem="3D Models" runs python3.14 -m pip install --isolated
+                                                  --require-hashes --no-deps --force-reinstall with the pinned address.
+    3d Inspection of any bundled binary or code   Nothing is bundled. The pinned wheel was read whole: 144 files, 114 of them Python, none compiled & no .pth
+                                                  file, each matching its RECORD hash, & its trimesh folder is tag 5.2.4's byte for byte. Its one console script
+                                                  is trimesh.
+    3e Sanity check of the build system           trimesh's release workflow builds it from the commit tagged 5.2.4, after its tests, & publishes it by trusted
+                                                  publishing. pip refuses a file whose SHA-256 differs from the pin, which was seen with the pin changed by one
+                                                  digit.
+    3f Build script provided                      No. Nothing is built, & the manifest's BuildCommand installs the pinned wheel.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

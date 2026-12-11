@@ -1,6 +1,6 @@
     <?php
     // / -----------------------------------------------------------------------------------
-    // / APPLICATION INFORMATION ...
+    // / COPYRIGHT INFORMATION ...
     // / HRConvert2, Copyright on 5/12/2026 by Justin Grimes, www.github.com/zelon88
     // /
     // / LICENSE INFORMATION ...
@@ -39,7 +39,10 @@
 
     if ($ShowFinePrint) { ?>
     <div id='footer' style='max-width:800px; margin-left:auto; margin-right:auto; text-align:center; font-size: 8px;'>
-      <p><?php echo $GuiFooterText1; ?></a></p>
+      <?php // / A pack's footer leaves its last link open for this page to close, as the English pack does, or closes it itself, as a language that
+            // / puts words after it does. So the page closes it only where the pack left it open, from v4.4.6. Until then a pack that closed it
+            // / gave every page a stray end tag. ?>
+      <p><?php echo $GuiFooterText1; if (substr_count($GuiFooterText1, '<a ') > substr_count($GuiFooterText1, '</a>')) echo '</a>'; ?></p>
     </div>
   <?php }
     // / The sign in library starts here, where accounts are on. Every page carries the footer, & the library must be running before any request is sent.

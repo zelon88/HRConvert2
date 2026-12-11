@@ -11,7 +11,7 @@
 # / on a server for users of any web browser without authentication.
 # /
 # / File Information ...
-# / v4.4.4.
+# / v4.4.6.
 # / This file plants the faults Documentation/Build/hrconvert2-faults.txt declares, one at a time, & says whether the tool each
 # / names caught it & passed again once it was taken out. It is how a tool of HRConvert2's is seen to fail, which SOP-007 asks of
 # / a calibration. It was the HRConvert2 chat's own fault planter until v4.4.4, when Purple_Team NCR-0010 asked for it here, with
@@ -33,6 +33,9 @@
 # / planted in an installation, because the tools it names are in the tree's Documentation/Build.
 # / Each fault is run twice: with the fault, when its tool must exit with a status that is not 0 & print the Expect line, & with
 # / it taken out, when its tool must exit 0. A fault whose text is not found exactly once is REFUSED, never planted.
+# / What each run printed, with the fault & with it taken out, is kept in a new folder of its own in /tmp, named as the run begins,
+# / as <fault>.with-fault.txt & <fault>.taken-out.txt, from v4.4.6. A fault that did not pass again can be explained afterwards,
+# / as Purple_Team REL-HRConvert2-v4.4.4 finding 2 asked, & a NO PASS line shows how the run taken out ended as well.
 # / It exits 0 when every fault planted was caught & passed again, 1 when any was missed, did not pass again or was refused, & 2
 # / when it could not start. The last line is the count.
 # /
@@ -134,11 +137,27 @@ def run_tool(command, folder, seconds):
 # / -----------------------------------------------------------------------------------
 
 # / -----------------------------------------------------------------------------------
+# / Keeps what one run of a fault's tool printed, under the fault's name & which run it was, with how it ended & what was run.
+def keep_output(fault_name, which_run, command, status, seconds, printed):
+  with open(os.path.join(OUTPUT, fault_name + '.' + which_run + '.txt'), 'w', encoding='utf-8', errors='replace') as handle:
+    handle.write('Exit ' + str(status) + ' in ' + str(seconds) + ' s: ' + command + '\n\n' + printed)
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Gives a run's last four lines that hold anything, as one line.
+def last_lines(printed):
+  return ' | '.join([line for line in printed.splitlines() if line.strip()][-4:])
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
 # / The run.
 FAULTS = [fault for fault in read_faults(FAULTS_FILE) if ONLY == [] or fault['Name'] in ONLY]
 if FAULTS == []:
   print('No fault was named that the faults file declares.')
   sys.exit(2)
+OUTPUT = tempfile.mkdtemp(prefix='hrconvert2-faults-output.')
+os.chmod(OUTPUT, 0o755)
+print('What each run prints is kept in ' + OUTPUT + '.', flush=True)
 if any(fault['Where'] == 'tree' for fault in FAULTS):
   PLACES['tree'] = tempfile.mkdtemp(prefix='hrconvert2-faults.')
   os.chmod(PLACES['tree'], 0o755)
@@ -170,6 +189,7 @@ for fault in FAULTS:
     # / A file a web server serves may be cached for a moment by its PHP, so a fault planted in an installation is given two seconds.
     if fault['Where'] != 'tree': time.sleep(2)
     faulted_status, faulted_output, faulted_seconds = run_tool(fault['Run'], run_from, int(fault['Timeout']) if fault['Timeout'].isdigit() else 600)
+    keep_output(fault['Name'], 'with-fault', fault['Run'], faulted_status, faulted_seconds, faulted_output)
   finally:
     with open(target, 'r+b') as handle:
       handle.seek(0)
@@ -181,6 +201,7 @@ for fault in FAULTS:
     continue
   if fault['Where'] != 'tree': time.sleep(2)
   clean_status, clean_output, clean_seconds = run_tool(fault['Run'], run_from, int(fault['Timeout']) if fault['Timeout'].isdigit() else 600)
+  keep_output(fault['Name'], 'taken-out', fault['Run'], clean_status, clean_seconds, clean_output)
   caught = faulted_status != 0 and fault['Expect'] in faulted_output
   passed_again = clean_status == 0
   if caught and passed_again:
@@ -188,8 +209,8 @@ for fault in FAULTS:
     print('CAUGHT   ' + label + '  [exit ' + str(faulted_status) + ' in ' + str(faulted_seconds) + ' s, printing "' + fault['Expect'] + '", & exit 0 in ' + str(clean_seconds) + ' s once taken out]', flush=True)
   else:
     PROBLEMS += 1
-    last_lines = ' | '.join([line for line in faulted_output.splitlines() if line.strip()][-4:])
-    print(('MISSED   ' if not caught else 'NO PASS  ') + label + '  [with the fault: exit ' + str(faulted_status) + ', ' + last_lines[-400:] + '; taken out: exit ' + str(clean_status) + ']', flush=True)
+    print(('MISSED   ' if not caught else 'NO PASS  ') + label + '  [with the fault: exit ' + str(faulted_status) + ', ' + last_lines(faulted_output)[-400:] + '; taken out: exit ' + str(clean_status)
+      + ('' if passed_again else ', ' + last_lines(clean_output)[-400:]) + ']', flush=True)
 print('hrconvert2-plant-faults: %d faults, %d caught & passed again, %d not, %d skipped.' % (len(FAULTS), CAUGHT, PROBLEMS, SKIPPED), flush=True)
 sys.exit(0 if PROBLEMS == 0 else 1)
 # / -----------------------------------------------------------------------------------

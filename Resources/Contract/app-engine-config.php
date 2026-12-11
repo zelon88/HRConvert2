@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v4.4.1.
+// / v4.4.6.
 // / This application's Engine settings, loaded after engineConfig.php, so anything it sets wins.
 // / A package ships a configuration with working defaults, & the thing being configured drops a file beside it that overrides what it needs, as Apache & PHP do.
 // / engineConfig.php belongs to the Engine & is replaced wholesale when a newer Engine arrives, while this file belongs to the application & survives that.
@@ -122,7 +122,7 @@ $EngineAcceptedPipelines = array(
   'SVG' => 'v4.3.5',
   'Drawing' => 'v4.3.1',
   'Image' => 'v4.3.1',
-  'Model' => 'v4.3.9',
+  'Model' => 'v4.4.6',
   'Video' => 'v4.3.1',
   'Ebook' => 'v4.4.1',
   'Audio' => 'v4.3.1',

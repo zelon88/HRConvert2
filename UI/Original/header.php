@@ -63,15 +63,19 @@ $DropzoneStylesheetPath = $GuiCSSDir.'dropzone.css';
 if (file_exists($JsLibraryPath)) $JsLibraryPath .= '?v='.filemtime($JsLibraryPath);
 if (file_exists($WorkflowsJsPath)) $WorkflowsJsPath .= '?v='.filemtime($WorkflowsJsPath);
 if (file_exists($StylesheetPath)) $StylesheetPath .= '?v='.filemtime($StylesheetPath);
+// / The page names its language, from v4.4.6, so a screen reader reads it in that language's voice & a browser offers to translate
+// / it only where the reader's own differs. The pack's folder is named by its language's code, as each choice in the settings is.
 // / -----------------------------------------------------------------------------------
 ?>
-<html dir='<?php echo $GUIDirection; ?>'>
+<html lang='<?php echo htmlspecialchars((string)$LanguageToUse, ENT_QUOTES, 'UTF-8'); ?>' dir='<?php echo $GUIDirection; ?>'>
   <head>
     <meta charset="UTF-8">
     <link rel='shortcut icon' href='<?php echo $FaviconPath; ?>'/>
     <link rel='stylesheet' href='<?php echo $DropzoneStylesheetPath; ?>'/>
     <link rel='stylesheet' href='<?php echo $StylesheetPath; ?>'/>
-    <script type='text/javascript'>var dropzoneText = '<?php echo $GuiHeaderText1; ?>';</script>
+    <?php // / The words the drop zone shows are a pack's, so they are written as a JSON string, from v4.4.6, & an apostrophe in them cannot
+          // / end the script. Until then they were written between single quotes. ?>
+    <script type='text/javascript'>var dropzoneText = <?php echo json_encode((string)$GuiHeaderText1, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE); ?>;</script>
     <script type='text/javascript' src='<?php echo $JsLibraryPath; ?>'></script>
     <?php
     // / The Workflows library is loaded only where workflows are on, & does nothing until a page configures it.
@@ -105,5 +109,5 @@ if (file_exists($StylesheetPath)) $StylesheetPath .= '?v='.filemtime($Stylesheet
     // / browser & would take the arrow & its background with it.
     ?>
     <style type='text/css'>select { background-position: <?php echo (isset($SelectArrowSide) && trim((string)$SelectArrowSide) !== '') ? htmlspecialchars($SelectArrowSide, ENT_QUOTES, 'UTF-8') : '96%'; ?> center; }</style>
-    <title><?php echo $ApplicationName; ?> - <?php echo $ApplicationTitle; ?></title>
+    <title><?php echo htmlspecialchars($ApplicationName.' - '.$ApplicationTitle, ENT_QUOTES, 'UTF-8'); ?></title>
   </head>

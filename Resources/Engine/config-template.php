@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.1.0.
+// / v5.1.2.
 // / THIS IS THE ENGINE'S HALF OF THE CONFIGURATION TEMPLATE, & everything below the marker is a
 // / real config.php fragment at the Engine's default values. Not a description of one.
 // / Every setting the kernel or the Engine reads is here, with its documentation, & nowhere else.
@@ -670,7 +670,7 @@ $EnableAutoUpdates = FALSE;
 // /  --Automatic Update Target Version--
 // /   Which release an update installs when no version is supplied on the command line.
 // /   If set to 'latest', the newest tagged release is installed.
-// /   If set to 'edge', the current state of the master branch is installed.
+// /   If set to 'edge', the current state of the default branch is installed, whatever its name.
 // /   If set to a version such as 'v3.6.8', exactly that tag is installed.
 // /   An update to a tag that does not exist fails rather than installing something else.
 // /   A version supplied on the command line always overrides this setting.

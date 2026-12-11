@@ -124,7 +124,7 @@ code that root then runs. To correct anything, run -fp instead.
   -c=now                      Sweep every session regardless of age.
   -u, --update                Update the application using the configured target.
   -u=latest                   Update to the newest tagged release.
-  -u=edge                     Update to the current state of the master branch.
+  -u=edge                     Update to the current state of the default branch.
   -u=v#.#.#                   Update to exactly that tagged release.
   -fp, --fix-permissions      Correct ownership, permissions & policy files.
   --run-environment-manager   Run one Environment Manager pass. It watches, & repairs only when allowed.
@@ -700,8 +700,9 @@ WHICH VERSION IS INSTALLED.
   A value supplied on the command line overrides that setting for this run.
 
   latest    The newest tagged release at the update source.
-  edge      The current state of the master branch. This is NOT a release. It carries
-            whatever version stamp master happens to hold, which may match no release.
+  edge      The current state of the default branch, whatever the repository names it.
+            This is NOT a release. It carries whatever version stamp that branch happens to
+            hold, which may match no release.
   v#.#.#    Exactly that tagged release.
 
   A specific version that does not exist at the update source causes the update to FAIL.

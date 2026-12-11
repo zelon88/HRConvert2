@@ -113,6 +113,15 @@ The listener's state lives in that account's folder & reading it refuses root. -
 root hands the question to that account & relays its answer, which is the truth about a
 listener that account runs. -v run as root reports the listener as NOT ASKED for that reason.
 
+BISECT.SH IS CANON. v5.1.3.
+ABOUT_NETWORK_ISOLATION.txt cited Documentation/Build/bisect.sh, & only HRConvert2 carried it. Canon
+takes it as HRConvert2 has it, byte for byte, so every product can carry one copy. It keeps its own
+stamp, v4.0.0. Its content did not change, & the version rule leaves a published stamp to the Owner.
+It is a probe, not a gate. It gives no verdict, & exits 0 whatever its stages show. It is written for
+LibreOffice, its stages are not in order of width, & its base is its own copy, not sandboxCommand()'s.
+The document now says what it does, rather than that it removes one permission at a time. Making it
+follow sandboxCommand() & run any tool is a work order of its own. Purple_Team NCR-0009.
+
 WORK STOPS BEFORE THE KERNEL RUNS OUT OF USER NAMESPACES. v4.0.6.
 Every sandbox is a user namespace, & the kernel refuses a new one once the web server account
 holds user.max_user_namespaces of them. A conversion started then fails inside its sandbox, where
@@ -806,6 +815,17 @@ manifest does not hold was dropped, & the approval in it. A tree that carries pi
 accept holds such records, as the kit's Starter does, & HRCloud3 lost 27 records' sections that way.
 Such a record is left as it is now, & so is a README that declares such a name, & --refresh &
 --readme each say which & why. A record is refreshed where the manifest declares everything it names.
+
+A RENEWAL IS ONE ANSWER PER DEPENDENCY. v5.1.4.
+Each renewal of Purple_Team WO-0003 is written once & put into every record that names the
+dependency, rendered by hrconvert2-approvals.py's own render_dependency() from the facts the section
+already holds, so a refresh in any product keeps it byte for byte & leaves the facts alone. A
+product takes a renewal by its sections, never by replacing its records whole, because HRConvert2's
+Model record is ahead of canon's & a whole record from canon would undo it. A dependency the
+products are retiring is approved to the end of its year & not renewed past it, as PyMeshLab is. A
+condition written before these renewals that says not to approve a dependency again binds the
+renewal after them, so Genisoimage, Syslinux Utils & the p7zip-full package have their final
+approval here, & each is replaced before 01/01/2028. Purple_Team MN-0003.
 
 THE ENGINE NEEDS PHP 8.1. v5.1.0.
 PHP has fsync() from 8.1, & the Encryption, Storage & Authentication Cores hand a key, a record & what
@@ -3428,8 +3448,16 @@ Engine from the cache. That core read the Engine's version from the file on disk
 has no opcode cache, reported nothing wrong. --touch gives every file the time it is unpacked.
 
 EDGE IS NOT A RELEASE.
--u=edge installs the master branch as it stands. It carries whatever version master holds,
+-u=edge installs the default branch as it stands. It carries whatever version that branch holds,
 which may match no release at all.
+
+EDGE FOLLOWS THE DEFAULT BRANCH. v5.1.2.
+-u=edge fetched archive/refs/heads/master, a name that came with the Engine from HRConvert2, so it
+could not update HRProtect, whose only branch is main. It fetches archive/HEAD now, which GitHub
+serves from the default branch whatever its name, so no setting is needed & a renamed branch never
+breaks an update. An update branch in the contract was the alternative. It is more explicit, but it
+is one more value every application must get right. The updater takes the one folder a tarball holds
+whatever its name, so nothing else changed. NCR-0004 & WO-0002.
 
 AUTOMATIC UPDATES ARE OFF UNTIL AN ADMINISTRATOR TURNS THEM ON. v4.2.3.
 An update replaces the code a server runs with what a release holds, so it is the administrator's
@@ -3536,6 +3564,15 @@ A tool is seen to work by failing on a fault planted for it, so the planter is t
 other tool is checked against. hrconvert2-faults.txt names each fault, the tool that must catch it &
 a line that tool must print, & hrconvert2-plant-faults.py plants them one at a time, in a copy of the
 tree or in an installation kept for testing, & puts back & checks every file it changed.
+
+HRCONVERT2 TOOK v5.1.4'S RENEWALS BY THEIR ANSWERS. v4.4.5.
+Fourteen of HRConvert2's records were canon's base byte for byte, & took canon v5.1.4's whole. The
+fourteen that differ carry HRConvert2's own facts, such as its own builds of Assimp, PyMeshLab &
+Calibre, so each renewed dependency took canon's answers alone, & the record was rendered by the
+tree's own approvals tool from HRConvert2's manifest. Canon's answers for Assimp, PyMeshLab & Calibre
+approve HRConvert2's own artifacts, which are what these facts describe. Every other section, every
+facts block & every header stayed byte for byte, a refresh changes none of the 29 records, & --states
+gives every dependency HRConvert2 shares with canon canon's state.
 
 FOUND BY PLANTING. THE BROWSER'S FRAME CHECK COULD NOT FAIL. v4.4.4.
 hrconvert2-test-signin.py's first frame check passed with both framing headers taken out of the

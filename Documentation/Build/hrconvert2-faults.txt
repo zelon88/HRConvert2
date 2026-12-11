@@ -7,7 +7,7 @@
 # https://www.gnu.org/licenses/gpl-3.0.html
 #
 # File Information ...
-# v4.4.4.
+# v4.4.5.
 # The faults HRConvert2's own tools are calibrated with, declared so that anybody plants the same faults & sees the same
 # failures. Documentation/Build/hrconvert2-plant-faults.py plants them, one at a time, & says whether each was caught.
 # Purple_Team NCR-0010 asked for this list, because a fault planter is the reference every calibration rests on.
@@ -133,7 +133,7 @@ Where: installed
 File: Resources/Engine/engine.php
 Find:   if ($cliCommand === '--help-all') $CommandStatus = (showHelpInfo(TRUE) ? 0 : 1);\n  else if (in_array($cliCommand, $managerCommands, TRUE))
 Replace:   if (in_array($cliCommand, $managerCommands, TRUE))
-Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.4 --parts=1
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.5 --parts=1
 Expect: FAIL  1.8 --help-all exits 0
 
 FAULT F12
@@ -143,7 +143,7 @@ Where: installed
 File: Resources/Engine/Cores/authenticationCore.php
 Find:     header('X-Frame-Options: SAMEORIGIN');\n
 Replace:
-Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.4 --parts=2
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.5 --parts=2
 Expect: FAIL  2.3 with accounts on
 
 FAULT F13
@@ -153,7 +153,7 @@ Where: installed
 File: Resources/Engine/Cores/authenticationCore.php
 Find:     header('Content-Security-Policy: frame-ancestors \'self\'');\n
 Replace:
-Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.4 --parts=2
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.5 --parts=2
 Expect: FAIL  2.3 with accounts on
 
 FAULT F14

@@ -1489,3 +1489,57 @@ server's account, or for -v to say when the two PHPs differ in what they hash wi
 Canon v5.1.2, v5.1.3 & v5.1.4, which are not on GitHub as this is written, & ENGINE_RECONCILIATION_HRCLOUD3.txt,
 ENGINE_RECONCILIATION_HRPROTECT.txt, the Quarantine pipeline, Example/, the kit's README files & Documentation/Logos, as before.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--v4.4.5--
+
+HRCONVERT2 TAKES CANON v5.1.2 TO v5.1.4. engine.php IS v5.1.2ur, BECAUSE v4.4.4'S HELP IS STILL HRCONVERT2'S.
+
+  Resources/Engine/engine.php                     v5.1.1ur to v5.1.2ur
+  Resources/Engine/Cores/environmentCore.php      v4.3.3 to v5.1.2, canon's
+  Resources/Engine/Cores/setupCore.php            v5.1.0 to v5.1.2, canon's
+  Resources/Engine/config-template.php            v5.1.0 to v5.1.2, canon's
+  Documentation/Build/Tests/README.txt, test_install-cli.php & test_starter-cli.php, canon's
+  28 DEPENDENCY_APPROVALS.txt records, with canon v5.1.4's renewals
+
+convertCore.php requires the Setup Core at v5.1.2 & the Engine at v5.1.2ur. The kernel is unchanged.
+
+--How it was taken--
+
+FILES HRCONVERT2 HELD AS CANON'S BASE ARE CANON'S NOW, BYTE FOR BYTE: the three cores & the template above, the Tests
+README, test_install & test_starter, the application's record & 13 pipeline records.
+
+engine.php IS A THREE WAY MERGE OVER CANON v5.1.1. It takes canon's stamp, the Environment Core's pin & the -u=edge wording.
+Its only conflicts were the stamp & the old -h block, which v4.4.4 replaced, so the -u=edge row in engineHelpSections() says
+the default branch instead. What differs from canon v5.1.2's engine.php is v4.4.4's help rework, the same 311 lines as before,
+& nothing else.
+
+THE DOCUMENTS TOOK CANON'S HUNKS WITHOUT A CONFLICT: ABOUT_COMMAND_LINE_ARGUMENTS.txt, ABOUT_NETWORK_ISOLATION.txt,
+ERROR_DESCRIPTIONS.txt & DEVELOPMENT_NOTES.txt. HRConvert2's own ABOUT_COMMAND_LINE_ARGUMENTS.md says the default branch too,
+& names master as HRConvert2's.
+
+THE 14 RECORDS THAT DIFFER FROM CANON'S TOOK THE RENEWALS BY THEIR ANSWERS. Each dependency canon v5.1.4 renewed took canon's
+answers whole, & each record was rendered by the tree's own approvals tool from HRConvert2's manifest, so its facts are
+HRConvert2's. Where those facts differ from canon's, they are HRConvert2's on purpose: Calibre, its own copy, with no package
+& needing libEGL & libOpenGL; Assimp, its own build of 6.0.6; PyMeshLab, its fork's build, needing libGL & libOpenGL; & the
+purposes of Python 3.14 & Poppler Utils, whose XPS work went to GXPS Utils at v4.4.0. Canon's answers for Assimp, PyMeshLab &
+Calibre name HRConvert2's artifacts, as Purple_Team NCR-0016 notes, so they fit these facts.
+  Every other section, every facts block & every header is byte for byte. A --refresh changes none of the 29 records. --states
+  gives canon's state, section by section, for all 66 dependencies the two name.
+
+--What HRConvert2's records hold that canon's do not--
+
+PHP XML, libGL & libOpenGL in the 3D Model record, & XZ Utils, libEGL & libOpenGL in the E-Book record, all never audited.
+They are HRConvert2's own, from v4.3.8 to v4.4.1, & go with WO-0003's never audited dependencies to the Q1 triage.
+MeshLab & Xvfb are in canon's Model record & not in HRConvert2's, which retired meshlabserver at v4.3.7.
+
+--What HRConvert2 did not take--
+
+Canon's README.txt, ENGINE_CHANGELOG.txt & Example/, as before. The Example's convertCore.php pins are HRConvert2's to set,
+& are set above. Documentation/Build/bisect.sh was canon's already, byte for byte.
+
+--Still HRConvert2's--
+
+Everything under v4.4.4: the help rework, the account of GHSA-m3wr-pvgw-v8p9 & HRC2-SignIn.js in ABOUT_AUTHENTICATION.txt,
+HRConvert2's own tools in ABOUT_QUALITY_CONTROL.txt, the help's warning in ERROR_DESCRIPTIONS.txt & the note on Argon2.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------

@@ -169,10 +169,13 @@ inside the namespace. Both belong in depends.php the moment the test passes.
 --About Deciding What A Namespace Permits--
 
 NOTHING ABOUT A SANDBOX PROFILE IS GUESSED.
-Documentation/Build/bisect.sh removes one permission at a time from a namespace until the
-conversion it runs stops working, & what remains is the least permissive profile that still
-runs. getSandboxProfiles() in convertCore.php records that result for each tool, with a
-Reason for every line that is not empty.
+Documentation/Build/bisect.sh runs one conversion in a series of namespaces, from a narrow
+base, through stages that each give something back, to no sandbox at all, & reports which
+of them still convert. The narrowest that converts is the profile. Read each stage's own
+line, because the stages are not in order of width. It is written for LibreOffice, & is
+edited to run another tool the way that tool's pipeline runs it. getSandboxProfiles() in
+convertCore.php records the result for each tool, with a Reason for every line that is not
+empty.
 
 A profile that is looser than bisect.sh found is less safe for no benefit. One that is
 tighter does not work. There is no third option worth offering an administrator, which is

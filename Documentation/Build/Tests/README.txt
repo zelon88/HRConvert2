@@ -168,7 +168,7 @@ test_userkeys-cli.php are the Engine's own, from v5.1.0, HRCloud3's suites for t
 
 WHAT HAS BEEN RUN.
 
-Each has been run from the root of the Example, assembled from the v5.1.0 kit, inside contained.sh, with PHP 8.3.6.
+Each has been run from the root of the Example, assembled from the v5.1.3 kit, inside contained.sh, with PHP 8.3.6.
 
   test_events-cli.php                440 checks, every one passed.
   test_events_load-cli.php           27 checks, every one passed. Four planted faults in engine.php, each failed it.
@@ -177,7 +177,8 @@ Each has been run from the root of the Example, assembled from the v5.1.0 kit, i
   test_kernel_without_engine-cli.php 11 checks, every one passed. Two planted faults in the kernel, each failed it.
   test_install-cli.php               69 checks, every one passed. Five planted faults in the Setup Core, each failed it. From
                                      v5.1.0 two more, a retired path looked for, & a name that only begins like one left out,
-                                     each failed it.
+                                     each failed it. From v5.1.2, 72, & two planted faults in Part 17, edge fetching master &
+                                     a tag that lost its v, each failed it.
   test_schedule-cli.php              201 checks, every one passed. Four planted faults in the timer functions, each failed it.
                                      From v5.1.0 four more, a last run of n/a kept, a result longer than systemd writes kept, a
                                      status of four digits kept, & the service asked under the timer's name, each failed it.
@@ -189,7 +190,8 @@ Each has been run from the root of the Example, assembled from the v5.1.0 kit, i
                                      ScanCore v2.0.0's files writable by root's group, as GitHub's tarball of the tag holds
                                      them, & root refused the copy with 28008 until each was given the mode the rest have.
                                      From v5.1.0 three more, a bootstrap script that is not shipped refused, or counted as a
-                                     pin that failed, & --check-depends said to be --pipeline's, each failed it.
+                                     pin that failed, & --check-depends said to be --pipeline's, each failed it. From v5.1.2
+                                     two more, an Engine pin & an application pin each left behind, each failed it.
   test_identity-cli.php              50 checks, every one passed, from the Example's assembly & from the Starter's. Twenty
                                      planted faults in the kernel, engine.php & the Setup, Dependency & Environment Cores, each
                                      failed it. Its Part 9, repeated by hand on v4.3.2, found root without posix running a tree
@@ -233,6 +235,7 @@ Each has been run from the root of the Example, assembled from the v5.1.0 kit, i
   test_encryption-cli.php            94 checks, every one passed, from the Example's assembly & from the Starter's.
   test_userkeys-cli.php              60 checks, every one passed, from the Example's assembly & from the Starter's. From
                                      v5.1.1, 65 from the Example's, & three planted faults in its two new parts each failed it.
+                                     From v5.1.2, 65 from the Starter's as well.
 
 ScanCore's own scancore-check-cli.php & scancore-test-cli.php have been run from its folder in the Example's assembly,
 inside contained.sh, from v5.0.1. Every check passed, & all 98 cases. With /tmp writable by root alone, as contained.sh left it

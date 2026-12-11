@@ -38,11 +38,17 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Approval record
     Status                                        ADOPTED
-    Approved on                                   11/04/2026
-    Expires on                                    01/01/2027
-    Audited by                                    Justin Grimes (@zelon88)
-    Audit outcome                                 PASSED
-    Notes or Conditions                           Mandatory foundational dependency. Use to isolate every other archive/image parser.
+    Approved on                                   12/10/2026
+    Expires on                                    01/01/2028
+    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
+    Audit outcome                                 PASSED WITH CONDITIONS
+    Notes or Conditions                           Approved as the Engine builds its sandboxes at v5.1.1. The folder an upload is in is bound last, & nothing
+                                                  is mounted beneath /in, /out or /work. That order keeps CVE-2026-87766 out of reach while the distributions'
+                                                  packages carry it, so a change to it, or a profile that mounts beneath those folders, needs a fresh audit
+                                                  first. Holds at 0.8 or later, where every sandbox carries --disable-userns. On 0.4 to 0.7, which the
+                                                  manifest's floor still admits & Ubuntu 22.04 carries, a sandbox cannot stop a tool making user namespaces.
+                                                  Never installed or run setuid. A fresh audit is due when a distribution ships the fix for CVE-2026-87766,
+                                                  when the manifest's floor moves, or when the Engine changes the flags every sandbox carries.
 
   Manifest facts, read from Resources/Engine/depends.php
     Binary                                        bwrap
@@ -58,37 +64,60 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     Purpose                                       Isolates every conversion from the host & the network.
 
   Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        Yes. Designed specifically as a minimal, unprivileged attack surface reduction boundary.
-                                                  Maintained by Red Hat/GNOME developers with structured disclosure and explicit security modeling.
-                                                  Codebase is exceptionally tight, readable, and avoids macro or parsing complexity.
-    1b Recent CVEs, issues or exploits            Extremely clean track record. No high-severity RCE or jailbreak flaws in years.
-                                                  CVE-2019-12439 was a minor local info leak due to a temporary file descriptor layout bug.
-                                                  Most environment breakout vulnerabilities stem from the underlying Linux kernel namespaces rather than bwrap.
-    1c Development activity & breakage risk       Highly Active / Low Breakage. Maintained continuously under the containers organization on GitHub.
-                                                  CLI arguments and core runtime flags are frozen and stable; update regressions are virtually non-existent.
-    1d What it needs to function                  Kernel Namespace Support. Relies directly on user, mount, IPC, PID, and net namespace system calls.
-                                                  Requires unprivileged user namespaces enabled on the host (user.max_user_namespaces > 0).
-                                                  Dynamically links against standard glibc; needs no background daemons or permanent disk writes.
-    1e Can it be sandboxed or isolated            N/A. This is the sandbox controller itself. It is transient and destroys its environment upon exit.
-    1f Security options & hardened configuration  Maximal isolation flags must be applied when executing sub-commands: --unshare-all, --uid, --gid,
-                                                  --ro-bind for system runtime folders, and explicit --seccomp filters to drop dangerous syscall architectures.
-    1g Could another dependency do this better    No. It is the gold standard for rapid, unprivileged, daemonless command sandboxing on Linux.
-                                                  Alternative tools like Minijail lack the widespread distro adoption, while Podman/Docker bring major daemon overhead.
-    1h Origin & supply chain risk                 Very Low Risk. Maintained by primary enterprise Linux contributors (Fedora, Red Hat, SUSE).
-                                                  Distributed with cryptographic tag signatures and heavily scrutinized open-source review pipelines.
-    1i Dependency traps for existing installs     The Setuid Trap. If the target host kernel disables unprivileged user namespaces by default,
-                                                  bwrap requires a root-owned setuid bit to function, expanding the local attack surface if misconfigured.
-    2a System package versus a source build       System Package Preferred. The distribution-provided package is kept patched, stable,
-                                                  and correctly mapped to the underlying platform's specific namespace permissions.
-    2b Build flags, libraries & features          Standard hardened compile blocks. Ensure libseccomp filtering is explicitly compiled in (--enable-seccomp).
-    2c Minimum version & version edge cases       Strictly 0.4.0+ as defined by the manifest, though 0.8.0+ is strongly recommended to support modernized flags.
-    2d Licensing implications of the build        LGPL-2.0 is highly amenable. Safe for commercial and internal utility wrapping without copyleft traps.
-    3a Distribution method                        Native package repositories (apt) and official GitHub source releases.
-    3b Download source used                       Upstream GitHub assets or native distribution mirrors.
-    3c How an installer obtains this version      Standard automated package management fetch (apt-get install -y bubblewrap).
-    3d Inspection of any bundled binary or code   Inspection Practical. Clean, straightforward, minimal C files without obfuscation or macro masking.
-    3e Sanity check of the build system           Fully automated via native continuous integration testing suites embedded in the upstream source.
-    3f Build script provided                      No. Managed safely via the native OS package controller.
+    1a Security design is amenable to ours        Yes. A small C program that builds a sandbox from unprivileged namespaces, then runs the tool in it & holds
+                                                  no privilege of its own, because nothing here installs it setuid. It is the one boundary between a parser &
+                                                  the host, so every other approval in these records leans on this one.
+    1b Recent CVEs, issues or exploits            One is open on every platform the products install from. CVE-2026-87766, GHSA-pxhw-h44j-8pfx: during setup,
+                                                  a file or folder bubblewrap creates beneath content it has already mounted can follow a symlink in that
+                                                  content onto the host. It is fixed in 0.12.0. On 12/09/2026 Debian 12 lists it ignored for 0.8.0-2+deb12u1,
+                                                  & Ubuntu withdrew its fix from 22.04, 24.04 & 26.04 in USN-8779-2 after the fix broke Flatpak. The Engine is
+                                                  not exposed as it builds sandboxes at v5.1.1: every mount point is made before the folder an upload is in is
+                                                  bound, which is always last, & nothing is mounted beneath that folder. CVE-2026-41163 & CVE-2020-5291 affect
+                                                  a setuid bubblewrap alone, which nothing here installs.
+    1c Development activity & breakage risk       Active. 0.11.1 was released in March 2026, 0.11.2 in April, 0.12.0 in August, 0.13.0 in September & 0.13.1
+                                                  in October. 0.11.2 deprecated setuid mode. Every flag the Engine passes has been there since 0.8. The risk
+                                                  is the distributions' own: Ubuntu's fix for CVE-2026-87766 broke Flatpak & was withdrawn, & a fix shipped
+                                                  again may resolve links differently. verifySandboxLauncher() proves a sandbox can be built before any tool
+                                                  runs in one, so a launcher that can no longer build one is reported by -v, & the settings decide whether a
+                                                  tool runs without it.
+    1d What it needs to function                  Unprivileged user namespaces, which a kernel may restrict. Ubuntu 23.10 & later grant one only to a program
+                                                  under an AppArmor profile that allows it, so on such a host every sandbox runs the Engine's own copy of
+                                                  bwrap, under the profile attached to that copy. A container needs the options the Dockerfile names. It needs
+                                                  no network, no service & no state of its own.
+    1e Can it be sandboxed or isolated            It is the sandbox. limitCommand() holds it & everything beneath it to the resource ceiling of the tool it
+                                                  runs. Where no sandbox can be built, a tool whose profile sets RequireSandbox is refused, & any other is
+                                                  refused or run unprotected as --Require Sandbox-- decides, or --Require Sandbox On Docker-- in a container,
+                                                  which runs it unprotected by default.
+    1f Security options & hardened configuration  Every sandbox carries --unshare-all, --die-with-parent & --new-session, the system's folders read only, an
+                                                  empty /tmp & /run, & the Engine's own passwd, group & machine-id where it can make them. --unshare-user &
+                                                  --disable-userns are added where the launcher builds them, which is 0.8 & later. The network is shared only
+                                                  with a call that asks for it, & then with no resolver. No seccomp filter is passed, though this record said
+                                                  one was until this audit.
+    1g Could another dependency do this better    No. It is the sandbox Flatpak relies on, & it needs no service & no privilege. A seccomp filter passed to it
+                                                  would narrow what a tool may ask of the kernel, & is worth a work order of its own.
+    1h Origin & supply chain risk                 The containers project on GitHub, maintained by Simon McVittie & others, & installed from each
+                                                  distribution's signed archive. The Engine's copy is the system's binary, compared by hash whenever -fp or -v
+                                                  checks it, & reported BEHIND once the system's binary changes.
+    1i Dependency traps for existing installs     On Ubuntu 23.10 & later a sandbox needs the Engine's copy & its AppArmor profile, which --setup
+                                                  --install-depends installs, & -fp reports a copy that is MISSING, UNSAFE, NOT RUNNABLE, ORPHANED or BEHIND.
+                                                  A fix to the system's bubblewrap reaches no sandbox until --setup --update-depends refreshes the copy. A
+                                                  container builds no sandbox unless it was started with the options the Dockerfile names. Below 0.8 a sandbox
+                                                  cannot stop a tool making user namespaces.
+    2a System package versus a source build       The system package, because each distribution's archive carries its fixes & the AppArmor profile attaches to
+                                                  a copy of it. A source build of 0.13.1 would close CVE-2026-87766 on every platform at the cost of owning
+                                                  every update after it, & is not needed while the Engine's mount order keeps that flaw out of reach.
+    2b Build flags, libraries & features          The distributions' builds. Ubuntu 24.04 installs it without the setuid bit, & nothing here adds one.
+    2c Minimum version & version edge cases       The manifest says 0.4. --disable-userns needs 0.8, & CVE-2026-87766 is fixed in 0.12.0. Raising the floor to
+                                                  0.8 is proposed to the Owner, & would leave Ubuntu 22.04's 0.6.1 short of it.
+    2d Licensing implications of the build        LGPL-2.0 or later. It is run as a program & never linked, & the products do not redistribute it.
+    3a Distribution method                        The distribution's package, from the manifest's entry.
+    3b Download source used                       Each distribution's own archive.
+    3c How an installer obtains this version      The application's --setup --install-depends installs it, & on a host that restricts user namespaces copies
+                                                  it to /usr/local/libexec/<application>/bwrap & loads the AppArmor profile attached to that copy. --setup
+                                                  --update-depends refreshes the copy.
+    3d Inspection of any bundled binary or code   Nothing is bundled. The copy is compared by hash with the system's binary whenever -fp or -v checks it.
+    3e Sanity check of the build system           The distribution's.
+    3f Build script provided                      No. Nothing is built.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -96,11 +125,17 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Approval record
     Status                                        ADOPTED
-    Approved on                                   11/04/2026
-    Expires on                                    01/01/2027
-    Audited by                                    Justin Grimes (@zelon88)
+    Approved on                                   12/10/2026
+    Expires on                                    01/01/2028
+    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
     Audit outcome                                 PASSED WITH CONDITIONS
-    Notes or Conditions                           Core defensive boundary. Must run in an isolated namespace with network permissions limited strictly to signature updates.
+    Notes or Conditions                           Approved at 1.4 or later. ClamAV has refused 0.103 signatures since 09/30/2025, & its policy allowed 1.0
+                                                  signatures only until 11/28/2026, while the manifest's floor of 0.103 still admits both. The 1.4 series is
+                                                  patched until 08/15/2027, & after that an installation on it needs 1.5 or a later LTS to stay within this
+                                                  approval. Approved for clamscan run under the clamav sandbox profile. A host that runs it unprotected, as a
+                                                  container without a sandbox does by default, runs it outside this approval. The ten flaws fixed in 1.4.7 &
+                                                  1.5.5 were open in every distribution package on 12/09/2026. The approval holds because the sandbox bounds
+                                                  them, & each host takes the fixed package when its distribution ships it.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        clamscan
@@ -116,50 +151,47 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     Purpose                                       Scans uploads. Only used when virus scanning is enabled.
 
   Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        Yes. ClamAV is built specifically as a security tool and defensive boundary.
-                                                  Maintained by Cisco Talos, it features a mature secure development lifecycle, a formal security policy,
-                                                  structured vulnerability disclosure processes, and a dedicated response team.
-                                                  However, because it parses untrusted binary files, it possesses an intrinsic attack surface.
-    1b Recent CVEs, issues or exploits            Moderate Risk. Because anti-virus tools must unpack complex file formats, they are popular fuzzing targets.
-                                                  Vulnerabilities such as CVE-2023-20032 (a heap-based buffer overflow in the HFS+ partition file parser)
-                                                  and CVE-2023-20057 (an XML External Entity injection flaw in the DMG parser) allowed remote code execution
-                                                  or information disclosure when scanning malicious payloads. Modern version updates downstream mitigate these bugs.
-    1c Development activity & breakage risk       Highly Active / Low Breakage Risk. Maintained continuously with regular engine upgrades and daily signature updates.
-                                                  The command-line syntax for `clamscan` and `clamdscan` is rock-solid and highly stable.
-                                                  Breakage risk to the core HRConvert2 application logic during system patches is minimal.
-    1d What it needs to function                  Memory Intensive / Restricted Network. Requires a substantial memory footprint (~1GB+ RAM) to hold
-                                                  the signature database in memory when running the `clamav-daemon` background service.
-                                                  Requires outbound HTTP/HTTPS network access *only* for the `freshclam` sub-utility to fetch signature updates.
-    1e Can it be sandboxed or isolated            Highly Amenable. The file scanning process itself is completely stateless and mathematical.
-                                                  The file scanning engine (`clamscan`) can be entirely restricted via namespaces or Bubblewrap,
-                                                  denying it network and root capabilities while granting read-only access exclusively to the target upload directory.
-    1f Security options & hardened configuration  Native hardening is excellent. The configuration file (`clamd.conf`) must be hardened to enforce strict execution limits,
-                                                  such as `MaxScanSize`, `MaxFileSize`, and `MaxRecursion` limits to prevent zip-bombs or denial-of-service loops.
-                                                  Ensure database directory permissions are restricted to the dedicated `clamav` system user.
-    1g Could another dependency do this better    No. ClamAV is the open-source industry standard for automated local file and stream malware scanning on Linux.
-                                                  Proprietary alternatives bring licensing complications, API lock-ins, and high computational overhead
-                                                  unsuited for rapid, daemonized file conversion loops.
-    1h Origin & supply chain risk                 Very Low Risk. Maintained by Cisco Systems (Talos Intelligence Group).
-                                                  The source code distribution infrastructure, code repositories, and compiled packages are cryptographically signed,
-                                                  widely audited, and universally distributed via major global Linux mirrors.
-    1i Dependency traps for existing installs     The Signature Stale Trap. If outbound network rules completely block the `freshclam` service,
-                                                  the signature database will stagnate, rendering the scanner blind to modern payloads.
-                                                  The update network path must be strictly isolated to official ClamAV database endpoints (`database.clamav.net`).
-    2a System package versus a source build       System Package Preferred. The distribution-provided package is carefully split into engine components (`clamav`),
-                                                  daemon workflows (`clamav-daemon`), and automated update management (`clamav-freshclam`),
-                                                  allowing easy orchestration and patch updates through standard OS package managers.
-    2b Build flags, libraries & features          Default package compilation flags applied by apt are sufficient, as major distributions build ClamAV
-                                                  with active compiler protections, position-independent executable bindings, and stack guards.
-    2c Minimum version & version edge cases       0.103+ as defined by the manifest facts. Note that version 0.103 is an older baseline; while still functional
-                                                  via backported distro security fixes, upgrading to the modern 1.x LTS stream is recommended for better resource utilization.
-    2d Licensing implications of the build        GPL-2.0. Clean for internal operational integration within the HRConvert2 execution framework.
-                                                  Because it is executed entirely as an independent external process binary rather than a linked library,
-                                                  there is zero threat of copyleft infection into the custom proprietary codebase.
-    3a Distribution method                        Native OS package manager repositories (apt) and official signed upstream packages.
-    3b Download source used                       Official distribution mirror networks and Cisco update delivery grids.
-    3c How an installer obtains this version      Automated package fetch via the platform manager utility (apt-get install -y clamav clamav-daemon).
-    3d Inspection of any bundled binary or code   Inspection Practical. Well-structured, transparent, and well-documented open-source C/C++ architecture.
-    3e Sanity check of the build system           Fully validated via robust built-in functional test suites and continuous automated unit checks inside
-                                                  the upstream distribution framework.
-    3f Build script provided                      No.
+    1a Security design is amenable to ours        Yes, with care. A scanner has to parse every format it is handed, so it is an attack surface of its own.
+                                                  Cisco Talos publishes an advisory for each flaw & patches both supported lines.
+    1b Recent CVEs, issues or exploits            Ten are open on every platform the products install from. 1.4.7 & 1.5.5, released 11/18/2026, fix
+                                                  CVE-2026-76411, 76414 to 76417, 76421, 76422, 76430, 76515 & 76516, flaws in its readers for CHM, OLE2, XAR
+                                                  & PE files among others, one of them an out-of-bounds heap write. On 12/09/2026 Debian 12 lists them
+                                                  postponed, & Ubuntu's newest package is 1.5.4. Every advisory before them, CVE-2026-20345's GPT stack write
+                                                  among them, is fixed in what Debian 12 & Ubuntu ship. The CVEs this record named until this audit are from
+                                                  2023.
+    1c Development activity & breakage risk       Active. Patch releases came in March, July, August & November 2026, on both supported lines. ClamAV 1.5
+                                                  refuses to start without the certificates in /etc/clamav, which the clamav profile binds. The command line
+                                                  the pipeline passes is stable, & the pipeline reads a verdict by exit status & output, & never reads a
+                                                  status of 2 as clean.
+    1d What it needs to function                  Its signature database in /var/lib/clamav, which freshclam keeps current as a service of the host, outside
+                                                  the sandbox. From 1.5, the certificates in /etc/clamav that verify it. About a gigabyte of memory once the
+                                                  database is loaded. No network while it scans.
+    1e Can it be sandboxed or isolated            Yes. The ClamAV pipeline runs clamscan under the clamav profile, with no network, the upload read only, a
+                                                  folder of its own the only writable mount & the Scan type's memory ceiling. The profile adds /var/lib/clamav
+                                                  & /etc/clamav read only to the Engine's base. bisect.sh has not been run on it, because bisect.sh is written
+                                                  for LibreOffice. A removal test on 12/09/2026, on Ubuntu 24.04.5 with bubblewrap 0.9.0 & ClamAV 1.5.4, found
+                                                  both paths necessary. The profile does not set RequireSandbox.
+    1f Security options & hardened configuration  Each scan is held to limits sized to the file, --max-filesize, --max-scansize, --max-files & --max-scantime,
+                                                  with --alert-exceeds-max, so a file past a limit is reported incomplete & never clean. What it unpacks goes
+                                                  to a temporary folder inside the sandbox, emptied whatever happens. clamd is never used.
+    1g Could another dependency do this better    Not for breadth of signatures. ScanCore is the default scanner because it ships with the application, &
+                                                  ClamAV is offered where its signatures are wanted.
+    1h Origin & supply chain risk                 Cisco Talos, github.com/Cisco-Talos/clamav, installed from each distribution's archive. Signatures come from
+                                                  database.clamav.net through freshclam, & are verified before they are loaded.
+    1i Dependency traps for existing installs     The manifest's floor admits 0.103 & 1.0, which can no longer fetch signatures & would scan against a frozen
+                                                  database. HRConvert2's entry installs clamav-daemon too, which starts clamd as a service on Debian & Ubuntu,
+                                                  though nothing here uses it. The 1.4 series stops receiving fixes on 08/15/2027.
+    2a System package versus a source build       The system package, because each distribution carries its fixes, though behind upstream: neither Debian 12
+                                                  nor Ubuntu had shipped 1.4.7 or 1.5.5 on 12/09/2026. Cisco publishes packages & images of its own, & taking
+                                                  them would make HonestRepair own every update. That is not proposed.
+    2b Build flags, libraries & features          The distributions' builds.
+    2c Minimum version & version edge cases       1.4 or later. The manifest's floor is 0.103, & raising it to 1.4 is proposed to the Owner.
+    2d Licensing implications of the build        GPL-2.0. It is run as a program & never linked, & the products do not redistribute it.
+    3a Distribution method                        The distribution's packages, from the manifest's entry.
+    3b Download source used                       Each distribution's own archive, & database.clamav.net for its signatures.
+    3c How an installer obtains this version      The application's --setup --install-depends --subsystem="Virus Scanning" installs the packages, &
+                                                  clamav-freshclam, which they bring, fetches the signatures.
+    3d Inspection of any bundled binary or code   Nothing is bundled.
+    3e Sanity check of the build system           The distribution's.
+    3f Build script provided                      No. Nothing is built.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

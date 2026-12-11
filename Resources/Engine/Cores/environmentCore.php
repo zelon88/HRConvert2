@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v4.3.3.
+// / v5.1.2.
 // / The environment the Engine provides to every application built on it.
 // /
 // / The Engine owns these, & an application uses them without defining them.
@@ -31,7 +31,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, The
 // / -----------------------------------------------------------------------------------
 // / The version of this component. Read by the Engine without executing this file, from v4.3.1.
 // / The Engine pins it exactly, in getAcceptedEnvironmentCore().
-$EnvironmentCoreVersion = 'v4.3.3';
+$EnvironmentCoreVersion = 'v5.1.2';
 // / -----------------------------------------------------------------------------------
 
 
@@ -465,8 +465,8 @@ function engineApplicationVersion() {
 // / A version such as v3.6.8 resolves to that tag's tarball directly. A tag that does
 // / not exist produces a 404 at download time, which is the correct failure.
 // / latest asks the GitHub API which tag is newest, then resolves to that tag.
-// / edge resolves to the current state of the master branch. A branch tarball carries
-// / whatever version stamp master happens to hold, which may match no release at all.
+// / edge resolves to the current state of the default branch, whatever the repository names it. A branch tarball
+// / carries whatever version stamp that branch happens to hold, which may match no release at all.
 // / The API call is the only network request this function makes & is only made for latest.
 function resolveUpdateTarget($requestedVersion) {
   // / Set variables.
@@ -476,10 +476,11 @@ function resolveUpdateTarget($requestedVersion) {
   $curlCommand = $curlOutput = '';
   $curlExitCode = 1;
   $requestedVersion = strtolower(trim($requestedVersion));
-  // / The current state of the master branch. No tag & no version guarantee.
+  // / The current state of the default branch, whatever its name. No tag & no version guarantee.
+  // / GitHub serves the default branch at archive/HEAD, so from v5.1.2 a repository whose branch is main updates as one on master does.
   if ($requestedVersion === 'edge') {
     $TargetVersion = 'edge';
-    $TargetURL = 'https://github.com/'.$UpdateSourceRepository.'/archive/refs/heads/master.tar.gz';
+    $TargetURL = 'https://github.com/'.$UpdateSourceRepository.'/archive/HEAD.tar.gz';
     $TargetResolved = TRUE; }
   // / The newest tag, whatever it currently is. One API call resolves the name.
   else if ($requestedVersion === 'latest') {

@@ -38,14 +38,14 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Approval record
     Status                                        ADOPTED
-    Approved on                                   11/05/2026
-    Expires on                                    01/01/2027
-    Audited by                                    Justin Grimes (@zelon88)
-    Audit outcome                                 PASSED WITH CONDITIONS, for the package, on 11/05/2026. The answers below were rewritten for v4.3.2, when
-                                                  Assimp became HRConvert2's own build, & await Justin's signature.
-    Notes or Conditions                           Massive C++ format parsing footprint. Prone to memory corruption exploits. Must always run encapsulated inside Bubblewrap.
-                                                  From v4.3.2 only HRConvert2's own build is used, with three importers, & the assimp sandbox profile holds its memory.
-                                                  A fresh audit is due when the pin moves, when a patch is added or dropped, or when an importer is added.
+    Approved on                                   12/10/2026
+    Expires on                                    01/01/2028
+    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
+    Audit outcome                                 PASSED WITH CONDITIONS
+    Notes or Conditions                           Approved as HRConvert2's own build alone, 6.0.6, built by Documentation/Build/build-assimp.sh as that script
+                                                  pins it, & run under the assimp sandbox profile. The distribution's package is not approved, so a tree whose
+                                                  manifest still declares it, as canon's copy does until it takes HRConvert2's Model work, runs outside this
+                                                  approval. A fresh audit is due when the build's pin, importers or patches change.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        assimp
@@ -61,83 +61,31 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     Purpose                                       Converts between 3D model formats.
 
   Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        Yes, with three importers. Assimp is a large C++ library of importers & exporters, fuzzed upstream through
-                                                  OSS-Fuzz, with a SECURITY.md. It chooses an importer by what a file holds where no importer claims its
-                                                  extension, so every importer it carries is reachable from an upload, & a distribution builds seventy.
-                                                  HRConvert2's own build carries the OBJ, FBX & glTF 2.0 importers alone, the three most used, which were read
-                                                  at 6.0.6 for v4.3.2.
-    1b Recent CVEs, issues or exploits            6.0.6, of 2026-11-09, fixes every 2025 & 2026 CVE named against the three importers except two in glTF 2.0:
-                                                  CVE-2026-129477, a path traversal through a buffer's URI, & CVE-2026-129478, a heap read through a data
-                                                  URI's header. Both are fixed by pull requests #7027 & #7029, which are not merged, & are carried as patches
-                                                  0001 to 0003. Fuzzing the path HRConvert2 drives under ASan & UBSan found nothing in the OBJ or FBX
-                                                  importer, & found three faults in the glTF 2.0 exporter & one in the X3D exporter, each a read outside a
-                                                  buffer, fixed by patches 0004 to 0007. Running every finding through the release build afterwards found a
-                                                  skin fault in fifty of them, fixed by 0009 & 0010. A valid glTF whose skin names no inverse-bind matrices
-                                                  crashed the glTF 2.0 importer on a null reference, & a weight for a vertex past a mesh's end had the glTF
-                                                  2.0 exporter write outside two arrays. A skin joint or an animation channel naming a node outside the
-                                                  scene's node tree had it follow a null reference, also fixed by 0010, as is memory every skinned gltf & glb
-                                                  carried unfilled, as much as its joint data. None of 0004 to 0010 is upstream yet. PreTransformVertices,
-                                                  which the STL & PLY exporters run, SEGVs on a crafted model, so neither is built. Ubuntu 24.04's assimp
-                                                  5.3.1 has had no security update since March 2024. The CVEs this record named until v4.3.2 were wrong:
-                                                  CVE-2023-45842's record is Buildroot's, none could be retrieved for CVE-2024-41180 & CVE-2023-45843, & none
-                                                  of the three is among the 79 Debian lists against assimp.
-    1c Development activity & breakage risk       Active. The build is pinned to the commit v6.0.6 names, & moves with upstream: when #7027 & #7029 are merged
-                                                  or 6.0.7 is tagged, the pin moves there & their patches go. The pipeline asks for each exporter by its
-                                                  identifier, gltf2, glb2, collada, objnomtl & assjson, & build-assimp.sh refuses a build whose version,
-                                                  commit, importers or exporters are not those expected, so a change upstream is seen at build time & not in a
-                                                  conversion.
-    1d What it needs to function                  Nothing but the file it reads & a folder to write in. No network, no display & no account but its own.
-                                                  Memory grows with the model, & a crafted glb of 20 bytes asked for 4.1 GiB. zlib is the system's, as a
-                                                  shared library, so the host's updates reach it.
-    1e Can it be sandboxed or isolated            Yes, & it is never run without one. The assimp profile sets RequireSandbox & AddressSpaceLimit, so it runs
-                                                  with no network, as the Engine's own account, with each process held to the Model type's memory, 2048 MiB as
-                                                  shipped, where the 20 byte glb fails at once. It is shown a copy of the upload, read only, & an empty folder
-                                                  to write in, & never the user's folder. What a glTF or an OBJ names outside itself is checked in PHP before
-                                                  it is opened.
-    1f Security options & hardened configuration  None at run time. The hardening is the build's: three importers, glTF 1.0 never read, no Draco, USD or M3D,
-                                                  _FORTIFY_SOURCE=3, a strong stack protector, stack clash & control flow protection where the compiler has
-                                                  them, a position independent program & full RELRO. The pipeline refuses an Assimp that reads anything
-                                                  besides obj, fbx, gltf & glb, with error 9008.
-    1g Could another dependency do this better    Not alone. MeshLab reads the other model formats HRConvert2 offers & writes STL & PLY, & from v4.3.2 each
-                                                  upload is read by one of the two. No other command line tool reads FBX & glTF 2.0 & writes as many formats,
-                                                  & Blender is far larger.
-    1h Origin & supply chain risk                 Low. The source is github.com/assimp/assimp, fetched by its full commit hash,
-                                                  a79ff6bbce54d3e01186a918dc6374ed55317426, & compared with that hash before anything is built, because a tag
-                                                  can be moved & a commit cannot. The ten patches are in this repository, under
-                                                  Documentation/Build/patches/assimp, & a patch that does not apply stops the build.
-    1i Dependency traps for existing installs     An install from before v4.3.2 used assimp-utils, which is never run again & is left installed until
-                                                  --uninstall-depends removes it with its subsystem. The Model pipeline is not offered until --setup
-                                                  --install-depends --subsystem="3D Models" has built the own copy, which needs a compiler, CMake 3.22 & git,
-                                                  which the script installs, & a route to GitHub. It takes about a minute & a half on two x86 cores & much
-                                                  longer on a Raspberry Pi. x, 3mf & dxf are no longer read as models, & an existing config.php still offers
-                                                  them until they are taken out of its lists.
-    2a System package versus a source build       Source build, always. Ubuntu 24.04 carries 5.3.1 & Debian's sid 6.0.6, & both build every importer, which is
-                                                  what this build exists to leave out. The Fallback says 'Always' => TRUE, so the package manager's copy is
-                                                  never installed or run, whatever version it is.
-    2b Build flags, libraries & features          ASSIMP_BUILD_ALL_IMPORTERS_BY_DEFAULT off, & the OBJ, FBX & GLTF importers on, with
-                                                  ASSIMP_BUILD_NO_GLTF1_IMPORTER. ASSIMP_BUILD_ALL_EXPORTERS_BY_DEFAULT off, & OBJ, 3DS, COLLADA, X3D, FBX,
-                                                  GLTF, 3MF, X, ASSBIN, ASSJSON & ASSXML on. ASSXML is there because the command line does not link without
-                                                  it, & the glTF 1.0 exporters stay because 6.0.6 does not build without them. A static library, tests,
-                                                  samples, documents, Draco, USD & M3D off, & zlib the system's.
-    2c Minimum version & version edge cases       6.0.6. assimp version printed 6.0 alone until patch 0008, which prints the patch level, so the floor, the
-                                                  Fallback's Version & the build all say 6.0.6, & a pin moved to another release builds again.
-    2d Licensing implications of the build        BSD-3-Clause, compatible with GPLv3. The licences of the libraries in Assimp's contrib folder are installed
-                                                  beside the program, in share/doc/assimp, with a BUILD.txt naming the commit, the flags & each patch.
-                                                  HRConvert2's patches are offered upstream under Assimp's own licence.
-    3a Distribution method                        Built from source on each host by Documentation/Build/build-assimp.sh, into
-                                                  /usr/local/libexec/hrconvert2/builds/assimp, & never bundled.
-    3b Download source used                       https://github.com/assimp/assimp, by commit. DEPENDENCY_SOURCE may name a local clone of that repository, &
-                                                  the commit is fetched from it & checked exactly as from GitHub.
-    3c How an installer obtains this version      sudo php convertCore.php --setup --install-depends --subsystem="3D Models". Dependency Core runs the script
-                                                  with DEPENDENCY_PREFIX & DEPENDENCY_VERSION=6.0.6, asks what it built its version, & puts it in service only
-                                                  where every name in it is root's alone, it answers 6.0.6 & the web server's account can run it.
-    3d Inspection of any bundled binary or code   Nothing is bundled. The three importers were read at 6.0.6, & the path HRConvert2 drives was fuzzed under
-                                                  ASan & UBSan, with every finding reproduced, for HRCONVERT2_ASSIMP_IMPORTER_REVIEW.md in the Project. Each
-                                                  patch is a few lines & was read before it was carried.
-    3e Sanity check of the build system           The script refuses a prefix that is not an absolute path, a version it does not build, a CMake older than
-                                                  3.22, a commit other than the one pinned & a patch that does not apply, & checks the program it built for
-                                                  its version, its commit, its importers, its glTF 2.0 exporters & the system's zlib before it installs it.
-    3f Build script provided                      Yes. Documentation/Build/build-assimp.sh, with its patches in Documentation/Build/patches/assimp.
+    1a Security design is amenable to ours        Yes, as HRConvert2 builds it: a library of importers & exporters, of which the build carries only what its
+                                                  pipeline uses.
+    1b Recent CVEs, issues or exploits            Several advisories were published against Assimp's importers in 2026. The build carries three importers, &
+                                                  the pipeline runs it under the assimp profile.
+    1c Development activity & breakage risk       Active upstream. The build is pinned, & moves only by a change to its script.
+    1d What it needs to function                  Nothing but the file it reads & a folder to write in. No network & no display.
+    1e Can it be sandboxed or isolated            Yes, & it is never run without one: the assimp profile sets RequireSandbox & AddressSpaceLimit, so each
+                                                  process is held to the Model type's memory. bisect.sh has not been run on it.
+    1f Security options & hardened configuration  The hardening is the build's, which leaves out every importer the pipeline does not use, & the pipeline
+                                                  refuses a build that reads more.
+    1g Could another dependency do this better    Not alone. No other command line tool reads FBX & glTF 2.0 & writes as many formats.
+    1h Origin & supply chain risk                 github.com/assimp/assimp, fetched by its full commit hash & checked against it before anything is built.
+    1i Dependency traps for existing installs     An install from before HRConvert2 v4.3.2 used the distribution's package, which is never run again. The
+                                                  Model pipeline is not offered until the own build exists, which needs a compiler, CMake & a route to GitHub.
+    2a System package versus a source build       A source build, always. A distribution's package builds every importer, which is what the build exists to
+                                                  leave out.
+    2b Build flags, libraries & features          Those build-assimp.sh sets, with the importers it names on & the rest off.
+    2c Minimum version & version edge cases       6.0.6, the manifest's floor & the build's pin.
+    2d Licensing implications of the build        BSD-3-Clause, compatible with GPLv3.
+    3a Distribution method                        Built from source on each host, & never bundled.
+    3b Download source used                       github.com/assimp/assimp, by commit.
+    3c How an installer obtains this version      The application's --setup --install-depends --subsystem="3D Models" runs build-assimp.sh.
+    3d Inspection of any bundled binary or code   Nothing is bundled.
+    3e Sanity check of the build system           The script refuses a commit other than the one it pins, & checks what it built before it installs it.
+    3f Build script provided                      Yes. Documentation/Build/build-assimp.sh.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -145,11 +93,17 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Approval record
     Status                                        ADOPTED
-    Approved on                                   11/04/2026
-    Expires on                                    01/01/2027
-    Audited by                                    Justin Grimes (@zelon88)
-    Audit outcome                                 PASSED
-    Notes or Conditions                           Mandatory foundational dependency. Use to isolate every other archive/image parser.
+    Approved on                                   12/10/2026
+    Expires on                                    01/01/2028
+    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
+    Audit outcome                                 PASSED WITH CONDITIONS
+    Notes or Conditions                           Approved as the Engine builds its sandboxes at v5.1.1. The folder an upload is in is bound last, & nothing
+                                                  is mounted beneath /in, /out or /work. That order keeps CVE-2026-87766 out of reach while the distributions'
+                                                  packages carry it, so a change to it, or a profile that mounts beneath those folders, needs a fresh audit
+                                                  first. Holds at 0.8 or later, where every sandbox carries --disable-userns. On 0.4 to 0.7, which the
+                                                  manifest's floor still admits & Ubuntu 22.04 carries, a sandbox cannot stop a tool making user namespaces.
+                                                  Never installed or run setuid. A fresh audit is due when a distribution ships the fix for CVE-2026-87766,
+                                                  when the manifest's floor moves, or when the Engine changes the flags every sandbox carries.
 
   Manifest facts, read from Resources/Engine/depends.php
     Binary                                        bwrap
@@ -165,37 +119,60 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     Purpose                                       Isolates every conversion from the host & the network.
 
   Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        Yes. Designed specifically as a minimal, unprivileged attack surface reduction boundary.
-                                                  Maintained by Red Hat/GNOME developers with structured disclosure and explicit security modeling.
-                                                  Codebase is exceptionally tight, readable, and avoids macro or parsing complexity.
-    1b Recent CVEs, issues or exploits            Extremely clean track record. No high-severity RCE or jailbreak flaws in years.
-                                                  CVE-2019-12439 was a minor local info leak due to a temporary file descriptor layout bug.
-                                                  Most environment breakout vulnerabilities stem from the underlying Linux kernel namespaces rather than bwrap.
-    1c Development activity & breakage risk       Highly Active / Low Breakage. Maintained continuously under the containers organization on GitHub.
-                                                  CLI arguments and core runtime flags are frozen and stable; update regressions are virtually non-existent.
-    1d What it needs to function                  Kernel Namespace Support. Relies directly on user, mount, IPC, PID, and net namespace system calls.
-                                                  Requires unprivileged user namespaces enabled on the host (user.max_user_namespaces > 0).
-                                                  Dynamically links against standard glibc; needs no background daemons or permanent disk writes.
-    1e Can it be sandboxed or isolated            N/A. This is the sandbox controller itself. It is transient and destroys its environment upon exit.
-    1f Security options & hardened configuration  Maximal isolation flags must be applied when executing sub-commands: --unshare-all, --uid, --gid,
-                                                  --ro-bind for system runtime folders, and explicit --seccomp filters to drop dangerous syscall architectures.
-    1g Could another dependency do this better    No. It is the gold standard for rapid, unprivileged, daemonless command sandboxing on Linux.
-                                                  Alternative tools like Minijail lack the widespread distro adoption, while Podman/Docker bring major daemon overhead.
-    1h Origin & supply chain risk                 Very Low Risk. Maintained by primary enterprise Linux contributors (Fedora, Red Hat, SUSE).
-                                                  Distributed with cryptographic tag signatures and heavily scrutinized open-source review pipelines.
-    1i Dependency traps for existing installs     The Setuid Trap. If the target host kernel disables unprivileged user namespaces by default,
-                                                  bwrap requires a root-owned setuid bit to function, expanding the local attack surface if misconfigured.
-    2a System package versus a source build       System Package Preferred. The distribution-provided package is kept patched, stable,
-                                                  and correctly mapped to the underlying platform's specific namespace permissions.
-    2b Build flags, libraries & features          Standard hardened compile blocks. Ensure libseccomp filtering is explicitly compiled in (--enable-seccomp).
-    2c Minimum version & version edge cases       Strictly 0.4.0+ as defined by the manifest, though 0.8.0+ is strongly recommended to support modernized flags.
-    2d Licensing implications of the build        LGPL-2.0 is highly amenable. Safe for commercial and internal utility wrapping without copyleft traps.
-    3a Distribution method                        Native package repositories (apt) and official GitHub source releases.
-    3b Download source used                       Upstream GitHub assets or native distribution mirrors.
-    3c How an installer obtains this version      Standard automated package management fetch (apt-get install -y bubblewrap).
-    3d Inspection of any bundled binary or code   Inspection Practical. Clean, straightforward, minimal C files without obfuscation or macro masking.
-    3e Sanity check of the build system           Fully automated via native continuous integration testing suites embedded in the upstream source.
-    3f Build script provided                      No. Managed safely via the native OS package controller.
+    1a Security design is amenable to ours        Yes. A small C program that builds a sandbox from unprivileged namespaces, then runs the tool in it & holds
+                                                  no privilege of its own, because nothing here installs it setuid. It is the one boundary between a parser &
+                                                  the host, so every other approval in these records leans on this one.
+    1b Recent CVEs, issues or exploits            One is open on every platform the products install from. CVE-2026-87766, GHSA-pxhw-h44j-8pfx: during setup,
+                                                  a file or folder bubblewrap creates beneath content it has already mounted can follow a symlink in that
+                                                  content onto the host. It is fixed in 0.12.0. On 12/09/2026 Debian 12 lists it ignored for 0.8.0-2+deb12u1,
+                                                  & Ubuntu withdrew its fix from 22.04, 24.04 & 26.04 in USN-8779-2 after the fix broke Flatpak. The Engine is
+                                                  not exposed as it builds sandboxes at v5.1.1: every mount point is made before the folder an upload is in is
+                                                  bound, which is always last, & nothing is mounted beneath that folder. CVE-2026-41163 & CVE-2020-5291 affect
+                                                  a setuid bubblewrap alone, which nothing here installs.
+    1c Development activity & breakage risk       Active. 0.11.1 was released in March 2026, 0.11.2 in April, 0.12.0 in August, 0.13.0 in September & 0.13.1
+                                                  in October. 0.11.2 deprecated setuid mode. Every flag the Engine passes has been there since 0.8. The risk
+                                                  is the distributions' own: Ubuntu's fix for CVE-2026-87766 broke Flatpak & was withdrawn, & a fix shipped
+                                                  again may resolve links differently. verifySandboxLauncher() proves a sandbox can be built before any tool
+                                                  runs in one, so a launcher that can no longer build one is reported by -v, & the settings decide whether a
+                                                  tool runs without it.
+    1d What it needs to function                  Unprivileged user namespaces, which a kernel may restrict. Ubuntu 23.10 & later grant one only to a program
+                                                  under an AppArmor profile that allows it, so on such a host every sandbox runs the Engine's own copy of
+                                                  bwrap, under the profile attached to that copy. A container needs the options the Dockerfile names. It needs
+                                                  no network, no service & no state of its own.
+    1e Can it be sandboxed or isolated            It is the sandbox. limitCommand() holds it & everything beneath it to the resource ceiling of the tool it
+                                                  runs. Where no sandbox can be built, a tool whose profile sets RequireSandbox is refused, & any other is
+                                                  refused or run unprotected as --Require Sandbox-- decides, or --Require Sandbox On Docker-- in a container,
+                                                  which runs it unprotected by default.
+    1f Security options & hardened configuration  Every sandbox carries --unshare-all, --die-with-parent & --new-session, the system's folders read only, an
+                                                  empty /tmp & /run, & the Engine's own passwd, group & machine-id where it can make them. --unshare-user &
+                                                  --disable-userns are added where the launcher builds them, which is 0.8 & later. The network is shared only
+                                                  with a call that asks for it, & then with no resolver. No seccomp filter is passed, though this record said
+                                                  one was until this audit.
+    1g Could another dependency do this better    No. It is the sandbox Flatpak relies on, & it needs no service & no privilege. A seccomp filter passed to it
+                                                  would narrow what a tool may ask of the kernel, & is worth a work order of its own.
+    1h Origin & supply chain risk                 The containers project on GitHub, maintained by Simon McVittie & others, & installed from each
+                                                  distribution's signed archive. The Engine's copy is the system's binary, compared by hash whenever -fp or -v
+                                                  checks it, & reported BEHIND once the system's binary changes.
+    1i Dependency traps for existing installs     On Ubuntu 23.10 & later a sandbox needs the Engine's copy & its AppArmor profile, which --setup
+                                                  --install-depends installs, & -fp reports a copy that is MISSING, UNSAFE, NOT RUNNABLE, ORPHANED or BEHIND.
+                                                  A fix to the system's bubblewrap reaches no sandbox until --setup --update-depends refreshes the copy. A
+                                                  container builds no sandbox unless it was started with the options the Dockerfile names. Below 0.8 a sandbox
+                                                  cannot stop a tool making user namespaces.
+    2a System package versus a source build       The system package, because each distribution's archive carries its fixes & the AppArmor profile attaches to
+                                                  a copy of it. A source build of 0.13.1 would close CVE-2026-87766 on every platform at the cost of owning
+                                                  every update after it, & is not needed while the Engine's mount order keeps that flaw out of reach.
+    2b Build flags, libraries & features          The distributions' builds. Ubuntu 24.04 installs it without the setuid bit, & nothing here adds one.
+    2c Minimum version & version edge cases       The manifest says 0.4. --disable-userns needs 0.8, & CVE-2026-87766 is fixed in 0.12.0. Raising the floor to
+                                                  0.8 is proposed to the Owner, & would leave Ubuntu 22.04's 0.6.1 short of it.
+    2d Licensing implications of the build        LGPL-2.0 or later. It is run as a program & never linked, & the products do not redistribute it.
+    3a Distribution method                        The distribution's package, from the manifest's entry.
+    3b Download source used                       Each distribution's own archive.
+    3c How an installer obtains this version      The application's --setup --install-depends installs it, & on a host that restricts user namespaces copies
+                                                  it to /usr/local/libexec/<application>/bwrap & loads the AppArmor profile attached to that copy. --setup
+                                                  --update-depends refreshes the copy.
+    3d Inspection of any bundled binary or code   Nothing is bundled. The copy is compared by hash with the system's binary whenever -fp or -v checks it.
+    3e Sanity check of the build system           The distribution's.
+    3f Build script provided                      No. Nothing is built.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -249,11 +226,14 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Approval record
     Status                                        ADOPTED
-    Approved on                                   11/04/2026
-    Expires on                                    01/01/2027
-    Audited by                                    Justin Grimes (@zelon88)
-    Audit outcome                                 PASSED
-    Notes or Conditions                           Core mathematical dependency. Compiles from source on ARM architectures. Keep version matched to Python 3.14.
+    Approved on                                   12/10/2026
+    Expires on                                    01/01/2028
+    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
+    Audit outcome                                 PASSED WITH CONDITIONS
+    Notes or Conditions                           Approved as the newest release PyPI serves for Python 3.14 when the application installs it, 2.5.4 on
+                                                  12/10/2026, imported by PyMeshLab inside the pymeshlab sandbox profile & by nothing else. It is fetched by
+                                                  name with no pinned hash, so its integrity rests on PyPI & TLS, & pinning it by hash, as PyMeshLab is, is
+                                                  proposed. A fresh audit is due if anything but PyMeshLab imports it.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        -
@@ -269,53 +249,28 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     Purpose                                       Imported by PyMeshLab. On arm pip often has no wheel & compiles it, which takes a long time on a small board.
 
   Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        Yes. NumPy is a premier open-source scientific computing framework developed publicly on GitHub by a highly mature,
-                                                  responsive, and diverse community. It features structured release processes, well-maintained documentation,
-                                                  and coordinates vulnerability handling transparently. It serves as a foundational component across global
-                                                  data science and machine learning infrastructure.
-    1b Recent CVEs, issues or exploits            Low Risk. Because NumPy handles multi-dimensional array memory allocation via optimized C code, it occasionally faces
-                                                  low-frequency memory safety patches. Historical bugs generally involve minor buffer overreads or integer overflow limits
-                                                  when dealing with maliciously crafted, overly massive input structures. Security advisories are rare and handled
-                                                  with extreme engineering diligence upstream.
-    1c Development activity & breakage risk       Highly Active / Moderate Breakage Risk. Upstream development is fast and continuous. Because this manifest targets
-                                                  the bleeding-edge Python 3.14 runtime tier, tracking alpha/beta versions or new major releases introduces
-                                                  potential breakage risks if C-API deprecations or array broadcasting semantics conflict with PyMeshLab's underlying bindings.
-    1d What it needs to function                  Compute Intensive Compilations / In-Process Vectors. At runtime, it operates entirely in-process inside Python,
-                                                  requiring memory limits allocated to the parent script. During installation on ARM boards, it requires a fully equipped
-                                                  native toolchain (gcc/g++, python-dev, gfortran, or openblas) to build its underlying accelerated C/Fortran libraries.
-    1e Can it be sandboxed or isolated            Indirectly. As an in-process Python library rather than a standalone binary, it cannot be wrapped directly
-                                                  via Bubblewrap at launch. Isolation must be inherited from the parent Python runtime or the core HRConvert2 process
-                                                  container wrapping the entire PyMeshLab workflow.
-    1f Security options & hardened configuration  Native controls are managed via implementation limits. Ensure Python scripts importing NumPy handle array sizes
-                                                  safely to prevent resource-exhaustion denial-of-service attempts. Pass strict compiler fortification flags to the underlying
-                                                  pip build system environment when initiating a source compile.
-    1g Could another dependency do this better    No. NumPy is the absolute de-facto standard for vector, array, and matrix computing inside Python.
-                                                  It forms the foundational computational bedrock for PyMeshLab and the broader scientific ecosystem;
-                                                  no viable alternative exists that provides this binding layer.
-    1h Origin & supply chain risk                 Low-Medium Risk. Maintained by the trusted upstream NumPy Team. Source assets are cryptographically signed
-                                                  and distributed securely via PyPI or official git hubs. Because it compiles from source, the primary risk
-                                                  lies in build-time pipeline transit or slow compilation loops stalling automated deployment environments.
-    1i Dependency traps for existing installs     The ARM Compilation Time Trap. As noted in the purpose manifest, pip frequently lacks pre-built wheels for
-                                                  niche architectures (like ARMv7 or ARM64 boards) on brand-new Python runtime versions. The installation script will fallback
-                                                  to downloading the full C source code and compiling it locally on the board, which can take a substantial amount of time
-                                                  and trigger out-of-memory compilation errors on low-spec hardware.
-    2a System package versus a source build       Source Build Acceptable (Via Pip) to ensure strict alignment with the cutting-edge Python 3.14 installation.
-                                                  Relying on system package manager apt packages would pull down older, incompatible Python 3.10/3.12 library mappings.
-    2b Build flags, libraries & features          Standard pip optimization. Inject compiler hardening flags into the installation environment to ensure the compiled
-                                                  native C components are fortified against memory corruption:
-                                                  export CFLAGS="-D_FORTIFY_SOURCE=3 -fstack-protector-strong"
-    2c Minimum version & version edge cases       No specific minimum defined, but it will automatically default to the latest stable release (NumPy 2.x/2.5+)
-                                                  compatible with the Python 3.14 ecosystem.
-    2d Licensing implications of the build        BSD-3-Clause (Liberal Open-Source License). Completely clean, permissive, and risk-free for commercial use,
-                                                  bundling, or proprietary enterprise integration. It imposes no copyleft infection threats on HRConvert2.
-    3a Distribution method                        Source distributions and wheel tarballs delivered via the official Python Package Index (PyPI).
-    3b Download source used                       Authoritative PyPI registry servers (https://pypi.org).
-    3c How an installer obtains this version      Automated package fetch and compilation triggered directly by the pip utility inside the build wrapper (`pip install numpy`).
-    3d Inspection of any bundled binary or code   Inspection Practical. Transparent, elegant combination of high-level Python file tracks and highly optimized,
-                                                  well-documented underlying C source blocks accessible on their GitHub repository.
-    3e Sanity check of the build system           Fully validated via extensive, built-in automated test suites (`numpy.test()`) that can be executed directly
-                                                  post-compilation to confirm array mapping integrity.
-    3f Build script provided                      No. Managed by python-pip pipelines.
+    1a Security design is amenable to ours        Yes. A numerical library that reads nothing from an upload itself. PyMeshLab hands it arrays.
+    1b Recent CVEs, issues or exploits            None published against NumPy itself in 2026 that this audit found. The CVEs on record are from 2021 &
+                                                  earlier.
+    1c Development activity & breakage risk       Active: 2.5.0 in June 2026, then patch releases to 2.5.4 in October. 2.5 dropped Python 3.11.
+    1d What it needs to function                  Python 3.14 & pip. On arm, pip may build it from source, which takes a long time on a small board.
+    1e Can it be sandboxed or isolated            Yes. It runs only inside PyMeshLab's interpreter, under the pymeshlab profile. bisect.sh has not been run on
+                                                  it.
+    1f Security options & hardened configuration  None of its own. Its exposure is what PyMeshLab passes it.
+    1g Could another dependency do this better    No. PyMeshLab requires it.
+    1h Origin & supply chain risk                 PyPI, fetched by pip over TLS, by name & unpinned. pip checks no signature on its wheels.
+    1i Dependency traps for existing installs     Each install takes whatever PyPI serves that day, so two installs can differ. On arm, a source build runs
+                                                  NumPy's build code as root during setup.
+    2a System package versus a source build       PyPI's wheel. A source build gains nothing here.
+    2b Build flags, libraries & features          PyPI's wheel, or on arm a source build with pip's defaults.
+    2c Minimum version & version edge cases       The manifest names no floor. Whatever PyPI serves for Python 3.14, 2.5.4 on 12/10/2026.
+    2d Licensing implications of the build        BSD-3-Clause, compatible with GPLv3.
+    3a Distribution method                        pip, from PyPI, into the application's Python 3.14.
+    3b Download source used                       pypi.org.
+    3c How an installer obtains this version      python3.14 -m pip install --upgrade numpy, which --setup --install-depends runs.
+    3d Inspection of any bundled binary or code   Nothing is bundled.
+    3e Sanity check of the build system           NumPy's own release builds the wheels PyPI serves.
+    3f Build script provided                      No.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -383,14 +338,14 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Approval record
     Status                                        ADOPTED
-    Approved on                                   11/05/2026
+    Approved on                                   12/10/2026
     Expires on                                    01/01/2027
-    Audited by                                    Justin Grimes (@zelon88)
-    Audit outcome                                 PASSED WITH CONDITIONS, for the bundle, on 11/05/2026. The answers below were rewritten for v4.3.7, when
-                                                  PyMeshLab became HRConvert2's own build, from its fork, & await Justin's signature.
-    Notes or Conditions                           Primary 3D mesh engine. Must run encapsulated within the overall Python/Bubblewrap runtime execution boundary.
-                                                  From v4.3.7 only HRConvert2's own build is used, from its fork's release, & the pymeshlab sandbox profile holds its
-                                                  memory. A fresh audit is due when the pin moves, when a patch is added or dropped, or when a reader is offered.
+    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
+    Audit outcome                                 PASSED WITH CONDITIONS
+    Notes or Conditions                           Approved as HRConvert2's own build, installed from the release of its fork at github.com/zelon88/PyMeshLab,
+                                                  pinned by SHA-256, & run under the pymeshlab sandbox profile. Any other PyMeshLab is refused, & a tree whose
+                                                  manifest still declares a bundled one, as canon's copy does until it takes HRConvert2's Model work, runs
+                                                  outside this approval. Approved through 01/01/2027 only. It is not renewed past that date.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        -
@@ -406,61 +361,29 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     Purpose                                       Reads stl, ply, off, 3ds & dae, & writes stl, ply, off, dxf, wrl & ctm, as HRConvert2's own build of MeshLab's readers & writers.
 
   Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        Yes, as HRConvert2's own build, & under conditions. PyMeshLab is MeshLab's Python binding, & reads a model with
-                                                  vcglib's & MeshLab's readers, which neither project fuzzes. HRConvert2 offers five of them, stl, ply, off, 3ds & dae,
-                                                  & runs PyMeshLab to load one model & save another, & for nothing else. x3d & ctm are not read from v4.3.7.
-    1b Recent CVEs, issues or exploits            The CVEs filed against MeshLab in 2023 & 2024 are in libigl's OFF & MSH readers, which no HRConvert2 route reaches.
-                                                  HRConvert2 reviewed the readers it offers in November 2026, & the fork carries patches for what was found. What they
-                                                  fix follows in a later release. PyPI's 2025.7.post1 does not carry them, & is refused.
-    1c Development activity & breakage risk       MeshLab & vcglib are active, & PyMeshLab releases rarely. The build is pinned to the fork's release
-                                                  hrconvert2-2025.7.post1-1, by address & SHA-256 for each architecture, & moves only when HRConvert2 publishes another.
-                                                  A compiled module loads under one Python minor version, so Python 3.15 needs a build of its own, & Python 3.14's
-                                                  entry refuses 3.15 for that reason.
-    1d What it needs to function                  Python 3.14, NumPy & the host's libGL.so.1, which the wheel does not carry. No display, no Qt setting & no network.
-                                                  It reads the file it is given & writes the one it is asked for. A binary STL of a million triangles peaks at 794 MiB
-                                                  of address space, & an import alone at 327 MiB.
-    1e Can it be sandboxed or isolated            Yes, & it is never run without one. The pymeshlab profile sets RequireSandbox & AddressSpaceLimit, so it runs with
-                                                  no network, as the Engine's own account & not as root, with no display, & with each process held to the Model type's
-                                                  memory, 2048 MiB as shipped. It is shown a copy of the upload, read only, & an empty folder to write in, & every Model
-                                                  command has Model's time limit, 300 seconds as shipped. The interpreter runs with -I, so no PYTHON variable, no
-                                                  user's package & nothing beside it is imported.
-    1f Security options & hardened configuration  None at run time besides those above. The hardening is the fork's patches, & the pipeline runs no filter. An OFF is
-                                                  checked in PHP before PyMeshLab opens it, from v4.3.3.
-    1g Could another dependency do this better    Not today. HRConvert2's own Assimp reads only the three formats its importers were reviewed for, & each importer
-                                                  added needs the same review. meshlabserver has not been released since 2022, & Ubuntu 24.04's 2020.09 reads no obj.
-                                                  Without PyMeshLab the Model pipeline converts only what Assimp reads & writes.
-    1h Origin & supply chain risk                 Low to moderate. The wheels are built by the fork's GitHub workflow, at https://github.com/zelon88/PyMeshLab, from
-                                                  PyMeshLab 2025.7.post1 & the patches in that repository, & published as its release hrconvert2-2025.7.post1-1. pip
-                                                  refuses a wheel whose SHA-256 is not the one pinned, so a release changed after the pin is refused. Each wheel carries
-                                                  the libraries it links, Qt 5 among them, as PyPI's does, so the host's updates do not reach those.
-    1i Dependency traps for existing installs     An install from before v4.3.7 ran any PyMeshLab Python 3.14 imported, PyPI's or a bundle, or meshlabserver, & runs
-                                                  none of them now. The Model pipeline converts only what Assimp reads & writes until --setup --install-depends
-                                                  --subsystem="3D Models" has installed the build, which needs glibc 2.35 or later, an x86_64 or arm64 machine & a
-                                                  route to PyPI, for NumPy, & to GitHub. The meshlab package is left installed & is never run. $UsePyMeshLab is
-                                                  retired, & an existing config.php keeps x3d & ctm as model inputs until they are taken out of its lists.
-    2a System package versus a source build       HRConvert2's own build, always, installed as a wheel. No distribution packages PyMeshLab, & PyPI's carries the same
-                                                  version without the patches, so the manifest reads a version only from the HRCONVERT2_BUILD.txt the build carries.
-    2b Build flags, libraries & features          PyMeshLab's own build, by the fork's workflow, with MeshLab & vcglib at the commits PyMeshLab 2025.7.post1 pins, &
-                                                  the fork's patches on them & on the lib3ds & OpenCTM MeshLab builds. HRCONVERT2_BUILD.txt names the build & each
-                                                  patch applied, in order.
-    2c Minimum version & version edge cases       Build 1, which the first line of HRCONVERT2_BUILD.txt names, & never PyMeshLab's version, which PyPI's shares. A
-                                                  PyMeshLab without the file reads as absent, so --install-depends installs the build over it. A build carrying more
-                                                  patches carries a higher number, & raising the floor to it has --update-depends install it.
-    2d Licensing implications of the build        GPL-3.0, as PyMeshLab & MeshLab are, & compatible with GPLv3. The fork publishes its patches & its workflow beside the
-                                                  wheels, so the source of what is installed is public.
-    3a Distribution method                        A wheel for each of x86_64 & aarch64, published as a release of HRConvert2's fork on GitHub, & never bundled.
-    3b Download source used                       https://github.com/zelon88/PyMeshLab/releases/download/hrconvert2-2025.7.post1-1/, the wheel this machine's
-                                                  architecture names, by its full address.
-    3c How an installer obtains this version      sudo php convertCore.php --setup --install-depends --subsystem="3D Models". Dependency Core installs Python 3.14, pip
-                                                  & NumPy first, then runs python3.14 -m pip install --isolated --require-hashes --no-deps --force-reinstall with the
-                                                  wheel's address & its pinned SHA-256, & reads the build's number back from HRCONVERT2_BUILD.txt.
-    3d Inspection of any bundled binary or code   Nothing is bundled. The readers HRConvert2 offers were read & fuzzed for v4.3.7, & each patch was read before it was
-                                                  carried. The x86_64 wheel was installed from the release, & under the pymeshlab profile it converts every model
-                                                  HRConvert2's suites hold & the 52 samples MeshLab ships in the five formats offered. The aarch64 wheel has not been run.
-    3e Sanity check of the build system           pip refuses a wheel whose SHA-256 is not the one pinned, or whose tags this interpreter & glibc do not accept.
-                                                  Dependency Core then asks the build for its number, & the Model pipeline refuses any PyMeshLab that does not answer
-                                                  with one, at every conversion.
-    3f Build script provided                      Yes, in the fork, as its GitHub workflow, with its patches. HRConvert2 carries none, because the wheels are built there.
+    1a Security design is amenable to ours        Yes, as HRConvert2 builds it: MeshLab's readers & writers as a Python library, from HRConvert2's fork.
+    1b Recent CVEs, issues or exploits            MeshLab's readers have a history of published flaws. HRConvert2 runs its own build alone, & runs it under
+                                                  the pymeshlab profile.
+    1c Development activity & breakage risk       Upstream is active. The fork's release is pinned by hash, & moves only by a change to the manifest.
+    1d What it needs to function                  Python 3.14, NumPy, libGL & libOpenGL, the file it reads & a folder to write in. No network & no display.
+    1e Can it be sandboxed or isolated            Yes, & it is never run without one: the pymeshlab profile sets RequireSandbox & AddressSpaceLimit, & runs it
+                                                  as no root. bisect.sh has not been run on it.
+    1f Security options & hardened configuration  The hardening is the build's & the pipeline's, which judges every model before PyMeshLab opens it.
+    1g Could another dependency do this better    For stl, ply, off, 3ds & dae, nothing smaller reads as many, & Assimp's build reads the rest.
+    1h Origin & supply chain risk                 github.com/zelon88/PyMeshLab, HRConvert2's fork, installed as the wheel its release publishes for the
+                                                  machine & checked against the SHA-256 the manifest pins.
+    1i Dependency traps for existing installs     Any other PyMeshLab, PyPI's included, is refused, & so is meshlabserver. A host without the build converts
+                                                  only what Assimp reads & writes.
+    2a System package versus a source build       HRConvert2's own build, from its fork's release.
+    2b Build flags, libraries & features          Those of the fork's release.
+    2c Minimum version & version edge cases       The build HRCONVERT2_BUILD.txt names, as the manifest requires.
+    2d Licensing implications of the build        GPL-3.0.
+    3a Distribution method                        A wheel for each machine, from the fork's release, & never bundled.
+    3b Download source used                       The releases of github.com/zelon88/PyMeshLab.
+    3c How an installer obtains this version      The application's --setup --install-depends --subsystem="3D Models", with pip, --require-hashes.
+    3d Inspection of any bundled binary or code   Nothing is bundled. The wheel is checked against its pinned SHA-256 before it is installed.
+    3e Sanity check of the build system           The wheels are built from the fork, outside this repository, & each is checked here by its hash.
+    3f Build script provided                      No. The wheel is installed, not built.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -468,11 +391,15 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Approval record
     Status                                        ADOPTED
-    Approved on                                   11/05/2026
-    Expires on                                    01/01/2027
-    Audited by                                    Justin Grimes (@zelon88)
+    Approved on                                   12/10/2026
+    Expires on                                    01/01/2028
+    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
     Audit outcome                                 PASSED WITH CONDITIONS
-    Notes or Conditions                           Core language environment. Must be compiled from source with structural optimization. Restrict downstream scripts via Bubblewrap.
+    Notes or Conditions                           Approved as CPython 3.14 built from python.org's source by Documentation/Build/hrconvert2-python-build.sh at
+                                                  the newest 3.14 release python.org lists, & used only to run PyMeshLab under the pymeshlab sandbox profile.
+                                                  Holds at 3.14.10 or later, the release that blocks the compromised eMudhra CA keys, so an installation built
+                                                  earlier is outside it until its dependencies are updated. The source is fetched over TLS & checked against
+                                                  nothing, & checking it with Sigstore or a pinned hash is proposed.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        python3.14
@@ -488,55 +415,32 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     Purpose                                       Runs HRConvert2's build of PyMeshLab.
 
   Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        Yes. Python is maintained by the Python Software Foundation (PSF) and possesses an exceptionally mature,
-                                                  enterprise-grade secure development lifecycle. It maintains a dedicated security developer body,
-                                                  a formalized vulnerability reporting policy, and coordinates CVE tracking and disclosures with extreme transparency.
-                                                  The core runtime language layout features solid safety gates, built-in memory allocation controls,
-                                                  and clear execution sandboxing parameters.
-    1b Recent CVEs, issues or exploits            Low-Medium Risk / Managed Promptly. As a critical foundation of global computing architecture, Python is heavily scrutinized.
-                                                  Recent historical CVEs (such as CVE-2024-9287 and CVE-2024-11168) involve validation gaps inside standard modules
-                                                  like `tarfile` path traversals or `ipaddress` parsing handling. Vulnerabilities inside the core C engine interpreter
-                                                  are extremely rare; emerging threats are restricted almost immediately by upstream patch tiers.
-    1c Development activity & breakage risk       Highly Active / Elevated Breakage Risk. Upstream tracking is aggressive, with current releases moving into the Python 3.14+
-                                                  and 3.15+ lifecycles. Utilizing the 3.14 tier introduces real integration breakage risks for external C-extensions,
-                                                  as internal changes or internal C-API cleanups can clash with historical PyMeshLab binding hooks, necessitating targeted script checks.
-    1d What it needs to function                  Standard Language Workspace. Requires base file system execution rights inside its local destination directory structure
-                                                  and access to standard system headers during compile workflows. Links to fundamental platform runtime structures
-                                                  (`glibc`, `libssl`, `libffi`) and allocates standard system threads for process computation blocks.
-    1e Can it be sandboxed or isolated            Highly Amenable. Python is naturally stateless and executes exactly what is passed to the interpreter shell.
-                                                  Because it serves as the parent container environment triggering the PyMeshLab workflow, the entire execution path
-                                                  of the binary maps beautifully inside a strict, zero-network Bubblewrap sandbox jail layer.
-    1f Security options & hardened configuration  Excellent internal control capabilities. The environment can be hardened by passing optimization flags during compilation
-                                                  and utilizing protective environment variables like `PYTHONNOUSERSITE=1` and `PYTHONDONTWRITEBYTECODE=1` at runtime.
-                                                  Ensure script endpoints drop all user execution privileges inside the Bubblewrap container structure.
-    1g Could another dependency do this better    No. Python is structurally mandatory to drive the local programmatic PyMeshLab array transformation libraries.
-                                                  No other script engine layer provides the required syntax compatibility or binding ecosystems necessary
-                                                  to resolve the 3D model repair workflows cleanly.
-    1h Origin & supply chain risk                 Very Low Risk. Governed directly by the Python Software Foundation. Source code assets are cryptographically signed
-                                                  by release managers and distributed via the secure, authoritative python.org content delivery pipelines.
-                                                  Our build system assumes the burden of verifying download hashes before initiating compilation.
-    1i Dependency traps for existing installs     The Bleeding-Edge Extension Trap. The primary trap when shifting to an ultra-modern runtime tier like Python 3.14
-                                                  is the immediate breakdown of binary compatibility for pre-compiled wheels on public registries, forcing pip dependencies
-                                                  to compile local C code extensions on the board, which can exhaust resources on small micro-architectures.
-    2a System package versus a source build       Source Build Mandatory. As defined by the manifest facts, we completely bypass default OS distribution repository packages.
-                                                  Compiling from source is highly advantageous here as it allows us to strip unneeded standard library packages,
-                                                  minimize the binary footprint, and inject optimal performance and security configurations directly.
-    2b Build flags, libraries & features          Mandatory Compiler Fortification. The configure loop should include `--enable-optimizations` and `--with-lto`.
-                                                  Force standard security fortification declarations into the build environment to harden the binary interpreter:
-                                                  CFLAGS="-D_FORTIFY_SOURCE=3 -fstack-protector-strong -fPIE" LDFLAGS="-pie -Wl,-z,relro,-z,now"
-    2c Minimum version & version edge cases       Strictly 3.14+ as defined by the manifest facts to ensure type compatibility with modern internal array processing hooks
-                                                  and alignment with the updated PyMeshLab architecture configurations.
-    2d Licensing implications of the build        Python Software Foundation License v2 (PSF-2.0). A highly permissive, open-source approved framework.
-                                                  It carries no copyleft contamination threats, usage limits, or distribution traps for internal or commercial enterprise software bundling.
-    3a Distribution method                        Source archives (tar.xz) distributed directly through the official secure python.org release portals.
-    3b Download source used                       Authoritative upstream release grid (https://python.org).
-    3c How an installer obtains this version      The automated deployment pipeline fetches the explicit release archive using curl/wget, validates the checksum match,
-                                                  resolves standard dependency libraries, and initiates the local build sequence.
-    3d Inspection of any bundled binary or code   Inspection Practical. Highly transparent, exceptionally clean, and thoroughly documented C and Python codebase,
-                                                  readily auditable by internal development and security teams.
-    3e Sanity check of the build system           Required, Included. The source includes a comprehensive automated test framework (`make test`) to validate interpreter sanity
-                                                  before finalizing system installation.
-    3f Build script provided                      No.
+    1a Security design is amenable to ours        Yes, as an interpreter that runs one program, PyMeshLab, & reads no upload itself.
+    1b Recent CVEs, issues or exploits            3.14's 2026 releases fixed several, among them CVE-2026-19445 in 3.14.8, rated critical, in ssl's SNI
+                                                  callback, & 3.14.10 blocked the compromised eMudhra CA keys. PyMeshLab drives neither path. The newest
+                                                  release this audit found is 3.14.10, of 10/25/2026.
+    1c Development activity & breakage risk       Active. 3.14 takes bugfix releases until October 2027, then security fixes until October 2030.
+    1d What it needs to function                  A compiler & the build dependencies the script installs, then nothing but the files it runs. PyMeshLab runs
+                                                  in it with no network.
+    1e Can it be sandboxed or isolated            Yes. It runs PyMeshLab under the pymeshlab profile & nothing else, with -I, which ignores the environment &
+                                                  the user's site folder. bisect.sh has not been run on it.
+    1f Security options & hardened configuration  Built --enable-shared into /usr/local, & run with -I.
+    1g Could another dependency do this better    No. PyMeshLab's wheels are built for 3.14.
+    1h Origin & supply chain risk                 python.org, over TLS. 3.14 publishes no PGP signatures, & the script checks no Sigstore bundle or hash, so
+                                                  the source is trusted on the certificate alone.
+    1i Dependency traps for existing installs     Each install builds the newest 3.14 that day, so two installs can differ by patch level, & an old install
+                                                  keeps its build until its dependencies are updated.
+    2a System package versus a source build       A source build, because PyMeshLab's wheels need 3.14 & neither Ubuntu 24.04 nor Debian 12 carries it.
+    2b Build flags, libraries & features          --enable-shared, so a compiled module can link against libpython, & the prefix /usr/local.
+    2c Minimum version & version edge cases       3.14 & below 3.15, as the manifest says, & 3.14.10 or later under this approval.
+    2d Licensing implications of the build        PSF-2.0, compatible with GPLv3.
+    3a Distribution method                        Built from source on each host, & never bundled.
+    3b Download source used                       python.org/ftp/python.
+    3c How an installer obtains this version      The application's --setup --install-depends --subsystem="3D Models" runs hrconvert2-python-build.sh at the
+                                                  version python.org lists.
+    3d Inspection of any bundled binary or code   Nothing is bundled.
+    3e Sanity check of the build system           CPython's own configure & make. The script does not verify the tarball first.
+    3f Build script provided                      Yes. Documentation/Build/hrconvert2-python-build.sh.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -663,11 +567,13 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Approval record
     Status                                        ADOPTED
-    Approved on                                   11/05/2026
-    Expires on                                    01/01/2027
-    Audited by                                    Justin Grimes (@zelon88)
+    Approved on                                   12/10/2026
+    Expires on                                    01/01/2028
+    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
     Audit outcome                                 PASSED WITH CONDITIONS
-    Notes or Conditions                           Core packaging runtime. Must only be executed during deployment/build phases. Enforce strict hash verification flags.
+    Notes or Conditions                           Approved as the newest pip PyPI serves when the application installs it, 26.2 or later, & used only to
+                                                  install NumPy & PyMeshLab into Python 3.14 during setup. PyMeshLab is installed with --require-hashes &
+                                                  --no-deps, & NumPy is not.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        -
@@ -683,53 +589,28 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     Purpose                                       Installs the python packages this application needs. Bundled with CPython through ensurepip.
 
   Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        Yes, procedurally. Maintained by the Python Packaging Authority (PyPA), pip features a mature open-source
-                                                  security model. It incorporates a formal vulnerability tracking process (via security@python.org),
-                                                  supports cryptographic hash enforcement, and responds rapidly to threats. However, because it installs
-                                                  and executes unvetted third-party packages, it represents a high-yield channel for supply chain exploitation.
-    1b Recent CVEs, issues or exploits            Low Risk / High Threat Vector. Native vulnerabilities inside the core pip engine are historically low-frequency.
-                                                  Recent security items generally involve path-handling limits or HTTP credential caching leaks on shared filesystems.
-                                                  The primary danger is not pip itself, but malicious typosquatting or dependency-confusion payloads on PyPI
-                                                  tricking pip into executing remote code via setup scripts during installation blocks.
-    1c Development activity & breakage risk       Highly Active / Moderate Breakage Risk. Upstream releases packages aggressively (v26.x tracks current deployments).
-                                                  Because this manifest maps to the cutting-edge Python 3.14 tier, ensuring pip correctly hooks into the experimental
-                                                  sysconfig structures is critical. Upstream regularly refines C-extension build handling, which presents minor installation
-                                                  breakage risks if target Python package configurations lag behind.
-    1d What it needs to function                  Network Outbound / File Operations. Requires outbound network access (HTTPS/Port 443) to talk to remote package registries
-                                                  like PyPI during dependency retrieval loops. Requires extensive local read/write privileges inside the target site-packages
-                                                  and temporary system build spaces (`/tmp`) to unpack archives and compile wheel structures.
-    1e Can it be sandboxed or isolated            Highly Amenable at Runtime / Restricted at Build. While it requires outbound network access during setup steps to fetch PyMeshLab
-                                                  assets, it can be entirely blocked from the runtime pipeline. Once your HRConvert2 environment preparation is complete,
-                                                  pip can be fully locked down or deleted inside the final execution container using a networkless Bubblewrap configuration.
-    1f Security options & hardened configuration  Excellent built-in isolation toggles. To secure installation workflows, pip executions must force the `--require-hashes` flag
-                                                  to guarantee binary integrity against repository tampering. Additionally, using `--no-deps` blocks unexpected transitive package creep,
-                                                  and passing `--isolated` ignores unauthorized configuration blocks or user-level tracking files on the host system.
-    1g Could another dependency do this better    No. As the standard package installer bundled directly with CPython via `ensurepip`, it represents the absolute standard
-                                                  for environment instantiation. While modern alternatives (like `uv`) provide significant performance boosts, pip's universal
-                                                  integration across all experimental Python tiers makes it the safest baseline choice for HRConvert2 setup steps.
-    1h Origin & supply chain risk                 Low-Medium Risk. Governed transparently by the PyPA. Release assets are heavily fuzzed, peer-reviewed, and cryptographically signed.
-                                                  The threat landscape shifts entirely to the remote index paths used; pulling from public registries introduces supply chain risk
-                                                  if third-party packages lack pinned verification states.
-    1i Dependency traps for existing installs     The Silent Dynamic Compilation Trap. As noted in the purpose directive, if a targeted package (like NumPy) lacks a pre-compiled
-                                                  binary wheel for ARM64 or x86_64 architectures on Python 3.14, pip will silently download the raw source code and launch a local
-                                                  native compile step, which can cause severe deployment delays or fail completely due to memory exhaustion on low-end hardware.
-    2a System package versus a source build       Source Build Mandatory (Via Python Bootstrapping). As specified in the manifest contract, we bypass standard OS package tools.
-                                                  Relying on the internal `ensurepip` module bundled with our source-compiled Python 3.14 environment guarantees perfect, isolated alignment
-                                                  between the packaging engine and our specialized CPython runtime tier.
-    2b Build flags, libraries & features          Standard environment isolation. When invoking the internal bootstrapping tools to initialize pip, enforce standard environment
-                                                  isolation properties and inject security configurations via environment variables:
-                                                  export PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
-    2c Minimum version & version edge cases       Strictly 21.0+ as defined by the manifest facts to ensure robust modern dependency resolution engine mechanics and
-                                                  built-in support for mandatory hash verification configurations are universally present.
-    2d Licensing implications of the build        MIT License (Highly Permissive). A business-friendly open-source copyright structure. It carries zero copyleft infection threats,
-                                                  redistribution traps, or proprietary utilization limitations for internal or commercial enterprise environment integration.
-    3a Distribution method                        Bundled straight inside the CPython source tree, or delivered as standard Python wheel packages via pypa.io.
-    3b Download source used                       Authoritative Python Packaging Authority delivery grids (https://bootstrap.pypa.io).
-    3c How an installer obtains this version      Triggered automatically inside the deployment pipeline by calling the source-compiled interpreter shell bootstrapping command
-                                                  (`python3.14 -m ensurepip --default-pip`).
-    3d Inspection of any bundled binary or code   Inspection Practical. Transparent, exceptionally clean, and highly legible Python package code base, entirely open for
-                                                  independent structural review via their primary GitHub repository.
-    3e Sanity check of the build system           Fully validated via extensive upstream continuous integration matrices and automated validation check suites bundled natively
-                                                  in the core Python test frameworks.
+    1a Security design is amenable to ours        Yes. It installs two packages during setup & runs at no other time.
+    1b Recent CVEs, issues or exploits            CVE-2026-6357, fixed in 26.1, & CVE-2026-13346, fixed in 26.2, are fixed in what an install takes today. The
+                                                  pip that ensurepip brings is upgraded before it installs anything.
+    1c Development activity & breakage risk       Active, with a release every few months.
+    1d What it needs to function                  Python 3.14 & a route to PyPI, during setup alone.
+    1e Can it be sandboxed or isolated            No. It runs during setup, as root & outside any sandbox, which is why what it installs is pinned where it
+                                                  can be.
+    1f Security options & hardened configuration  PyMeshLab is installed --isolated, --require-hashes, --no-deps & --force-reinstall. NumPy is installed by
+                                                  name, unpinned.
+    1g Could another dependency do this better    No.
+    1h Origin & supply chain risk                 PyPI, through pip's own upgrade over TLS.
+    1i Dependency traps for existing installs     pip runs as root during setup, so a package it builds from source runs that package's build code as root, &
+                                                  on arm that includes NumPy.
+    2a System package versus a source build       PyPI's, upgraded from the copy ensurepip brings.
+    2b Build flags, libraries & features          None.
+    2c Minimum version & version edge cases       The manifest's floor is 21.0, & 26.2 or later under this approval.
+    2d Licensing implications of the build        MIT.
+    3a Distribution method                        ensurepip, then pip's own upgrade from PyPI.
+    3b Download source used                       pypi.org.
+    3c How an installer obtains this version      python3.14 -m ensurepip --upgrade, then python3.14 -m pip install --upgrade pip, which --setup
+                                                  --install-depends runs.
+    3d Inspection of any bundled binary or code   Nothing is bundled.
+    3e Sanity check of the build system           PyPA's own release.
     3f Build script provided                      No.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

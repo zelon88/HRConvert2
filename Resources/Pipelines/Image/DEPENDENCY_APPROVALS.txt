@@ -38,11 +38,17 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Approval record
     Status                                        ADOPTED
-    Approved on                                   11/04/2026
-    Expires on                                    01/01/2027
-    Audited by                                    Justin Grimes (@zelon88)
-    Audit outcome                                 PASSED
-    Notes or Conditions                           Mandatory foundational dependency. Use to isolate every other archive/image parser.
+    Approved on                                   12/10/2026
+    Expires on                                    01/01/2028
+    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
+    Audit outcome                                 PASSED WITH CONDITIONS
+    Notes or Conditions                           Approved as the Engine builds its sandboxes at v5.1.1. The folder an upload is in is bound last, & nothing
+                                                  is mounted beneath /in, /out or /work. That order keeps CVE-2026-87766 out of reach while the distributions'
+                                                  packages carry it, so a change to it, or a profile that mounts beneath those folders, needs a fresh audit
+                                                  first. Holds at 0.8 or later, where every sandbox carries --disable-userns. On 0.4 to 0.7, which the
+                                                  manifest's floor still admits & Ubuntu 22.04 carries, a sandbox cannot stop a tool making user namespaces.
+                                                  Never installed or run setuid. A fresh audit is due when a distribution ships the fix for CVE-2026-87766,
+                                                  when the manifest's floor moves, or when the Engine changes the flags every sandbox carries.
 
   Manifest facts, read from Resources/Engine/depends.php
     Binary                                        bwrap
@@ -58,37 +64,60 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     Purpose                                       Isolates every conversion from the host & the network.
 
   Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        Yes. Designed specifically as a minimal, unprivileged attack surface reduction boundary.
-                                                  Maintained by Red Hat/GNOME developers with structured disclosure and explicit security modeling.
-                                                  Codebase is exceptionally tight, readable, and avoids macro or parsing complexity.
-    1b Recent CVEs, issues or exploits            Extremely clean track record. No high-severity RCE or jailbreak flaws in years.
-                                                  CVE-2019-12439 was a minor local info leak due to a temporary file descriptor layout bug.
-                                                  Most environment breakout vulnerabilities stem from the underlying Linux kernel namespaces rather than bwrap.
-    1c Development activity & breakage risk       Highly Active / Low Breakage. Maintained continuously under the containers organization on GitHub.
-                                                  CLI arguments and core runtime flags are frozen and stable; update regressions are virtually non-existent.
-    1d What it needs to function                  Kernel Namespace Support. Relies directly on user, mount, IPC, PID, and net namespace system calls.
-                                                  Requires unprivileged user namespaces enabled on the host (user.max_user_namespaces > 0).
-                                                  Dynamically links against standard glibc; needs no background daemons or permanent disk writes.
-    1e Can it be sandboxed or isolated            N/A. This is the sandbox controller itself. It is transient and destroys its environment upon exit.
-    1f Security options & hardened configuration  Maximal isolation flags must be applied when executing sub-commands: --unshare-all, --uid, --gid,
-                                                  --ro-bind for system runtime folders, and explicit --seccomp filters to drop dangerous syscall architectures.
-    1g Could another dependency do this better    No. It is the gold standard for rapid, unprivileged, daemonless command sandboxing on Linux.
-                                                  Alternative tools like Minijail lack the widespread distro adoption, while Podman/Docker bring major daemon overhead.
-    1h Origin & supply chain risk                 Very Low Risk. Maintained by primary enterprise Linux contributors (Fedora, Red Hat, SUSE).
-                                                  Distributed with cryptographic tag signatures and heavily scrutinized open-source review pipelines.
-    1i Dependency traps for existing installs     The Setuid Trap. If the target host kernel disables unprivileged user namespaces by default,
-                                                  bwrap requires a root-owned setuid bit to function, expanding the local attack surface if misconfigured.
-    2a System package versus a source build       System Package Preferred. The distribution-provided package is kept patched, stable,
-                                                  and correctly mapped to the underlying platform's specific namespace permissions.
-    2b Build flags, libraries & features          Standard hardened compile blocks. Ensure libseccomp filtering is explicitly compiled in (--enable-seccomp).
-    2c Minimum version & version edge cases       Strictly 0.4.0+ as defined by the manifest, though 0.8.0+ is strongly recommended to support modernized flags.
-    2d Licensing implications of the build        LGPL-2.0 is highly amenable. Safe for commercial and internal utility wrapping without copyleft traps.
-    3a Distribution method                        Native package repositories (apt) and official GitHub source releases.
-    3b Download source used                       Upstream GitHub assets or native distribution mirrors.
-    3c How an installer obtains this version      Standard automated package management fetch (apt-get install -y bubblewrap).
-    3d Inspection of any bundled binary or code   Inspection Practical. Clean, straightforward, minimal C files without obfuscation or macro masking.
-    3e Sanity check of the build system           Fully automated via native continuous integration testing suites embedded in the upstream source.
-    3f Build script provided                      No. Managed safely via the native OS package controller.
+    1a Security design is amenable to ours        Yes. A small C program that builds a sandbox from unprivileged namespaces, then runs the tool in it & holds
+                                                  no privilege of its own, because nothing here installs it setuid. It is the one boundary between a parser &
+                                                  the host, so every other approval in these records leans on this one.
+    1b Recent CVEs, issues or exploits            One is open on every platform the products install from. CVE-2026-87766, GHSA-pxhw-h44j-8pfx: during setup,
+                                                  a file or folder bubblewrap creates beneath content it has already mounted can follow a symlink in that
+                                                  content onto the host. It is fixed in 0.12.0. On 12/09/2026 Debian 12 lists it ignored for 0.8.0-2+deb12u1,
+                                                  & Ubuntu withdrew its fix from 22.04, 24.04 & 26.04 in USN-8779-2 after the fix broke Flatpak. The Engine is
+                                                  not exposed as it builds sandboxes at v5.1.1: every mount point is made before the folder an upload is in is
+                                                  bound, which is always last, & nothing is mounted beneath that folder. CVE-2026-41163 & CVE-2020-5291 affect
+                                                  a setuid bubblewrap alone, which nothing here installs.
+    1c Development activity & breakage risk       Active. 0.11.1 was released in March 2026, 0.11.2 in April, 0.12.0 in August, 0.13.0 in September & 0.13.1
+                                                  in October. 0.11.2 deprecated setuid mode. Every flag the Engine passes has been there since 0.8. The risk
+                                                  is the distributions' own: Ubuntu's fix for CVE-2026-87766 broke Flatpak & was withdrawn, & a fix shipped
+                                                  again may resolve links differently. verifySandboxLauncher() proves a sandbox can be built before any tool
+                                                  runs in one, so a launcher that can no longer build one is reported by -v, & the settings decide whether a
+                                                  tool runs without it.
+    1d What it needs to function                  Unprivileged user namespaces, which a kernel may restrict. Ubuntu 23.10 & later grant one only to a program
+                                                  under an AppArmor profile that allows it, so on such a host every sandbox runs the Engine's own copy of
+                                                  bwrap, under the profile attached to that copy. A container needs the options the Dockerfile names. It needs
+                                                  no network, no service & no state of its own.
+    1e Can it be sandboxed or isolated            It is the sandbox. limitCommand() holds it & everything beneath it to the resource ceiling of the tool it
+                                                  runs. Where no sandbox can be built, a tool whose profile sets RequireSandbox is refused, & any other is
+                                                  refused or run unprotected as --Require Sandbox-- decides, or --Require Sandbox On Docker-- in a container,
+                                                  which runs it unprotected by default.
+    1f Security options & hardened configuration  Every sandbox carries --unshare-all, --die-with-parent & --new-session, the system's folders read only, an
+                                                  empty /tmp & /run, & the Engine's own passwd, group & machine-id where it can make them. --unshare-user &
+                                                  --disable-userns are added where the launcher builds them, which is 0.8 & later. The network is shared only
+                                                  with a call that asks for it, & then with no resolver. No seccomp filter is passed, though this record said
+                                                  one was until this audit.
+    1g Could another dependency do this better    No. It is the sandbox Flatpak relies on, & it needs no service & no privilege. A seccomp filter passed to it
+                                                  would narrow what a tool may ask of the kernel, & is worth a work order of its own.
+    1h Origin & supply chain risk                 The containers project on GitHub, maintained by Simon McVittie & others, & installed from each
+                                                  distribution's signed archive. The Engine's copy is the system's binary, compared by hash whenever -fp or -v
+                                                  checks it, & reported BEHIND once the system's binary changes.
+    1i Dependency traps for existing installs     On Ubuntu 23.10 & later a sandbox needs the Engine's copy & its AppArmor profile, which --setup
+                                                  --install-depends installs, & -fp reports a copy that is MISSING, UNSAFE, NOT RUNNABLE, ORPHANED or BEHIND.
+                                                  A fix to the system's bubblewrap reaches no sandbox until --setup --update-depends refreshes the copy. A
+                                                  container builds no sandbox unless it was started with the options the Dockerfile names. Below 0.8 a sandbox
+                                                  cannot stop a tool making user namespaces.
+    2a System package versus a source build       The system package, because each distribution's archive carries its fixes & the AppArmor profile attaches to
+                                                  a copy of it. A source build of 0.13.1 would close CVE-2026-87766 on every platform at the cost of owning
+                                                  every update after it, & is not needed while the Engine's mount order keeps that flaw out of reach.
+    2b Build flags, libraries & features          The distributions' builds. Ubuntu 24.04 installs it without the setuid bit, & nothing here adds one.
+    2c Minimum version & version edge cases       The manifest says 0.4. --disable-userns needs 0.8, & CVE-2026-87766 is fixed in 0.12.0. Raising the floor to
+                                                  0.8 is proposed to the Owner, & would leave Ubuntu 22.04's 0.6.1 short of it.
+    2d Licensing implications of the build        LGPL-2.0 or later. It is run as a program & never linked, & the products do not redistribute it.
+    3a Distribution method                        The distribution's package, from the manifest's entry.
+    3b Download source used                       Each distribution's own archive.
+    3c How an installer obtains this version      The application's --setup --install-depends installs it, & on a host that restricts user namespaces copies
+                                                  it to /usr/local/libexec/<application>/bwrap & loads the AppArmor profile attached to that copy. --setup
+                                                  --update-depends refreshes the copy.
+    3d Inspection of any bundled binary or code   Nothing is bundled. The copy is compared by hash with the system's binary whenever -fp or -v checks it.
+    3e Sanity check of the build system           The distribution's.
+    3f Build script provided                      No. Nothing is built.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -96,11 +125,13 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Approval record
     Status                                        ADOPTED
-    Approved on                                   11/04/2026
-    Expires on                                    01/01/2027
-    Audited by                                    Justin Grimes (@zelon88)
+    Approved on                                   12/10/2026
+    Expires on                                    01/01/2028
+    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
     Audit outcome                                 PASSED WITH CONDITIONS
-    Notes or Conditions                           Massive attack surface. Must compile from source with zero-network and strict policy rules. Never run without a Bubblewrap wrapper.
+    Notes or Conditions                           Approved as HRConvert2's own build of 7.1.2-36, at the commit Documentation/Build/build-imagemagick-v7.sh
+                                                  pins, with ImageMagick's secure policy, run under the imagemagick sandbox profile, which never runs without
+                                                  a sandbox. A fresh audit is due when the pin moves.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        magick
@@ -116,58 +147,30 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     Purpose                                       Converts raster images & splits pages for OCR.
 
   Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        Yes, procedurally. ImageMagick maintainers have significantly hardened their security posture
-                                                  since historical systemic flaws. They publish a formal security policy, maintain a validation tool
-                                                  for security configurations, and patch vulnerabilities swiftly. However, the codebase parses over 200 format variants
-                                                  using unsafe C/C++ memory management, representing an intrinsically volatile processing path for untrusted uploads.
-    1b Recent CVEs, issues or exploits            High Risk / Highly Targeted. ImageMagick is a premier target for fuzzing and exploit engineering.
-                                                  While notorious for historical bugs like ImageTragick, modern 7.x branches still see recurrent memory safety updates.
-                                                  Recent CVEs inside format delegate libraries involve heap buffer overflows, out-of-bounds array reads,
-                                                  and integer validation issues when handling complex raster compression encodings.
-                                                  A malformed image header can trigger application denial-of-service or arbitrary code execution.
-    1c Development activity & breakage risk       Highly Active / Moderate Breakage Risk. Shipped aggressively with regular releases (v7.1.2-35+).
-                                                  The version 7 architecture unifies command structures under the standalone `magick` binary,
-                                                  moving away from old version 6 split utilities (convert, identify). Command line parsing loops are strict;
-                                                  ensure HRConvert2 script components use syntax compliant with version 7 rules to prevent command failures.
-    1d What it needs to function                  Compute and Thread Intensive. Requires significant RAM and CPU burst cycles when expanding
-                                                  and manipulating uncompressed gigapixel raster imagery. Requires read/write file handle authorization
-                                                  in its designated temporary workspace directory to dump raw pixel caches during frame caching operations.
-    1e Can it be sandboxed or isolated            Highly Amenable. Image transformations are a stateless, deterministic computational pipeline.
-                                                  Because it depends on Bubblewrap, it can be completely severed from host network capabilities, local IPC sockets,
-                                                  and host directories, operating securely within an ephemeral scratchpad mapping exclusively the targeted files.
-    1f Security options & hardened configuration  Excellent internal security options. Beyond external sandbox boundaries, we must deploy a custom
-                                                  `policy.xml` inside the build destination (`/usr/local/etc/ImageMagick-7/`). The security policy must explicitly
-                                                  disable risky delegate parsers (`EPUB`, `MVG`, `MSVG`, `PDF`, `PL`) via domain restrictions, and specify strict limits
-                                                  on maximum pixel resource tracking (`memory`, `map`, `disk`, `width`, `height`) to prevent zip-bomb equivalent resource exhaustion attacks.
-    1g Could another dependency do this better    No. For broad format coverage across 200+ graphics types, vector rasterization layers, and advanced metadata extraction,
-                                                  ImageMagick remains functionally essential for HRConvert2's image subsystem. Core risks must be accepted
-                                                  and strictly managed using the combination of source-level configuration limits and Bubblewrap.
-    1h Origin & supply chain risk                 Low-Medium Risk. Governed transparently by ImageMagick Studio LLC with open Git version control repositories.
-                                                  Source distributions are cryptographically signed. Because this is a source install type, our build script
-                                                  assumes the burden of fetching the source securely. It clones the pinned release tag from ImageMagick's own repository over HTTPS
-                                                  and builds only where that tag names the commit pinned in the script, whose hash covers everything the source holds.
-    1i Dependency traps for existing installs     The Delegate Package Trap. Because this is a source build, ImageMagick will silently disable features or delegate types
-                                                  at compile time if underlying system library development headers (like `libpng-dev`, `libjpeg-dev`, `libwebp-dev`)
-                                                  are missing from the build machine, leading to unexpected image translation failures during downstream runtime requests.
-    2a System package versus a source build       Source Build Mandatory. As defined by the manifest, we bypass repository-packaged binaries.
-                                                  Compiling from source is highly preferred here as it allows us to intentionally block unneeded delegate modules,
-                                                  compile with strict performance boundaries, and force advanced hardening optimizations into the final execution binary.
-    2b Build flags, libraries & features          Mandatory Hardening Config. Pass explicit configure definitions: `--with-security-policy=secure`, `--enable-shared`, `--disable-static`,
-                                                  and no `--with-modules`, so every coder is built into the library and none is loaded from a file at runtime.
-                                                  Inject standard compilation fortification rules into the compiler wrappers to guarantee memory protection:
-                                                  CFLAGS="-O2 -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3 -fstack-protector-strong" LDFLAGS="-Wl,-z,relro,-z,now"
-                                                  Ubuntu's and Debian's compilers already build position independent executables, so -fPIE and -pie are not passed.
-    2c Minimum version & version edge cases       Strictly 7.1+ as defined by the manifest facts to guarantee the unified `magick` binary architecture is used,
-                                                  bypassing old legacy version 6 shell configurations and ensuring updated memory boundaries exist in the internal parser layers.
-    2d Licensing implications of the build        ImageMagick License (a permissive, non-copyleft Apache 2.0-compatible copyright structure).
-                                                  Completely clean for internal execution, packaging, and commercial enterprise distribution strings without copyleft contamination risks.
-    3a Distribution method                        Source archives (tar.xz) or public Git source trees hosted via GitHub or official image archiving servers.
-    3b Download source used                       ImageMagick's own Git repository (https://github.com/ImageMagick/ImageMagick), at the release tag the build script pins.
-    3c How an installer obtains this version      The automated build script clones the pinned release tag with git, builds only where the tag names the pinned commit,
-                                                  resolves system delegate dependencies, and executes the `./configure && make && make install` workflow.
-    3d Inspection of any bundled binary or code   Inspection Impractical. Highly complex, multi-million line optimization engine integrating high-density math equations,
-                                                  vector matrix loops, color profile translation trees, and extensive third-party assembly wrappers.
-    3e Sanity check of the build system           Required, Included. Source distribution contains integrated validation utilities and target formatting checks
-                                                  to verify compilation performance integrity.
-    3f Build script provided                      Yes.
+    1a Security design is amenable to ours        Yes, with care. It reads well over a hundred formats, & its policy is what keeps a coder or a delegate from
+                                                  doing more than converting.
+    1b Recent CVEs, issues or exploits            Every 2026 advisory this audit found was fixed by 7.1.2-32 or earlier, among them CVE-2026-56379, a command
+                                                  injection through SVG fixed in 7.1.2-15, & CVE-2026-109282, fixed in 7.1.2-32. None was found against
+                                                  7.1.2-36 on 12/10/2026.
+    1c Development activity & breakage risk       Very active, with a release most weeks. The pin moves by changing the tag & its commit together.
+    1d What it needs to function                  The file it reads, a folder to write in, & its configuration in /etc/ImageMagick-7.
+    1e Can it be sandboxed or isolated            Yes, & it is never run without one: the imagemagick profile sets RequireSandbox. bisect.sh has not been run
+                                                  on it.
+    1f Security options & hardened configuration  Built --with-security-policy=secure, ImageMagick's restrictive policy for untrusted files, with a quantum
+                                                  depth of 8.
+    1g Could another dependency do this better    No.
+    1h Origin & supply chain risk                 github.com/ImageMagick/ImageMagick, fetched at its tag & built only where the tag still names the pinned
+                                                  commit.
+    1i Dependency traps for existing installs     The secure policy refuses some formats a default build reads. A build takes a long time on a small board.
+    2a System package versus a source build       A source build, because Debian 12 & Ubuntu 24.04 carry ImageMagick 6.
+    2b Build flags, libraries & features          HEIC, AVIF, JPEG XL, JPEG 2000, OpenEXR & camera raw on, the secure policy, a quantum depth of 8 & shared
+                                                  libraries.
+    2c Minimum version & version edge cases       7.1, the manifest's floor, & 7.1.2-36 as built.
+    2d Licensing implications of the build        The ImageMagick License, which is Apache-2.0 in form & compatible with GPLv3.
+    3a Distribution method                        Built from source on each host, & never bundled.
+    3b Download source used                       github.com/ImageMagick/ImageMagick, by tag & commit.
+    3c How an installer obtains this version      The application's --setup --install-depends runs build-imagemagick-v7.sh.
+    3d Inspection of any bundled binary or code   Nothing is bundled.
+    3e Sanity check of the build system           The script refuses a tag that no longer names the pinned commit, & removes nothing until it has.
+    3f Build script provided                      Yes. Documentation/Build/build-imagemagick-v7.sh.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

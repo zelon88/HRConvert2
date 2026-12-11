@@ -1,0 +1,447 @@
+# / -----------------------------------------------------------------------------------
+# / Copyright Information ...
+# / HRConvert2, Copyright on 12/9/2026 by Justin Grimes, www.github.com/zelon88
+# /
+# / License Information ...
+# / This project is protected by the GNU GPLv3 Open-Source license.
+# / https://www.gnu.org/licenses/gpl-3.0.html
+# /
+# / Application Information ...
+# / This application is designed to provide a web-interface for converting file formats
+# / on a server for users of any web browser without authentication.
+# /
+# / File Information ...
+# / v4.4.4.
+# / This file tests the page's half of signing in, UI/<pack>/Resources/JS/HRC2-SignIn.js, in a real browser, against a running
+# / installation with accounts on. It is the HRConvert2 chat's browser check, committed at v4.4.4 under Purple_Team NCR-0010.
+# /
+# / Usage, from anywhere, as any user that can reach the installation:
+# /   HRC2_TEST_PASSWORD=... python3 Documentation/Build/hrconvert2-test-signin.py --user=NAME [--url=URL] [--parts=1,2,3,4]
+# /
+# /   --url=URL     The installation's page. http://localhost/HRProprietary/HRConvert2/convertCore.php by default.
+# /   --user=NAME   An account that may sign in, or HRC2_TEST_USER where it is not given. Its password is read from
+# /                 HRC2_TEST_PASSWORD, never from the command line.
+# /   --parts=LIST  Runs only the parts named.
+# /
+# / Part 1  Signing in with the form, the key kept in the tab, a trade on the timer & no error in the console.
+# / Part 2  Leaving a page while a key is traded, which ended the sign in before v4.4.4. A form a script sends waits for a trade
+# /         under way, no trade is begun while a form takes the page away, & a timer worker that cannot start is replaced by the
+# /         page's own timer.
+# / Part 3  Frames. With the server's headers a page of another site cannot frame the page. With them taken off, as a browser that
+# /         does not enforce them would, the page takes up no key that site named the frame with, & keeps none signed in inside it.
+# /         A page of the same site still may frame it, & a key it names the frame with is taken up.
+# / Part 4  Signing out forgets the key.
+# / The other site is made up inside the browser, at https://framer.invalid, & nothing it serves leaves the browser. The headers
+# / are taken off only in the browser, for Part 3's checks that ask for it. Nothing on the server is changed. Every page the
+# / other site frames is fetched through the browser's route, because a browser refuses a page of another site that frames a
+# / local address by rules of its own, & only the headers may decide.
+# /
+# / It signs the account in several times, & each sign in it makes is signed out or left to lapse. It changes no setting & no file.
+# / It exits 0 when every check passed, 1 when any failed, & 2 when it could not start: no browser, no sign in offered, or no
+# / sign in that worked. Each failing check is printed, & the last line is the count.
+# /
+# / Hardware Requirements ...
+# / This application requires at least a Raspberry Pi Model B+ or greater.
+# / This application will run on just about any x86 or x64 computer.
+# /
+# / Dependency Requirements ...
+# / This file requires Python 3.9 or later, Playwright for Python & its Chromium, & an installation with
+# / $EnableAuthentication TRUE & one account. A test machine's own tools, & never the installation's.
+# /
+# / <3 Open-Source
+# / -----------------------------------------------------------------------------------
+import asyncio, json, os, re, sys, time, urllib.parse
+
+try:
+  from playwright.async_api import async_playwright
+except ImportError:
+  async_playwright = None
+
+# / -----------------------------------------------------------------------------------
+# / Prints how this file is used, which is its header from Usage to its hardware requirements, so the two never differ.
+def print_usage():
+  usage_lines, printing = [], False
+  for line in open(os.path.abspath(__file__), encoding='utf-8').read().splitlines():
+    if line.startswith('# / Hardware Requirements'): break
+    if line.startswith('# / Usage'): printing = True
+    if printing: usage_lines.append(line[4:] if line.startswith('# / ') else '')
+  print('\n'.join(usage_lines).rstrip())
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / What was asked for.
+URL = 'http://localhost/HRProprietary/HRConvert2/convertCore.php'
+USER = os.environ.get('HRC2_TEST_USER', '')
+PARTS = ['1', '2', '3', '4']
+for argument in sys.argv[1:]:
+  if argument in ('--help', '-h'):
+    print_usage()
+    sys.exit(0)
+  elif argument.startswith('--url='): URL = argument[6:]
+  elif argument.startswith('--user='): USER = argument[7:]
+  elif argument.startswith('--parts='): PARTS = [part.strip() for part in argument[8:].split(',') if part.strip()]
+  else:
+    print('Unrecognized argument: ' + argument)
+    print_usage()
+    sys.exit(2)
+if async_playwright is None:
+  print('Playwright for Python is not installed. pip install playwright, then python3 -m playwright install chromium.')
+  sys.exit(2)
+PASSWORD = os.environ.get('HRC2_TEST_PASSWORD', '')
+if USER == '' or PASSWORD == '':
+  print('Name an account with --user=NAME, & give its password in HRC2_TEST_PASSWORD.')
+  sys.exit(2)
+ORIGIN = urllib.parse.urlsplit(URL).scheme + '://' + urllib.parse.urlsplit(URL).netloc
+FRAMER = 'https://framer.invalid/frame.html'
+SAME_SITE_FRAMER = ORIGIN + '/hrconvert2-test-signin-frame.html'
+KEY_PATTERN = re.compile(r'^HRC2-SIGNIN:[a-f0-9]{96}$')
+NO_SUCH_TIMER = ORIGIN + '/hrconvert2-test-signin-no-such-timer.js'
+WORKER_REFUSED = ("(function () { var RealWorker = window.Worker; if (!RealWorker) return; window.hrc2TestWorkerErrors = 0; "
+  "window.Worker = function (path, options) { var refused = new RealWorker('" + NO_SUCH_TIMER + "', options); "
+  "refused.addEventListener('error', function () { window.hrc2TestWorkerErrors++; }); return refused; }; })();")
+CHECKS = FAILURES = 0
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Counts one check, & prints it where it failed.
+def check(label, passed, detail=''):
+  global CHECKS, FAILURES
+  CHECKS += 1
+  if passed is not True:
+    FAILURES += 1
+    print('FAIL  ' + label + (('  [' + str(detail).replace('\n', ' | ')[:600] + ']') if detail else ''), flush=True)
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Says whether a request is one of the sign in script's trades.
+def is_trade(request):
+  return request.method == 'POST' and 'SignInAction=exchange' in (request.post_data or '')
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Signs the account in by the protocol, without a page, & gives the key, or an empty string.
+async def key_by_protocol(browser):
+  context = await browser.new_context()
+  page = await context.new_page()
+  key = ''
+  await page.goto(URL)
+  tokens = await page.evaluate("[document.querySelector('input[name=Token1]') ? document.querySelector('input[name=Token1]').value : '', document.querySelector('input[name=Token2]') ? document.querySelector('input[name=Token2]').value : '']")
+  answer = await context.request.post(URL, form={'Token1': tokens[0], 'Token2': tokens[1], 'SignInAction': 'signin', 'SignInUsername': USER, 'SignInPassword': PASSWORD})
+  for line in reversed((await answer.text()).splitlines()):
+    try: reply = json.loads(line.strip())
+    except ValueError: continue
+    if isinstance(reply, dict) and isinstance(reply.get('SignIn'), dict) and reply['SignIn'].get('Outcome') == 'signed-in': key = str(reply['SignIn'].get('Key', ''))
+    break
+  await context.close()
+  return key
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Signs in with the form in a page or a frame, & waits for the page that comes home. Gives whether a sign out button is there.
+async def sign_in_with_form(frame):
+  try: await frame.wait_for_selector('#hrc2SignInLink', timeout=5000)
+  except Exception: return False
+  await frame.click('#hrc2SignInLink')
+  await frame.wait_for_selector('[data-hrc2-page="signin"] form')
+  form = frame.locator('[data-hrc2-page="signin"] form').first
+  await form.locator('input[name="SignInUsername"]').fill(USER)
+  await form.locator('input[name="SignInPassword"]').fill(PASSWORD)
+  await form.locator('button[type="submit"]').click()
+  for _ in range(40):
+    await asyncio.sleep(0.25)
+    try:
+      if await frame.locator('#hrc2SignOut').count() > 0 or await frame.locator('#hrc2SignInLink').count() > 0: break
+    except Exception: pass
+  try: return await frame.locator('#hrc2SignOut').count() > 0
+  except Exception: return False
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Waits for the trade a page begins as it loads to finish, so a key read next is one only a later trade can change.
+async def settled_key(page):
+  try: await page.wait_for_function('HRC2SignIn.waiting === null', timeout=30000)
+  except Exception: pass
+  await asyncio.sleep(1)
+  return await page.evaluate('window.name')
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Waits up to the given seconds for the tab's key to change from the one given. Gives the key it holds then.
+async def key_after_trade(page, key_before, seconds):
+  key_now = key_before
+  for _ in range(int(seconds * 4)):
+    await asyncio.sleep(0.25)
+    key_now = await page.evaluate('window.name')
+    if key_now != key_before: break
+  return key_now
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Opens a page signed in by the form, in a context of its own. Gives the context & the page, or None & None.
+async def signed_in_page(browser, worker_refused=False):
+  context = await browser.new_context()
+  # / A worker's own script is fetched where the browser's routes do not reach it, so a refused worker is made by pointing every
+  # / worker the page starts at a script the server does not have, which it answers 404, as it would a timer it lost.
+  if worker_refused: await context.add_init_script(WORKER_REFUSED)
+  page = await context.new_page()
+  await page.goto(URL)
+  if await page.locator('#hrc2SignInLink').count() == 0:
+    await context.close()
+    return None, None
+  if not await sign_in_with_form(page):
+    await context.close()
+    return None, None
+  return context, page
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Part 1. Signing in, the key in the tab, a trade on the timer & a quiet console.
+async def part_one(browser):
+  context = await browser.new_context()
+  page = await context.new_page()
+  console_errors = []
+  page.on('console', lambda message: console_errors.append(message.text) if message.type == 'error' else None)
+  page.on('pageerror', lambda error: console_errors.append(str(error)))
+  await page.goto(URL)
+  offered = await page.locator('#hrc2SignInLink').count() > 0
+  check('1.1 the page offers a sign in, so accounts are on', offered)
+  if not offered:
+    print('The page offers no sign in. Turn accounts on & run -fp, then run this again.')
+    await context.close()
+    return False
+  signed_in = await sign_in_with_form(page)
+  check('1.2 signing in with the form brings the page home signed in', signed_in and await page.evaluate('HRC2SignIn.signedIn') is True)
+  if not signed_in:
+    print('The account could not sign in. Check --user & HRC2_TEST_PASSWORD.')
+    await context.close()
+    return False
+  key_before = await settled_key(page)
+  check('1.3 the key is kept in the tab, & only there', KEY_PATTERN.match(key_before) is not None, key_before[:30])
+  interval = int(await page.evaluate('HRC2SignIn.interval'))
+  key_after = await key_after_trade(page, key_before, interval * 3)
+  check('1.4 the key is traded on the timer, & the page stays signed in', key_after != key_before and KEY_PATTERN.match(key_after) is not None and await page.evaluate('HRC2SignIn.signedIn') is True)
+  check('1.5 nothing was written to the console as an error', console_errors == [], console_errors)
+  await context.close()
+  return True
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Part 2. Leaving a page while a key is traded.
+async def part_two(browser):
+  # / 2.1 to 2.4. A form a script sends waits for a trade under way, & carries the key the trade gave.
+  context, page = await signed_in_page(browser)
+  if page is None:
+    check('2.1 a page could be signed in for Part 2', False)
+    return
+  events = []
+  traded_key = {'value': ''}
+  # / The trade is answered by the server at once & handed to the page 2.5 seconds later, so the page holds a trade under way.
+  # / Its key is read here, before the page has it, because the page may be gone by the time a response could be read after it.
+  async def hold_trade(route):
+    if is_trade(route.request):
+      events.append(('trade held', time.time()))
+      response = await route.fetch()
+      for line in reversed((await response.text()).splitlines()):
+        try: reply = json.loads(line.strip())
+        except ValueError: continue
+        if isinstance(reply, dict) and isinstance(reply.get('SignIn'), dict) and traded_key['value'] == '': traded_key['value'] = str(reply['SignIn'].get('Key', ''))
+        break
+      await asyncio.sleep(2.5)
+      events.append(('trade released', time.time()))
+      await route.fulfill(response=response)
+      return
+    await route.continue_()
+  await page.route(URL + '*', hold_trade)
+  page.on('request', lambda request: events.append(('page left', time.time(), request.post_data or '')) if request.is_navigation_request() and request.method == 'POST' else None)
+  # / A trade the page began as it loaded is let finish first, so the trade held is the one begun here.
+  await page.wait_for_function('HRC2SignIn.waiting === null', timeout=30000)
+  begun = await page.evaluate('(function () { HRC2SignIn.exchange(null); return HRC2SignIn.waiting !== null; })()')
+  check('2.1 a trade could be begun for the check', begun is True)
+  await asyncio.sleep(0.3)
+  await page.evaluate('HRC2SignIn.go(HRC2SignIn.endpoint, [])')
+  await asyncio.sleep(5)
+  await page.wait_for_load_state()
+  released = [event[1] for event in events if event[0] == 'trade released']
+  left = [event for event in events if event[0] == 'page left']
+  held = [event[1] for event in events if event[0] == 'trade held']
+  check('2.2 a form a script sends waits for a trade under way', held != [] and released != [] and left != [] and held[0] < left[0][1] and left[0][1] >= released[0], events)
+  check('2.3 the page left with the key that trade gave', traded_key['value'] != '' and left != [] and ('SignInKey=' + traded_key['value']) in left[0][2], (traded_key['value'][:12], [event[2][-120:] for event in left]))
+  check('2.4 the page it went to is signed in', await page.locator('#hrc2SignOut').count() > 0)
+  await context.close()
+  # / 2.5 No trade is begun while a form takes the page away, so the page it goes to carries a key nothing spent.
+  context, page = await signed_in_page(browser)
+  if page is None:
+    check('2.5 a page could be signed in for Part 2', False)
+    return
+  trades_while_leaving = []
+  leaving = {'now': False}
+  async def hold_leaving(route):
+    if route.request.is_navigation_request() and route.request.method == 'POST':
+      leaving['now'] = True
+      await asyncio.sleep(3)
+      leaving['now'] = False
+    await route.continue_()
+  await page.route(URL + '*', hold_leaving)
+  await page.wait_for_function('HRC2SignIn.waiting === null', timeout=30000)
+  page.on('request', lambda request: trades_while_leaving.append(request.post_data or '') if is_trade(request) and leaving['now'] else None)
+  # / The tick is begun from inside the page, 300 ms after the form is sent, as a timer would, because a page being left cannot be
+  # / reached from outside it.
+  await page.evaluate('setTimeout(function () { HRC2SignIn.exchange(null); }, 300); HRC2SignIn.go(HRC2SignIn.endpoint, [])')
+  await asyncio.sleep(5)
+  await page.wait_for_load_state()
+  check('2.5 no trade is begun while a form takes the page away', trades_while_leaving == [], len(trades_while_leaving))
+  check('2.6 the page it went to is signed in', await page.locator('#hrc2SignOut').count() > 0)
+  await context.close()
+  # / 2.7 A timer worker that cannot start is replaced by the page's own timer.
+  context, page = await signed_in_page(browser, worker_refused=True)
+  if page is None:
+    check('2.7 a page could be signed in with its timer worker refused', False)
+    return
+  key_before = await settled_key(page)
+  interval = int(await page.evaluate('HRC2SignIn.interval'))
+  key_after = await key_after_trade(page, key_before, interval * 3)
+  check('2.7 the page\'s timer worker was refused, as this check means it to be', int(await page.evaluate('window.hrc2TestWorkerErrors || 0')) > 0)
+  check('2.8 with its timer worker refused, the page still trades its key on a timer of its own', key_after != key_before and KEY_PATTERN.match(key_after) is not None,
+    (await page.evaluate('[!!HRC2SignIn.worker, !!HRC2SignIn.ticker]')))
+  await context.close()
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Builds a page that frames the installation's page, by the name given.
+def framing_page(frame_name):
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Framer</title></head><body><iframe id="framed" name="' + frame_name + '" src="' + URL + '" width="900" height="700"></iframe></body></html>'
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Hands the installation's answers to the page as the server sent them, headers & all, & says whether any was fetched.
+# / A page of another site that frames the installation is refused by the browser's own rules for reaching a local address,
+# / whatever the installation's headers say, so 3.1 fetches each answer here as 3.3 does, & only the headers decide.
+async def with_server_headers(route, fetched):
+  try: response = await route.fetch()
+  except Exception:
+    await route.continue_()
+    return
+  fetched.append(response.status)
+  await route.fulfill(response=response)
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Takes the framing headers off the installation's answers in one context, as a browser that does not enforce them would see them.
+async def without_framing_headers(route):
+  try: response = await route.fetch()
+  except Exception:
+    await route.continue_()
+    return
+  headers = {name: value for name, value in response.headers.items() if name.lower() not in ('x-frame-options', 'content-security-policy', 'cross-origin-opener-policy')}
+  await route.fulfill(response=response, headers=headers)
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Finds the frame the framing page holds, once it has loaded.
+async def framed_frame(page):
+  for _ in range(40):
+    for frame in page.frames:
+      if frame != page.main_frame and frame.url.startswith(ORIGIN): return frame
+    await asyncio.sleep(0.25)
+  return None
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Part 3. Frames.
+async def part_three(browser):
+  # / 3.1 With the server's headers, a page of another site cannot frame the page. The page must have been fetched, so a frame
+  # / the browser refused for any other reason does not pass it.
+  context = await browser.new_context()
+  fetched = []
+  await context.route(FRAMER, lambda route: asyncio.ensure_future(route.fulfill(status=200, content_type='text/html', body=framing_page('plain'))))
+  await context.route(URL + '*', lambda route: asyncio.ensure_future(with_server_headers(route, fetched)))
+  page = await context.new_page()
+  await page.goto(FRAMER)
+  await asyncio.sleep(3)
+  shown = False
+  for frame in page.frames:
+    if frame != page.main_frame:
+      try: shown = shown or (await frame.locator('#hrc2SignInLink').count() > 0)
+      except Exception: pass
+  check('3.1 with the server\'s headers, a page of another site cannot frame the page', fetched != [] and not shown, (fetched, shown))
+  await context.close()
+  # / 3.2 With the headers taken off, a key the other site names the frame with is not taken up.
+  named_key = await key_by_protocol(browser)
+  check('3.2 a key could be had by the protocol for the frame\'s name', named_key != '')
+  context = await browser.new_context()
+  await context.route(FRAMER, lambda route: asyncio.ensure_future(route.fulfill(status=200, content_type='text/html', body=framing_page('HRC2-SIGNIN:' + named_key))))
+  await context.route(URL + '*', without_framing_headers)
+  page = await context.new_page()
+  trades = []
+  page.on('request', lambda request: trades.append(request.post_data or '') if is_trade(request) else None)
+  await page.goto(FRAMER)
+  frame = await framed_frame(page)
+  await asyncio.sleep(4)
+  frame = await framed_frame(page)
+  check('3.3 with the headers taken off, the page of another site does frame it', frame is not None)
+  if frame is not None:
+    check('3.4 the framed page takes up no key the other site named it with', trades == [], len(trades))
+    check('3.5 the framed page is not signed in', await frame.locator('#hrc2SignOut').count() == 0)
+    check('3.6 the framed page keeps no key in its name', KEY_PATTERN.match(str(await frame.evaluate('window.name'))) is None, str(await frame.evaluate('window.name'))[:30])
+    # / 3.7 Signing in inside the frame keeps no key. A frame that took up the named key is already signed in, & 3.5 said so.
+    signed_in = await sign_in_with_form(frame)
+    await asyncio.sleep(2)
+    frame = await framed_frame(page)
+    check('3.7 signing in inside a page of another site keeps no key', frame is not None and KEY_PATTERN.match(str(await frame.evaluate('window.name'))) is None and await frame.locator('#hrc2SignOut').count() == 0,
+      (signed_in, str(await frame.evaluate('window.name'))[:30] if frame is not None else 'no frame'))
+  await context.close()
+  # / 3.8 A page of the same site may still frame it, & a key it names the frame with is taken up.
+  named_key = await key_by_protocol(browser)
+  context = await browser.new_context()
+  await context.route(SAME_SITE_FRAMER, lambda route: asyncio.ensure_future(route.fulfill(status=200, content_type='text/html', body=framing_page('HRC2-SIGNIN:' + named_key))))
+  page = await context.new_page()
+  trades = []
+  page.on('request', lambda request: trades.append(request.post_data or '') if is_trade(request) else None)
+  await page.goto(SAME_SITE_FRAMER)
+  await asyncio.sleep(6)
+  frame = await framed_frame(page)
+  check('3.8 a page of the same site may frame it, & the key it names the frame with is taken up', frame is not None and len(trades) > 0 and any(named_key in posted for posted in trades), (frame is not None, len(trades)))
+  await context.close()
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Part 4. Signing out.
+async def part_four(browser):
+  context, page = await signed_in_page(browser)
+  if page is None:
+    check('4.1 a page could be signed in for Part 4', False)
+    return
+  # / The button sits in the account's panel, which is closed until the bar is opened, so it is pressed as a script presses it.
+  await page.evaluate("document.getElementById('hrc2SignOut').click()")
+  for _ in range(40):
+    await asyncio.sleep(0.25)
+    try:
+      if await page.locator('#hrc2SignInLink').count() > 0: break
+    except Exception: pass
+  check('4.1 signing out brings the page home signed out', await page.locator('#hrc2SignInLink').count() > 0)
+  check('4.2 signing out forgets the key in the tab', KEY_PATTERN.match(str(await page.evaluate('window.name'))) is None)
+  await context.close()
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / The run.
+async def main():
+  async with async_playwright() as playwright:
+    try: browser = await playwright.chromium.launch()
+    except Exception as error:
+      print('Chromium could not start: ' + str(error).splitlines()[0])
+      return 2
+    started = True
+    if '1' in PARTS: started = await part_one(browser)
+    if not started:
+      await browser.close()
+      return 2
+    if '2' in PARTS: await part_two(browser)
+    if '3' in PARTS: await part_three(browser)
+    if '4' in PARTS: await part_four(browser)
+    await browser.close()
+  print('hrconvert2-test-signin: %d checks, %d passed, %d failed.' % (CHECKS, CHECKS - FAILURES, FAILURES), flush=True)
+  return 0 if FAILURES == 0 else 1
+
+sys.exit(asyncio.run(main()))
+# / -----------------------------------------------------------------------------------

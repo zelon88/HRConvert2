@@ -1406,3 +1406,86 @@ account of its own pipelines, as v4.3.8 kept them, & take everything else canon 
 ENGINE_RECONCILIATION_HRCLOUD3.txt & ENGINE_RECONCILIATION_HRPROTECT.txt, the Quarantine pipeline, Example/, the kit's README files &
 Documentation/Logos, as before.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--v4.4.4--
+
+ONE ENGINE FILE CHANGED, & FOUR OF THE ENGINE'S DOCUMENTS. -h IS ONE TABLE, BY SECTION, & --help-all IS NEW.
+
+  Resources/Engine/engine.php                     v5.1.1 to v5.1.1ur
+  Documentation/ABOUT_COMMAND_LINE_ARGUMENTS.txt  the help & --help-all
+  Documentation/ABOUT_AUTHENTICATION.txt          the account of GHSA-m3wr-pvgw-v8p9, & HRC2-SignIn.js from HRConvert2 v4.4.4
+  Documentation/ABOUT_QUALITY_CONTROL.txt         a section on HRConvert2's own tools
+  Documentation/ERROR_DESCRIPTIONS.txt            one warning
+
+The kernel is canon v5.1.1's, unchanged, so the first command under The Baseline still prints nothing & the second prints
+engine.php alone. engine.php is the only file stamped ur. Canon's v5.1.2, v5.1.3 & v5.1.4 are not on GitHub as this is written,
+so HRConvert2 is still on v5.1.1, & takes them at its next sync, v5.1.4's approval records by section.
+
+--The help--
+
+WHAT CHANGED. showHelpInfo() takes $showEveryOption, FALSE by default, so every existing caller prints what -h prints. It prints
+the Engine's commands as one table by section, Information, Installation, Updates, Sessions, Listener, Accounts, Pipelines &
+workflows, Storage where encryptionIsOffered() & Development, each command in a column 30 characters wide with what it does
+beside it, & the targets of -u, -c & -k beneath each. The application's Arguments from $EngineHelpProvider are a section of their
+own, named after the application, & its Sections follow the Notes. It returns whether it printed any row.
+  New engineHelpSections($showEveryOption) returns the sections & whether every row holds an option & a description. showHelpInfo()
+  warns where one does not & prints the table anyway.
+  New engineSetupOptionRows(), engineConfigOptionRows() & enginePipelineOptionRows() give each command's options as rows.
+  New indentHelpRows() indents them beneath their command, & printHelpRows() prints rows & returns how many lines it printed.
+  dispatchEngineCommand() answers --help-all for any user with showHelpInfo(TRUE), which adds the three commands' options beneath
+  them. -h names --help-all in its Usage.
+  --setup with no option prints its options with printHelpRows(engineSetupOptionRows()), & an option --pipeline does not know
+  prints Unrecognized. --pipeline accepts these. & the rows of enginePipelineOptionRows(), & exits 2.
+  The Notes add that an option of --setup, --config or --pipeline is used with its command & never on its own.
+The kernel is unchanged. Without an Engine, --help-all is refused as every Engine command is.
+
+WHY. The help listed the Engine's commands & then the application's, each with notes of its own, & the options of --setup,
+--config & --pipeline in sentences, so an option was found by reading. HRConvert2's next releases list named this rework. The
+duplicate --check-depends it named was fixed by canon v5.1.0.
+
+NEW WARNING. The help holds a row with no option or nothing to describe it, & is printed as it is.
+
+HOW TO TAKE IT. Copy engine.php's seven functions & dispatchEngineCommand()'s --help-all line & the two printHelpRows() calls, &
+the hunks of ABOUT_COMMAND_LINE_ARGUMENTS.txt & ERROR_DESCRIPTIONS.txt. test_kernel's -h checks pass unchanged. HRConvert2's
+hrconvert2-test-e2e.py Part 1 holds -h to its sections in order, --help-all to every row of -h & the options of the three, & an
+unknown --pipeline option to exit 2, & a canon suite could take those checks.
+
+--GHSA-m3wr-pvgw-v8p9 in ABOUT_AUTHENTICATION.txt--
+
+WHAT CHANGED. A paragraph, NO PAGE OF ANOTHER SITE MAY FRAME A PAGE, FROM v5.1.1, gives the full account Purple_Team NCR-0001
+asks each product's ABOUT_AUTHENTICATION.txt for, now that the advisory is published: the two attacks, sendFramingPolicy()'s two
+headers, the warning where headers were already sent, & the workaround for an Engine before v5.1.1. Two more say what
+HRC2-SignIn.js does from HRConvert2 v4.4.4: it takes up & keeps no key in a page another site frames, & a page left as its key is
+traded stays signed in. The worker sentence adds a worker that cannot start.
+
+HOW TO TAKE IT. The first paragraph is canon's to word. The two on HRC2-SignIn.js describe HRConvert2's interfaces, as the
+paragraphs around them already do, & canon takes them where its Example carries HRConvert2's v4.4.4 interfaces. HRCloud3's
+HRC3-SignIn.js carries the same trade fix from its v1.1.0, & not the framed refusal.
+
+--HRConvert2's own tools in ABOUT_QUALITY_CONTROL.txt--
+
+A section, About HRConvert2's Own Tools, lists the runner, the end to end, drop in, sign in & egress tests & the fault planter
+Purple_Team NCR-0010 asked HRConvert2 to commit. It is HRConvert2's own, as the Example's, & canon need not take it. Canon's own
+runner & planter, which NCR-0010 asks of canon, could be listed beside it the same way.
+
+--For canon's Example, outside the Engine--
+
+convertCore.php's comment at getSandboxProfiles() describes bisect.sh as canon v5.1.3 asked: its stages each add to a narrow base,
+are not in order of width, & each says whether the conversion worked, so the least permissive profile is read from those lines.
+
+--Seen, & left for the Engine's maintainer--
+
+A PASSWORD HASHED BY ONE PHP IS CHECKED BY ANOTHER. hashAccountPassword() uses Argon2id where the PHP that runs it has it, &
+bcrypt over an HMAC otherwise, & verifyAccountPassword() checks with the scheme the record names. --account --add & --account
+--password run under the command line PHP, & a sign in under the web server's. Where the two differ, as a CLI PHP with Argon2 &
+a web PHP built without it do here, an account made or given a password at the command line cannot sign in on the web, & is told
+its credentials are wrong. A distribution's packages build both PHPs alike, so it is met where one PHP was built by hand, as the
+web server's was here. One way out is for --account to hand itself to the web server's PHP, as it hands itself to the web
+server's account, or for -v to say when the two PHPs differ in what they hash with.
+
+--What HRConvert2 did not take--
+
+Canon v5.1.2, v5.1.3 & v5.1.4, which are not on GitHub as this is written, & ENGINE_RECONCILIATION_HRCLOUD3.txt,
+ENGINE_RECONCILIATION_HRPROTECT.txt, the Quarantine pipeline, Example/, the kit's README files & Documentation/Logos, as before.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------

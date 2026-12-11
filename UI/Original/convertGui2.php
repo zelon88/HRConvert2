@@ -161,12 +161,12 @@ $refreshURL = 'convertCore.php?showFiles=1&'.$sessionParams.$sortParams;
 <div id='header-text' style='max-width:<?php echo $GuiWidth; ?>; margin-left:auto; margin-right:auto; text-align:center;'>
       <?php if (!$NoGui) { ?><h1><?php echo $ApplicationName; ?></h1>
       <hr /><?php } ?>
-      <h3><?php echo $Gui2Text1; ?></h3>
+      <h2 class='hrc2-subheading'><?php echo $Gui2Text1; ?></h2>
       <p><?php echo $Gui2Text30; ?></p>
       <p><?php echo $Gui2Text31; ?></p>
     </div>
     <div>
-    <div id='compressAll' name='compressAll' style='max-width:<?php echo $GuiWidth; ?>; margin-left:auto; margin-right:auto; text-align:center;'>
+    <div id='compressAll' style='max-width:<?php echo $GuiWidth; ?>; margin-left:auto; margin-right:auto; text-align:center;'>
       <?php
       // / The Workflows panel. HRC2-Workflows.js is its behaviour, & this page supplies its words & the places it draws.
       // / It opens as panels, with no divider before or after it & no heading repeating the button that opened it.
@@ -182,7 +182,7 @@ $refreshURL = 'convertCore.php?showFiles=1&'.$sessionParams.$sortParams;
       // / Each of its buttons is named beside it where the box has the room, & the name is a label, so pressing it presses the button.
       // / The Status panel says whether a workflow is running, how far it has got & how it ended, & a page loaded again while one runs draws it there.
       if ($EnableWorkflows) { ?>
-      <div id='hrc2Workflows' name='hrc2Workflows' class='hrc2-workflows' style='display:none;'>
+      <div id='hrc2Workflows' class='hrc2-workflows' style='display:none;'>
         <div id='hrc2WfPipelines' class='hrc2-panel hrc2-wf-pipelines' hidden>
           <p class='hrc2-wf-label'><?php echo $Gui2Text161; ?></p>
           <div id='hrc2WfTabs' class='hrc2-wf-tabs' role='tablist' aria-label='<?php echo htmlspecialchars($Gui2Text161, ENT_QUOTES, 'UTF-8'); ?>'></div>

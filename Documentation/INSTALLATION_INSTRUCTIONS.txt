@@ -403,6 +403,11 @@ on a desktop is most of the desktop, & on a server running HRConvert2 includes C
 Tar is the Engine's now & part of the operating system, so --install-depends never installs it &
 --uninstall-depends never removes it.
 
+THE v4.4.4 DROP IN NEEDS NO REPAIR. It adds no setting & changes none, & config.php stays v4.2.8.
+Run -fp, as after any drop in. Both interfaces are v4.4.4, & the core requires that version exactly.
+A GUI of your own that reports another version is passed over with a warning for the next one, so
+move it to v4.4.4 with the new HRC2-SignIn.js, as CREATING_GUIS says. Nothing else needs doing.
+
 RUN  'sudo php convertCore.php --config --repair'  ONCE AFTER UNPACKING THE v4.4.3 DROP IN, &
 BEFORE -fp. v4.4.3 takes the HRProprietary Engine v5.1.1, which adds --Recovery Keys--, & every other
 command refuses with error 28000 until it has run. HRConvert2 seals no library, so the setting

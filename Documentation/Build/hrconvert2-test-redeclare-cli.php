@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.0.6.
+// / v4.4.4.
 // / This file tests redeclare() against every idiom the application uses on it.
 // /
 // / redeclare() shreds a variable & then writes a new value into it. Twenty callers outside
@@ -23,6 +23,8 @@
 // /   php Documentation/Build/hrconvert2-test-redeclare-cli.php
 // /
 // / It exits zero when every case is judged correctly & one when any is not.
+// / From v4.4.4 an idiom that stops PHP, as an emptied array handed to array_merge() does, is reported as failing with
+// / what stopped it, & the idioms after it still run, so the count is always printed.
 // / This is a build tool, & nothing loads it. --Delete Build Environment-- in config.php leaves it
 // / where it is, because the application reads other scripts in Documentation/Build as it runs.
 // /
@@ -33,7 +35,7 @@
 // / A build tool may only run from the command line.
 // / Documentation/Build sits inside the web root, so a php file here is EXECUTED by the
 // / web server rather than served as text. This file evaluates functions taken out of
-// / convertCore.php, which is what a build tool needs & what nothing reachable over HTTP
+// / Resources/Kernel/kernel.php, which is what a build tool needs & what nothing reachable over HTTP
 // / should ever do. The -cli in the filename says so without opening the file.
 // / -----------------------------------------------------------------------------------
 if (PHP_SAPI !== 'cli') {
@@ -104,20 +106,32 @@ function grab($n,$s){ $i=strpos($s,"\nfunction $n("); $d=0; $o='';
   for($j=$i+1;$j<strlen($s);$j++){ $o.=$s[$j]; if($s[$j]=='{')$d++; if($s[$j]=='}'){$d--; if($d==0) return $o;} } return ''; }
 foreach(['getChildFunction','purgeSensitiveMemory','redeclare'] as $f){ $c=grab($f,$src); if($c) eval($c); }
 $fail=0;
+// / Each idiom runs alone, & one that stops PHP is a failing idiom, never the end of the test.
+// / A redeclare() that empties what it was asked to store hands the next idiom NULL where it expects an array.
+function reportStoppedIdiom($idiomName, $stoppingError) {
+  echo "  FAIL $idiomName: stopped by ".get_class($stoppingError).', '.$stoppingError->getMessage()."\n"; }
 // / 1. The GUI string idiom, three chained appends.
-$b='convertCore.php?';
-redeclare($b,$b.'showFiles=1&'); redeclare($b,$b.'fileListOnly=1&'); redeclare($b,$b.'noGui=TRUE&');
-if($b!=='convertCore.php?showFiles=1&fileListOnly=1&noGui=TRUE&'){echo "  FAIL string chain: '$b'\n";$fail++;}
+try {
+  $b='convertCore.php?';
+  redeclare($b,$b.'showFiles=1&'); redeclare($b,$b.'fileListOnly=1&'); redeclare($b,$b.'noGui=TRUE&');
+  if($b!=='convertCore.php?showFiles=1&fileListOnly=1&noGui=TRUE&'){echo "  FAIL string chain: '$b'\n";$fail++;} }
+catch (Throwable $stoppingError) { reportStoppedIdiom('string chain', $stoppingError); $fail++; }
 // / 2. sessionParams built from empty.
-$s=''; redeclare($s,$s.'noGui=TRUE&'); redeclare($s,$s.'gui=Default&language=en&color=blue');
-if($s!=='noGui=TRUE&gui=Default&language=en&color=blue'){echo "  FAIL sessionParams: '$s'\n";$fail++;}
+try {
+  $s=''; redeclare($s,$s.'noGui=TRUE&'); redeclare($s,$s.'gui=Default&language=en&color=blue');
+  if($s!=='noGui=TRUE&gui=Default&language=en&color=blue'){echo "  FAIL sessionParams: '$s'\n";$fail++;} }
+catch (Throwable $stoppingError) { reportStoppedIdiom('sessionParams', $stoppingError); $fail++; }
 // / 3. The array-merge idiom.
-$in=array(); $in2=array('obj','stl');
-redeclare($in,array_merge($in,$in2)); redeclare($in,array_merge($in,array('ply','obj')));
-redeclare($in,array_values(array_unique($in)));
-if($in!==array('obj','stl','ply')){echo "  FAIL array merge: ".json_encode($in)."\n";$fail++;}
+try {
+  $in=array(); $in2=array('obj','stl');
+  redeclare($in,array_merge($in,$in2)); redeclare($in,array_merge($in,array('ply','obj')));
+  redeclare($in,array_values(array_unique($in)));
+  if($in!==array('obj','stl','ply')){echo "  FAIL array merge: ".json_encode($in)."\n";$fail++;} }
+catch (Throwable $stoppingError) { reportStoppedIdiom('array merge', $stoppingError); $fail++; }
 // / 4. An ARRAY ELEMENT passed by reference, as CapabilityDescriptions does.
-$d=array('Model'=>array('Output'=>array('stl')));
-redeclare($d['Model']['Output'], array_values(array_unique(array_merge($d['Model']['Output'], array('obj','stl')))));
-if($d['Model']['Output']!==array('stl','obj')){echo "  FAIL array element: ".json_encode($d['Model']['Output'])."\n";$fail++;}
+try {
+  $d=array('Model'=>array('Output'=>array('stl')));
+  redeclare($d['Model']['Output'], array_values(array_unique(array_merge($d['Model']['Output'], array('obj','stl')))));
+  if($d['Model']['Output']!==array('stl','obj')){echo "  FAIL array element: ".json_encode($d['Model']['Output'])."\n";$fail++;} }
+catch (Throwable $stoppingError) { reportStoppedIdiom('array element', $stoppingError); $fail++; }
 echo "  4 idioms tested, $fail failing\n"; exit($fail > 0 ? 1 : 0);

@@ -102,8 +102,8 @@ $refreshURL = 'convertCore.php?'.$sessionParams.$sortParams;
       // / so a logo that leaves takes the session & the user's files with it.
       // / verifyInputs computes the address. Nothing is decided here.
       ?>
-      <h1><a href='<?php echo htmlspecialchars($ResolvedLogoURL, ENT_QUOTES, 'UTF-8'); ?>'><img src='<?php echo $GuiImageDir; ?>convert-banner.png' style='max-height:72px; margin-right: 10px;'/></a><?php //echo $ApplicationName; ?></h1>
-      <h3><?php echo $Gui1Text1; ?></h3>
+      <h1><a href='<?php echo htmlspecialchars($ResolvedLogoURL, ENT_QUOTES, 'UTF-8'); ?>'><img src='<?php echo $GuiImageDir; ?>convert-banner.png' alt='<?php echo htmlspecialchars($ApplicationName, ENT_QUOTES, 'UTF-8'); ?>' style='max-height:72px; margin-right: 10px;'/></a><?php //echo $ApplicationName; ?></h1>
+      <h2 class='hrc2-subheading'><?php echo $Gui1Text1; ?></h2>
       <hr style="border: 1px solid #eeeeee;"/>
     </div>
     <div id='main' align='left'>
@@ -119,7 +119,7 @@ $refreshURL = 'convertCore.php?'.$sessionParams.$sortParams;
           <button id='supported-formats-hide-button' class='info-button' onclick='toggle_visibility("supported-formats"); toggle_visibility("supported-formats-show-button"); toggle_visibility("supported-formats-hide-button");' style='text-align:center; display:none; margin-left:auto; margin-right:auto;'><?php echo $Gui1Text8; ?></button>
           <br>
           <div id='supported-formats' class='supported-formats' style='margin-left:33%; display:none;'>
-            <h3><?php echo $Gui1Text9; ?></h3>
+            <h2 class='hrc2-subheading'><?php echo $Gui1Text9; ?></h2>
                <hr style="border: 1px solid #eeeeee;"/>
             <?php if (in_array('Audio', $OfferedConversionTypes)) { ?>
             <strong><?php echo $Gui1Text10; ?></strong>
@@ -315,8 +315,8 @@ $refreshURL = 'convertCore.php?'.$sessionParams.$sortParams;
               // / The core resolves the interface, the language & the colour, & hands them over
               // / as $GuiToUse, $LanguageToUse & $ColorToUse, so nothing here reads $_GET. ?>
         <form action='convertCore.php?showFiles=1&amp;<?php echo htmlspecialchars($sessionParams.$sortParams, ENT_QUOTES, 'UTF-8'); ?>' method='post'>
-          <input type='hidden' id='token1' name='Token1' value='<?php echo htmlspecialchars($Token1, ENT_QUOTES, 'UTF-8'); ?>'>
-          <input type='hidden' id='token2' name='Token2' value='<?php echo htmlspecialchars($Token2, ENT_QUOTES, 'UTF-8'); ?>'>
+          <input type='hidden' name='Token1' value='<?php echo htmlspecialchars($Token1, ENT_QUOTES, 'UTF-8'); ?>'>
+          <input type='hidden' name='Token2' value='<?php echo htmlspecialchars($Token2, ENT_QUOTES, 'UTF-8'); ?>'>
           <input type='submit' id='continue-button' class='info-button' value='<?php echo htmlspecialchars($Gui1Text29, ENT_QUOTES, 'UTF-8'); ?>'>
         </form>
         <br />

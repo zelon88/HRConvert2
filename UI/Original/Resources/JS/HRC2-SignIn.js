@@ -7,7 +7,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / FILE INFORMATION ...
-// / v4.2.0.
+// / v4.4.4.
 // / The page's half of signing in. The server's half is the Engine's Authentication Core.
 // / A signed in page holds a key in its memory & in window.name, & nowhere a browser keeps for a site, so no cookie is ever set.
 // / window.name belongs to the tab. It is never sent to a server, it survives a reload & a link followed in the same tab, & it goes
@@ -21,6 +21,9 @@
 // / A page that loads without being signed in, with a key in window.name, trades it & loads again signed in. That is a reload.
 // / A signed in user chooses how long their files are kept in the account panel, from v4.2.3, & this file saves the choice with the page's key.
 // / Every string the user reads is handed in by the page, because this file is static & cannot read a language pack.
+// / From v4.4.4 no trade is begun while a form is taking the page away, & a worker that cannot start is replaced by the page's own
+// / timer, as HRCloud3 v1.1.0 found & fixed in the copy it took of this file. A page left just as its key was traded ended the sign in.
+// / From v4.4.4 a page shown inside a page of another site neither takes up a key nor keeps one, whatever the server's headers did.
 // /
 // / <3 Open-Source
 // / -----------------------------------------------------------------------------------
@@ -36,13 +39,16 @@ var HRC2SignIn = {
   ticker: null,
   worker: null,
   hooked: false,
+  leavingUntil: 0,
   tokens: { Token1: '', Token2: '' },
   messages: {},
   onOutcome: null,
 
   // / Read the key a page before this one left in the tab, or an empty string. A revival marker rides beside it.
+  // / A page inside a page of another site reads none, because that site named the frame & may have named it with a key of its own.
   stored: function () {
     var held = String(window.name || '');
+    if (this.framedByAnotherSite()) return '';
     var found = held.indexOf(this.prefix) === 0 ? held.substring(this.prefix.length) : '';
     return /^[a-f0-9]{96}(:R)?$/.test(found) ? found : '';
   },
@@ -67,8 +73,32 @@ var HRC2SignIn = {
     return !held && (kind === 'reload' || kind === 'back_forward');
   },
 
-  // / Keep the key in memory & in the tab, or forget it in both.
+  // / Say whether this page is shown inside a page of another site, from v4.4.4. Every page asks a browser to refuse that with its
+  // / headers, & this is what is left where a browser does not, or where the headers could not be sent. A frame keeps its name when the
+  // / site around it sends it elsewhere, so a key kept in a frame's name could be read by that site. A frame of this site's own is not
+  // / refused, because the server's own policy allows one. An ancestor that cannot be read is another site's.
+  framedByAnotherSite: function () {
+    var ancestors = null;
+    var index = 0;
+    var frame = window;
+    try { if (window.top === window.self) return false; } catch (thrown) { return true; }
+    try { ancestors = window.location.ancestorOrigins || null; } catch (thrown) { ancestors = null; }
+    if (ancestors && typeof ancestors.length === 'number') {
+      for (index = 0; index < ancestors.length; index++) if (String(ancestors[index]) !== String(window.location.origin)) return true;
+    }
+    try {
+      while (frame !== window.top) {
+        frame = frame.parent;
+        if (String(frame.location.origin) !== String(window.location.origin)) return true;
+      }
+    }
+    catch (thrown) { return true; }
+    return false;
+  },
+
+  // / Keep the key in memory & in the tab, or forget it in both. A page inside a page of another site forgets it, from v4.4.4.
   keep: function (key, reviving) {
+    if (key && this.framedByAnotherSite()) key = '';
     this.key = key || '';
     try { window.name = this.key ? this.prefix + this.key + (reviving ? ':R' : '') : ''; }
     catch (thrown) { /* A tab that refuses window.name loses its key on a reload, & nothing else. */ }
@@ -112,13 +142,20 @@ var HRC2SignIn = {
     request.send(body);
   },
 
+  // / The key this page may present now, without the revival marker, or an empty string.
+  presentable: function () {
+    return String(this.key || '').replace(/:R$/, '');
+  },
+
   // / Trade the key for a new one. Every caller waiting on a trade already under way is answered by that one.
+  // / From v4.4.4 no trade is begun while a form is taking the page away, because its answer would be lost with the page, & the next page
+  // / would trade the key this one spent, which ends the sign in. The page that comes next trades the key it was sent with.
   exchange: function (onDone) {
     var self = this;
     if (this.waiting) { if (onDone) this.waiting.push(onDone); return; }
-    if (!this.key) { if (onDone) onDone(false); return; }
+    if (!this.key || Date.now() < this.leavingUntil) { if (onDone) onDone(false); return; }
     this.waiting = onDone ? [onDone] : [];
-    this.ask([['SignInAction', 'exchange'], ['SignInKey', this.key.replace(/:R$/, '')]], function (reply) {
+    this.ask([['SignInAction', 'exchange'], ['SignInKey', this.presentable()]], function (reply) {
       var waiters = self.waiting || [];
       var traded = !!(reply && reply.Outcome === 'exchanged' && /^[a-f0-9]{96}$/.test(String(reply.Key || '')));
       self.waiting = null;
@@ -139,23 +176,32 @@ var HRC2SignIn = {
   },
 
   // / Start the timer, in a worker where there is one. A tab coming back into view trades at once.
+  // / From v4.4.4 a worker that cannot start, because its script could not be fetched or was refused, is replaced by the page's own
+  // / timer, which a hidden tab slows & never stops, so a page whose worker failed is still signed in while it is looked at.
   tick: function (workerPath) {
     var self = this;
     var trade = function () { self.exchange(null); };
+    var fallBack = function () {
+      if (self.worker) { self.worker.terminate(); self.worker = null; }
+      if (!self.ticker && self.signedIn) self.ticker = setInterval(trade, self.interval * 1000);
+    };
     try {
       if (workerPath && typeof Worker !== 'undefined') {
         this.worker = new Worker(workerPath);
         this.worker.onmessage = trade;
+        this.worker.onerror = fallBack;
         this.worker.postMessage(this.interval);
       }
     }
     catch (thrown) { this.worker = null; }
-    if (!this.worker) this.ticker = setInterval(trade, this.interval * 1000);
+    if (!this.worker) fallBack();
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && self.key) trade(); });
   },
 
   // / Add the key to every request this page sends its core, a form posted, a request a script sends & an upload alike.
-  // / A form waits for a trade already under way, so a page that is left carries the newest key.
+  // / A form waits for a trade already under way, so a page that is left carries the newest key. From v4.4.4 so does a form a script sends,
+  // / as every button that goes to another page does, & once a form that takes the page away is sent, no trade is begun for ten seconds.
+  // / A form that opens a new tab carries no key & waits for nothing, because the tab it opens never holds one.
   hook: function () {
     var self = this;
     var opener = XMLHttpRequest.prototype.open;
@@ -165,29 +211,43 @@ var HRC2SignIn = {
       var field = form.querySelector('input[name="SignInKey"]');
       if (!self.key) { if (field) field.parentNode.removeChild(field); return; }
       if (!field) { field = document.createElement('input'); field.type = 'hidden'; field.name = 'SignInKey'; form.appendChild(field); }
-      field.value = self.key.replace(/:R$/, '');
+      field.value = self.presentable();
+    };
+    // / Says whether a form takes this page away once it is sent, as every form does but one sent into a frame or a new tab.
+    var leaves = function (form) { var target = String(form.target || ''); return (target === '' || target === '_self' || target === '_top' || target === '_parent'); };
+    // / Sends a form with the newest key, & begins no trade while it takes the page away.
+    var send = function (form) {
+      stamp(form);
+      if (leaves(form)) self.leavingUntil = Date.now() + 10000;
+      submitter.call(form);
     };
     if (this.hooked) return;
     this.hooked = true;
     XMLHttpRequest.prototype.open = function (method, address) { this.hrc2Address = address; return opener.apply(this, arguments); };
     XMLHttpRequest.prototype.send = function (body) {
-      var key = self.key.replace(/:R$/, '');
+      var key = self.presentable();
       if (!this.hrc2Internal && key && self.ownsAddress(this.hrc2Address)) {
         if (typeof FormData !== 'undefined' && body instanceof FormData) { if (!body.has || !body.has('SignInKey')) body.append('SignInKey', key); }
         else if (typeof body === 'string') body = body + (body === '' ? '' : '&') + 'SignInKey=' + encodeURIComponent(key);
       }
       return sender.call(this, body);
     };
-    HTMLFormElement.prototype.submit = function () { if (self.ownsAddress(this.action)) stamp(this); return submitter.call(this); };
+    HTMLFormElement.prototype.submit = function () {
+      var form = this;
+      if (!self.ownsAddress(form.action) || form.target === '_blank') return submitter.call(form);
+      if (self.waiting) self.waiting.push(function () { send(form); });
+      else send(form);
+    };
     document.addEventListener('submit', function (event) {
       var form = event.target;
-      if (!form || !self.key || !self.ownsAddress(form.action)) return;
+      if (!form || !self.key || !self.ownsAddress(form.action) || form.target === '_blank') return;
       if (self.waiting) {
         event.preventDefault();
-        self.waiting.push(function () { stamp(form); submitter.call(form); });
+        self.waiting.push(function () { send(form); });
         return;
       }
       stamp(form);
+      if (leaves(form)) self.leavingUntil = Date.now() + 10000;
     }, true);
   },
 
@@ -220,7 +280,7 @@ var HRC2SignIn = {
     if (!choice || !this.key) return;
     if (button) button.disabled = true;
     say('');
-    this.ask([['SignInAction', 'lifetime'], ['SignInKey', this.key.replace(/:R$/, '')], ['SignInFileLifetime', String(choice.value)]], function (reply) {
+    this.ask([['SignInAction', 'lifetime'], ['SignInKey', this.presentable()], ['SignInFileLifetime', String(choice.value)]], function (reply) {
       var outcome = reply ? String(reply.Outcome || '') : 'no-answer';
       if (button) button.disabled = false;
       if (outcome === 'lifetime-saved') say(messages.saved);
@@ -232,8 +292,7 @@ var HRC2SignIn = {
   // / Sign out, & go home without a key.
   signOut: function (home) {
     var self = this;
-    var key = this.key.replace(/:R$/, '');
-    this.ask([['SignInAction', 'signout'], ['SignInKey', key]], function () { self.end('signed-out-quietly'); self.go(home, []); });
+    this.ask([['SignInAction', 'signout'], ['SignInKey', this.presentable()]], function () { self.end('signed-out-quietly'); self.go(home, []); });
   },
 
   // / Begin, once the page has said whether it is signed in. options carries signedIn, life, interval, tokens, workerPath, home, notices & lifetime.
@@ -241,7 +300,7 @@ var HRC2SignIn = {
   // / The bar's buttons are bound here, & a sign in that ends says why in the bar & goes home, where the server decides what is shown.
   // / A page that is not signed in with a key in its tab trades it once & loads again, & gives up if it comes back unsigned a second time.
   start: function (options) {
-    var trusted = this.tabIsTrusted();
+    var trusted = !this.framedByAnotherSite() && this.tabIsTrusted();
     var stored = trusted ? this.stored() : '';
     var self = this;
     var home = options.home || this.endpoint;
@@ -307,6 +366,7 @@ var HRC2SignInPage = {
   },
 
   // / Act on what the core answered. A key goes into the tab & the page goes home with it.
+  // / A page inside a page of another site keeps no key, from v4.4.4, so it goes home signed out.
   answer: function (reply) {
     var outcome = reply ? String(reply.Outcome || '') : 'no-answer';
     if (outcome === 'signed-in' && reply && /^[a-f0-9]{96}$/.test(String(reply.Key || ''))) {

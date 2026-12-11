@@ -13,7 +13,7 @@
 // / that carries it.
 // /
 // / File Information ...
-// / v5.1.1.
+// / v5.1.1ur.
 // / The Engine. It provides the environment an application runs in.
 // / The application pins it exactly via $RequiredEngineVersion.
 // / Error block 35000 through 35019 is reserved. 35000 is the direct load guard every component shares, the kernel's included.
@@ -44,7 +44,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, The
 
 // / -----------------------------------------------------------------------------------
 // / The version of this Engine. Read by the application WITHOUT executing this file.
-$EngineVersion = 'v5.1.1';
+$EngineVersion = 'v5.1.1ur';
 // / -----------------------------------------------------------------------------------
 
 
@@ -6850,21 +6850,203 @@ function sandboxCommand($command, $inputPath, $outputPath, $allowNetwork, $sandb
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to display the list of supported command line arguments, which is what -h prints.
-// / Accepts nothing. Returns TRUE once the help has been printed.
-// / Called by -h & --help, by a command line with no argument, & by any unrecognized argument.
+// / A function to give the options --setup accepts, as rows of the help's table.
+// / Accepts nothing. Returns an array of rows, each the option followed by the lines that describe it.
+// / --setup on its own & --help-all both print these, from v5.1.1ur, so each option is described in one place.
+function engineSetupOptionRows() {
+  // / Set variables.
+  $SetupOptionRows = array();
+  $SetupOptionRows = array(
+    array('--check-depends', 'Report the state of every dependency & approval.'),
+    array('--install-depends', 'Install everything absent or too old.'),
+    array('--update-depends', 'Upgrade everything already installed.'),
+    array('--uninstall-depends', 'Remove a subsystem. Requires --subsystem.'),
+    array('--detect-capabilities', 'Ask every installed tool what it can read & write.'),
+    array('--output-supply-chain[=path]', 'Write a supply chain audit template.'),
+    array('--install-service', 'Install the listener service, the Environment Manager timer', '& every timer the application asks for. No timer is enabled.'),
+    array('--install-complete', 'Install '.engineApplicationName().' & every dependency.'),
+    array('--reinstall-existing', 'Reinstall this installation in place.'),
+    array('--subsystem=<Name>', 'Restrict the operation to one subsystem.'),
+    array('-y, --yes', 'Skip the confirmation prompt.'));
+  return $SetupOptionRows; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to give the options --config accepts, as rows of the help's table.
+// / Accepts nothing. Returns an array of rows, each the option followed by the lines that describe it.
+// / --config on its own walks every section, so --help-all is where these are listed, from v5.1.1ur.
+function engineConfigOptionRows() {
+  // / Set variables.
+  $ConfigOptionRows = array();
+  $ConfigOptionRows = array(
+    array('--view', 'Display every setting, its value, its default & what it depends on.'),
+    array('--repair', 'Restore only the settings that are absent or unreadable.'),
+    array('--reset-all-defaults', 'Restore every setting this utility holds a default for.'),
+    array('--reset-default-section=<Name>', 'Restore one section.'),
+    array('--reset-default-variable=<Var>', 'Restore one setting.'),
+    array('--backup=<path>', 'Copy config.php somewhere before changing anything.'),
+    array('-y, --yes', 'Skip the confirmation prompt.'));
+  return $ConfigOptionRows; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to give the options --pipeline accepts, as rows of the help's table.
+// / Accepts nothing. Returns an array of rows, each the option followed by the lines that describe it.
+// / --pipeline with no option it knows & --help-all both print these, from v5.1.1ur.
+function enginePipelineOptionRows() {
+  // / Set variables.
+  $PipelineOptionRows = array();
+  $PipelineOptionRows = array(
+    array('--list', 'Every loaded pipeline with its kind, usage & version.'),
+    array('--describe <Name>', 'One pipeline in full: what it reads, what it writes', '& what it cannot run without.'),
+    array('--verify', 'Compare the pinned pipelines against those that loaded.'),
+    array('--check-depends', 'Compare what each pipeline needs with the dependency manifest.'));
+  return $PipelineOptionRows; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to indent rows of the help's table beneath the command they belong to.
+// / Accepts the rows. Returns the same rows, each option indented by two spaces.
+function indentHelpRows($helpRows) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $IndentedRows = array();
+  $helpRow = array();
+  foreach ((array)$helpRows as $helpRow) {
+    $helpRow = array_values((array)$helpRow);
+    if (isset($helpRow[0])) $helpRow[0] = '  '.(string)$helpRow[0];
+    $IndentedRows[] = $helpRow; }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $helpRow, $helpRows);
+  return $IndentedRows; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to print rows of the help's table, each option in its column & what describes it beside it.
+// / Accepts the rows. Returns the number of lines printed.
+// / Every description begins at the same column, so -h, --help-all & a command's own list read as one table.
+// / An option too long for its column is printed alone, & what describes it on the lines after, under the column.
+function printHelpRows($helpRows) {
+  // / Set variables.
+  global $Lol, $EnableMemoryProtection;
+  $LinesPrinted = 0;
+  $helpRow = $describingLines = array();
+  $optionField = $describingLine = '';
+  foreach ((array)$helpRows as $helpRow) {
+    $helpRow = array_values((array)$helpRow);
+    $optionField = '  '.(string)($helpRow[0] ?? '');
+    $describingLines = array_slice($helpRow, 1);
+    if ($describingLines === array()) $describingLines = array('');
+    if (strlen($optionField) < 30) print(str_pad($optionField, 30).(string)array_shift($describingLines).$Lol);
+    else print($optionField.$Lol);
+    $LinesPrinted++;
+    foreach ($describingLines as $describingLine) {
+      print(str_repeat(' ', 30).(string)$describingLine.$Lol);
+      $LinesPrinted++; } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $helpRow, $describingLines, $optionField, $describingLine, $helpRows);
+  return $LinesPrinted; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to give the help's table: every command the Engine answers, by section, with what each takes.
+// / Accepts whether every option of every command is wanted, as --help-all asks. Returns an array of sections, each keyed by its title
+// / & holding rows, each the option followed by the lines that describe it, & whether every row holds both, in that order.
+// / -h & --help-all print the same table, from v5.1.1ur. -h holds every command & the targets of -c, -u & -k, as it always did.
+// / --help-all adds the options of --setup, --config & --pipeline beneath each, from the functions those commands print them with.
+function engineHelpSections($showEveryOption) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $HelpSections = $helpRows = $helpRow = array();
+  $SectionsAreWhole = FALSE;
+  $HelpSections['Information'] = array(
+    array('-v, --version', 'Display version & dependency information.'),
+    array('-h, --help', 'Display this message.'),
+    array('--help-all', 'Display every option of every command, by section.'),
+    array('--status', 'Report listener & resource budget state.'));
+  $HelpSections['Installation'] = array(array('-fp, --fix-permissions', 'Correct ownership, permissions & policy files.'));
+  $HelpSections['Installation'][] = array('--setup', 'Install, check & audit dependencies.');
+  if ($showEveryOption) $HelpSections['Installation'] = array_merge($HelpSections['Installation'], indentHelpRows(engineSetupOptionRows()));
+  $HelpSections['Installation'][] = array('--config', 'Configure this installation without a text editor.');
+  if ($showEveryOption) $HelpSections['Installation'] = array_merge($HelpSections['Installation'], indentHelpRows(engineConfigOptionRows()));
+  $HelpSections['Installation'][] = array('--run-environment-manager', 'Run one Environment Manager pass. Root only.', 'It watches, & repairs only when config.php allows.');
+  $HelpSections['Installation'][] = array('--rotate-secret', 'Replace the install secret. Every session ends.', 'Asks first. -y answers in advance. Root only.');
+  $HelpSections['Updates'] = array(
+    array('-u, --update', 'Update the application from the configured source.'),
+    array('  -u', 'Install the target set in config.php.'),
+    array('  -u=latest', 'Install the newest tagged release.'),
+    array('  -u=edge', 'Install the current state of the master branch.', 'Not a release. Its version may match no release.'),
+    array('  -u=v#.#.#', 'Install that tagged release, such as v3.6.8.', 'A partial version, such as v3.6, is refused.'));
+  $HelpSections['Sessions'] = array(
+    array('-c, --clean', 'Sweep expired sessions from both data locations.', 'Root or the web server user may sweep. Root hands the sweep to that user.'),
+    array('  -c', 'Sweep using the configured Delete Threshold.'),
+    array('  -c=<minutes>', 'Sweep sessions older than that many minutes.'),
+    array('  -c=now', 'Sweep EVERY session, including sessions in use.', 'A user mid conversion loses their files.'));
+  $HelpSections['Listener'] = array(
+    array('-l, --listen', 'Start the resource listener.'),
+    array('--run-core-manager', 'Run the listener in the foreground. For a service unit.'),
+    array('-k, --kill', 'Stop the resource listener.'),
+    array('  -k', 'Stop the listener & every manager it started.'),
+    array('  -k <worker-id>', 'End one worker by budget token or process id.'),
+    array('  --kill-all-workers', 'End EVERY tracked conversion in progress.', 'Every user mid conversion loses their files.'),
+    array('  --kill-every-worker', 'End EVERY PHP process owned by the web server user.', 'Other applications on this host lose every session.'),
+    array('  -y, --yes', 'Skip the confirmation prompt on the two above.'));
+  $HelpSections['Accounts'] = array(
+    array('--account --list', 'List every account. Root or the web server user.'),
+    array('--account --add NAME EMAIL', 'Add a confirmed account & show its password once.'),
+    array('--account --confirm NAME', 'Confirm an account\'s address for it.'),
+    array('--account --disable NAME', 'Stop an account signing in & end its sign ins.'),
+    array('--account --enable NAME', 'Let a disabled account sign in again.'),
+    array('--account --admin NAME', 'Make an account an administrator\'s.'),
+    array('--account --user NAME', 'Make an account an ordinary user\'s.'),
+    array('--account --password NAME', 'Show a new password once & end its sign ins.'),
+    array('--account --remove NAME', 'Remove an account & its user\'s files. Asks first.'));
+  $HelpSections['Pipelines & workflows'] = array(array('--pipeline', 'Inspect & verify the installed pipelines. Any user may run it.'));
+  if ($showEveryOption) $HelpSections['Pipelines & workflows'] = array_merge($HelpSections['Pipelines & workflows'], indentHelpRows(enginePipelineOptionRows()));
+  $HelpSections['Pipelines & workflows'] = array_merge($HelpSections['Pipelines & workflows'], array(
+    array('--workflow', 'List the workflow library & what is wrong with any of it.'),
+    array('--workflow --check=FILE', 'Check a workflow file against this installation.'),
+    array('--workflow --export=ID', 'Print a workflow from the library as a file a page can import.'),
+    array('--workflow --install=FILE', 'Check a workflow & install it. Root only.'),
+    array('--workflow --install-staged=ID', 'Install a workflow an administrator staged. Root only.'),
+    array('--workflow --discard-staged=ID', 'Discard a staged workflow. Root hands it to the web server account.'),
+    array('--workflow --remove=ID', 'Remove an installed workflow. Root only.')));
+  // / The storage commands are listed only where the application keeps its libraries encrypted, from v5.1.0.
+  if (encryptionIsOffered()) $HelpSections['Storage'] = array(
+    array('--storage --encrypt', 'Encrypt what the libraries at the install or the user level hold.', 'Asks first. -y answers in advance. Root hands it to the web server account.'),
+    array('--storage --encrypt NAME', 'Encrypt what one library at the install or the user level holds.'),
+    array('--storage --keys', 'Print which data keys the libraries need. -fp runs it.'));
+  $HelpSections['Development'] = array(
+    array('--build --pins', 'Check every version pin against what ships.'),
+    array('--build --pins --write', 'Rewrite every pin that differs. A developer step.'));
+  // / The sanity check. A row with no option or nothing describing it would print a line that says nothing.
+  $SectionsAreWhole = TRUE;
+  foreach ($HelpSections as $helpRows) foreach ((array)$helpRows as $helpRow) if (!is_array($helpRow) || count($helpRow) < 2 || trim((string)$helpRow[0]) === '' || trim((string)$helpRow[1]) === '') $SectionsAreWhole = FALSE;
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $showEveryOption, $helpRows, $helpRow);
+  return array($HelpSections, $SectionsAreWhole); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to display the list of supported command line arguments, which is what -h & --help-all print.
+// / Accepts whether every option of every command is wanted, which --help-all asks for. Returns TRUE once the help has been printed.
+// / Called by -h & --help, by a command line with no argument, by any unrecognized argument, & by --help-all from v5.1.1ur.
 // / This is a summary & deliberately not a manual. Everything is documented at length in the Documentation folder, & this points there
 // / rather than attempting to reproduce it.
 // / The help is the Engine's, so every application prints the same one & none writes its own. What only the application knows comes from
 // / the provider it names in $EngineHelpProvider, which returns Description, the line under its name, Arguments, its own lines listed after
 // / the Engine's, Sections, its titled lines printed after the Engine's, & Address, the line printed last. Each is optional.
+// / From v5.1.1ur the arguments are one table, by section, & the application's own lines are a section of it, named after the application.
 // / It was the application's showHelpInfo until v4.2.4. Without an Engine, the kernel's showKernelHelpInfo prints a short help instead.
-function showHelpInfo() {
+function showHelpInfo($showEveryOption = FALSE) {
   // / Set variables.
   global $ApplicationName, $EngineApplicationVersion, $EngineHelpProvider, $Lol, $EnableMemoryProtection;
   $HelpInfoDisplayed = FALSE;
   $helpFunction = $entryPoint = $sectionTitle = $sectionLine = $helpAddress = '';
-  $applicationHelp = $sectionLines = array();
+  $applicationHelp = $sectionLines = $helpSections = $helpRows = array();
+  $linesPrinted = 0;
+  $sectionsAreWhole = FALSE;
+  $showEveryOption = ($showEveryOption === TRUE);
   // / The application is asked first. A provider that is named & missing is a warning, & the help is printed without what it would have added.
   $applicationHelp = array('Description' => '', 'Arguments' => array(), 'Sections' => array(), 'Address' => '');
   $helpFunction = (isset($EngineHelpProvider) && is_string($EngineHelpProvider)) ? trim($EngineHelpProvider) : '';
@@ -6872,101 +7054,43 @@ function showHelpInfo() {
   else if ($helpFunction !== '') warningEntry('A help provider named '.$helpFunction.' was declared & does not exist. The help carries nothing of the application\'s own.');
   $entryPoint = engineApplicationEntryPoint();
   $helpAddress = trim((string)$applicationHelp['Address']);
+  list ($helpSections, $sectionsAreWhole) = engineHelpSections($showEveryOption);
+  if (!$sectionsAreWhole) warningEntry('The help holds a row with no option or nothing to describe it, & is printed as it is.');
   print($Lol);
   print($ApplicationName.' '.ltrim((string)$EngineApplicationVersion, 'vV').$Lol);
   if (trim((string)$applicationHelp['Description']) !== '') print(trim((string)$applicationHelp['Description']).$Lol);
   print($Lol);
   print('Usage'.$Lol);
   print('  php '.$entryPoint.' [argument]'.$Lol);
-  print($Lol);
-  print('Arguments'.$Lol);
-  print('  -v, --version               Display version & dependency information.'.$Lol);
-  print('  -h, --help                  Display this message.'.$Lol);
-  print('  -c, --clean                 Sweep expired sessions from both data locations.'.$Lol);
-  print('  -u, --update                Update the application from the configured source.'.$Lol);
-  print('  -l, --listen                Start the resource listener.'.$Lol);
-  print('  --run-core-manager          Run the listener in the foreground. For a service unit.'.$Lol);
-  print('  -k, --kill                  Stop the resource listener.'.$Lol);
-  print('  --status                    Report listener & resource budget state.'.$Lol);
-  print('  -fp, --fix-permissions      Correct ownership, permissions & policy files.'.$Lol);
-  print('  --run-environment-manager   Run one Environment Manager pass. Root only.'.$Lol);
-  print('                              It watches, & repairs only when config.php allows.'.$Lol);
-  print('  --rotate-secret             Replace the install secret. Every session ends.'.$Lol);
-  print('                              Asks first. -y answers in advance. Root only.'.$Lol);
-  print('  --account --list            List every account. Root or the web server user.'.$Lol);
-  print('  --account --add NAME EMAIL  Add a confirmed account & show its password once.'.$Lol);
-  print('  --account --confirm NAME    Confirm an account\'s address for it.'.$Lol);
-  print('  --account --disable NAME    Stop an account signing in & end its sign ins.'.$Lol);
-  print('  --account --enable NAME     Let a disabled account sign in again.'.$Lol);
-  print('  --account --admin NAME      Make an account an administrator\'s.'.$Lol);
-  print('  --account --user NAME       Make an account an ordinary user\'s.'.$Lol);
-  print('  --account --password NAME   Show a new password once & end its sign ins.'.$Lol);
-  print('  --account --remove NAME     Remove an account & its user\'s files. Asks first.'.$Lol);
-  print('  --config                    Configure this installation without a text editor.'.$Lol);
-  print('  --setup                     Install, check & audit dependencies.'.$Lol);
-  print('  --workflow                  List the workflow library & what is wrong with any of it.'.$Lol);
-  print('  --workflow --check=FILE     Check a workflow file against this installation.'.$Lol);
-  print('  --workflow --export=ID      Print a workflow from the library as a file a page can import.'.$Lol);
-  print('  --workflow --install=FILE   Check a workflow & install it. Root only.'.$Lol);
-  print('  --workflow --install-staged=ID'.$Lol);
-  print('                              Install a workflow an administrator staged. Root only.'.$Lol);
-  print('  --workflow --discard-staged=ID'.$Lol);
-  print('                              Discard a staged workflow. Root hands it to the web server account.'.$Lol);
-  print('  --workflow --remove=ID      Remove an installed workflow. Root only.'.$Lol);
-  // / The storage commands are listed only where the application keeps its libraries encrypted, from v5.1.0.
-  if (encryptionIsOffered()) {
-    print('  --storage --encrypt         Encrypt what the libraries at the install or the user level hold.'.$Lol);
-    print('                              Asks first. -y answers in advance. Root hands it to the web server account.'.$Lol);
-    print('  --storage --encrypt NAME    Encrypt what one library at the install or the user level holds.'.$Lol);
-    print('  --storage --keys            Print which data keys the libraries need. -fp runs it.'.$Lol); }
-  print('  --build --pins              Check every version pin against what ships.'.$Lol);
-  print('  --build --pins --write      Rewrite every pin that differs. A developer step.'.$Lol);
-  foreach ((array)$applicationHelp['Arguments'] as $sectionLine) print((string)$sectionLine.$Lol);
-  print($Lol);
-  print('Listener targets'.$Lol);
-  print('  -k                          Stop the listener & every manager it started.'.$Lol);
-  print('  -k <worker-id>              End one worker by budget token or process id.'.$Lol);
-  print('  --kill-all-workers          End EVERY tracked conversion in progress.'.$Lol);
-  print('                              Every user mid conversion loses their files.'.$Lol);
-  print('  --kill-every-worker         End EVERY PHP process owned by the web server user.'.$Lol);
-  print('                              Other applications on this host lose every session.'.$Lol);
-  print('  -y, --yes                   Skip the confirmation prompt on the two above.'.$Lol);
-  print($Lol);
-  print('Listener notes'.$Lol);
-  print('  Listener commands require root or the web server user.'.$Lol);
-  print('  -l requires --Enable Resource Awareness-- in config.php.'.$Lol);
-  print('  Without a listener, conversions run without a resource budget.'.$Lol);
-  print('  --Require Resource Awareness-- refuses them instead.'.$Lol);
-  print($Lol);
-  print('Clean targets'.$Lol);
-  print('  Root or the web server user may sweep. Root hands the sweep to that user.'.$Lol);
-  print('  -c                          Sweep using the configured Delete Threshold.'.$Lol);
-  print('  -c=<minutes>                Sweep sessions older than that many minutes.'.$Lol);
-  print('  -c=now                      Sweep EVERY session, including sessions in use.'.$Lol);
-  print('                              A user mid conversion loses their files.'.$Lol);
-  print($Lol);
-  print('Update targets'.$Lol);
-  print('  -u                          Install the target set in config.php.'.$Lol);
-  print('  -u=latest                   Install the newest tagged release.'.$Lol);
-  print('  -u=edge                     Install the current state of the master branch.'.$Lol);
-  print('                              Not a release. Its version may match no release.'.$Lol);
-  print('  -u=v#.#.#                   Install that tagged release, such as v3.6.8.'.$Lol);
-  print('                              A partial version, such as v3.6, is refused.'.$Lol);
+  if (!$showEveryOption) print('  php '.$entryPoint.' --help-all   Lists every option of every command.'.$Lol);
+  foreach ($helpSections as $sectionTitle => $helpRows) {
+    print($Lol.$sectionTitle.$Lol);
+    $linesPrinted += printHelpRows($helpRows); }
+  // / The application's own arguments are its own section, after the Engine's, so an operator sees whose each command is.
+  if ((array)$applicationHelp['Arguments'] !== array()) {
+    print($Lol.$ApplicationName.$Lol);
+    foreach ((array)$applicationHelp['Arguments'] as $sectionLine) print((string)$sectionLine.$Lol); }
   print($Lol);
   print('Notes'.$Lol);
   print('  Command line & web requests are mutually exclusive.'.$Lol);
   print('  A command line run starts no session.'.$Lol);
+  print('  Listener commands require root or the web server user.'.$Lol);
+  print('  -l requires --Enable Resource Awareness-- in config.php.'.$Lol);
+  print('  Without a listener, conversions run without a resource budget.'.$Lol);
+  print('  --Require Resource Awareness-- refuses them instead.'.$Lol);
   print('  -u requires --Enable Automatic Updates-- in config.php, which is off by default.'.$Lol);
   print('  -u keeps the previous installation & restores it if the new one fails validation.'.$Lol);
+  print('  An option of --setup, --config or --pipeline is used WITH its command, never on its own.'.$Lol);
   foreach ((array)$applicationHelp['Sections'] as $sectionTitle => $sectionLines) {
     print($Lol);
     print((string)$sectionTitle.$Lol);
     foreach ((array)$sectionLines as $sectionLine) print((string)$sectionLine.$Lol); }
   print($Lol);
   if ($helpAddress !== '') print('  '.$helpAddress.$Lol.$Lol);
-  $HelpInfoDisplayed = TRUE;
+  // / A table that printed nothing is not a help, & is said to have failed.
+  $HelpInfoDisplayed = ($linesPrinted > 0);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $helpFunction, $entryPoint, $sectionTitle, $sectionLine, $helpAddress, $applicationHelp, $sectionLines);
+  purgeSensitiveMemory($EnableMemoryProtection, $helpFunction, $entryPoint, $sectionTitle, $sectionLine, $helpAddress, $applicationHelp, $sectionLines, $helpSections, $helpRows, $linesPrinted, $sectionsAreWhole, $showEveryOption);
   return $HelpInfoDisplayed; }
 // / -----------------------------------------------------------------------------------
 
@@ -7444,9 +7568,12 @@ function runEnginePipelineCommand($cliTarget, $cliSecondTarget) {
       print($Lol.'Not in the manifest. These would never be installed.'.$Lol);
       foreach ($missingDependencies as $missingDependency) print('  '.$missingDependency.$Lol);
       print($Lol.'Add them to Resources/Contract/depends.php.'.$Lol.$Lol); } }
+  // / An option it does not know is answered with every option it does, from v5.1.1ur, as --setup on its own is.
   else {
     $CommandStatus = 2;
-    print($Lol.'Unrecognized. --pipeline accepts --list, --describe, --verify & --check-depends.'.$Lol.$Lol); }
+    print($Lol.'Unrecognized. --pipeline accepts these.'.$Lol);
+    printHelpRows(enginePipelineOptionRows());
+    print($Lol.'  php '.engineApplicationEntryPoint().' --pipeline --verify'.$Lol.$Lol); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $manifestIsLoaded, $pipelineAction, $pipelineWanted, $pipelineName, $pinnedVersion, $declaredDependency, $missingDependency, $requiredName, $pipelineRecord, $pinnedPipelines, $manifestNames, $missingDependencies, $manifestEntry, $declaredNames, $requiredGroup, $requiredTexts, $pipelineFailures, $declaringCount, $cliTarget, $cliSecondTarget);
   return $CommandStatus; }
@@ -7636,20 +7763,10 @@ function runEngineSetupCommand($cliArguments, $cliTarget, $cliConfirmed) {
         $cliCommandSucceeded = runReinstallExisting($cliTarget, $cliConfirmed);
         if (!$cliCommandSucceeded) $CommandStatus = 1; } } }
   // / --setup with no option is a request to see what --setup can do.
+  // / The options come from engineSetupOptionRows(), which --help-all prints them from too, from v5.1.1ur.
   else {
     print($Lol.'Setup options'.$Lol);
-    print('  --check-depends              Report the state of every dependency & approval.'.$Lol);
-    print('  --install-depends            Install everything absent or too old.'.$Lol);
-    print('  --update-depends             Upgrade everything already installed.'.$Lol);
-    print('  --uninstall-depends          Remove a subsystem. Requires --subsystem.'.$Lol);
-    print('  --detect-capabilities       Ask every installed tool what it can read & write.'.$Lol);
-    print('  --output-supply-chain[=path] Write a supply chain audit template.'.$Lol);
-    print('  --install-service            Install the listener service, the Environment Manager timer'.$Lol);
-    print('                               & every timer the application asks for. No timer is enabled.'.$Lol);
-    print('  --install-complete           Install '.engineApplicationName().' & every dependency.'.$Lol);
-    print('  --reinstall-existing         Reinstall this installation in place.'.$Lol);
-    print('  --subsystem=<Name>           Restrict the operation to one subsystem.'.$Lol);
-    print('  -y, --yes                    Skip the confirmation prompt.'.$Lol);
+    printHelpRows(engineSetupOptionRows());
     print($Lol.'Every option above is used WITH --setup, never on its own.'.$Lol);
     print('  sudo php '.engineApplicationEntryPoint().' --setup --check-depends'.$Lol.$Lol); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
@@ -8276,7 +8393,9 @@ function dispatchEngineCommand($cliArguments, $cliCommand, $cliTarget, $cliSecon
   $cliWhoami = ($CurrentUser === '' ? 'an unidentified user' : $CurrentUser);
   // / parseArgumentVector lowercases a target, & a refusal that suggests a command repeats the target as it was typed, because an identifier & a path keep their case.
   $typedTarget = (isset($cliArguments[0]) && strpos((string)$cliArguments[0], '=') !== FALSE) ? trim(explode('=', (string)$cliArguments[0], 2)[1]) : trim((string)($cliArguments[1] ?? ''));
-  if (in_array($cliCommand, $managerCommands, TRUE)) $CommandStatus = runEngineManagerEntry($cliCommand, $cliTarget, $cliSecondTarget);
+  // / --help-all is answered for any user, as -h is, from v5.1.1ur. The kernel answers -h itself, & hands this one here.
+  if ($cliCommand === '--help-all') $CommandStatus = (showHelpInfo(TRUE) ? 0 : 1);
+  else if (in_array($cliCommand, $managerCommands, TRUE)) $CommandStatus = runEngineManagerEntry($cliCommand, $cliTarget, $cliSecondTarget);
   else if ($cliCommand === '--status') $CommandStatus = showEngineStatus($cliWhoami, $cliListenerAuthorized);
   // / A build that reports no failure but no match is still a failure, so the second value is
   // / held against the first rather than trusted to agree with it.

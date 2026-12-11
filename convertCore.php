@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.3.
+// / v4.4.4.
 // / HRConvert2 Convert Core.
 // / This file contains the core logic of the application.
 // /
@@ -45,7 +45,7 @@ function verifyInstallation() {
   // / Define what version of HRConvert2 this core file represents.
   // / Note that this number does not have to match the version numbers of individual components listed below.
   // / The version of the core is typically several versions ahead of individual component versions. This is normal.
-  $HRConvertVersion = 'v4.4.3';
+  $HRConvertVersion = 'v4.4.4';
   $HRConvertVersion = ltrim($HRConvertVersion, 'vV');
   // / Handed to the Engine here, where it is defined, so there is only ever one copy.
   $EngineApplicationVersion = $HRConvertVersion;
@@ -59,7 +59,7 @@ function verifyInstallation() {
   // / Note that this check looks for the component version to be identical to what is listed below.
   // / A GUI version that does not exactly match the version listed below is not considered acceptable.
   // / This is because Guis are not always guaranteed to be forward or reverse compatible.
-  $RequiredGuiVersion = 'v4.3.2';
+  $RequiredGuiVersion = 'v4.4.4';
   $RequiredGuiVersion = ltrim($RequiredGuiVersion, 'vV');
   // / Define the Language Pack version that this convertCore.php can accept.
   // / Note that this check looks for the component version to be identical to what is listed below.
@@ -121,7 +121,7 @@ function verifyInstallation() {
   // / An administrator who edits the Engine by hand loses the edit at the next update. That
   // / is the same bargain every bundled component makes.
   // / --build cannot write this pin, because it runs inside the Engine. Move it by hand.
-  $RequiredEngineVersion = 'v5.1.1';
+  $RequiredEngineVersion = 'v5.1.1ur';
   $RequiredEngineVersion = ltrim($RequiredEngineVersion, 'vV');
   // / The bootstrap script version this core expects, as an exact match.
   // / The Engine compares the script against this, & -fp disables it as root when it differs.
@@ -1842,8 +1842,10 @@ function invokeSplitOperation($selectedFiles, $operationOptions) {
 // /
 // / This is CODE rather than configuration & it is never shown to an administrator.
 // / Every entry below was arrived at by bisection rather than by reading documentation.
-// / Documentation/Build/bisect.sh removes one permission at a time until a conversion
-// / stops working, & what is left is the least permissive profile that still runs.
+// / Documentation/Build/bisect.sh runs a conversion through stages that each add to a narrow base,
+// / & each stage's own line says whether the conversion worked there. The stages are not in order of
+// / width, so the least permissive profile that still runs is read from those lines, never from the
+// / first stage that passed. It is written for LibreOffice, & another tool needs a copy edited for it.
 // / An administrator has nothing to decide here. A looser profile is less safe & a tighter
 // / one does not work, so there is no third option worth offering anybody.
 // /
@@ -1882,7 +1884,7 @@ function invokeSplitOperation($selectedFiles, $operationOptions) {
 // /   Reason          Why this profile is not empty. Read this before changing anything.
 // /
 // / Adding a profile.
-// / Run bisect.sh against the conversion, add the entry, write the Reason & stop.
+// / Run bisect.sh, or a copy edited for the tool, against the conversion, add the entry, write the Reason & stop.
 // / Nothing else in this application needs to know the profile exists.
 function getSandboxProfiles() {
   // / Set variables.

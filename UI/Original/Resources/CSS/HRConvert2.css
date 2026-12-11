@@ -1097,3 +1097,9 @@ input.hrc2-wf-row-control[type='number'] {
   border-radius: 6px; }
 .hrc2-signin-message[hidden] {
   display: none; }
+/* / A page's subheadings are h2, beneath the banner's h1, so no heading level is skipped, from v4.4.4.
+   / Each keeps the size & spacing an h3 has, which is how they were drawn until then. */
+h2.hrc2-subheading {
+  font-size: 1.17em;
+  margin-top: 1em;
+  margin-bottom: 1em; }

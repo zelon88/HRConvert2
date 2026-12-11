@@ -106,7 +106,7 @@ if ($taskbarIsSignedIn && isset($taskbarAccount['FileLifetimes']) && is_array($t
             // / The settings panel holds a form of its own, so it stays OUTSIDE the bar's. HTML does not allow a form inside a form,
             // / & a browser silently drops the inner one, which would take every selector button with it.
             // / Start Over is the last thing in it, & only where there is something to clear. It asks before it deletes, & nothing deletes on the first press. ?>
-      <div id='uiSelector' name='uiSelector' class='hrc2-panel hrc2-menu hrc2-taskbar-panel' style='display:none;'>
+      <div id='uiSelector' class='hrc2-panel hrc2-menu hrc2-taskbar-panel' style='display:none;'>
         <form id='uiSelectorForm' name='uiSelectorForm' method='post' action='<?php echo htmlspecialchars($selectorBase, ENT_QUOTES, 'UTF-8'); ?>'>
           <input type='hidden' name='Token1' value='<?php echo htmlspecialchars($Token1, ENT_QUOTES, 'UTF-8'); ?>'>
           <input type='hidden' name='Token2' value='<?php echo htmlspecialchars($Token2, ENT_QUOTES, 'UTF-8'); ?>'>

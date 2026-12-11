@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.0.6.
+// / v4.4.4.
 // / This file attacks sanitizeSCAD() with every evasion shape known to it, & then attacks
 // / rectifySCAD() with the shapes that survive a rewrite rather than a scan.
 // / Testing the lexer alone was not enough. The lexer found every call in the reported
@@ -36,7 +36,7 @@
 // / A build tool may only run from the command line.
 // / Documentation/Build sits inside the web root, so a php file here is EXECUTED by the
 // / web server rather than served as text. This file evaluates functions taken out of
-// / convertCore.php, which is what a build tool needs & what nothing reachable over HTTP
+// / Resources/Pipelines/Scad/pipeline.php, which is what a build tool needs & what nothing reachable over HTTP
 // / should ever do. The -cli in the filename says so without opening the file.
 // / -----------------------------------------------------------------------------------
 if (PHP_SAPI !== 'cli') {

@@ -12,7 +12,7 @@
 # / on a server for users of any web browser without authentication.
 # /
 # / File Information ...
-# / v3.9.3.
+# / v4.4.4.
 # / This file proves the egress design end to end on THIS host.
 # / Run as the web server account:  sudo -u www-data bash Documentation/Build/hrconvert2-test-egress.sh
 # /
@@ -20,6 +20,8 @@
 # / installs the egress filter & runs curl twice: once to a pinned address, which must
 # / succeed, & once to an address that was not pinned, which must be refused.
 # / Both results are printed & the exit code is zero only when both are as expected.
+# / From v4.4.4 the second is judged by curl's exit status, not by the text it prints. A refused request prints 000 & exits
+# / non-zero, so judging the text read 000 & the word REFUSED together, & failed a filter doing its job. Purple_Team NCR-0011.
 # /
 # / The filter half of this was proved in a container with no host privilege. The pasta
 # / half could not be, because that container could not open a tap device. This script is
@@ -50,11 +52,12 @@ RESULT=$(timeout 60 pasta --config-net -4 --quiet -- \
     --ro-bind /sbin /sbin --ro-bind /etc/ssl /etc/ssl --ro-bind-try /etc/nftables.conf /etc/nftables.conf \
     --ro-bind "$(pwd)/Documentation/Build/hrconvert2-egress.sh" /egress.sh \
     --proc /proc --dev /dev --tmpfs /tmp --setenv PINNED "$ALLOW" -- \
-    /egress.sh sh -c "a=\$(curl -s -o /dev/null -w '%{http_code}' --resolve github.com:443:$ALLOW --max-time 10 https://github.com/); b=\$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://1.1.1.1/ || echo REFUSED); echo \"\$a \$b\"" 2>&1 | tail -1)
-ALLOWED=$(echo "$RESULT" | awk '{print $1}'); BLOCKED=$(echo "$RESULT" | awk '{print $2}')
-echo "  pinned destination answered:   $ALLOWED   (want 200 or 301)"
-echo "  unpinned destination answered: $BLOCKED   (want REFUSED or 000)"
+    /egress.sh sh -c "a=\$(curl -s -o /dev/null -w '%{http_code}' --resolve github.com:443:$ALLOW --max-time 10 https://github.com/); b=\$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://1.1.1.1/); bs=\$?; echo \"\$a \$b \$bs\"" 2>&1 | tail -1)
+ALLOWED=$(echo "$RESULT" | awk '{print $1}'); BLOCKED=$(echo "$RESULT" | awk '{print $2}'); BLOCKED_EXIT=$(echo "$RESULT" | awk '{print $3}')
+echo "  pinned destination answered:   $ALLOWED   (want 200, 301 or 302)"
+echo "  unpinned destination answered: $BLOCKED, curl exit $BLOCKED_EXIT   (want 000 & an exit that is not 0)"
 case "$ALLOWED" in 200|301|302) ok1=1 ;; *) ok1=0 ;; esac
-case "$BLOCKED" in REFUSED|000) ok2=1 ;; *) ok2=0 ;; esac
+# / curl exits 0 whenever anything answered, whatever the status, so only an exit that is not 0 means nothing did.
+case "$BLOCKED_EXIT" in [1-9]|[1-9][0-9]) ok2=1 ;; *) ok2=0 ;; esac
 if [ "$ok1" = 1 ] && [ "$ok2" = 1 ]; then echo "  EGRESS FILTER PROVED ON THIS HOST"; exit 0; fi
 echo "  not proved. Read the two lines above. pasta output follows."; echo "$RESULT"; exit 1

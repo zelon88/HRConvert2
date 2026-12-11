@@ -117,6 +117,7 @@ code that root then runs. To correct anything, run -fp instead.
 
   -v, --version               Display version & dependency information.
   -h, --help                  Display the built in help message.
+  --help-all                  Display every option of every command, by section.
   --status                    Report listener, budget & data location state.
   -c, --clean                 Sweep expired sessions from both data locations.
   -c=<minutes>                Sweep sessions older than that many minutes.
@@ -157,7 +158,7 @@ prompt, & --rotate-secret, at the terminal first. --status is relayed from that 
 same reason, & --rotate-secret stops & restarts the listener through it. See the sections below.
 Root refuses an installation another account could change, & only the repairs run on one.
 See --CLI User Account Considerations--.
-The -v, -h, --status & --pipeline arguments work when run as any user, & so do --workflow --list, --check & --export.
+The -v, -h, --help-all, --status & --pipeline arguments work when run as any user, & so do --workflow --list, --check & --export.
 --workflow --install, --install-staged & --remove require root.
 --workflow --discard-staged requires root or the web server user, & root hands it to the web server user.
 --account requires root or the web server user, & root hands it to the web server user.
@@ -411,6 +412,7 @@ Requires the Pipeline Core component. Needs no privileges. It reads & reports & 
 
 --verify is the one worth running after any change. A pipeline can be pinned, installed &
 syntactically valid & still never load, & nothing else reports it.
+An option --pipeline does not know is answered with the list above & exits 2, from v5.1.1ur.
 --describe names what a pipeline cannot run without on its Needs line, & --check-depends says
 where each pipeline is offered, from v4.2.1. See ABOUT_PIPELINE_COMPONENTS.txt.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -614,6 +616,18 @@ The help is the Engine's, from v4.2.4, & the application adds its own lines to i
 Engine cannot be loaded, -h lists only -v & -h & says that the Engine's commands are not listed
 because the Engine could not be loaded, & -v names the component that failed. Until v4.2.4 -h
 listed every command whether or not the Engine could run it.
+
+THE HELP IS ONE TABLE, BY SECTION, FROM v5.1.1ur.
+Information, Installation, Updates, Sessions, Listener, Accounts, Pipelines & workflows, Storage
+where the libraries are encrypted, & Development, each with every command it holds & the targets
+of -u, -c & -k beneath their command. The application's own arguments follow as a section named
+after the application, then the notes & the application's own sections.
+
+--help-all PRINTS THE SAME TABLE WITH EVERY OPTION OF EVERY COMMAND, FROM v5.1.1ur.
+The options of --setup, --config & --pipeline are indented beneath each command. Each is read from
+the same rows --setup on its own & --pipeline with an option it does not know print, so an option
+is described in one place. --help-all works when run as any user. It is the Engine's, so where the
+Engine cannot be loaded it is refused as every other command of the Engine's is.
 
 This argument works when run as any user.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

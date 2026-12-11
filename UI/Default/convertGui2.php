@@ -173,13 +173,13 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
       // / so a logo that leaves takes the session & the user's files with it.
       // / verifyInputs computes the address. Nothing is decided here.
       ?>
-      <?php if (!$NoGui) { ?><h1><a href='<?php echo htmlspecialchars($ResolvedLogoURL, ENT_QUOTES, 'UTF-8'); ?>'><img src='<?php echo $GuiImageDir; ?>convert-banner.png' style='max-height:72px; margin-right: 10px;'/></a><?php //echo $ApplicationName; ?></h1>
+      <?php if (!$NoGui) { ?><h1><a href='<?php echo htmlspecialchars($ResolvedLogoURL, ENT_QUOTES, 'UTF-8'); ?>'><img src='<?php echo $GuiImageDir; ?>convert-banner.png' alt='<?php echo htmlspecialchars($ApplicationName, ENT_QUOTES, 'UTF-8'); ?>' style='max-height:72px; margin-right: 10px;'/></a><?php //echo $ApplicationName; ?></h1>
      <hr style="border: 1px solid #eeeeee;"/><?php } ?>
      <b><?php echo $Gui2Text1; ?></b><br>
      <?php echo $Gui2Text30; ?>
       <?php echo $Gui2Text31; ?><p>
    
-    <div id='compressAll' name='compressAll' style='max-width:<?php echo $GuiWidth; ?>; margin-left:auto; margin-right:auto; text-align:center;'>
+    <div id='compressAll' style='max-width:<?php echo $GuiWidth; ?>; margin-left:auto; margin-right:auto; text-align:center;'>
       <?php
       // / The Workflows panel. HRC2-Workflows.js is its behaviour, & this page supplies its words & the places it draws.
       // / It opens as panels, with no divider before or after it & no heading repeating the button that opened it.
@@ -195,7 +195,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
       // / Each of its buttons is named beside it where the box has the room, & the name is a label, so pressing it presses the button.
       // / The Status panel says whether a workflow is running, how far it has got & how it ended, & a page loaded again while one runs draws it there.
       if ($EnableWorkflows) { ?>
-      <div id='hrc2Workflows' name='hrc2Workflows' class='hrc2-workflows' style='display:none;'>
+      <div id='hrc2Workflows' class='hrc2-workflows' style='display:none;'>
         <div id='hrc2WfPipelines' class='hrc2-panel hrc2-wf-pipelines' hidden>
           <p class='hrc2-wf-label'><?php echo $Gui2Text161; ?></p>
           <div id='hrc2WfTabs' class='hrc2-wf-tabs' role='tablist' aria-label='<?php echo htmlspecialchars($Gui2Text161, ENT_QUOTES, 'UTF-8'); ?>'></div>

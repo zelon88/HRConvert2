@@ -111,7 +111,7 @@ sudo php /var/www/html/HRProprietary/HRConvert2/convertCore.php -fp
 | `-c=now` | Sweep every session regardless of age. | root or `www-data` |
 | `-u`, `--update` | Update using the configured target. | root |
 | `-u=latest` | Update to the newest tagged release. | root |
-| `-u=edge` | Update to the current state of the master branch. | root |
+| `-u=edge` | Update to the current state of the default branch. | root |
 | `-u=v#.#.#` | Update to exactly that tagged release. | root |
 | `-fp`, `--fix-permissions` | Correct ownership, permissions & policy files. | root |
 | `--run-environment-manager` | Run one Environment Manager pass. It watches, & repairs only when allowed. | root |
@@ -399,7 +399,7 @@ Replaces the live application code with a release from your configured update so
 If no value is supplied, the `--Automatic Update Target Version--` setting from `config.php` is used. You can override it via the CLI using these targets:
 
 * `latest`: The newest tagged release available at the update source.
-* `edge`: The current state of the `master` branch. **This is not a stable release.** It carries whatever version stamp the master branch holds.
+* `edge`: The current state of the default branch, which is `master` for HRConvert2. **This is not a stable release.** It carries whatever version stamp that branch holds.
 * `v#.#.#`: Explicitly pins the update to that exact tagged release.
 
 > 🚫 **Fallback Rules:** If a requested version does not exist at the source, the update **FAILS** immediately with no fallback. Partial versions (e.g., `v3.6`) are rejected because they target a series rather than an exact release. Updating to the currently installed version is rejected as unnecessary.

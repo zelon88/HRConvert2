@@ -13,7 +13,7 @@
 // / that carries it.
 // /
 // / File Information ...
-// / v5.1.1ur.
+// / v5.1.2ur.
 // / The Engine. It provides the environment an application runs in.
 // / The application pins it exactly via $RequiredEngineVersion.
 // / Error block 35000 through 35019 is reserved. 35000 is the direct load guard every component shares, the kernel's included.
@@ -44,7 +44,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, The
 
 // / -----------------------------------------------------------------------------------
 // / The version of this Engine. Read by the application WITHOUT executing this file.
-$EngineVersion = 'v5.1.1ur';
+$EngineVersion = 'v5.1.2ur';
 // / -----------------------------------------------------------------------------------
 
 
@@ -1310,7 +1310,7 @@ function getAcceptedEnvironmentCore() {
   global $EnableMemoryProtection;
   $AcceptedEnvironmentCore = array();
   $AcceptedEnvironmentCore = array(
-    'environmentCore.php' => 'v4.3.3');
+    'environmentCore.php' => 'v5.1.2');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $AcceptedEnvironmentCore is not purged, because it is the return value.
   purgeSensitiveMemory($EnableMemoryProtection);
@@ -6975,7 +6975,7 @@ function engineHelpSections($showEveryOption) {
     array('-u, --update', 'Update the application from the configured source.'),
     array('  -u', 'Install the target set in config.php.'),
     array('  -u=latest', 'Install the newest tagged release.'),
-    array('  -u=edge', 'Install the current state of the master branch.', 'Not a release. Its version may match no release.'),
+    array('  -u=edge', 'Install the current state of the default branch.', 'Not a release. Its version may match no release.'),
     array('  -u=v#.#.#', 'Install that tagged release, such as v3.6.8.', 'A partial version, such as v3.6, is refused.'));
   $HelpSections['Sessions'] = array(
     array('-c, --clean', 'Sweep expired sessions from both data locations.', 'Root or the web server user may sweep. Root hands the sweep to that user.'),

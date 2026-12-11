@@ -5515,8 +5515,8 @@ ERROR DESCRIPTION
   The update target supplied is neither a recognized keyword nor a valid version number.
   Three targets are accepted & nothing else is.
   'latest' installs the newest tagged release.
-  'edge' installs the current state of the master branch, which is not a release & carries
-  whatever version stamp master happens to hold.
+  'edge' installs the current state of the default branch, which is not a release & carries
+  whatever version stamp that branch happens to hold.
   A version of the form v3.6.8 installs exactly that tag.
   The version pattern is strict. Three numbers separated by dots, with an optional leading v.
   A partial version such as v3.6 is refused, because it names a series rather than a release.

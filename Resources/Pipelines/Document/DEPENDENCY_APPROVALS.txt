@@ -38,11 +38,17 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Approval record
     Status                                        ADOPTED
-    Approved on                                   11/04/2026
-    Expires on                                    01/01/2027
-    Audited by                                    Justin Grimes (@zelon88)
-    Audit outcome                                 PASSED
-    Notes or Conditions                           Mandatory foundational dependency. Use to isolate every other archive/image parser.
+    Approved on                                   12/10/2026
+    Expires on                                    01/01/2028
+    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
+    Audit outcome                                 PASSED WITH CONDITIONS
+    Notes or Conditions                           Approved as the Engine builds its sandboxes at v5.1.1. The folder an upload is in is bound last, & nothing
+                                                  is mounted beneath /in, /out or /work. That order keeps CVE-2026-87766 out of reach while the distributions'
+                                                  packages carry it, so a change to it, or a profile that mounts beneath those folders, needs a fresh audit
+                                                  first. Holds at 0.8 or later, where every sandbox carries --disable-userns. On 0.4 to 0.7, which the
+                                                  manifest's floor still admits & Ubuntu 22.04 carries, a sandbox cannot stop a tool making user namespaces.
+                                                  Never installed or run setuid. A fresh audit is due when a distribution ships the fix for CVE-2026-87766,
+                                                  when the manifest's floor moves, or when the Engine changes the flags every sandbox carries.
 
   Manifest facts, read from Resources/Engine/depends.php
     Binary                                        bwrap
@@ -58,37 +64,60 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     Purpose                                       Isolates every conversion from the host & the network.
 
   Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        Yes. Designed specifically as a minimal, unprivileged attack surface reduction boundary.
-                                                  Maintained by Red Hat/GNOME developers with structured disclosure and explicit security modeling.
-                                                  Codebase is exceptionally tight, readable, and avoids macro or parsing complexity.
-    1b Recent CVEs, issues or exploits            Extremely clean track record. No high-severity RCE or jailbreak flaws in years.
-                                                  CVE-2019-12439 was a minor local info leak due to a temporary file descriptor layout bug.
-                                                  Most environment breakout vulnerabilities stem from the underlying Linux kernel namespaces rather than bwrap.
-    1c Development activity & breakage risk       Highly Active / Low Breakage. Maintained continuously under the containers organization on GitHub.
-                                                  CLI arguments and core runtime flags are frozen and stable; update regressions are virtually non-existent.
-    1d What it needs to function                  Kernel Namespace Support. Relies directly on user, mount, IPC, PID, and net namespace system calls.
-                                                  Requires unprivileged user namespaces enabled on the host (user.max_user_namespaces > 0).
-                                                  Dynamically links against standard glibc; needs no background daemons or permanent disk writes.
-    1e Can it be sandboxed or isolated            N/A. This is the sandbox controller itself. It is transient and destroys its environment upon exit.
-    1f Security options & hardened configuration  Maximal isolation flags must be applied when executing sub-commands: --unshare-all, --uid, --gid,
-                                                  --ro-bind for system runtime folders, and explicit --seccomp filters to drop dangerous syscall architectures.
-    1g Could another dependency do this better    No. It is the gold standard for rapid, unprivileged, daemonless command sandboxing on Linux.
-                                                  Alternative tools like Minijail lack the widespread distro adoption, while Podman/Docker bring major daemon overhead.
-    1h Origin & supply chain risk                 Very Low Risk. Maintained by primary enterprise Linux contributors (Fedora, Red Hat, SUSE).
-                                                  Distributed with cryptographic tag signatures and heavily scrutinized open-source review pipelines.
-    1i Dependency traps for existing installs     The Setuid Trap. If the target host kernel disables unprivileged user namespaces by default,
-                                                  bwrap requires a root-owned setuid bit to function, expanding the local attack surface if misconfigured.
-    2a System package versus a source build       System Package Preferred. The distribution-provided package is kept patched, stable,
-                                                  and correctly mapped to the underlying platform's specific namespace permissions.
-    2b Build flags, libraries & features          Standard hardened compile blocks. Ensure libseccomp filtering is explicitly compiled in (--enable-seccomp).
-    2c Minimum version & version edge cases       Strictly 0.4.0+ as defined by the manifest, though 0.8.0+ is strongly recommended to support modernized flags.
-    2d Licensing implications of the build        LGPL-2.0 is highly amenable. Safe for commercial and internal utility wrapping without copyleft traps.
-    3a Distribution method                        Native package repositories (apt) and official GitHub source releases.
-    3b Download source used                       Upstream GitHub assets or native distribution mirrors.
-    3c How an installer obtains this version      Standard automated package management fetch (apt-get install -y bubblewrap).
-    3d Inspection of any bundled binary or code   Inspection Practical. Clean, straightforward, minimal C files without obfuscation or macro masking.
-    3e Sanity check of the build system           Fully automated via native continuous integration testing suites embedded in the upstream source.
-    3f Build script provided                      No. Managed safely via the native OS package controller.
+    1a Security design is amenable to ours        Yes. A small C program that builds a sandbox from unprivileged namespaces, then runs the tool in it & holds
+                                                  no privilege of its own, because nothing here installs it setuid. It is the one boundary between a parser &
+                                                  the host, so every other approval in these records leans on this one.
+    1b Recent CVEs, issues or exploits            One is open on every platform the products install from. CVE-2026-87766, GHSA-pxhw-h44j-8pfx: during setup,
+                                                  a file or folder bubblewrap creates beneath content it has already mounted can follow a symlink in that
+                                                  content onto the host. It is fixed in 0.12.0. On 12/09/2026 Debian 12 lists it ignored for 0.8.0-2+deb12u1,
+                                                  & Ubuntu withdrew its fix from 22.04, 24.04 & 26.04 in USN-8779-2 after the fix broke Flatpak. The Engine is
+                                                  not exposed as it builds sandboxes at v5.1.1: every mount point is made before the folder an upload is in is
+                                                  bound, which is always last, & nothing is mounted beneath that folder. CVE-2026-41163 & CVE-2020-5291 affect
+                                                  a setuid bubblewrap alone, which nothing here installs.
+    1c Development activity & breakage risk       Active. 0.11.1 was released in March 2026, 0.11.2 in April, 0.12.0 in August, 0.13.0 in September & 0.13.1
+                                                  in October. 0.11.2 deprecated setuid mode. Every flag the Engine passes has been there since 0.8. The risk
+                                                  is the distributions' own: Ubuntu's fix for CVE-2026-87766 broke Flatpak & was withdrawn, & a fix shipped
+                                                  again may resolve links differently. verifySandboxLauncher() proves a sandbox can be built before any tool
+                                                  runs in one, so a launcher that can no longer build one is reported by -v, & the settings decide whether a
+                                                  tool runs without it.
+    1d What it needs to function                  Unprivileged user namespaces, which a kernel may restrict. Ubuntu 23.10 & later grant one only to a program
+                                                  under an AppArmor profile that allows it, so on such a host every sandbox runs the Engine's own copy of
+                                                  bwrap, under the profile attached to that copy. A container needs the options the Dockerfile names. It needs
+                                                  no network, no service & no state of its own.
+    1e Can it be sandboxed or isolated            It is the sandbox. limitCommand() holds it & everything beneath it to the resource ceiling of the tool it
+                                                  runs. Where no sandbox can be built, a tool whose profile sets RequireSandbox is refused, & any other is
+                                                  refused or run unprotected as --Require Sandbox-- decides, or --Require Sandbox On Docker-- in a container,
+                                                  which runs it unprotected by default.
+    1f Security options & hardened configuration  Every sandbox carries --unshare-all, --die-with-parent & --new-session, the system's folders read only, an
+                                                  empty /tmp & /run, & the Engine's own passwd, group & machine-id where it can make them. --unshare-user &
+                                                  --disable-userns are added where the launcher builds them, which is 0.8 & later. The network is shared only
+                                                  with a call that asks for it, & then with no resolver. No seccomp filter is passed, though this record said
+                                                  one was until this audit.
+    1g Could another dependency do this better    No. It is the sandbox Flatpak relies on, & it needs no service & no privilege. A seccomp filter passed to it
+                                                  would narrow what a tool may ask of the kernel, & is worth a work order of its own.
+    1h Origin & supply chain risk                 The containers project on GitHub, maintained by Simon McVittie & others, & installed from each
+                                                  distribution's signed archive. The Engine's copy is the system's binary, compared by hash whenever -fp or -v
+                                                  checks it, & reported BEHIND once the system's binary changes.
+    1i Dependency traps for existing installs     On Ubuntu 23.10 & later a sandbox needs the Engine's copy & its AppArmor profile, which --setup
+                                                  --install-depends installs, & -fp reports a copy that is MISSING, UNSAFE, NOT RUNNABLE, ORPHANED or BEHIND.
+                                                  A fix to the system's bubblewrap reaches no sandbox until --setup --update-depends refreshes the copy. A
+                                                  container builds no sandbox unless it was started with the options the Dockerfile names. Below 0.8 a sandbox
+                                                  cannot stop a tool making user namespaces.
+    2a System package versus a source build       The system package, because each distribution's archive carries its fixes & the AppArmor profile attaches to
+                                                  a copy of it. A source build of 0.13.1 would close CVE-2026-87766 on every platform at the cost of owning
+                                                  every update after it, & is not needed while the Engine's mount order keeps that flaw out of reach.
+    2b Build flags, libraries & features          The distributions' builds. Ubuntu 24.04 installs it without the setuid bit, & nothing here adds one.
+    2c Minimum version & version edge cases       The manifest says 0.4. --disable-userns needs 0.8, & CVE-2026-87766 is fixed in 0.12.0. Raising the floor to
+                                                  0.8 is proposed to the Owner, & would leave Ubuntu 22.04's 0.6.1 short of it.
+    2d Licensing implications of the build        LGPL-2.0 or later. It is run as a program & never linked, & the products do not redistribute it.
+    3a Distribution method                        The distribution's package, from the manifest's entry.
+    3b Download source used                       Each distribution's own archive.
+    3c How an installer obtains this version      The application's --setup --install-depends installs it, & on a host that restricts user namespaces copies
+                                                  it to /usr/local/libexec/<application>/bwrap & loads the AppArmor profile attached to that copy. --setup
+                                                  --update-depends refreshes the copy.
+    3d Inspection of any bundled binary or code   Nothing is bundled. The copy is compared by hash with the system's binary whenever -fp or -v checks it.
+    3e Sanity check of the build system           The distribution's.
+    3f Build script provided                      No. Nothing is built.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -208,11 +237,15 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Approval record
     Status                                        ADOPTED
-    Approved on                                   11/04/2026
-    Expires on                                    01/01/2027
-    Audited by                                    Justin Grimes (@zelon88)
+    Approved on                                   12/10/2026
+    Expires on                                    01/01/2028
+    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
     Audit outcome                                 PASSED WITH CONDITIONS
-    Notes or Conditions                           Massive parsing footprint with explicit Java support. Must strictly use headless execution flags and always run encapsulated inside Bubblewrap.
+    Notes or Conditions                           Approved for headless conversion under the libreoffice sandbox profile alone, which never runs without a
+                                                  sandbox. The distribution packages carry flaws that LibreOffice 26.2.7 & 26.8.2 fixed in November 2026, some
+                                                  of them reached by converting a document, so the sandbox is what bounds them, & taking The Document
+                                                  Foundation's own 26.8 release as HRConvert2's own copy, as Calibre's is taken, is proposed. A fresh audit is
+                                                  due when the packages take those fixes or the source changes.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        soffice
@@ -228,54 +261,35 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     Purpose                                       Converts documents, spreadsheets & presentations.
 
   Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        Yes, procedurally. LibreOffice is maintained by The Document Foundation and features a highly mature,
-                                                  structured security pipeline. It has a dedicated security incident response team, accepts encrypted
-                                                  reports via a private security mailing list, and tracks and discloses security advisories systematically.
-                                                  However, the codebase itself is a massive multi-million line C++ legacy monolith handling unsafe
-                                                  file structure definitions, introducing a significant architectural parsing attack surface.
-    1b Recent CVEs, issues or exploits            High Risk / Heavily Fuzzed. Recent critical disclosures emphasize bugs triggered upon document opening.
-                                                  CVE-2026-63277 and CVE-2026-63266 allowed remote code execution or arbitrary file writes via external data links
-                                                  and embedded database connection ranges (like Firebird backups or JDBC loading) without prompting macro warnings.
-                                                  CVE-2026-8357 and CVE-2026-4430 involve heap and stack buffer overflows inside Calc formula engines and OOXML/PPT
-                                                  decoders. Maliciously crafted office templates can readily induce memory corruption.
-    1c Development activity & breakage risk       Highly Active / Moderate Breakage Risk. The codebase is heavily developed with regular releases.
-                                                  While the CLI conversion flags (`--headless --convert-to`) are stable, document parsing layouts or formatting
-                                                  filters can shift slightly between major version milestones, requiring minor visual validation checks of generated PDF outputs.
-    1d What it needs to function                  Resource Heavy / Java Environment. Requires significant CPU burst power and memory mapping to instantiate the virtual office headless runtime environment.
-                                                  Requires file system read/write rights to process input tracks and write target PDFs.
-                                                  Links to extensive system shared objects, standard glibc streams, font engines, and explicitly requires a Java Runtime Environment (JRE) via libreoffice-java-common.
-    1e Can it be sandboxed or isolated            Highly Amenable. Document parsing is a self-contained, deterministic transformation cycle.
-                                                  Because it depends on Bubblewrap, it can be completely severed from host networking, user IPC,
-                                                  and access to any underlying host directory structures outside the absolute boundaries of the conversion target folder.
-    1f Security options & hardened configuration  Native application-level hardening is mandatory. The CLI execution string must append the `--headless`,
-                                                  `--invisible`, and `--norestore` arguments. To mitigate macro or link-injection vectors enhanced by the presence of Java,
-                                                  Java execution should be fully disabled at launch by passing specific bootstrap directives or disabling Java options inside the sandbox configuration.
-    1g Could another dependency do this better    No. For converting complex, high-fidelity Microsoft Office formats (DOCX, XLSX) and OpenDocument formats (ODT)
-                                                  to PDF on a headless Linux instance, LibreOffice is functionally unrivaled. Specialized micro-libraries fail to render
-                                                  fonts, tables, and layouts accurately. The risk must be accepted and controlled externally via a Bubblewrap jail.
-    1h Origin & supply chain risk                 Very Low Risk. Maintained by The Document Foundation, with contributions from global enterprise software entities
-                                                  (Red Hat, Collabora). Source assets and compiled binaries are cryptographically signed, mirrored widely,
-                                                  and subject to immense open-source scrutiny and distribution-level verification checks.
-    1i Dependency traps for existing installs     The Font and Java Bloat Trap. Pulling the standard `libreoffice` package can accidentally bring in massive desktop
-                                                  X11 dependencies and GUI layout tooling. Headless pipelines must ensure execution maps strictly via the `--headless` flag.
-                                                  Additionally, including `libreoffice-java-common` broadens the attack surface by introducing a Java dependency;
-                                                  if appropriate Microsoft Core Fonts are missing from the container, document formatting will distort.
-    2a System package versus a source build       System Package Preferred. Compiling LibreOffice from source is notoriously slow, complex, and resource-heavy.
-                                                  The distribution-provided headless packages (`apt`) are well-maintained, compiled with comprehensive toolchain hardening
-                                                  (ASLR, stack guards), and frequently updated with backported CVE patches.
-    2b Build flags, libraries & features          Default package compilation flags applied by apt are sufficient when fully encapsulated by Bubblewrap.
-    2c Minimum version & version edge cases       7.0+ as defined by the manifest facts. However, to guarantee built-in protection against the recent
-                                                  2025/2026 macro bypasses, external data write vectors, and formula array corruption flaws,
-                                                  deploying versions 26.2.5+ or 26.8.0+ downstream is highly recommended.
-    2d Licensing implications of the build        Mozilla Public License (MPL-2.0). A permissive copyleft framework that is completely clean for internal enterprise execution
-                                                  within HRConvert2. It does not mandate copyleft infection or source sharing of our primary application logic.
-    3a Distribution method                        Native package repositories (apt) and official Document Foundation software portals.
-    3b Download source used                       Official distribution mirror networks.
-    3c How an installer obtains this version      Automated package fetch via the platform package tool (apt-get install -y libreoffice libreoffice-java-common).
-    3d Inspection of any bundled binary or code   Inspection Impractical. Sprawling multi-gigabyte code tree integrating multiple parsing sub-components,
-                                                  complex rendering layouts, and thousands of format mapping files.
-    3e Sanity check of the build system           Fully validated via extensive native unit tests and rendering sanity assertions managed natively inside the upstream builder.
-    3f Build script provided                      No.
+    1a Security design is amenable to ours        Yes, with care. It parses every office format it is handed, & macros & embedded objects are code a document
+                                                  carries.
+    1b Recent CVEs, issues or exploits            Upstream's November 2026 advisories, fixed in 26.2.7 & 26.8.2, include code execution reached by conversion
+                                                  or export, among them CVE-2026-87932, a file write during DOCX export. Debian 12's 7.4.7 lists 41 2026 CVEs
+                                                  open, & Ubuntu 24.04's 24.2.7 lists several as needing evaluation. HRConvert2 offers no Base document, which
+                                                  narrows CVE-2026-84443.
+    1c Development activity & breakage risk       Very active. 26.8.3 is current, & 26.2 reached its end on 11/30/2026. Ubuntu 24.04 carries 24.2.7 & Debian
+                                                  12 carries 7.4.7, with fixes backported by each.
+    1d What it needs to function                  The file it reads, a folder to write in, & its configuration in /etc/libreoffice & /etc/java. No network &
+                                                  no display.
+    1e Can it be sandboxed or isolated            Yes, & it is never run without one: the libreoffice profile sets RequireSandbox. bisect.sh ran against it in
+                                                  canon on 12/09/2026, & its stages are not in order of width, so it shows which stages convert rather than
+                                                  proving the profile minimal.
+    1f Security options & hardened configuration  Run with --convert-to, which implies headless, & the output format named, in a sandbox with no network.
+    1g Could another dependency do this better    No. Nothing else converts as many office formats.
+    1h Origin & supply chain risk                 The Document Foundation, installed from each distribution's archive.
+    1i Dependency traps for existing installs     A distribution's package runs months behind upstream's security releases. A host that leaves the sandbox off
+                                                  has nothing between those flaws & the host.
+    2a System package versus a source build       The system package today. The Document Foundation publishes its own packages of 26.8, & taking them would
+                                                  close the November flaws at the cost of owning every update after them.
+    2b Build flags, libraries & features          The distributions'.
+    2c Minimum version & version edge cases       7.0, the manifest's floor.
+    2d Licensing implications of the build        MPL-2.0. It is run as a program & never linked.
+    3a Distribution method                        The distribution's packages, from the manifest's entry.
+    3b Download source used                       Each distribution's own archive.
+    3c How an installer obtains this version      The application's --setup --install-depends.
+    3d Inspection of any bundled binary or code   Nothing is bundled.
+    3e Sanity check of the build system           The distribution's.
+    3f Build script provided                      No. Nothing is built.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -283,12 +297,15 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Approval record
     Status                                        ADOPTED
-    Approved on                                   11/04/2026
-    Expires on                                    01/01/2027
-    Audited by                                    Justin Grimes (@zelon88)
+    Approved on                                   12/10/2026
+    Expires on                                    01/01/2028
+    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
     Audit outcome                                 PASSED WITH CONDITIONS
-    Notes or Conditions                           In-process PHP C extension. Runs directly inside the primary HRConvert2 web engine.
-                                                  Mitigate risks via system-level libzip updates.
+    Notes or Conditions                           Approved as the zip extension of the platform's PHP, linking the platform's libzip. It runs inside the PHP
+                                                  process that converts, the web server's or a workflow's worker, with no sandbox, on every packaged office
+                                                  document Document & OCR convert, & reads each part it rewrites whole into memory, with no size check first.
+                                                  It rests on the platform's PHP & libzip being kept current. A use that opens any other kind of archive needs
+                                                  a fresh audit.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        -
@@ -304,55 +321,34 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     Purpose                                       Opens OOXML documents so external references can be stripped before LibreOffice sees them. Without it the sandbox is the only protection.
 
   Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        Yes, procedurally. The extension is maintained directly by the core PHP Development Team
-                                                  and the PHP Foundation. It benefits from a mature, centralized enterprise vulnerability response lifecycle,
-                                                  structured security tracking, and prompt coordinated disclosures. However, because it compiles down to native C
-                                                  and exposes a massive, unmanaged parsing interface directly to the underlying web process,
-                                                  it acts as a critical attack surface vector for user-supplied archive streams.
-    1b Recent CVEs, issues or exploits            Moderate Risk. Because the extension serves as a high-level wrapper around the underlying system `libzip`
-                                                  compilation, flaws typically originate at the library tier rather than inside the PHP binding wrappers.
-                                                  Vulnerabilities such as CVE-2023-45853 and CVE-2019-17595 involve heap-based buffer overflows and out-of-bounds
-                                                  reads inside libzip's extraction structures. Maliciously crafted ZIP headers can trigger memory corruption,
-                                                  crashes, or arbitrary code execution right inside the primary PHP worker thread.
-    1c Development activity & breakage risk       Highly Active / Very Low Breakage Risk. Developed and shipped natively alongside regular PHP releases.
-                                                  The core object-oriented classes (`ZipArchive`) and historical functional methods are highly stable
-                                                  and heavily backwards-compatible. Breakage risk during standardized PHP language version upgrades is negligible.
-    1d What it needs to function                  In-Process Memory Bindings. Operates strictly within the resource footprint limits allocated to the parent
-                                                  PHP runtime environment. Dynamically links to the host machine's system `libzip` and standard shared `libc` structures.
-                                                  Requires read/write file handle capabilities inside the designated temporary tracking workspace to compress or unpack file arrays.
-    1e Can it be sandboxed or isolated            Indirectly. Because it runs *in-process* as an embedded PHP engine module rather than an isolated external
-                                                  command line call, it cannot be wrapped independently by Bubblewrap at runtime. Instead, isolation must be applied
-                                                  globally to the parent PHP-FPM pool or the core HRConvert2 execution framework using system namespaces or Docker constraints.
-    1f Security options & hardened configuration  Native application protections are manageable via file system controls. When implementing standard code workflows,
-                                                  ensure extraction destination paths strictly resolve paths using definitive validation rules (`realpath`)
-                                                  to prevent archive directories from breaking out into absolute host directories via traversal tricks.
-                                                  Enforce strict global memory limits (`memory_limit`) inside `php.ini` to protect against archive zip-bombs.
-    1g Could another dependency do this better    No. For internal, native, object-oriented manipulation of archive structures within an active PHP execution chain,
-                                                  this extension is the undisputed language standard. Relying on continuous external execution chains (`exec()`)
-                                                  for minor archive verification checks brings significantly worse platform command-injection risks.
-    1h Origin & supply chain risk                 Very Low Risk. Maintained directly by the global PHP Documentation and Development Group.
-                                                  Source distributions are cryptographically signed, managed via authoritative open-source version repositories,
-                                                  and structurally scrutinized by every major enterprise Linux OS vendor.
-    1i Dependency traps for existing installs     The System libzip Version Trap. Because this module maps execution blocks directly onto the local operating system's
-                                                  native C code libraries, updating the `php-zip` package alone will not patch low-level memory CVEs if the underlying
-                                                  host `libzip` tracking package is allowed to stagnate on outdated or legacy versions.
-    2a System package versus a source build       System Package Preferred. The package tracking provided by standard OS repositories (`apt install php-zip`)
-                                                  is thoroughly integrated, built with hardened toolchain compilation flags, and safely synchronized with the active
-                                                  PHP engine version deployed on the platform.
-    2b Build flags, libraries & features          Default package compilation flags applied by apt are sufficient, as the parent distribution wraps PHP modules
-                                                  using mature, fortified memory boundaries, including position-independent extensions and stack checks.
-    2c Minimum version & version edge cases       No specific minimum version defined by the manifest, but it must strictly track the language baseline
-                                                  of the active parent PHP deployment (e.g., matching PHP 8.x environments) to prevent runtime API type mismatches.
-    2d Licensing implications of the build        PHP License v3.01. A highly permissive, open-source compliant framework specifically authorized for enterprise
-                                                  architectures. It presents zero restrictive copyleft traits, distribution traps, or proprietary usage limitations.
-    3a Distribution method                        Standard distribution native package manager modules (apt) linked to the primary PHP release tree.
-    3b Download source used                       Official distribution mirror networks and authoritative PHP extension delivery archives.
-    3c How an installer obtains this version      Automated package fetch via the standard platform installation utility (apt-get install -y php-zip).
-    3d Inspection of any bundled binary or code   Inspection Practical. Highly transparent, cleanly structured, and thoroughly documented C bindings,
-                                                  readily accessible via the official PHP source repositories on GitHub.
-    3e Sanity check of the build system           Fully validated via built-in automated extension verification frameworks and core language integration tests
-                                                  managed by the distribution builder.
-    3f Build script provided                      No.
+    1a Security design is amenable to ours        Yes, with care. libzip is mature, but here it parses untrusted uploads inside the converting PHP process.
+    1b Recent CVEs, issues or exploits            Neither platform lists an open CVE against its libzip or its PHP's zip extension. libzip 1.12 fixed a slow
+                                                  open on crafted colliding names, GHSA-m3wq-j48p-jxwh, rated low, which the platforms' 1.7.3 lacks.
+    1c Development activity & breakage risk       Active. The extension ships with every PHP release, & libzip's upstream released 1.12.1 in October 2026.
+                                                  Both platforms carry libzip 1.7.3.
+    1d What it needs to function                  The document it rewrites, read into the converting process's memory.
+    1e Can it be sandboxed or isolated            No. It runs in the converting PHP process, so no profile applies to it. LibreOffice then converts the
+                                                  rewritten document under the libreoffice profile.
+    1f Security options & hardened configuration  PHP's memory_limit, which --setup writes as 512M for the web server, bounds what a request reads. The code
+                                                  checks no part's size before reading it.
+    1g Could another dependency do this better    No other dependency does this better, but the same work run in a sandboxed process would take it out of the
+                                                  web server's.
+    1h Origin & supply chain risk                 The PHP project's extension & nih.at's libzip, as each distribution builds them. The Docker image builds the
+                                                  extension itself against Debian 12's libzip.
+    1i Dependency traps for existing installs     The extension links the system's libzip, so libzip's fixes arrive with libzip's own package, not PHP's.
+    2a System package versus a source build       The system packages. Ubuntu 24.04 carries php8.3-zip 8.3.6-0ubuntu0.24.04.14 with libzip 1.7.3-1.1ubuntu2, &
+                                                  Debian 12 carries php8.2-zip 8.2.36-1~deb12u1 with libzip 1.7.3-1. The Docker image, on PHP 8.5's official
+                                                  image, builds it against Debian 12's libzip.
+    2b Build flags, libraries & features          The distributions', & the official PHP image's in the Docker image.
+    2c Minimum version & version edge cases       None in the manifest. It is the platform's PHP's own.
+    2d Licensing implications of the build        PHP-3.01 for the extension & BSD-3-Clause for libzip. HRConvert2 is a program PHP runs, & neither licence
+                                                  restricts that.
+    3a Distribution method                        The distribution's package for its PHP, with libzip as its dependency.
+    3b Download source used                       Each distribution's own archive.
+    3c How an installer obtains this version      The application's --setup --install-depends, as a PHP extension.
+    3d Inspection of any bundled binary or code   Nothing is bundled.
+    3e Sanity check of the build system           The distribution's.
+    3f Build script provided                      No. Nothing is built, except in the Docker image, where PHP's own docker-php-ext-install builds it.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

@@ -38,11 +38,17 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Approval record
     Status                                        ADOPTED
-    Approved on                                   11/04/2026
-    Expires on                                    01/01/2027
-    Audited by                                    Justin Grimes (@zelon88)
-    Audit outcome                                 PASSED
-    Notes or Conditions                           Mandatory foundational dependency. Use to isolate every other archive/image parser.
+    Approved on                                   12/10/2026
+    Expires on                                    01/01/2028
+    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
+    Audit outcome                                 PASSED WITH CONDITIONS
+    Notes or Conditions                           Approved as the Engine builds its sandboxes at v5.1.1. The folder an upload is in is bound last, & nothing
+                                                  is mounted beneath /in, /out or /work. That order keeps CVE-2026-87766 out of reach while the distributions'
+                                                  packages carry it, so a change to it, or a profile that mounts beneath those folders, needs a fresh audit
+                                                  first. Holds at 0.8 or later, where every sandbox carries --disable-userns. On 0.4 to 0.7, which the
+                                                  manifest's floor still admits & Ubuntu 22.04 carries, a sandbox cannot stop a tool making user namespaces.
+                                                  Never installed or run setuid. A fresh audit is due when a distribution ships the fix for CVE-2026-87766,
+                                                  when the manifest's floor moves, or when the Engine changes the flags every sandbox carries.
 
   Manifest facts, read from Resources/Engine/depends.php
     Binary                                        bwrap
@@ -58,37 +64,60 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     Purpose                                       Isolates every conversion from the host & the network.
 
   Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        Yes. Designed specifically as a minimal, unprivileged attack surface reduction boundary.
-                                                  Maintained by Red Hat/GNOME developers with structured disclosure and explicit security modeling.
-                                                  Codebase is exceptionally tight, readable, and avoids macro or parsing complexity.
-    1b Recent CVEs, issues or exploits            Extremely clean track record. No high-severity RCE or jailbreak flaws in years.
-                                                  CVE-2019-12439 was a minor local info leak due to a temporary file descriptor layout bug.
-                                                  Most environment breakout vulnerabilities stem from the underlying Linux kernel namespaces rather than bwrap.
-    1c Development activity & breakage risk       Highly Active / Low Breakage. Maintained continuously under the containers organization on GitHub.
-                                                  CLI arguments and core runtime flags are frozen and stable; update regressions are virtually non-existent.
-    1d What it needs to function                  Kernel Namespace Support. Relies directly on user, mount, IPC, PID, and net namespace system calls.
-                                                  Requires unprivileged user namespaces enabled on the host (user.max_user_namespaces > 0).
-                                                  Dynamically links against standard glibc; needs no background daemons or permanent disk writes.
-    1e Can it be sandboxed or isolated            N/A. This is the sandbox controller itself. It is transient and destroys its environment upon exit.
-    1f Security options & hardened configuration  Maximal isolation flags must be applied when executing sub-commands: --unshare-all, --uid, --gid,
-                                                  --ro-bind for system runtime folders, and explicit --seccomp filters to drop dangerous syscall architectures.
-    1g Could another dependency do this better    No. It is the gold standard for rapid, unprivileged, daemonless command sandboxing on Linux.
-                                                  Alternative tools like Minijail lack the widespread distro adoption, while Podman/Docker bring major daemon overhead.
-    1h Origin & supply chain risk                 Very Low Risk. Maintained by primary enterprise Linux contributors (Fedora, Red Hat, SUSE).
-                                                  Distributed with cryptographic tag signatures and heavily scrutinized open-source review pipelines.
-    1i Dependency traps for existing installs     The Setuid Trap. If the target host kernel disables unprivileged user namespaces by default,
-                                                  bwrap requires a root-owned setuid bit to function, expanding the local attack surface if misconfigured.
-    2a System package versus a source build       System Package Preferred. The distribution-provided package is kept patched, stable,
-                                                  and correctly mapped to the underlying platform's specific namespace permissions.
-    2b Build flags, libraries & features          Standard hardened compile blocks. Ensure libseccomp filtering is explicitly compiled in (--enable-seccomp).
-    2c Minimum version & version edge cases       Strictly 0.4.0+ as defined by the manifest, though 0.8.0+ is strongly recommended to support modernized flags.
-    2d Licensing implications of the build        LGPL-2.0 is highly amenable. Safe for commercial and internal utility wrapping without copyleft traps.
-    3a Distribution method                        Native package repositories (apt) and official GitHub source releases.
-    3b Download source used                       Upstream GitHub assets or native distribution mirrors.
-    3c How an installer obtains this version      Standard automated package management fetch (apt-get install -y bubblewrap).
-    3d Inspection of any bundled binary or code   Inspection Practical. Clean, straightforward, minimal C files without obfuscation or macro masking.
-    3e Sanity check of the build system           Fully automated via native continuous integration testing suites embedded in the upstream source.
-    3f Build script provided                      No. Managed safely via the native OS package controller.
+    1a Security design is amenable to ours        Yes. A small C program that builds a sandbox from unprivileged namespaces, then runs the tool in it & holds
+                                                  no privilege of its own, because nothing here installs it setuid. It is the one boundary between a parser &
+                                                  the host, so every other approval in these records leans on this one.
+    1b Recent CVEs, issues or exploits            One is open on every platform the products install from. CVE-2026-87766, GHSA-pxhw-h44j-8pfx: during setup,
+                                                  a file or folder bubblewrap creates beneath content it has already mounted can follow a symlink in that
+                                                  content onto the host. It is fixed in 0.12.0. On 12/09/2026 Debian 12 lists it ignored for 0.8.0-2+deb12u1,
+                                                  & Ubuntu withdrew its fix from 22.04, 24.04 & 26.04 in USN-8779-2 after the fix broke Flatpak. The Engine is
+                                                  not exposed as it builds sandboxes at v5.1.1: every mount point is made before the folder an upload is in is
+                                                  bound, which is always last, & nothing is mounted beneath that folder. CVE-2026-41163 & CVE-2020-5291 affect
+                                                  a setuid bubblewrap alone, which nothing here installs.
+    1c Development activity & breakage risk       Active. 0.11.1 was released in March 2026, 0.11.2 in April, 0.12.0 in August, 0.13.0 in September & 0.13.1
+                                                  in October. 0.11.2 deprecated setuid mode. Every flag the Engine passes has been there since 0.8. The risk
+                                                  is the distributions' own: Ubuntu's fix for CVE-2026-87766 broke Flatpak & was withdrawn, & a fix shipped
+                                                  again may resolve links differently. verifySandboxLauncher() proves a sandbox can be built before any tool
+                                                  runs in one, so a launcher that can no longer build one is reported by -v, & the settings decide whether a
+                                                  tool runs without it.
+    1d What it needs to function                  Unprivileged user namespaces, which a kernel may restrict. Ubuntu 23.10 & later grant one only to a program
+                                                  under an AppArmor profile that allows it, so on such a host every sandbox runs the Engine's own copy of
+                                                  bwrap, under the profile attached to that copy. A container needs the options the Dockerfile names. It needs
+                                                  no network, no service & no state of its own.
+    1e Can it be sandboxed or isolated            It is the sandbox. limitCommand() holds it & everything beneath it to the resource ceiling of the tool it
+                                                  runs. Where no sandbox can be built, a tool whose profile sets RequireSandbox is refused, & any other is
+                                                  refused or run unprotected as --Require Sandbox-- decides, or --Require Sandbox On Docker-- in a container,
+                                                  which runs it unprotected by default.
+    1f Security options & hardened configuration  Every sandbox carries --unshare-all, --die-with-parent & --new-session, the system's folders read only, an
+                                                  empty /tmp & /run, & the Engine's own passwd, group & machine-id where it can make them. --unshare-user &
+                                                  --disable-userns are added where the launcher builds them, which is 0.8 & later. The network is shared only
+                                                  with a call that asks for it, & then with no resolver. No seccomp filter is passed, though this record said
+                                                  one was until this audit.
+    1g Could another dependency do this better    No. It is the sandbox Flatpak relies on, & it needs no service & no privilege. A seccomp filter passed to it
+                                                  would narrow what a tool may ask of the kernel, & is worth a work order of its own.
+    1h Origin & supply chain risk                 The containers project on GitHub, maintained by Simon McVittie & others, & installed from each
+                                                  distribution's signed archive. The Engine's copy is the system's binary, compared by hash whenever -fp or -v
+                                                  checks it, & reported BEHIND once the system's binary changes.
+    1i Dependency traps for existing installs     On Ubuntu 23.10 & later a sandbox needs the Engine's copy & its AppArmor profile, which --setup
+                                                  --install-depends installs, & -fp reports a copy that is MISSING, UNSAFE, NOT RUNNABLE, ORPHANED or BEHIND.
+                                                  A fix to the system's bubblewrap reaches no sandbox until --setup --update-depends refreshes the copy. A
+                                                  container builds no sandbox unless it was started with the options the Dockerfile names. Below 0.8 a sandbox
+                                                  cannot stop a tool making user namespaces.
+    2a System package versus a source build       The system package, because each distribution's archive carries its fixes & the AppArmor profile attaches to
+                                                  a copy of it. A source build of 0.13.1 would close CVE-2026-87766 on every platform at the cost of owning
+                                                  every update after it, & is not needed while the Engine's mount order keeps that flaw out of reach.
+    2b Build flags, libraries & features          The distributions' builds. Ubuntu 24.04 installs it without the setuid bit, & nothing here adds one.
+    2c Minimum version & version edge cases       The manifest says 0.4. --disable-userns needs 0.8, & CVE-2026-87766 is fixed in 0.12.0. Raising the floor to
+                                                  0.8 is proposed to the Owner, & would leave Ubuntu 22.04's 0.6.1 short of it.
+    2d Licensing implications of the build        LGPL-2.0 or later. It is run as a program & never linked, & the products do not redistribute it.
+    3a Distribution method                        The distribution's package, from the manifest's entry.
+    3b Download source used                       Each distribution's own archive.
+    3c How an installer obtains this version      The application's --setup --install-depends installs it, & on a host that restricts user namespaces copies
+                                                  it to /usr/local/libexec/<application>/bwrap & loads the AppArmor profile attached to that copy. --setup
+                                                  --update-depends refreshes the copy.
+    3d Inspection of any bundled binary or code   Nothing is bundled. The copy is compared by hash with the system's binary whenever -fp or -v checks it.
+    3e Sanity check of the build system           The distribution's.
+    3f Build script provided                      No. Nothing is built.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -280,11 +309,15 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Approval record
     Status                                        ADOPTED
-    Approved on                                   11/05/2026
-    Expires on                                    01/01/2027
-    Audited by                                    Justin Grimes (@zelon88)
-    Audit outcome                                 PASSED
-    Notes or Conditions                           In-house bundled security component. Maintained directly by the primary author. Ensure clean memory configuration limits are pushed to php.ini.
+    Approved on                                   12/10/2026
+    Expires on                                    01/01/2028
+    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
+    Audit outcome                                 PASSED WITH CONDITIONS
+    Notes or Conditions                           Approved as v2.0.0, the copy bundled at Resources/Pipelines/ScanCore/ScanCore, byte for byte the v2.0.0 tag
+                                                  of zelon88/ScanCore, run under the scancore sandbox profile. It finds what its own inspection & the
+                                                  definitions its release ships can find, 906 hashes at v2.0.0, & is no substitute for ClamAV's signatures
+                                                  where breadth matters. A fresh audit is due with each new version of ScanCore, & whenever third party code
+                                                  enters it.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        -
@@ -300,48 +333,39 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     Purpose                                       Scans every uploaded file. Written & distributed by this project.
 
   Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        Yes. Complete architectural alignment since the application is engineered natively by our project.
-                                                  The tool features a fully transparent development lifecycle, total design visibility, and zero corporate overhead.
-                                                  Because it runs natively within the trusted PHP environment without relying on third-party binary black boxes,
-                                                  its secure coding patterns can be customized dynamically to suit our explicit risk profile.
-    1b Recent CVEs, issues or exploits            Zero Risk / In-House. No external CVE tracking or public exploit records exist, as the module is not an external
-                                                  third-party target. Security integrity is managed completely in-house via regular local string parsing reviews,
-                                                  rigorous code quality enforcement, and secure variable instantiation patterns inside our master repository.
-    1c Development activity & breakage risk       Highly Active / Controlled Breakage Risk. Development moves in absolute lockstep with the core HRConvert2 project.
-                                                  Because it is explicitly integrated and distributed as a native internal resource component, the risk of unexpected syntax
-                                                  breakage or API divergence during standard framework updates is completely under our internal engineering control.
-    1d What it needs to function                  In-Process Resource Footprint. Operates natively within the resource parameters allocated to the primary parent PHP execution layer.
-                                                  Requires direct file-handle read privileges to ingest user-uploaded streams and compute cryptographic block signatures
-                                                  or match string definitions. Relies strictly on standard PHP runtime extensions.
-    1e Can it be sandboxed or isolated            Indirectly. As a bundled, in-process PHP security script rather than an independent external shell binary, it cannot be wrapped
-                                                  individually via Bubblewrap at launch. Isolation must be managed globally at the parent application tier via PHP-FPM pool constraints
-                                                  or system-level container control boundaries.
-    1f Security options & hardened configuration  Excellent internal design controls. Hardening is achieved directly by coding defensive array handling, locking down pattern matching
-                                                  recursion limits, and enforcing tight memory constraints inside the script logic. Ensure `php.ini` sets strict file upload size
-                                                  thresholds to prevent resource exhaustion attacks against the engine.
-    1g Could another dependency do this better    No. While external industrial tools like ClamAV provide massive commercial signature databases, ScanCore provides an unprivileged,
-                                                  ultra-lightweight, and fully transparent native inspection tier that runs instantly without external process overhead.
-                                                  It serves as our custom first line of defense.
-    1h Origin & supply chain risk                 Zero Risk. The tool is authored, packaged, and distributed directly by this project (`zelon88/ScanCore`).
-                                                  There are no remote transit dependencies, unauthorized third-party code additions, or unverified mirrors in the supply chain;
-                                                  we control the absolute origin integrity.
-    1i Dependency traps for existing installs     The Signature Database Stagnation Trap. Because this tool relies on local rulesets to identify malicious payloads,
-                                                  the script must be continuously updated with fresh signature strings or hash definitions as new file conversion exploits emerge,
-                                                  requiring regular rule deployment loops to avoid tool blindness.
-    2a System package versus a source build       Bundled Resource Preferred. Bypassing external system package managers or remote pip/composer repositories completely eliminates
-                                                  third-party supply chain risks. Distributing the code straight inside the application resource tree ensures perfect architectural
-                                                  synchronization across all systems.
-    2b Build flags, libraries & features          N/A. Written as a native interpreted PHP component, requiring no low-level binary compilation steps or external compiler
-                                                  fortification setups.
-    2c Minimum version & version edge cases       No minimum version constraint defined by the manifest facts, as it is delivered natively as an immutable component of the current
-                                                  HRConvert2 release cycle.
-    2d Licensing implications of the build        GNU General Public License (GPL-3.0). Standard open-source copyleft architecture. Fully aligned with open redistribution
-                                                  standards, though any commercial packaging of the collective product environment requires adhering to GPL code availability guidelines.
-    3a Distribution method                        Bundled natively as a local application folder tracking inside `Resources/ScanCore`.
-    3b Download source used                       Authoritative internal application repository codebase assets.
-    3c How an installer obtains this version      Included out-of-the-box by cloning or extracting the primary HRConvert2 repository package.
-    3d Inspection of any bundled binary or code   Inspection Excellent. Highly transparent, cleanly formatted, and fully visible PHP scripts that are completely open
-                                                  for thorough internal code analysis, security auditing, and rule adjustments.
-    3e Sanity check of the build system           Fully validated via our internal application integration tests and standard file processing quality checks.
-    3f Build script provided                      No.
+    1a Security design is amenable to ours        Yes. HonestRepair's own scanner, one PHP file with its configuration & two definitions files. It opens a
+                                                  file by its structure & matches it against hashes, strings, hosts & names, changes nothing, & connects to
+                                                  nothing while it scans.
+    1b Recent CVEs, issues or exploits            None published on 12/09/2026. This record said until this audit that it carried no risk, & that is
+                                                  withdrawn: it parses zip, gzip, tar & png content itself, in PHP, so a flaw there would be its own. Its own
+                                                  check & test pass in canon's suite, 98 cases in the last run.
+    1c Development activity & breakage risk       Active, in this project. v2.0.0 is its current tag, & each product carries it. The pipeline reads a verdict
+                                                  from its report, & treats any exit status but 0 as a scan that did not happen.
+    1d What it needs to function                  PHP 8.0 or later on the command line. zlib for compressed members, which are reported incomplete without it.
+                                                  posix only when it runs as root, which it never does in the sandbox. No network while it scans.
+    1e Can it be sandboxed or isolated            Yes. The ScanCore pipeline runs it under the scancore profile, with its own folder read only at /res, no
+                                                  network, the upload read only & a scratch report its only writable file. This record said until this audit
+                                                  that it could not be sandboxed. The profile adds /etc/php read only, for a reason v2.0.0 no longer has: it
+                                                  calls no ctype function, & a removal test on 12/09/2026, on Ubuntu 24.04.5 with PHP 8.3.6, found it scans
+                                                  correctly without /etc/php. bisect.sh has not been run on it. The profile does not set RequireSandbox.
+    1f Security options & hardened configuration  Memory & chunk size are passed with each scan, sized to the Scan ceiling, & its report is held to a size.
+                                                  Links are skipped. A decompression bomb is reported infected.
+    1g Could another dependency do this better    For breadth of signatures, ClamAV. ScanCore is the default because it ships with the application & needs
+                                                  nothing installed, & both are offered.
+    1h Origin & supply chain risk                 Written by Justin Grimes at github.com/zelon88/ScanCore, & bundled byte for byte as its v2.0.0 tag. Its
+                                                  definitions are published at zelon88/ScanCore_Definitions, & the 906 it ships are each marked
+                                                  src=legacy-hashes. An update ScanCore fetches for itself is trusted on its host's certificate alone, & no
+                                                  product runs one.
+    1i Dependency traps for existing installs     Its definitions are as current as the release that shipped them, because no product updates them in place.
+    2a System package versus a source build       Bundled. Nothing is installed.
+    2b Build flags, libraries & features          None. It is interpreted PHP.
+    2c Minimum version & version edge cases       2.0, the manifest's floor & the version bundled.
+    2d Licensing implications of the build        GPL-3.0, the products' own license.
+    3a Distribution method                        Bundled at Resources/Pipelines/ScanCore/ScanCore in each product.
+    3b Download source used                       github.com/zelon88/ScanCore, at its v2.0.0 tag.
+    3c How an installer obtains this version      It arrives with the application & each update of it. Nothing is installed.
+    3d Inspection of any bundled binary or code   Each product's copy, & canon's, matched the v2.0.0 tag byte for byte on 12/09/2026. Its own check & test run
+                                                  in canon's suite.
+    3e Sanity check of the build system           Nothing is built.
+    3f Build script provided                      No. Nothing is built.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

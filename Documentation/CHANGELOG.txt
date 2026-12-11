@@ -26,6 +26,20 @@ The authoritative list of dependencies is Resources/Engine/depends.php & Resourc
 
 
 --------------------
+COMMIT 12/11/2026
+v4.4.5 - Take the HRProprietary Engine v5.1.4, & the dependency approvals it renewed.
+
+-v4.4.5.
+-Engine v5.1.2. -u=edge installs the default branch, whatever its name. The Environment Core & the Setup Core are v5.1.2, & the core requires the Setup Core's.
+-engine.php is v5.1.2ur. It keeps v4.4.4's help, & its -u=edge row says the default branch.
+-Every approval canon v5.1.4 renewed is in HRConvert2's records, by section: 72 sections in 28 records. Each record keeps HRConvert2's own facts. Purple_Team WO-0003.
+-Each renewed approval runs to 01/01/2028, but PyMeshLab's, which runs to 01/01/2027 only. Purple_Team WO-0007 replaces it.
+-test_install & test_starter take canon's checks of the default branch.
+-hrconvert2-faults.txt runs the end to end check for v4.4.5.
+-ABOUT_NETWORK_ISOLATION says what bisect.sh does.
+-ABOUT_COMMAND_LINE_ARGUMENTS, ERROR_DESCRIPTIONS, DEVELOPMENT_NOTES, INSTALLATION_INSTRUCTIONS & ENGINE_RECONCILIATION_HRCONVERT2 follow.
+
+--------------------
 COMMIT 12/10/2026
 v4.4.4 - Help by section, a sign in that survives leaving a page as its key is traded, & HRConvert2's own test tools in the repository.
 

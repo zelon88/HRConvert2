@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / Fileinformation ...
-// / v5.1.0.
+// / v5.1.2.
 // / HRConvert2 Setup Core.
 // / A detachable installation & configuration component. convertCore.php runs without it.
 // / This file defines functions only. convertCore.php dispatches into them.
@@ -39,7 +39,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A c
 
 // / -----------------------------------------------------------------------------------
 // / The component version. convertCore.php reads this without executing the file.
-$SetupCoreVersion = 'v5.1.0';
+$SetupCoreVersion = 'v5.1.2';
 // / -----------------------------------------------------------------------------------
 
 
@@ -4056,7 +4056,7 @@ function updateApplication($requestedVersion) {
     if ($requestedVersion === '') $requestedVersion = $AutoUpdateTargetVersion;
     list ($targetResolved, $targetVersion, $targetURL) = resolveUpdateTarget($requestedVersion);
     // / Refuse to reinstall the version that is already running.
-    // / edge is always fetched, because master moves without the version stamp changing.
+    // / edge is always fetched, because the default branch moves without the version stamp changing.
     if ($targetResolved && $targetVersion !== 'edge' && ltrim($targetVersion, 'vV') === ltrim($EngineApplicationVersion, 'vV')) {
       $targetResolved = FALSE;
       print($Lol.'Version '.$targetVersion.' is already installed. Nothing to do.'.$Lol.$Lol);

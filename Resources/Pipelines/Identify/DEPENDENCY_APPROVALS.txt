@@ -37,12 +37,17 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 --7-Zip--
 
   Approval record
-    Status                                        NOT YET AUDITED
-    Approved on                                   NOT YET AUDITED
-    Expires on                                    NOT YET AUDITED
-    Audited by                                    NOT YET AUDITED
-    Audit outcome                                 NOT YET AUDITED
-    Notes or Conditions                           NOT YET AUDITED
+    Status                                        ADOPTED
+    Approved on                                   12/10/2026
+    Expires on                                    01/01/2028
+    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
+    Audit outcome                                 PASSED WITH CONDITIONS
+    Notes or Conditions                           Approved as HRConvert2's own build of 26.06, made by build-7zip.sh from the source its Fallback pins by
+                                                  SHA-256, & as a distribution's build of 7-Zip itself at 26.02 or later. The p7zip-full package, which on
+                                                  Debian 12 carries 7-Zip 26.02, has its final approval here: it is not renewed after 01/01/2028, as
+                                                  Purple_Team MN-0003 decided, & WO-0005 replaces it. It reads untrusted archives under the archive profile,
+                                                  which does not set RequireSandbox, so a host that runs it without a sandbox runs it outside this approval.
+                                                  RequireSandbox for the archive profile is proposed.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        7z
@@ -58,37 +63,66 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     Purpose                                       Extracts every archive format offered.
 
   Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        NOT YET ANSWERED
-    1b Recent CVEs, issues or exploits            NOT YET ANSWERED
-    1c Development activity & breakage risk       NOT YET ANSWERED
-    1d What it needs to function                  NOT YET ANSWERED
-    1e Can it be sandboxed or isolated            NOT YET ANSWERED
-    1f Security options & hardened configuration  NOT YET ANSWERED
-    1g Could another dependency do this better    NOT YET ANSWERED
-    1h Origin & supply chain risk                 NOT YET ANSWERED
-    1i Dependency traps for existing installs     NOT YET ANSWERED
-    2a System package versus a source build       NOT YET ANSWERED
-    2b Build flags, libraries & features          NOT YET ANSWERED
-    2c Minimum version & version edge cases       NOT YET ANSWERED
-    2d Licensing implications of the build        NOT YET ANSWERED
-    3a Distribution method                        NOT YET ANSWERED
-    3b Download source used                       NOT YET ANSWERED
-    3c How an installer obtains this version      NOT YET ANSWERED
-    3d Inspection of any bundled binary or code   NOT YET ANSWERED
-    3e Sanity check of the build system           NOT YET ANSWERED
-    3f Build script provided                      NOT YET ANSWERED
+    1a Security design is amenable to ours        Not on its own. Its many format handlers, in C & C++, are a steady source of memory-safety flaws, so it is
+                                                  approved only inside the sandbox.
+    1b Recent CVEs, issues or exploits            26.01 fixed eight memory-safety flaws, among them CVE-2026-48095, a heap overflow in the NTFS handler, &
+                                                  26.02 fixed CVE-2026-14266, a heap overflow in the XZ decoder. 26.03 to 26.06 each fixed vulnerabilities
+                                                  they do not name, & the one they name, CVE-2026-58052, concerns Windows' Mark of the Web. No advisory
+                                                  against 26.06 was found on 12/10/2026.
+    1c Development activity & breakage risk       Very active. Igor Pavlov released 26.01 in April 2026 & 26.06 in November, four releases between.
+    1d What it needs to function                  The archive it reads & the folder it writes to. No network & no display.
+    1e Can it be sandboxed or isolated            Yes. Archive, Extractor, Identify & the Archiver run it under the archive profile, which adds nothing to the
+                                                  Engine's base & does not set RequireSandbox, so a container without a sandbox runs it unprotected by
+                                                  default. An extraction mounts the folder holding the archive read only & an empty folder writable. bisect.sh
+                                                  has not been run on it.
+    1f Security options & hardened configuration  None of its own that HRConvert2 relies on. Archive & Extractor list an archive first, refuse one over
+                                                  --Maximum Extracted Size-- or --Maximum Extracted Files--, stop an extraction that grows past them, &
+                                                  extract with -aou & -p-. Archive then removes every link that resolves outside what was extracted, &
+                                                  Extractor keeps regular files alone.
+    1g Could another dependency do this better    No. It reads more formats than any other tool here, & the own build keeps it current where the distributions
+                                                  lag.
+    1h Origin & supply chain risk                 Igor Pavlov's 7-Zip. The own build fetches its tarball from github.com/ip7z/7zip or 7-zip.org, & refuses it
+                                                  unless it matches the SHA-256 the manifest pins.
+    1i Dependency traps for existing installs     Ubuntu 24.04's package carries 23.01, below the floor, so the own build runs there. Debian 12 carries 26.02
+                                                  only in its security archive, so which copy a Debian 12 host runs depends on its package. The own build
+                                                  needs a compiler & a route to GitHub or 7-zip.org.
+    2a System package versus a source build       HRConvert2's own build wherever the distribution's falls below 26.02, as Ubuntu 24.04's does. Debian 12's
+                                                  security archive carries 7-Zip 26.02 under the old name, as p7zip-full 16.02+really26.02+dfsg-0+deb12u1, & a
+                                                  host with it installed runs that instead.
+    2b Build flags, libraries & features          build-7zip.sh builds 7zz with 7-Zip's own GCC makefile, which adds -fPIC & -z noexecstack & no other
+                                                  hardening, so the rest comes from the host's compiler. Ubuntu 24.04's turns on all five flags the last audit
+                                                  made mandatory, as measured on 12/10/2026. Debian 12's does not. Adding them to build-7zip.sh is proposed.
+    2c Minimum version & version edge cases       26.02, the manifest's floor, set by CVE-2026-14266. The own build is 26.06. Raising the floor to 26.06 is
+                                                  proposed, so a distribution's copy carries what 26.03 to 26.06 fixed.
+    2d Licensing implications of the build        LGPL-2.1, with some parts BSD-3-Clause & its RAR decoder under the unRAR restriction, which forbids using
+                                                  that code to make a RAR compressor. HRConvert2 runs it as a program & never links it.
+    3a Distribution method                        Source tarballs, such as 7z2606-src.tar.xz, & each distribution's package.
+    3b Download source used                       GitHub's release of ip7z/7zip, or 7-zip.org's copy of the same tarball. An administrator may supply the
+                                                  tarball as DEPENDENCY_SOURCE instead, & it is checked the same way.
+    3c How an installer obtains this version      The application's --setup --install-depends, which builds its own where the distribution's falls below the
+                                                  floor.
+    3d Inspection of any bundled binary or code   Nothing is bundled. The source is upstream's, & only its checksum is checked here.
+    3e Sanity check of the build system           build-7zip.sh refuses a tarball whose SHA-256 differs, & a program that does not report the version it was
+                                                  asked for.
+    3f Build script provided                      Yes, Documentation/Build/build-7zip.sh.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --Bubblewrap--
 
   Approval record
-    Status                                        NOT YET AUDITED
-    Approved on                                   NOT YET AUDITED
-    Expires on                                    NOT YET AUDITED
-    Audited by                                    NOT YET AUDITED
-    Audit outcome                                 NOT YET AUDITED
-    Notes or Conditions                           NOT YET AUDITED
+    Status                                        ADOPTED
+    Approved on                                   12/10/2026
+    Expires on                                    01/01/2028
+    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
+    Audit outcome                                 PASSED WITH CONDITIONS
+    Notes or Conditions                           Approved as the Engine builds its sandboxes at v5.1.1. The folder an upload is in is bound last, & nothing
+                                                  is mounted beneath /in, /out or /work. That order keeps CVE-2026-87766 out of reach while the distributions'
+                                                  packages carry it, so a change to it, or a profile that mounts beneath those folders, needs a fresh audit
+                                                  first. Holds at 0.8 or later, where every sandbox carries --disable-userns. On 0.4 to 0.7, which the
+                                                  manifest's floor still admits & Ubuntu 22.04 carries, a sandbox cannot stop a tool making user namespaces.
+                                                  Never installed or run setuid. A fresh audit is due when a distribution ships the fix for CVE-2026-87766,
+                                                  when the manifest's floor moves, or when the Engine changes the flags every sandbox carries.
 
   Manifest facts, read from Resources/Engine/depends.php
     Binary                                        bwrap
@@ -104,25 +138,60 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     Purpose                                       Isolates every conversion from the host & the network.
 
   Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        NOT YET ANSWERED
-    1b Recent CVEs, issues or exploits            NOT YET ANSWERED
-    1c Development activity & breakage risk       NOT YET ANSWERED
-    1d What it needs to function                  NOT YET ANSWERED
-    1e Can it be sandboxed or isolated            NOT YET ANSWERED
-    1f Security options & hardened configuration  NOT YET ANSWERED
-    1g Could another dependency do this better    NOT YET ANSWERED
-    1h Origin & supply chain risk                 NOT YET ANSWERED
-    1i Dependency traps for existing installs     NOT YET ANSWERED
-    2a System package versus a source build       NOT YET ANSWERED
-    2b Build flags, libraries & features          NOT YET ANSWERED
-    2c Minimum version & version edge cases       NOT YET ANSWERED
-    2d Licensing implications of the build        NOT YET ANSWERED
-    3a Distribution method                        NOT YET ANSWERED
-    3b Download source used                       NOT YET ANSWERED
-    3c How an installer obtains this version      NOT YET ANSWERED
-    3d Inspection of any bundled binary or code   NOT YET ANSWERED
-    3e Sanity check of the build system           NOT YET ANSWERED
-    3f Build script provided                      NOT YET ANSWERED
+    1a Security design is amenable to ours        Yes. A small C program that builds a sandbox from unprivileged namespaces, then runs the tool in it & holds
+                                                  no privilege of its own, because nothing here installs it setuid. It is the one boundary between a parser &
+                                                  the host, so every other approval in these records leans on this one.
+    1b Recent CVEs, issues or exploits            One is open on every platform the products install from. CVE-2026-87766, GHSA-pxhw-h44j-8pfx: during setup,
+                                                  a file or folder bubblewrap creates beneath content it has already mounted can follow a symlink in that
+                                                  content onto the host. It is fixed in 0.12.0. On 12/09/2026 Debian 12 lists it ignored for 0.8.0-2+deb12u1,
+                                                  & Ubuntu withdrew its fix from 22.04, 24.04 & 26.04 in USN-8779-2 after the fix broke Flatpak. The Engine is
+                                                  not exposed as it builds sandboxes at v5.1.1: every mount point is made before the folder an upload is in is
+                                                  bound, which is always last, & nothing is mounted beneath that folder. CVE-2026-41163 & CVE-2020-5291 affect
+                                                  a setuid bubblewrap alone, which nothing here installs.
+    1c Development activity & breakage risk       Active. 0.11.1 was released in March 2026, 0.11.2 in April, 0.12.0 in August, 0.13.0 in September & 0.13.1
+                                                  in October. 0.11.2 deprecated setuid mode. Every flag the Engine passes has been there since 0.8. The risk
+                                                  is the distributions' own: Ubuntu's fix for CVE-2026-87766 broke Flatpak & was withdrawn, & a fix shipped
+                                                  again may resolve links differently. verifySandboxLauncher() proves a sandbox can be built before any tool
+                                                  runs in one, so a launcher that can no longer build one is reported by -v, & the settings decide whether a
+                                                  tool runs without it.
+    1d What it needs to function                  Unprivileged user namespaces, which a kernel may restrict. Ubuntu 23.10 & later grant one only to a program
+                                                  under an AppArmor profile that allows it, so on such a host every sandbox runs the Engine's own copy of
+                                                  bwrap, under the profile attached to that copy. A container needs the options the Dockerfile names. It needs
+                                                  no network, no service & no state of its own.
+    1e Can it be sandboxed or isolated            It is the sandbox. limitCommand() holds it & everything beneath it to the resource ceiling of the tool it
+                                                  runs. Where no sandbox can be built, a tool whose profile sets RequireSandbox is refused, & any other is
+                                                  refused or run unprotected as --Require Sandbox-- decides, or --Require Sandbox On Docker-- in a container,
+                                                  which runs it unprotected by default.
+    1f Security options & hardened configuration  Every sandbox carries --unshare-all, --die-with-parent & --new-session, the system's folders read only, an
+                                                  empty /tmp & /run, & the Engine's own passwd, group & machine-id where it can make them. --unshare-user &
+                                                  --disable-userns are added where the launcher builds them, which is 0.8 & later. The network is shared only
+                                                  with a call that asks for it, & then with no resolver. No seccomp filter is passed, though this record said
+                                                  one was until this audit.
+    1g Could another dependency do this better    No. It is the sandbox Flatpak relies on, & it needs no service & no privilege. A seccomp filter passed to it
+                                                  would narrow what a tool may ask of the kernel, & is worth a work order of its own.
+    1h Origin & supply chain risk                 The containers project on GitHub, maintained by Simon McVittie & others, & installed from each
+                                                  distribution's signed archive. The Engine's copy is the system's binary, compared by hash whenever -fp or -v
+                                                  checks it, & reported BEHIND once the system's binary changes.
+    1i Dependency traps for existing installs     On Ubuntu 23.10 & later a sandbox needs the Engine's copy & its AppArmor profile, which --setup
+                                                  --install-depends installs, & -fp reports a copy that is MISSING, UNSAFE, NOT RUNNABLE, ORPHANED or BEHIND.
+                                                  A fix to the system's bubblewrap reaches no sandbox until --setup --update-depends refreshes the copy. A
+                                                  container builds no sandbox unless it was started with the options the Dockerfile names. Below 0.8 a sandbox
+                                                  cannot stop a tool making user namespaces.
+    2a System package versus a source build       The system package, because each distribution's archive carries its fixes & the AppArmor profile attaches to
+                                                  a copy of it. A source build of 0.13.1 would close CVE-2026-87766 on every platform at the cost of owning
+                                                  every update after it, & is not needed while the Engine's mount order keeps that flaw out of reach.
+    2b Build flags, libraries & features          The distributions' builds. Ubuntu 24.04 installs it without the setuid bit, & nothing here adds one.
+    2c Minimum version & version edge cases       The manifest says 0.4. --disable-userns needs 0.8, & CVE-2026-87766 is fixed in 0.12.0. Raising the floor to
+                                                  0.8 is proposed to the Owner, & would leave Ubuntu 22.04's 0.6.1 short of it.
+    2d Licensing implications of the build        LGPL-2.0 or later. It is run as a program & never linked, & the products do not redistribute it.
+    3a Distribution method                        The distribution's package, from the manifest's entry.
+    3b Download source used                       Each distribution's own archive.
+    3c How an installer obtains this version      The application's --setup --install-depends installs it, & on a host that restricts user namespaces copies
+                                                  it to /usr/local/libexec/<application>/bwrap & loads the AppArmor profile attached to that copy. --setup
+                                                  --update-depends refreshes the copy.
+    3d Inspection of any bundled binary or code   Nothing is bundled. The copy is compared by hash with the system's binary whenever -fp or -v checks it.
+    3e Sanity check of the build system           The distribution's.
+    3f Build script provided                      No. Nothing is built.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -221,12 +290,14 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 --ImageMagick--
 
   Approval record
-    Status                                        NOT YET AUDITED
-    Approved on                                   NOT YET AUDITED
-    Expires on                                    NOT YET AUDITED
-    Audited by                                    NOT YET AUDITED
-    Audit outcome                                 NOT YET AUDITED
-    Notes or Conditions                           NOT YET AUDITED
+    Status                                        ADOPTED
+    Approved on                                   12/10/2026
+    Expires on                                    01/01/2028
+    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
+    Audit outcome                                 PASSED WITH CONDITIONS
+    Notes or Conditions                           Approved as HRConvert2's own build of 7.1.2-36, at the commit Documentation/Build/build-imagemagick-v7.sh
+                                                  pins, with ImageMagick's secure policy, run under the imagemagick sandbox profile, which never runs without
+                                                  a sandbox. A fresh audit is due when the pin moves.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        magick
@@ -242,25 +313,32 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     Purpose                                       Converts raster images & splits pages for OCR.
 
   Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        NOT YET ANSWERED
-    1b Recent CVEs, issues or exploits            NOT YET ANSWERED
-    1c Development activity & breakage risk       NOT YET ANSWERED
-    1d What it needs to function                  NOT YET ANSWERED
-    1e Can it be sandboxed or isolated            NOT YET ANSWERED
-    1f Security options & hardened configuration  NOT YET ANSWERED
-    1g Could another dependency do this better    NOT YET ANSWERED
-    1h Origin & supply chain risk                 NOT YET ANSWERED
-    1i Dependency traps for existing installs     NOT YET ANSWERED
-    2a System package versus a source build       NOT YET ANSWERED
-    2b Build flags, libraries & features          NOT YET ANSWERED
-    2c Minimum version & version edge cases       NOT YET ANSWERED
-    2d Licensing implications of the build        NOT YET ANSWERED
-    3a Distribution method                        NOT YET ANSWERED
-    3b Download source used                       NOT YET ANSWERED
-    3c How an installer obtains this version      NOT YET ANSWERED
-    3d Inspection of any bundled binary or code   NOT YET ANSWERED
-    3e Sanity check of the build system           NOT YET ANSWERED
-    3f Build script provided                      NOT YET ANSWERED
+    1a Security design is amenable to ours        Yes, with care. It reads well over a hundred formats, & its policy is what keeps a coder or a delegate from
+                                                  doing more than converting.
+    1b Recent CVEs, issues or exploits            Every 2026 advisory this audit found was fixed by 7.1.2-32 or earlier, among them CVE-2026-56379, a command
+                                                  injection through SVG fixed in 7.1.2-15, & CVE-2026-109282, fixed in 7.1.2-32. None was found against
+                                                  7.1.2-36 on 12/10/2026.
+    1c Development activity & breakage risk       Very active, with a release most weeks. The pin moves by changing the tag & its commit together.
+    1d What it needs to function                  The file it reads, a folder to write in, & its configuration in /etc/ImageMagick-7.
+    1e Can it be sandboxed or isolated            Yes, & it is never run without one: the imagemagick profile sets RequireSandbox. bisect.sh has not been run
+                                                  on it.
+    1f Security options & hardened configuration  Built --with-security-policy=secure, ImageMagick's restrictive policy for untrusted files, with a quantum
+                                                  depth of 8.
+    1g Could another dependency do this better    No.
+    1h Origin & supply chain risk                 github.com/ImageMagick/ImageMagick, fetched at its tag & built only where the tag still names the pinned
+                                                  commit.
+    1i Dependency traps for existing installs     The secure policy refuses some formats a default build reads. A build takes a long time on a small board.
+    2a System package versus a source build       A source build, because Debian 12 & Ubuntu 24.04 carry ImageMagick 6.
+    2b Build flags, libraries & features          HEIC, AVIF, JPEG XL, JPEG 2000, OpenEXR & camera raw on, the secure policy, a quantum depth of 8 & shared
+                                                  libraries.
+    2c Minimum version & version edge cases       7.1, the manifest's floor, & 7.1.2-36 as built.
+    2d Licensing implications of the build        The ImageMagick License, which is Apache-2.0 in form & compatible with GPLv3.
+    3a Distribution method                        Built from source on each host, & never bundled.
+    3b Download source used                       github.com/ImageMagick/ImageMagick, by tag & commit.
+    3c How an installer obtains this version      The application's --setup --install-depends runs build-imagemagick-v7.sh.
+    3d Inspection of any bundled binary or code   Nothing is bundled.
+    3e Sanity check of the build system           The script refuses a tag that no longer names the pinned commit, & removes nothing until it has.
+    3f Build script provided                      Yes. Documentation/Build/build-imagemagick-v7.sh.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

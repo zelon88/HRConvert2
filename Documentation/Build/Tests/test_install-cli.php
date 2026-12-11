@@ -422,4 +422,21 @@ check('a retired path that could reach outside the installation leaves nothing o
   && strpos((string)$TestLog[0], 'WARNING!!! The contract names ../Resources among the paths no release ships') === 0, json_encode(array($missingCode, $TestLog)));
 $EngineRetiredPaths = array();
 
+// Part 17. -u=edge fetches the default branch, whatever the repository names it, from v5.1.2. HRProtect's only branch is main &
+// HRConvert2's is master, & both resolve to the one address GitHub serves a default branch at. A version still resolves to its tag.
+// The function is lifted where shell_exec is a stand-in that hands back NULL in the place of the call, so nothing here reaches
+// the network even if a target asks it to. Only latest may ask, & a further check holds that neither target here does.
+standInFor('Update', array('shell_exec'));
+liftFunctionsInto('Update', $tree.'/Resources/Engine/Cores/environmentCore.php', array('resolveUpdateTarget'), array('shell_exec'));
+setHooks(array('shell_exec' => function ($arguments, $callCount) { return array('answer', NULL); }));
+$edgeAnswers = array();
+foreach (array('zelon88/HRProtect', 'zelon88/HRConvert2') as $UpdateSourceRepository) $edgeAnswers[] = Update\resolveUpdateTarget('edge');
+$tagAnswer = Update\resolveUpdateTarget('v3.6.8');
+check('-u=edge fetches the default branch of HRProtect & of HRConvert2 alike, & names no branch',
+  $edgeAnswers === array(array(TRUE, 'edge', 'https://github.com/zelon88/HRProtect/archive/HEAD.tar.gz'), array(TRUE, 'edge', 'https://github.com/zelon88/HRConvert2/archive/HEAD.tar.gz')),
+  json_encode($edgeAnswers));
+check('-u=v#.#.# still fetches exactly that tag', $tagAnswer === array(TRUE, 'v3.6.8', 'https://github.com/zelon88/HRConvert2/archive/refs/tags/v3.6.8.tar.gz'), json_encode($tagAnswer));
+check('neither -u=edge nor -u=v#.#.# asks the network', !isset($TestHookCalls['shell_exec']), json_encode($TestHookCalls));
+setHooks(array());
+
 finish('test_install');

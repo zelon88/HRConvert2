@@ -82,6 +82,26 @@ on a page reached from one of this site's own pages, & never in a tab a page of 
 from or still holds, & it forgets any other. A key a tab holds there can still be read by a page of
 another site the tab goes to or that holds it. Serve accounts over HTTPS.
 
+NO PAGE OF ANOTHER SITE MAY FRAME A PAGE, FROM v5.1.1.
+Cross-Origin-Opener-Policy does nothing for a frame, & a frame keeps the name a page gives it
+across every page it shows. Until v5.1.1 a page of another site could frame a page of this site
+two ways. A user who signed in inside the frame left the key in the frame's window.name, & that
+site sent the frame to a page of its own, which read the key. Or that site named the frame with
+a key of an account of its own, which the framed page took up, so whatever the visitor sent
+went to that account.
+While accounts are on, every response carries Content-Security-Policy frame-ancestors 'self' &
+X-Frame-Options SAMEORIGIN beside Cross-Origin-Opener-Policy, from sendFramingPolicy() in the
+Authentication Core, so a browser draws a page of this site in a frame of this site alone. A
+page sent after something was written before its headers goes without them, & a WARNING says
+so. It was published on 12/09/2026 as GHSA-m3wr-pvgw-v8p9. An administrator who cannot update
+an older Engine yet sends both headers from the web server's configuration, or turns accounts off.
+HRC2-SignIn.js is a second layer behind the headers, from HRConvert2 v4.4.4, for a browser that
+does not enforce them. In a page another site frames it takes up no key the frame was named
+with, & keeps none, not even the one a sign in made inside the frame was answered with, so the
+page is a visitor's there. It asks the browser which site each page above it belongs to, & a
+page above it that it may not ask about is taken to be another site's. A page of this site may
+still frame it, & it takes up a key there as it does in a tab.
+
 THE KEY IS PRESENTED WITH EVERY REQUEST & TRADED ON A TIMER.
 Every request the page sends to its own core carries the key, a form, a script's request & an
 upload alike. A request presenting the current key inside its life is signed in, & so is one
@@ -94,7 +114,8 @@ for --Sign In Key Lifetime-- seconds. The defaults are 6 & 30. Trading spends th
 A HIDDEN TAB STAYS SIGNED IN.
 A browser slows a hidden tab's own timers to once a minute, which would outlive a key. The page
 runs its timer in a dedicated worker, HRC2-SignInTimer.js, which the browser does not slow, &
-trades at once whenever the tab is shown again. A browser with no workers uses the page's timer.
+trades at once whenever the tab is shown again. A browser with no workers uses the page's timer,
+& so does one whose worker cannot start, from HRConvert2 v4.4.4.
 
 A RELOAD STAYS SIGNED IN.
 A reloaded page is drawn as a visitor's, because a reload sends no key. Its script finds the key
@@ -105,6 +126,14 @@ A KEY TRADED TWICE ENDS THE SIGN IN.
 A key is traded once. A spent key traded again means two pages held the same key, so the sign in
 is ended for both, the user signs in again, & a WARNING is logged. A browser that copies a page's
 key into a second tab does it too, & that ends the sign in & nothing more.
+
+A PAGE LEFT AS ITS KEY IS TRADED STAYS SIGNED IN, FROM HRConvert2 v4.4.4.
+Until v4.4.4 a page left while a trade was in flight lost the answer with the page, & the next
+page traded the key that trade had spent, which ended the sign in. Every form the page sends to
+its own core waits for a trade under way, one a script sends as well as one a user does, so the
+next page carries the newest key. Once a form that takes the page away is sent, no trade is begun
+for ten seconds, & the next page trades the key it was sent with. A form sent to a new tab carries
+no key & waits for nothing, because the tab it opens holds none.
 
 A SIGN IN ENDS WHEN
   The user signs out, which removes it.

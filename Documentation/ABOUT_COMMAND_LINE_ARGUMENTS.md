@@ -75,7 +75,7 @@ HRConvert2 should be run as **root** when using the command line.
 Running as a non-root user is safe but structurally limited.
 
 * **Fail-Safe Filesystem:** Any operation requiring write access that the current user lacks will fail safely rather than partially completing. The filesystem is never left in a broken state.
-* **Unrestricted Flags:** The version (`-v`) and help (`-h`) arguments work for any user.
+* **Unrestricted Flags:** The version (`-v`) and help (`-h`, `--help-all`) arguments work for any user.
 * **Secret File Protection:** The install secret is `root:www-data 0640`, in a folder that is `root:www-data 0750` and at the top of the data location, so a non-root user who is not the web server user and is not in its group can read neither copy, and cannot even list `Secrets`. This is deliberate, because this file derives every session identifier in the application. Any other account's command is given a secret of its own, in a folder of its own, even where that account is in the group, and so is the web server user's for anything but the listener's commands, `-c` and `--status`. `-v` names that row `Per user secret`.
 
 ### Manual Permission Management
@@ -104,6 +104,7 @@ sudo php /var/www/html/HRProprietary/HRConvert2/convertCore.php -fp
 |---|---|---|
 | `-v`, `--version` | Display version & dependency information. | any user |
 | `-h`, `--help` | Display the built in help message. | any user |
+| `--help-all` | Display every option of every command, by section. | any user |
 | `--status` | Report listener, budget & data location state. | any user |
 | `-c`, `--clean` | Sweep expired sessions from both data locations. Root hands the sweep to `www-data`. | root or `www-data` |
 | `-c=<minutes>` | Sweep sessions older than that many minutes. | root or `www-data` |
@@ -165,8 +166,12 @@ It analyzes and reports:
 * **Only the web server user asks the listener.** Its state is in a folder only that account can read, so `-v` run as root or any other account reports the listener as `NOT ASKED` and names `--status`, which root hands to that account. Until v4.0.6 another account reported a running listener as `STOPPED`.
 * **The secret row is named for the secret it judges.** An account with a secret of its own reads `Per user secret`, where until v4.0.6 it read `Install secret`.
 
-### ❓ About `-h` and `--help`
+### ❓ About `-h`, `--help` and `--help-all`
 Displays the built-in help message. It lists every supported argument and references the relevant in-depth manuals located in the `Documentation` folder.
+
+* **One Table, By Section:** From v4.4.4 the help is one table. Information, Installation, Updates, Sessions, Listener, Accounts, Pipelines & workflows, Storage where it is offered, and Development each hold their commands, with what each does beside it, and HRConvert2's own arguments follow under **HRConvert2**.
+* **Every Option:** `--help-all` prints the same table with every option of `--setup`, `--config` and `--pipeline` beneath its command. `-h` names it under **Usage**.
+* **An Option `--pipeline` Does Not Know:** is refused with every option it does know, and exits `2`.
 
 * **Blank Invocations:** Running the command with no arguments automatically triggers the help screen. Running web logic directly in a terminal would otherwise dump raw HTML into the shell and mistakenly create orphaned user sessions.
 * **Invalid Flags:** Unrecognized arguments default to this help screen and write a warning to the log file.

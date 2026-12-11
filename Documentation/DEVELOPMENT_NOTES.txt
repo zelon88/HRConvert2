@@ -82,6 +82,15 @@ AN OPTION TYPED ON ITS OWN NAMES THE COMMAND THAT CHECKS EVERYTHING. v5.1.0.
 An array keeps the last of two equal keys, so --check-depends typed alone was said to be
 --pipeline's, where --setup --check-depends is the one that checks every dependency. It is named
 once, as --setup's.
+
+-h IS ONE TABLE, BY SECTION, & --help-all HOLDS EVERY OPTION. v5.1.1ur, IN HRConvert2 v4.4.4.
+-h listed the Engine's commands & then the application's, each with notes of its own, & each
+command's options in sentences beneath it, so an option was found by reading. One table by section,
+from Information to Development, puts each command beside what it does, & the targets of -u, -c & -k
+beside each. --setup, --config & --pipeline take too many options for one screen, so -h names
+--help-all, which prints the same table with each of those options beneath its command. --setup
+typed alone prints its options from the same rows, & so does an option --pipeline does not know, so
+the three never differ.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -3323,6 +3332,24 @@ DISABLING AN ACCOUNT ENDS ITS SIGN INS. v5.1.1.
 stopped each request, & enabling the account again revived every key held before. HRCloud3 found it.
 Disable & enable now move the account's Generation on, as a new password does, so a key held before
 either is ended for good, & an account an older Engine disabled revives nothing when it is enabled.
+
+A PAGE LEFT AS ITS KEY WAS TRADED ENDED THE SIGN IN. v4.4.4.
+HRCloud3 found it in the copy of HRC2-SignIn.js it took at v4.3.4, & fixed it in its v1.1.0. A trade
+spends the key it sends, & its answer, the new key, came back to a page that had gone. The next page
+traded the spent key, which is what two pages holding one key look like, so the sign in ended. A form
+a user sent waited for a trade under way, & one a script sent did not, & every button that goes to
+another page sends one by script. HRCloud3's fix was taken as it is: a form a script sends waits too,
+no trade is begun for ten seconds once a form that takes the page away is sent, & a timer worker
+that cannot start is replaced by the page's own timer. The test holds a trade in flight in the
+browser, & a navigation, & leaves the page in each.
+
+A PAGE INSIDE A PAGE OF ANOTHER SITE KEEPS NO KEY. v4.4.4.
+The headers that keep a page out of another site's frame came with the Engine at v4.4.3, for
+GHSA-m3wr-pvgw-v8p9. A header does nothing where a browser does not enforce it, or where a proxy takes
+it off, & a frame is the one place a page of another site keeps a hold on a name over HTTPS, so the
+script refuses a key there as well. A frame of this site's own is allowed, as the headers allow it,
+& a page above it that the script may not read is another site's, because a browser refuses that
+read only across origins.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -3492,4 +3519,40 @@ read the way a text is, & each it may be is held to its own lines.
 A CALL THAT LOGGED ONLY ANOTHER CALL'S NOTICE SAID NOTHING OF ITS OWN.
 The notice the kernel hands back names a path & a reason, & not what was being done. Each such call
 begins with a sentence of its own now, so the log says what failed & the catalogue can hold it.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--Tests & Tools--
+
+A RELEASE'S EVIDENCE COMES FROM TOOLS IN THE REPOSITORY. v4.4.4.
+Until v4.4.4 the runner that drove the suites, the end to end & drop in checks, the browser check of
+the sign in & the fault planter lived in the chat that built each release, & each was written again
+whenever its workspace was lost. Purple_Team NCR-0010 asked for them in Documentation/Build, so
+anybody repeats a release's evidence with the tools that made it. Each prints its usage for --help, &
+refuses an argument it does not know, as Purple_Team NCR-0012 asks of a tool.
+
+A FAULT PLANTER'S FAULTS ARE A DECLARED LIST. v4.4.4.
+A tool is seen to work by failing on a fault planted for it, so the planter is the reference every
+other tool is checked against. hrconvert2-faults.txt names each fault, the tool that must catch it &
+a line that tool must print, & hrconvert2-plant-faults.py plants them one at a time, in a copy of the
+tree or in an installation kept for testing, & puts back & checks every file it changed.
+
+FOUND BY PLANTING. THE BROWSER'S FRAME CHECK COULD NOT FAIL. v4.4.4.
+hrconvert2-test-signin.py's first frame check passed with both framing headers taken out of the
+Authentication Core. A page of another site that frames an installation on a local address is refused
+by the browser's own rules for reaching a local network, whatever the headers say, so the check saw a
+refused frame either way. It fetches the page through the browser's route now, as the checks with the
+headers taken off always did, & passes only where the page was fetched & still not framed. The fault
+that found it, F14, is CAPA-0001's verification.
+
+THE EGRESS TEST READ curl's TEXT, WHICH A REFUSAL CHANGES. v4.4.4.
+A refused request prints 000 & exits with a status that is not 0, so the || echo REFUSED after it
+added REFUSED, & the check read 000REFUSED, which it never accepted. It failed where the sandbox did
+its job. It reads curl's exit status now. Purple_Team NCR-0011.
+
+AN IDIOM THAT STOPS PHP IS A FAILURE, NOT THE END OF THE TEST. v4.4.4.
+With a fault planted in redeclare(), an emptied array handed to array_merge() stopped
+hrconvert2-test-redeclare-cli.php with PHP's own error, before the idioms after it ran & before its
+count. Each idiom runs alone now, one that stops PHP is reported failing with what stopped it, & the
+count is always printed.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

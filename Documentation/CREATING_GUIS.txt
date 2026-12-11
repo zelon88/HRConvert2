@@ -396,6 +396,12 @@ From v4.2.1, over plain HTTP, HRC2-SignIn.js takes up a key the tab kept only on
 forward, or on a page reached from one of the GUI's own pages, as ABOUT_AUTHENTICATION says why. A GUI
 that moves between its pages by posting a form, as the included ones do, needs nothing more, & a GUI
 must never set a referrer policy that sends no referrer between its own pages.
+From v4.4.4 a form a script sends waits for a trade under way, as one a user sends did, & no trade is
+begun for ten seconds once a form that takes the page away is sent, so a GUI that moves between its
+pages by calling submit() on a form stays signed in. A GUI sends a form to its core with submit() or a
+submit button, & never by another route, such as a copy of the form's fields fetched by a script &
+written over the page, which waits for nothing. In a page of another site's frame HRC2-SignIn.js
+takes up & keeps no key, so a GUI drawn inside a frame of a site of its own is shown to a visitor.
 header.php points $JsLibraryPath at it & loads it before anything that calls into it.
 That file is static javascript & CANNOT read a language pack, so every string it shows a
 user is passed in as an argument by the PHP that calls it. Pass those strings through

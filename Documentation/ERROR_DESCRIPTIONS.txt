@@ -11200,6 +11200,11 @@ WARNINGS ABOUT THE COMMAND LINE
       From v4.4.0. -fp, -u & --setup --install-complete work from the filesystem root, because each moves the installation aside &
       removes what an earlier run moved aside, & a shell inside the installation would otherwise be left in a folder that is gone.
       Every program the command starts would then say getcwd() failed. Entering the root cannot fail on a working host.
+  The Engine raises this, from Resources/Engine/engine.php, as it prints -h or --help-all.
+    WARNING!!! The help holds a row with no option or nothing to describe it, & is printed as it is.
+      From v5.1.1ur, in HRConvert2 v4.4.4. The table the help prints is written in engine.php, & a row of it names no option or says
+      nothing of one. Only an edit to engine.php can cause it. The help is printed anyway, so the operator still reads every other
+      row. Put engine.php back from the application's release.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 

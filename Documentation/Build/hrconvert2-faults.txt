@@ -1,0 +1,167 @@
+# -----------------------------------------------------------------------------------
+# Copyright Information ...
+# HRConvert2, Copyright on 12/9/2026 by Justin Grimes, www.github.com/zelon88
+#
+# License Information ...
+# This project is protected by the GNU GPLv3 Open-Source license.
+# https://www.gnu.org/licenses/gpl-3.0.html
+#
+# File Information ...
+# v4.4.4.
+# The faults HRConvert2's own tools are calibrated with, declared so that anybody plants the same faults & sees the same
+# failures. Documentation/Build/hrconvert2-plant-faults.py plants them, one at a time, & says whether each was caught.
+# Purple_Team NCR-0010 asked for this list, because a fault planter is the reference every calibration rests on.
+#
+# Each fault begins FAULT <name> & holds these fields, one to a line. \n in Find or Replace is a line break.
+#   Tool       The tool that must catch it, by its register ID in Purple_Team's TR-HRConvert2 & its file.
+#   Measures   What the fault breaks, in a few words.
+#   Where      tree, the default, planted in a copy of the tree. installed, planted in the Application folder of an installation
+#              kept for testing, or hosted, planted in its hosted folder. Each is written back as it was afterwards.
+#   Needs      Programs the tool needs. A fault whose programs this machine lacks is skipped.
+#   File       The file planted in, from the root of where it is planted.
+#   Find       The text the fault replaces. It must occur exactly once, or the fault is refused.
+#   Replace    The text put in its place. Empty takes Find out.
+#   Run        The tool's command, run from the root of the tree. A fault in an installation reads HRC2_TEST_USER &
+#              HRC2_TEST_PASSWORD from the environment where its tool signs in.
+#   Expect     A line the tool must print with the fault planted. The tool must exit with a status that is not 0 as well,
+#              & exit 0 once the fault is taken out.
+#   Timeout    Seconds before a tool still running is stopped. 600 unless named.
+#
+# <3 Open-Source
+# -----------------------------------------------------------------------------------
+
+FAULT F01
+Tool: T-HRCONVERT2-001 hrconvert2-test-addresses-cli.php
+Measures: an IPv4 address carried in IPv6 is no longer judged as the IPv4 it carries
+File: Resources/Engine/engine.php
+Find:   if ($mappedAddress !== '' && $mappedAddress !== FALSE) $cleanAddress = $mappedAddress;\n
+Replace:
+Run: php Documentation/Build/hrconvert2-test-addresses-cli.php
+Expect: 20 addresses tested, 5 wrong
+
+FAULT F02
+Tool: T-HRCONVERT2-002 hrconvert2-test-cliargs-cli.php
+Measures: the command is no longer lowercased
+File: Resources/Kernel/kernel.php
+Find: $ParsedCommand = strtolower(trim($commandParts[0]));
+Replace: $ParsedCommand = trim($commandParts[0]);
+Run: php Documentation/Build/hrconvert2-test-cliargs-cli.php
+Expect: 16 vectors re-parsed upper cased, 14 case sensitivities
+
+FAULT F03
+Tool: T-HRCONVERT2-003 hrconvert2-test-redeclare-cli.php
+Measures: redeclare() assigns before it purges, so it shreds the value it was asked to store
+File: Resources/Kernel/kernel.php
+Find:   $oldValueWasPurged = purgeSensitiveMemory($EnableMemoryProtection, $targetVariable);\n  // / Assign the new value only once the old one has been dealt with.\n  $targetVariable = $newValue;
+Replace:   $targetVariable = $newValue;\n  $oldValueWasPurged = purgeSensitiveMemory($EnableMemoryProtection, $targetVariable);\n  // / Assign the new value only once the old one has been dealt with.
+Run: php Documentation/Build/hrconvert2-test-redeclare-cli.php
+Expect: 4 idioms tested, 4 failing
+
+FAULT F04
+Tool: T-HRCONVERT2-004 hrconvert2-test-scad-cli.php
+Measures: sanitizeSCAD() no longer looks for include
+File: Resources/Pipelines/Scad/pipeline.php
+Find: 'surface', 'include', 'import'
+Replace: 'surface', 'import'
+Run: php Documentation/Build/hrconvert2-test-scad-cli.php
+Expect: 18 evasions tested, 8 wrong
+
+FAULT F05
+Tool: hrconvert2-run-suites.sh
+Measures: the runner reports a suite that failed, here F01's
+File: Resources/Engine/engine.php
+Find:   if ($mappedAddress !== '' && $mappedAddress !== FALSE) $cleanAddress = $mappedAddress;\n
+Replace:
+Run: bash Documentation/Build/hrconvert2-run-suites.sh hrconvert2-test-addresses
+Expect: FAIL  hrconvert2-test-addresses
+
+FAULT F06
+Tool: T-HRCONVERT2-005 hrconvert2-test-egress.sh
+Measures: the egress filter lets everything out, as a network left open would
+Needs: pasta bwrap nft curl
+File: Documentation/Build/hrconvert2-egress.sh
+Find: policy drop;
+Replace: policy accept;
+Run: sudo -u www-data bash Documentation/Build/hrconvert2-test-egress.sh
+Expect: not proved
+Timeout: 180
+
+FAULT F07
+Tool: hrconvert2-test-signin.py
+Measures: a trade is begun while a form takes the page away
+Where: hosted
+File: UI/Default/Resources/JS/HRC2-SignIn.js
+Find:     if (!this.key || Date.now() < this.leavingUntil) { if (onDone) onDone(false); return; }
+Replace:     if (!this.key) { if (onDone) onDone(false); return; }
+Run: python3 -I -B Documentation/Build/hrconvert2-test-signin.py --parts=2
+Expect: FAIL  2.5 no trade is begun while a form takes the page away
+
+FAULT F08
+Tool: hrconvert2-test-signin.py
+Measures: a form a script sends no longer waits for a trade under way
+Where: hosted
+File: UI/Default/Resources/JS/HRC2-SignIn.js
+Find:       if (self.waiting) self.waiting.push(function () { send(form); });\n      else send(form);
+Replace:       send(form);
+Run: python3 -I -B Documentation/Build/hrconvert2-test-signin.py --parts=2
+Expect: FAIL  2.2 a form a script sends waits for a trade under way
+
+FAULT F09
+Tool: hrconvert2-test-signin.py
+Measures: a timer worker that cannot start is no longer replaced by the page's own timer
+Where: hosted
+File: UI/Default/Resources/JS/HRC2-SignIn.js
+Find:         this.worker.onerror = fallBack;\n
+Replace:
+Run: python3 -I -B Documentation/Build/hrconvert2-test-signin.py --parts=2
+Expect: FAIL  2.8 with its timer worker refused
+
+FAULT F10
+Tool: hrconvert2-test-signin.py
+Measures: a page inside a page of another site is taken for one that is not
+Where: hosted
+File: UI/Default/Resources/JS/HRC2-SignIn.js
+Find:     try { if (window.top === window.self) return false; } catch (thrown) { return true; }
+Replace:     return false;
+Run: python3 -I -B Documentation/Build/hrconvert2-test-signin.py --parts=3
+Expect: FAIL  3.4 the framed page takes up no key the other site named it with
+
+FAULT F11
+Tool: hrconvert2-test-e2e.py
+Measures: --help-all is not answered
+Where: installed
+File: Resources/Engine/engine.php
+Find:   if ($cliCommand === '--help-all') $CommandStatus = (showHelpInfo(TRUE) ? 0 : 1);\n  else if (in_array($cliCommand, $managerCommands, TRUE))
+Replace:   if (in_array($cliCommand, $managerCommands, TRUE))
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.4 --parts=1
+Expect: FAIL  1.8 --help-all exits 0
+
+FAULT F12
+Tool: hrconvert2-test-e2e.py
+Measures: a page served with accounts on is sent no X-Frame-Options
+Where: installed
+File: Resources/Engine/Cores/authenticationCore.php
+Find:     header('X-Frame-Options: SAMEORIGIN');\n
+Replace:
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.4 --parts=2
+Expect: FAIL  2.3 with accounts on
+
+FAULT F13
+Tool: hrconvert2-test-e2e.py
+Measures: a page served with accounts on is sent no frame-ancestors, as Purple_Team CAPA-0001 verifies
+Where: installed
+File: Resources/Engine/Cores/authenticationCore.php
+Find:     header('Content-Security-Policy: frame-ancestors \'self\'');\n
+Replace:
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.4 --parts=2
+Expect: FAIL  2.3 with accounts on
+
+FAULT F14
+Tool: hrconvert2-test-signin.py
+Measures: a page served with accounts on is sent neither framing header, so a page of another site frames it
+Where: installed
+File: Resources/Engine/Cores/authenticationCore.php
+Find:     header('Content-Security-Policy: frame-ancestors \'self\'');\n    header('X-Frame-Options: SAMEORIGIN');\n
+Replace:
+Run: python3 -I -B Documentation/Build/hrconvert2-test-signin.py --parts=3
+Expect: FAIL  3.1 with the server's headers, a page of another site cannot frame the page

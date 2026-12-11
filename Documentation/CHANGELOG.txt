@@ -26,6 +26,24 @@ The authoritative list of dependencies is Resources/Engine/depends.php & Resourc
 
 
 --------------------
+COMMIT 12/10/2026
+v4.4.4 - Help by section, a sign in that survives leaving a page as its key is traded, & HRConvert2's own test tools in the repository.
+
+-v4.4.4.
+-GHSA-m3wr-pvgw-v8p9 is published. The one more protection of v4.4.3 is frame-ancestors 'self' & X-Frame-Options: SAMEORIGIN, sent with every page while accounts are on, so a page of another site cannot frame a signed in page to read its key, or sign it in to an account of that site's. ABOUT_AUTHENTICATION describes it.
+-HRC2-SignIn.js takes up & keeps no key in a page another site frames, as a second layer behind those headers.
+-A page left as its key was traded ended the sign in. A form a script sends waits for a trade under way, & no trade is begun while a form takes the page away. A timer worker that cannot start is replaced by the page's own timer.
+-The core & both interfaces are v4.4.4, & the core requires the interfaces. The language packs stay v4.3.0, & config.php v4.2.8.
+-The upload page & the sign in pages pass the Nu HTML checker in both interfaces. Four divs carried a name, the banner had no alt text, a form repeated two ids, & each subheading skipped a level. Each page looks as it did.
+-Engine. -h prints every command in one table, by section, & new --help-all adds every option of --setup, --config & --pipeline. An option --pipeline does not know is refused, & its options are listed. engine.php is v5.1.1ur. ENGINE_RECONCILIATION_HRCONVERT2.txt says what changed.
+-New in Documentation/Build, under Purple_Team NCR-0010. hrconvert2-run-suites.sh runs every suite. hrconvert2-test-e2e.py, hrconvert2-test-dropin.py & hrconvert2-test-signin.py test an installation. hrconvert2-plant-faults.py plants the faults hrconvert2-faults.txt declares. Each prints its usage for --help, & refuses an argument it does not know.
+-hrconvert2-test-egress.sh reads curl's exit status, so it passes where the sandbox refuses the network. Purple_Team NCR-0011.
+-hrconvert2-test-redeclare-cli.php reports an idiom that throws, & always prints its count. Three tools' headers name where their functions are now.
+-convertCore.php describes bisect.sh as it is.
+-Assimp 6.0.6 & PyMeshLab hrconvert2-2025.7.post1-1 stay pinned. Neither upstream has released every fix HRConvert2's builds carry.
+-ABOUT_AUTHENTICATION, ABOUT_COMMAND_LINE_ARGUMENTS, ABOUT_QUALITY_CONTROL, CREATING_GUIS, DEVELOPMENT_NOTES, ERROR_DESCRIPTIONS, INSTALLATION_INSTRUCTIONS & ENGINE_RECONCILIATION_HRCONVERT2 follow.
+
+--------------------
 COMMIT 12/7/2026
 v4.4.3 - Take the HRProprietary Engine v5.1.1.
 

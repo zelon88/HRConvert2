@@ -11,13 +11,13 @@
 # / on a server for users of any web browser without authentication.
 # /
 # / File Information ...
-# / v4.4.4.
+# / v4.4.6.
 # / This file tests an installed HRConvert2 end to end: its command line as an operator types it, & its page & conversions over
 # / HTTP as a browser sends them. It was the HRConvert2 chat's end to end runner, one per release, until v4.4.4, when Purple_Team
 # / NCR-0010 asked for it here, & it holds what every release is checked for.
 # /
 # / Usage, as root, on the machine the installation is on:
-# /   sudo python3 Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.4 [--url=URL] [--hosted=FOLDER] [--data=FOLDER] [--parts=1,2]
+# /   sudo python3 Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.6 [--url=URL] [--hosted=FOLDER] [--data=FOLDER] [--parts=1,2]
 # /
 # /   --expect-version=V  The version -v must name. Required, so a run is never held to whatever happens to be installed.
 # /   --url=URL           The installation's page. http://localhost/HRProprietary/HRConvert2/convertCore.php by default.
@@ -28,8 +28,9 @@
 # / Part 1  The command line. -v names the version & counts its failures truly, -h is one table by section & --help-all adds every
 # /         option of --setup, --config & --pipeline, an option typed alone names its command, & --pipeline verifies every pin.
 # / Part 2  Over HTTP. The page gives a session & the headers accounts call for, & a file of each kind this installation can
-# /         convert is uploaded & converted as the page does it: a subtitle, a sound, a picture, a document & a model. A kind
-# /         whose tools -v does not report ready is said to be skipped, & counts as no check.
+# /         convert is uploaded & converted as the page does it: a subtitle, a sound, a picture, a document & a model by each of the
+# /         Model pipeline's routes through trimesh, from v4.4.6: an obj to stl, Assimp then trimesh, an stl to ply, trimesh alone, &
+# /         an off to glb, trimesh then Assimp. A kind whose tools -v does not report ready is said to be skipped, & counts as no check.
 # /
 # / It writes only the files it uploads, in a new folder of its own in /tmp, & what the installation makes of them in a session of
 # / its own, which the installation's sweep takes away. It changes no setting & no file of the installation.
@@ -171,6 +172,14 @@ def write_inputs():
   open(inputs['document'], 'w').write('HRConvert2 end to end.\nA document of two lines.\n')
   inputs['model'] = os.path.join(WORK, 'e2e.obj')
   open(inputs['model'], 'w').write('v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 2 3\nf 1 2 4\nf 1 3 4\nf 2 3 4\n')
+  # / The same four sided solid as an stl & as an off, for the Model pipeline's routes that trimesh reads, from v4.4.6.
+  corners = [(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)]
+  faces = [(0, 2, 1), (0, 1, 3), (0, 3, 2), (1, 2, 3)]
+  inputs['model in stl'] = os.path.join(WORK, 'e2e-model.stl')
+  facets = ''.join('facet normal 0 0 0\nouter loop\n' + ''.join('vertex %d %d %d\n' % corners[corner] for corner in face) + 'endloop\nendfacet\n' for face in faces)
+  open(inputs['model in stl'], 'w').write('solid e2e\n' + facets + 'endsolid e2e\n')
+  inputs['model in off'] = os.path.join(WORK, 'e2e-mesh.off')
+  open(inputs['model in off'], 'w').write('OFF\n4 4 0\n' + ''.join('%d %d %d\n' % corner for corner in corners) + ''.join('3 %d %d %d\n' % face for face in faces))
   return inputs
 # / -----------------------------------------------------------------------------------
 
@@ -236,7 +245,9 @@ def part_two(report):
     ('sound', 'Audio', 'mp3', 'FFMPEG, media & streams', lambda path: open(path, 'rb').read(3) == b'ID3' or open(path, 'rb').read(1) == b'\xff'),
     ('picture', 'Image', 'jpg', 'ImageMagick, images', lambda path: open(path, 'rb').read(3) == b'\xff\xd8\xff'),
     ('document', 'Document', 'pdf', 'LibreOffice, documents', lambda path: open(path, 'rb').read(5) == b'%PDF-'),
-    ('model', 'Model', 'stl', '3D models', lambda path: os.path.getsize(path) > 84)]
+    ('model', 'Model', 'stl', '3D models', lambda path: os.path.getsize(path) > 84),
+    ('model in stl', 'Model', 'ply', '3D models', lambda path: open(path, 'rb').read(4) == b'ply\n'),
+    ('model in off', 'Model', 'glb', '3D models', lambda path: open(path, 'rb').read(4) == b'glTF')]
   for kind, family, extension, needed, looks_right in kinds:
     if not reported_ready(report, needed):
       print('SKIP  2.5 a ' + kind + ': -v does not report ' + needed + ' ready on this installation.', flush=True)

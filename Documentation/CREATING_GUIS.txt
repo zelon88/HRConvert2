@@ -202,6 +202,10 @@ This file contains the start of the GUI including the stylesheets, html, & head 
 This file is always displayed.
 Localized text for this file is contained in the 'Languages/<LANGUAGE_CODE>/languageStrings.php' file of the language pack.
 Insert code here that should run at the beginning of every page that HRConvert2 renders.
+From v4.4.6 the included GUIs name the page's language on the html tag, as lang, from $LanguageToUse, which is
+the pack's code, & write a pack's words into a script as a JSON string, never between quotes. A GUI of its own
+should do both: a screen reader reads a page in the language it names, & an apostrophe in a translation ends a
+string written between single quotes, & the script with it.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

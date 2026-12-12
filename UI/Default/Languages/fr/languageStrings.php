@@ -90,7 +90,7 @@ $GuiSelectorText4 = 'Afficher les options de langue, de couleur et d\'interface'
 // / 'Online File Converter, Extractor, Compressor'
 $Gui1Text1 = 'Convertisseur De Fichiers En Ligne, Rxtracteur, Compresseur';
 // / $ApplicationName.' is based off the open-source web-app <a href=\'https://github.com/zelon88/HRConvert2\'>HRConvert2</a> by <a href=\'https://github.com/zelon88\'>Zelon88</a> that converts files without tracking users across the net or infringing on your intellectual property.'
-$Gui1Text2 = $ApplicationName.' est basé sur l\'application Web open source <a href=\'https://github.com/zelon88/HRConvert2\'>HRConvert2</a> par <a href=\'https://github.com /zelon88\'>Zelon88</a> qui convertit les fichiers sans suivre les utilisateurs sur le net ni enfreindre votre propriété intellectuelle.';
+$Gui1Text2 = $ApplicationName.' est basé sur l\'application Web open source <a href=\'https://github.com/zelon88/HRConvert2\'>HRConvert2</a> par <a href=\'https://github.com/zelon88\'>Zelon88</a> qui convertit les fichiers sans suivre les utilisateurs sur le net ni enfreindre votre propriété intellectuelle.';
 // / 'More Info ...'
 $Gui1Text3 = 'Plus D\'Informations ...';
 // / 'Less Info ...'

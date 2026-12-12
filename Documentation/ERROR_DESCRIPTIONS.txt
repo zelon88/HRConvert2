@@ -2082,6 +2082,8 @@ ERROR DESCRIPTION
   A 3rd party application is improperly attempting to submit data to the API.
   The application is being fuzzed or scanned for vulnerabilities.
   One of the $_POST or $_GET variables submitted was empty after sanitization.
+  From v4.4.6 an upload whose name is not UTF-8 is refused with it as well. A browser never sends one. A page cannot write one into
+  its scripts, so until v4.4.6 one sent by another client left the file list's tools without the session's files.
   This error is not fatal but the file that causes it will be skipped.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -2384,13 +2386,19 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  Assimp or MeshLab, by the route the pipeline chose, ran & left no file. From v4.3.1 it is asked again only where something outside it
+  Assimp or trimesh, by the route the pipeline chose, ran & left no file. From v4.3.1 it is asked again only where something outside it
   stopped it, & from v4.3.2 that is KILL or TERM alone, as a memory ceiling or a supervisor stops a converter. One that crashed, with SEGV,
   ABRT, BUS, FPE or ILL, is not asked again, because it would crash again on the same file. Until v4.3.1 it was asked as many times as
   --File Operation Retry Count-- allows whatever happened, & until v4.3.2 a crash was asked again too.
   Until v4.0.6 this read The model converter timed out! No time limit ever caused it, & one more attempt was made after it.
-  With --Enhanced Logging Verbosity-- on, the entry immediately above this one carries what Assimp or MeshLab, by the route the pipeline chose, printed, which usually names the cause.
+  With --Enhanced Logging Verbosity-- on, the entry immediately above this one carries what Assimp or trimesh, by the route the pipeline chose, printed, which usually names the cause.
   A model neither can read is the usual cause. On a two stage route the second converter runs only where the first left a model for it.
+  From v4.4.6 trimesh writes nothing where the model it read holds no face, & says The model holds no face, so nothing was written.
+  A cloud of points is read as a mesh of no faces. MeshLab ran where trimesh does until v4.4.6.
+  trimesh also fails on three kinds of file MeshLab read & the gate still passes: a ply whose header holds text that is not UTF-8,
+  an off or a text stl that holds any, & a binary stl that is not exactly as long as its triangles take. It reads a ply's header as
+  UTF-8 alone, guesses another encoding for the rest with charset_normalizer, which is not installed, & reads a binary stl as text
+  where its length is not exact.
   A converter its memory ceiling killed ends the same way. With --Enhanced Logging Verbosity-- on, the Conversion Limit entry names that ceiling, & --Maximum Per Conversion Resources-- in config.php sets the most each type may be given.
   From v4.3.2 Assimp is also held to an address space of the Model type's memory, by the assimp sandbox profile, & a model that asks for
   more fails at once, & Assimp's output says std::bad_alloc. A 20 byte glb asked for 4.1 GiB before it failed.
@@ -2420,7 +2428,8 @@ LOGGED
 
 ERROR DESCRIPTION
   Assimp is one of the engines behind every 3D model format conversion, & a route that reads or writes obj, fbx, gltf, glb, 3ds, dae,
-  x3d, 3mf, x, assbin or json cannot run without it. From v4.3.2 a route MeshLab alone runs never asks for it.
+  x3d, 3mf, x, assbin or json cannot run without it. A route trimesh alone runs never asks for it, as one MeshLab alone ran did not
+  from v4.3.2 until v4.4.6.
   From v4.3.2 the Assimp used is HRConvert2's own build alone, which Documentation/Build/build-assimp.sh makes under
   /usr/local/libexec/hrconvert2/builds/assimp, because its Fallback in Resources/Contract/depends.php says 'Always' => TRUE. The package
   manager's Assimp is never run, whatever version it is, so this is raised where the own build has not been made, & installing
@@ -2436,7 +2445,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9002, <SESSION_IDENTIFIER>: HRConvert2's build of PyMeshLab is not usable, so no model it reads or writes can be converted! <REASON>.
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9002, <SESSION_IDENTIFIER>: trimesh is not usable, so no model it reads or writes can be converted! <REASON>.
 
 FILE
   Resources/Pipelines/Model/pipeline.php
@@ -2448,33 +2457,23 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  A model conversion that needs MeshLab to read or to write was refused before anything ran. From v4.3.7 MeshLab's readers &
-  writers run through HRConvert2's own build of PyMeshLab alone, which reads stl, ply, off, 3ds & dae, & writes stl, ply, off, dxf,
-  wrl & ctm, & it could not be verified. A route Assimp alone runs never asks for it.
-  <REASON> says which was not usable, as Python 3.14 is <STATUS>, or PyMeshLab is <STATUS>, & said: <OUTPUT>, where the status
-  is the Dependency Core's & the output is the last line PyMeshLab's version command printed. absent with No module named
-  'pymeshlab' means none is installed for Python 3.14, absent with initialization failed usually means NumPy is missing, &
-  absent with a line naming libGL.so.1 means the host lacks the libgl1 package, which the wheel does not carry. From v4.3.8 the
-  manifest's libGL entry installs it, & PyMeshLab waits on it, so --check-depends names libGL as missing first. From v4.3.9 its
-  libOpenGL entry installs libopengl0 too, whose libOpenGL.so.0 the build's readers link & libgl1 does not bring. Without it
-  PyMeshLab imports & is verified, & then reads no stl, ply or off. It says the format is unknown, & the conversion ends in 9000.
-  --check-depends names libOpenGL as missing.
-  The build is installed from the release of HRConvert2's fork of PyMeshLab on GitHub, as the wheel for this machine, checked
-  against the SHA-256 its entry in Resources/Contract/depends.php pins, & is told apart from every other PyMeshLab by the
-  HRCONVERT2_BUILD.txt it carries. A PyMeshLab that carries none is absent, & says so, whatever version it is. PyPI's is one, &
-  so is one bundled at Resources/PyMeshLab, & neither is ever run.
-  Run  sudo php convertCore.php --setup --install-depends --subsystem="3D Models"  to install it, over any PyMeshLab Python 3.14
-  already imports. It builds Python 3.14 where there is none, & installs pip & NumPy into it from PyPI, libgl1 & libopengl0 from
-  the package manager, & the build from GitHub.
-  The wheels need glibc 2.35 or later & an x86_64 or arm64 machine, & a host without them converts only what Assimp reads & writes.
-  The minimum is the MinimumVersion of the entry, & is the number of HRConvert2's build, which the first line of
-  HRCONVERT2_BUILD.txt names, & never PyMeshLab's own version, which PyPI's shares. A build that reports less is outdated, &
-  --install-depends installs the pinned one over it.
-  Until v4.3.7 this read The installed MeshLab version is missing, unidentifiable, or too old & PyMeshLab is not usable! It was
-  raised where neither a PyMeshLab an interpreter could import nor meshlabserver could be used. meshlabserver is not run from
-  v4.3.7, whatever version is installed, & $UsePyMeshLab, which chose between them, is retired.
+  A model conversion that needs trimesh to read or to write was refused before anything ran. From v4.4.6 trimesh reads stl, ply &
+  off, & writes stl, ply & off, & it could not be verified. A route Assimp alone runs never asks for it.
+  <REASON> says which was not usable, as Python 3.14 is <STATUS>, or trimesh is <STATUS>, & said: <OUTPUT>, where the status is
+  the Dependency Core's & the output is the last line trimesh's version command printed. absent with No module named 'trimesh'
+  means none is installed for Python 3.14, & absent with No module named 'numpy' means NumPy is missing, which trimesh imports first.
+  trimesh is the release its entry in Resources/Contract/depends.php pins, 5.2.4, installed from PyPI as its one wheel, which is pure
+  Python, & checked against the SHA-256 the entry pins before anything is installed. The entry refuses a trimesh older than 5.2.4,
+  & 5.3 & later, which no audit has seen.
+  Run  sudo php convertCore.php --setup --install-depends --subsystem="3D Models"  to install it. It builds Python 3.14 where there
+  is none, & installs pip & NumPy into it from PyPI, & then the pinned trimesh.
+  Until v4.4.6 this read HRConvert2's build of PyMeshLab is not usable, so no model it reads or writes can be converted! It was raised
+  where the build of PyMeshLab, from the release of HRConvert2's fork, could not be verified, & MeshLab's readers & writers ran
+  through it. The Owner did not renew MeshLab or PyMeshLab, & that pipeline is kept, unloaded, in
+  Resources/Pipelines/UNAPPROVED/ModelMeshLab, with what brings it back. Until v4.3.7 this read The installed MeshLab version is
+  missing, unidentifiable, or too old & PyMeshLab is not usable!
   Assimp is checked separately as error 9001.
-  Run  php convertCore.php -v  to see whether the build is in service, & --setup --check-depends to see what was found.
+  Run  php convertCore.php -v  to see whether trimesh is in service, & --setup --check-depends to see what was found.
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -2494,12 +2493,13 @@ LOGGED
 
 ERROR DESCRIPTION
   A 3D model conversion was refused because the server could not build a sandbox for it.
-  Assimp & MeshLab both parse complex binary scene formats & both carry CVE histories.
-  Neither offers a native restriction on what it may read, so the sandbox is the only
+  Assimp parses complex binary scene formats & carries a CVE history, & trimesh, from v4.4.6, reads a model's buffers from the
+  paths a glTF names. Neither offers a native restriction on what it may read, so the sandbox is the only
   boundary available & the conversion is refused rather than run without one.
   Assimp reads a glTF's buffer from wherever the glTF names it & writes it into the model it makes. The assimp sandbox profile,
-  from v4.3.2, & the pymeshlab profile, from v4.3.7, both set RequireSandbox, so --Require Sandbox-- & --Require Sandbox On Docker--
-  do not decide this. Until v4.3.7 MeshLab ran under the meshlab profile, which set it from v4.2.7, & until v4.3.2 Assimp did too.
+  from v4.3.2, & the trimesh profile, from v4.4.6, both set RequireSandbox, so --Require Sandbox-- & --Require Sandbox On Docker--
+  do not decide this. PyMeshLab ran under the pymeshlab profile from v4.3.7 until v4.4.6. Until v4.3.7 MeshLab ran under the meshlab
+  profile, which set it from v4.2.7, & until v4.3.2 Assimp did too.
   See error 8002 for the full list of reasons a sandbox may be unavailable & how to fix it.
   Run  php convertCore.php -v  to confirm whether this server has a working sandbox.
 
@@ -2508,7 +2508,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9004, <SESSION_IDENTIFIER>: Neither Assimp nor MeshLab can write the <FILE_TYPE> format!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9004, <SESSION_IDENTIFIER>: Neither Assimp nor trimesh can write the <FILE_TYPE> format!
 
 FILE
   Resources/Pipelines/Model/pipeline.php
@@ -2521,12 +2521,14 @@ LOGGED
 
 ERROR DESCRIPTION
   A model conversion was requested into a format that no installed utility can produce.
-  From v4.3.2 Assimp writes obj, 3ds, dae, x3d, fbx, gltf, glb, 3mf, x, assbin & json, & MeshLab writes stl, ply, off, dxf, wrl & ctm.
-  Until then Assimp wrote stl & ply too, through its PreTransformVertices, which a crafted model makes crash.
+  From v4.3.2 Assimp writes obj, 3ds, dae, x3d, fbx, gltf, glb, 3mf, x, assbin & json, & from v4.4.6 trimesh writes stl, ply & off.
+  MeshLab wrote stl, ply, off, dxf, wrl & ctm from v4.3.2 until then, & dxf, wrl & ctm are written by nothing now. An existing
+  config.php keeps the three in --Supported Model Output Formats--, & a request for one is refused here. Remove them by hand.
+  Until v4.3.2 Assimp wrote stl & ply too, through its PreTransformVertices, which a crafted model makes crash.
   A format in neither list cannot be produced, however the conversion is routed. u3d is one.
   This is reported before anything runs, because retrying a command that cannot succeed only delays the same failure.
   READING A FORMAT IS NOT THE SAME AS WRITING IT.
-  Assimp reads more formats than it writes, & MeshLab writes formats Assimp cannot. Error 9005 is the same refusal for a format
+  Assimp reads more formats than it writes, & trimesh writes formats Assimp cannot. Error 9005 is the same refusal for a format
   neither reads.
   An earlier version routed on the input extension alone, so an obj to off conversion reached Assimp, which answered that it could not guess the output format, and the retry loop repeated the identical command until it timed out with error 9000.
   Remove the format from --Supported Model Output Formats-- in config.php, or install a utility that can write it.
@@ -2536,7 +2538,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9005, <SESSION_IDENTIFIER>: Neither Assimp nor MeshLab reads the <FILE_TYPE> format here!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9005, <SESSION_IDENTIFIER>: Neither Assimp nor trimesh reads the <FILE_TYPE> format here!
 
 FILE
   Resources/Pipelines/Model/pipeline.php
@@ -2550,7 +2552,8 @@ LOGGED
 ERROR DESCRIPTION
   A model was uploaded in a format neither of the two reads, from v4.3.2, & nothing was run.
   Each upload is read by one program. HRConvert2's own Assimp reads obj, fbx, gltf & glb, with the three importers it is built with,
-  & MeshLab, through HRConvert2's own build of PyMeshLab, reads stl, ply, off, 3ds & dae. Until v4.3.2 Assimp read every model, with
+  & trimesh reads stl, ply & off, from v4.4.6. Until then MeshLab, through HRConvert2's own build of PyMeshLab, read stl, ply, off,
+  3ds & dae. Until v4.3.2 Assimp read every model, with
   every importer a distribution builds, & it chose an importer by what a file holds where none claimed its extension, so any of
   seventy was reachable from an upload.
   x, 3mf & dxf are read by neither from v4.3.2. Assimp writes x & 3mf, & MeshLab writes dxf. The three leave the stock
@@ -2561,6 +2564,9 @@ ERROR DESCRIPTION
   writes ctm, so both are still offered as outputs. An existing config.php keeps the two, & a model in one is refused here, as
   shipped, or by error 34005 where --Supported Format Detection Type-- is detected-restrictive or detected-additive, which hold the
   pipeline to what it declares. Remove them from the two settings by hand. Under the stock lists a request for either ends with 5006.
+  3ds & dae are read by nothing from v4.4.6, when trimesh took MeshLab's place, & leave the same two settings. Assimp still writes
+  both, so both are still offered as outputs. An existing config.php keeps the two, & a model in one is refused here or by error
+  34005, as above. Remove them from the two settings by hand.
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 

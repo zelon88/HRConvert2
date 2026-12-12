@@ -12,20 +12,20 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.9.
+// / v4.4.6.
 // / The Model pipeline's converter. pipelineCore.php loads it only to dispatch a Model conversion.
 // / Error block 9000 through 9008 belongs to this pipeline.
-// / Assimp & Python 3.14 come from verifiedToolPath(), & PyMeshLab, a library, from its verdict, which verifiedToolVerdict() gives.
+// / Assimp & Python 3.14 come from verifiedToolPath(), & trimesh, a library, from its verdict, which verifiedToolVerdict() gives.
 // / Assimp is HRConvert2's own build, from v4.3.2, with three importers, OBJ, FBX & glTF 2.0, & the depends.php entry says why.
-// / PyMeshLab is HRConvert2's own build, from v4.3.7, installed from the release of its fork, & the depends.php entry says why.
-// / Each upload is read by one program. Assimp reads obj, fbx, gltf & glb, & MeshLab, through PyMeshLab, reads stl, ply, off, 3ds & dae.
+// / trimesh is the release pinned in depends.php by its SHA-256, from v4.4.6, in place of HRConvert2's build of PyMeshLab, which the
+// / Owner did not renew. That pipeline is kept, unloaded, in Resources/Pipelines/UNAPPROVED/ModelMeshLab, with what brings it back.
+// / Each upload is read by one program. Assimp reads obj, fbx, gltf & glb, & trimesh reads stl, ply & off. Until v4.4.6 MeshLab read
+// / stl, ply, off, 3ds & dae, & wrote stl, ply, off, dxf, wrl & ctm. 3ds & dae are read by nothing now, & dxf, wrl & ctm written by nothing.
 // / Each runs in a folder of the conversion's own, given a copy of the upload & an empty folder to write into, & only the output leaves.
 // / Every input but fbx is judged by the gate before this pipeline is handed it, from v4.3.9, by the gate program pipelineConfig.php
 // / names for its format, as the convenience on top of the sandbox. An OBJ that names a material library by a path is handed over
 // / as a copy without that line. Until v4.3.9 this file checked a glTF, an OBJ & an OFF itself, & nothing else.
-// / No other PyMeshLab is run, from v4.3.7, & neither is meshlabserver, nor a PyMeshLab bundled at Resources/PyMeshLab. A host that
-// / cannot install HRConvert2's build converts only what Assimp reads & writes.
-// / PyMeshLab needs no display, so it runs under the pymeshlab sandbox profile as the Engine's own account, & Assimp under the assimp
+// / trimesh needs no display, so it runs under the trimesh sandbox profile as the Engine's own account, & Assimp under the assimp
 // / profile. Each holds its program's address space to the memory a model is allowed.
 // / See Documentation/ABOUT_PIPELINE_COMPONENTS.txt for the contracts this file obeys.
 // /
@@ -72,13 +72,13 @@ function buildAssimpCommand($assimpBinary, $inputPath, $outputPath, $targetExten
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to find the interpreter that runs HRConvert2's own build of PyMeshLab, from v4.3.7.
+// / A function to find the interpreter that runs trimesh, from v4.4.6.
 // / Accepts nothing. Returns the interpreter's path, or FALSE, & why it may not be used, in that order.
-// / PyMeshLab is a library, so verifiedToolPath() verifies it by its version command & hands back no path for it, & its verdict says
-// / whether it may be used. That command reads the build HRCONVERT2_BUILD.txt names, so a PyMeshLab without the file is refused.
-// / The interpreter is the one that command asks, Python 3.14, which verifiedToolPath() hands back where it is inside its window.
-// / Until v4.3.7 any PyMeshLab an interpreter could import was used, then one bundled at Resources/PyMeshLab, & then meshlabserver.
-function verifiedPyMeshLabInterpreter() {
+// / trimesh is a library, so verifiedToolPath() verifies it by its version command & hands back no path for it, & its verdict says
+// / whether it may be used. That command asks the interpreter trimesh runs in, so a trimesh it cannot import is refused.
+// / The interpreter is Python 3.14, which verifiedToolPath() hands back where it is inside its window.
+// / Until v4.4.6 this found the interpreter of HRConvert2's build of PyMeshLab, as verifiedPyMeshLabInterpreter().
+function verifiedTrimeshInterpreter() {
   // / Set variables.
   global $EnableMemoryProtection;
   $InterpreterPath = $libraryPath = FALSE;
@@ -89,31 +89,35 @@ function verifiedPyMeshLabInterpreter() {
     $RefusalReason = 'Python 3.14 is '.($verdictStatus === '' ? 'unavailable' : $verdictStatus); }
   else {
     // / A library has no path, so this is FALSE whatever the verdict, & the verdict is the answer.
-    $libraryPath = verifiedToolPath('PyMeshLab');
-    list ($verdictStatus, $verdictOutput) = verifiedToolVerdict('PyMeshLab');
+    $libraryPath = verifiedToolPath('trimesh');
+    list ($verdictStatus, $verdictOutput) = verifiedToolVerdict('trimesh');
     if ($verdictStatus !== 'ok') {
       $InterpreterPath = FALSE;
-      $RefusalReason = 'PyMeshLab is '.($verdictStatus === '' ? 'unavailable' : $verdictStatus).($verdictOutput !== '' ? ', & said: '.rtrim($verdictOutput, '.') : ''); } }
+      $RefusalReason = 'trimesh is '.($verdictStatus === '' ? 'unavailable' : $verdictStatus).($verdictOutput !== '' ? ', & said: '.rtrim($verdictOutput, '.') : ''); } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $libraryPath, $verdictStatus, $verdictOutput);
   return array($InterpreterPath, $RefusalReason); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to build the PyMeshLab command for one conversion.
+// / A function to build the trimesh command for one conversion, from v4.4.6.
 // / Accepts the interpreter, the input path & the output path, in order.
 // / Returns the command as a string.
-// / PyMeshLab decides the output format from the extension of the path it is given, & needs no display & no environment.
+// / trimesh reads the format the input's extension names & writes the one the output's names, & needs no display & no environment.
 // / The interpreter runs isolated, so no PYTHON variable, no user's packages & nothing in the folder it stands in is imported.
-// / Until v4.3.7 this built a meshlabserver command under xvfb-run as well, & a bundle's paths & Qt settings.
-function buildMeshLabCommand($interpreterPath, $inputPath, $outputPath) {
+// / The program is one fixed line, & both paths reach it as arguments, so no path a user named is ever read as Python.
+// / It reads the model as one mesh, merging what a file holds as many, & writes nothing where the mesh holds no face, because every
+// / format it writes here holds faces, & a file of none is no model. trimesh reads a cloud of points as a mesh of no faces.
+// / Until v4.4.6 this pipeline ran HRConvert2's build of PyMeshLab here, through buildMeshLabCommand().
+function buildTrimeshCommand($interpreterPath, $inputPath, $outputPath) {
   // / Set variables.
   global $EnableMemoryProtection;
-  $MeshLabCommand = '';
-  $MeshLabCommand = escapeshellarg((string)$interpreterPath).' -I -c "import pymeshlab; ms = pymeshlab.MeshSet(); ms.load_new_mesh('.escapeshellarg($inputPath).'); ms.save_current_mesh('.escapeshellarg($outputPath).');" 2>&1';
+  $TrimeshCommand = $trimeshProgram = '';
+  $trimeshProgram = 'import sys, trimesh; mesh = trimesh.load(sys.argv[1], force="mesh"); sys.exit("The model holds no face, so nothing was written.") if len(mesh.faces) == 0 else mesh.export(sys.argv[2])';
+  $TrimeshCommand = escapeshellarg((string)$interpreterPath).' -I -c '.escapeshellarg($trimeshProgram).' '.escapeshellarg((string)$inputPath).' '.escapeshellarg((string)$outputPath).' 2>&1';
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $interpreterPath, $inputPath, $outputPath);
-  return $MeshLabCommand; }
+  purgeSensitiveMemory($EnableMemoryProtection, $trimeshProgram, $interpreterPath, $inputPath, $outputPath);
+  return $TrimeshCommand; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -227,22 +231,23 @@ function placeModelOutput($workOutput, $newPathname) {
 
 // / -----------------------------------------------------------------------------------
 // / A function to convert 3D model formats.
-// / Each upload is read by one program, from v4.3.2. Assimp reads obj, fbx, gltf & glb, & MeshLab, through HRConvert2's build of
-// / PyMeshLab, reads stl, ply, off, 3ds & dae. Assimp writes every format it can, & MeshLab writes the rest, so the route follows from
-// / what reads the input & what writes the output. Assimp alone, MeshLab alone, MeshLab before Assimp, called normalize, & Assimp before
-// / MeshLab, called bridge.
-// / Between two, a model in the conversion's own folder carries it, & the second runs only where the first left one. MeshLab writes an
-// / obj for Assimp. Assimp writes a 3ds for MeshLab, from v4.3.2, where it wrote an obj, because meshlabserver 2020.09 read no obj at
-// / all, & a 3ds is binary, so no name in the model becomes a line or a tag MeshLab reads. A 3ds carries no vertex colours, which an stl
-// / has no place for in any case.
-// / MeshLab writes STL & PLY, from v4.3.2, so no conversion runs Assimp's PreTransformVertices, which its STL & PLY exporters ran.
+// / Each upload is read by one program, from v4.3.2. Assimp reads obj, fbx, gltf & glb, & trimesh, from v4.4.6, reads stl, ply & off.
+// / Assimp writes every format it can, & trimesh writes the rest, so the route follows from what reads the input & what writes the
+// / output. Assimp alone, trimesh alone, trimesh before Assimp, called normalize, & Assimp before trimesh, called bridge.
+// / Between two, a model in the conversion's own folder carries it, & the second runs only where the first left one. It is a glb both
+// / ways, from v4.4.6, which each writes & reads. A glb holds a model's names as JSON strings, which both writers escape, so no name
+// / in the model becomes a line or a tag the second program reads. A mesh's vertex colours cross where trimesh writes it. Where Assimp
+// / writes it, it holds a material, & trimesh keeps the colours apart from what it writes, as none crossed in the 3ds before it.
+// / Until then MeshLab wrote an obj for Assimp, & Assimp a 3ds for MeshLab, because meshlabserver 2020.09 read no obj at all.
+// / trimesh writes STL & PLY, as MeshLab did from v4.3.2, so no conversion runs Assimp's PreTransformVertices, which its STL & PLY
+// / exporters ran.
 // / A format neither reads, or neither writes, is refused before anything runs.
-// / x, 3mf & dxf are written & not read, from v4.3.2. MeshLab has no reader for any of them, & the own build no importer.
-// / x3d & ctm are written & not read, from v4.3.7. Assimp writes x3d & MeshLab writes ctm.
+// / x, 3mf & dxf are written & not read, from v4.3.2, & x3d from v4.3.7. Assimp writes x, 3mf & x3d. dxf, wrl & ctm were written by
+// / MeshLab, & are written by nothing from v4.4.6, & 3ds & dae are read by nothing.
 // / Each converter reads a copy of the upload & writes into an empty folder, which makeModelWorkFolders() makes, & only the output
 // / leaves it, under the name the core chose. Until v4.3.2 a converter was shown the user's own folder, & wrote what it liked there.
 // / The gate judged the upload before this pipeline was handed it, from v4.3.9, & a refusal there is a warning, because an upload
-// / caused it & it was handled. An Assimp reading more than HRConvert2's own build reads is never used, & neither is a PyMeshLab but HRConvert2's.
+// / caused it & it was handled. An Assimp reading more than HRConvert2's own build reads is never used.
 // / The function is longer than most, so it returns the six value contract, whose first value is its sanity check.
 function convertModels($pathname, $newPathname, $extension) {
   // / Set variables.
@@ -251,36 +256,36 @@ function convertModels($pathname, $newPathname, $extension) {
   // / The last two keep their defaults, & $WorkerPID stays 0 unless a detached process is supervised.
   $OutputFilename = basename($newPathname);
   $WorkerPID = 0;
-  $ConversionSuccess = $ConversionErrors = $pyMeshLabInterpreter = $assimpBinary = $commandMayRun = FALSE;
-  $foldersAreMade = $inputIsStaged = $outputIsPlaced = $readsOnlyItsOwn = $nameWasFound = $assimpIsNeeded = $meshlabIsNeeded = FALSE;
-  $returnData = $assimpData = $inputExt = $outputExt = $pyMeshLabRefusal = $conversionRoute = $meshlabCommand = $assimpCommand = $lastCommand = '';
+  $ConversionSuccess = $ConversionErrors = $trimeshInterpreter = $assimpBinary = $commandMayRun = FALSE;
+  $foldersAreMade = $inputIsStaged = $outputIsPlaced = $readsOnlyItsOwn = $nameWasFound = $assimpIsNeeded = $trimeshIsNeeded = FALSE;
+  $returnData = $assimpData = $inputExt = $outputExt = $trimeshRefusal = $conversionRoute = $trimeshCommand = $assimpCommand = $lastCommand = '';
   $workFolder = $inFolder = $midFolder = $outFolder = $stagedInput = $middlePath = $workOutput = $workName = $bufferPath = $freePath = $freeName = $placementReason = '';
-  $assimpReads = $meshlabReads = $assimpWrites = $meshlabWrites = $otherFormats = array();
+  $assimpReads = $trimeshReads = $assimpWrites = $trimeshWrites = $otherFormats = array();
   $stopper = $exitStatus = $stageStatus = 0;
   $sleepTime = $SleepTimer;
   // / Isolate the extensions to route the model through the proper utility.
   $inputExt = strtolower(pathinfo($pathname, PATHINFO_EXTENSION));
   $outputExt = strtolower(trim((string)$extension, '.'));
   // / Which program reads each upload & which writes each output. These are extensions rather than Assimp identifiers, &
-  // / buildAssimpCommand() maps the ones that differ. Assimp reads only what HRConvert2's own build has importers for, & MeshLab reads
-  // / the rest, so an upload meets one reader. MeshLab reads & writes more than this, & these are the formats offered.
-  // / MeshLab reads no x3d & no ctm, from v4.3.7, & still writes ctm.
+  // / buildAssimpCommand() maps the ones that differ. Assimp reads only what HRConvert2's own build has importers for, & trimesh reads
+  // / the rest, so an upload meets one reader. trimesh reads & writes more than this, & these are the formats offered.
+  // / Until v4.4.6 MeshLab read stl, ply, off, 3ds & dae here, & wrote ply, stl, off, dxf, wrl & ctm.
   $assimpReads = array('obj', 'fbx', 'gltf', 'glb');
-  $meshlabReads = array('stl', 'ply', 'off', '3ds', 'dae');
+  $trimeshReads = array('stl', 'ply', 'off');
   $assimpWrites = array('obj', '3ds', 'dae', 'x3d', 'fbx', 'gltf', 'glb', '3mf', 'x', 'assbin', 'json');
-  $meshlabWrites = array('ply', 'stl', 'off', 'dxf', 'wrl', 'ctm');
+  $trimeshWrites = array('ply', 'stl', 'off');
   // / Decide the route once, before anything runs. Retrying a command that cannot succeed only delays the same failure.
-  // / READING A FORMAT IS NOT THE SAME AS WRITING IT. Assimp reads more than it writes & MeshLab writes what Assimp cannot.
-  if (!in_array($inputExt, $assimpReads, TRUE) && !in_array($inputExt, $meshlabReads, TRUE)) {
+  // / READING A FORMAT IS NOT THE SAME AS WRITING IT. Assimp reads more than it writes & trimesh writes what Assimp cannot.
+  if (!in_array($inputExt, $assimpReads, TRUE) && !in_array($inputExt, $trimeshReads, TRUE)) {
     $ConversionErrors = TRUE;
-    errorEntry('Neither Assimp nor MeshLab reads the '.$inputExt.' format here!', 9005, FALSE); }
+    errorEntry('Neither Assimp nor trimesh reads the '.$inputExt.' format here!', 9005, FALSE); }
   else if (in_array($outputExt, $assimpWrites, TRUE)) $conversionRoute = (in_array($inputExt, $assimpReads, TRUE) ? 'assimp' : 'normalize');
-  else if (in_array($outputExt, $meshlabWrites, TRUE)) $conversionRoute = (in_array($inputExt, $assimpReads, TRUE) ? 'bridge' : 'meshlab');
+  else if (in_array($outputExt, $trimeshWrites, TRUE)) $conversionRoute = (in_array($inputExt, $assimpReads, TRUE) ? 'bridge' : 'trimesh');
   else {
     $ConversionErrors = TRUE;
-    errorEntry('Neither Assimp nor MeshLab can write the '.$outputExt.' format!', 9004, FALSE); }
-  $assimpIsNeeded = ($conversionRoute !== '' && $conversionRoute !== 'meshlab');
-  $meshlabIsNeeded = ($conversionRoute !== '' && $conversionRoute !== 'assimp');
+    errorEntry('Neither Assimp nor trimesh can write the '.$outputExt.' format!', 9004, FALSE); }
+  $assimpIsNeeded = ($conversionRoute !== '' && $conversionRoute !== 'trimesh');
+  $trimeshIsNeeded = ($conversionRoute !== '' && $conversionRoute !== 'assimp');
   // / Assimp is what the manifest names, which is HRConvert2's own build, & is never used where it reads more than that build reads.
   if ($assimpIsNeeded) {
     $assimpBinary = verifiedToolPath('Assimp');
@@ -294,15 +299,15 @@ function convertModels($pathname, $newPathname, $extension) {
         $ConversionErrors = TRUE;
         $conversionRoute = '';
         errorEntry('The Assimp in use reads '.(count($otherFormats) > 0 ? implode(', ', array_slice($otherFormats, 0, 12)).(count($otherFormats) > 12 ? ' & more' : '') : 'nothing it will name').' besides obj, fbx, gltf & glb, so it was not used!', 9008, FALSE); } } }
-  // / MeshLab is asked for only by a route that runs it, & is reached through HRConvert2's own build of PyMeshLab alone, from v4.3.7.
-  // / No other PyMeshLab & no meshlabserver stands in for it, so a route that needs it where it cannot be verified is refused here,
-  // / rather than discovered inside the retry loop as a command that cannot work. A route Assimp alone runs never asks for it.
-  if ($meshlabIsNeeded) {
-    list ($pyMeshLabInterpreter, $pyMeshLabRefusal) = verifiedPyMeshLabInterpreter();
-    if ($pyMeshLabInterpreter === FALSE) {
+  // / trimesh is asked for only by a route that runs it, as the release depends.php pins, from v4.4.6. A route that needs it where it
+  // / cannot be verified is refused here, rather than discovered inside the retry loop as a command that cannot work. A route Assimp
+  // / alone runs never asks for it.
+  if ($trimeshIsNeeded) {
+    list ($trimeshInterpreter, $trimeshRefusal) = verifiedTrimeshInterpreter();
+    if ($trimeshInterpreter === FALSE) {
       $ConversionErrors = TRUE;
       $conversionRoute = '';
-      errorEntry('HRConvert2\'s build of PyMeshLab is not usable, so no model it reads or writes can be converted! '.$pyMeshLabRefusal.'.', 9002, FALSE); } }
+      errorEntry('trimesh is not usable, so no model it reads or writes can be converted! '.$trimeshRefusal.'.', 9002, FALSE); } }
   // / The upload is staged in a folder of the conversion's own, as the gate passed it. An OBJ the gate rewrote is staged as its copy.
   if ($conversionRoute !== '') {
     if ($Verbose) logEntry('Converting model.');
@@ -327,12 +332,12 @@ function convertModels($pathname, $newPathname, $extension) {
         $conversionRoute = '';
         errorEntry('Could not stage '.basename((string)$pathname).' for conversion!', 9006, FALSE); } } }
   // / An intermediate file bridges the two utilities on any two stage route, in the mid folder, so neither sees the other's input.
-  // / It is an obj MeshLab writes for Assimp, & a 3ds Assimp writes for MeshLab.
-  $middlePath = $midFolder.$DirSep.'rectified_'.pathinfo($newPathname, PATHINFO_FILENAME).($conversionRoute === 'bridge' ? '.3ds' : '.obj');
+  // / It is a glb both ways, from v4.4.6. Until then it was an obj MeshLab wrote for Assimp, & a 3ds Assimp wrote for MeshLab.
+  $middlePath = $midFolder.$DirSep.'rectified_'.pathinfo($newPathname, PATHINFO_FILENAME).'.glb';
   $workOutput = $outFolder.$DirSep.$workName;
   if ($conversionRoute !== '' && $Verbose) logEntry('Model route selected: '.$conversionRoute.', '.$inputExt.' to '.$outputExt.'.');
-  // / The interpreter that runs MeshLab's half is recorded, under verbose only, because it is the one verified above.
-  if ($conversionRoute !== '' && $meshlabIsNeeded && $Verbose) logEntry('MeshLab work will run through HRConvert2\'s build of PyMeshLab, with '.$pyMeshLabInterpreter.'.');
+  // / The interpreter that runs trimesh's half is recorded, under verbose only, because it is the one verified above.
+  if ($conversionRoute !== '' && $trimeshIsNeeded && $Verbose) logEntry('trimesh work will run with '.$trimeshInterpreter.'.');
   // / Attempt the conversion, & stop at the first attempt that leaves a file. From v4.3.1 a converter that ran to its end
   // / & left none is not asked again, because it would leave none again, & one a signal stopped is, as pipelineRetryIsDue() decides.
   // / An attempt runs one stage or two, & is judged by the status modelAttemptStatus() gives it, so a signal stopping either is seen.
@@ -342,20 +347,20 @@ function convertModels($pathname, $newPathname, $extension) {
     redeclare($exitStatus, 0);
     // / What a stopped attempt left between its stages is taken away, so an attempt reads only what the one before it finished.
     if (is_file($middlePath)) @unlink($middlePath);
-    // / The first stage is MeshLab's on the meshlab & normalize routes, & Assimp's on the assimp & bridge routes. It writes the output
+    // / The first stage is trimesh's on the trimesh & normalize routes, & Assimp's on the assimp & bridge routes. It writes the output
     // / on a one stage route, & the model between the two on a two stage route.
-    if ($conversionRoute === 'meshlab' or $conversionRoute === 'normalize') {
-      $meshlabCommand = buildMeshLabCommand($pyMeshLabInterpreter, $stagedInput, ($conversionRoute === 'normalize' ? $middlePath : $workOutput));
-      list ($commandMayRun, $meshlabCommand) = sandboxCommand($meshlabCommand, $stagedInput, ($conversionRoute === 'normalize' ? $middlePath : $workOutput), FALSE, 'pymeshlab');
+    if ($conversionRoute === 'trimesh' or $conversionRoute === 'normalize') {
+      $trimeshCommand = buildTrimeshCommand($trimeshInterpreter, $stagedInput, ($conversionRoute === 'normalize' ? $middlePath : $workOutput));
+      list ($commandMayRun, $trimeshCommand) = sandboxCommand($trimeshCommand, $stagedInput, ($conversionRoute === 'normalize' ? $middlePath : $workOutput), FALSE, 'trimesh');
       if (!$commandMayRun) {
         $ConversionErrors = TRUE;
         errorEntry('Bubblewrap is missing or non functional, so this model conversion cannot be isolated!', 9003, FALSE);
         break; }
-      redeclare($lastCommand, $meshlabCommand);
-      list ($returnData, $stageStatus) = runPipelineCommand($meshlabCommand);
+      redeclare($lastCommand, $trimeshCommand);
+      list ($returnData, $stageStatus) = runPipelineCommand($trimeshCommand);
       redeclare($exitStatus, modelAttemptStatus($exitStatus, $stageStatus)); }
     else {
-      $assimpCommand = buildAssimpCommand($assimpBinary, $stagedInput, ($conversionRoute === 'bridge' ? $middlePath : $workOutput), ($conversionRoute === 'bridge' ? '3ds' : $outputExt));
+      $assimpCommand = buildAssimpCommand($assimpBinary, $stagedInput, ($conversionRoute === 'bridge' ? $middlePath : $workOutput), ($conversionRoute === 'bridge' ? 'glb' : $outputExt));
       list ($commandMayRun, $assimpCommand) = sandboxCommand($assimpCommand, $stagedInput, ($conversionRoute === 'bridge' ? $middlePath : $workOutput), FALSE, 'assimp');
       if (!$commandMayRun) {
         $ConversionErrors = TRUE;
@@ -381,14 +386,14 @@ function convertModels($pathname, $newPathname, $extension) {
         list ($assimpData, $stageStatus) = runPipelineCommand($assimpCommand);
         redeclare($exitStatus, modelAttemptStatus($exitStatus, $stageStatus)); }
       else {
-        $meshlabCommand = buildMeshLabCommand($pyMeshLabInterpreter, $middlePath, $workOutput);
-        list ($commandMayRun, $meshlabCommand) = sandboxCommand($meshlabCommand, $middlePath, $workOutput, FALSE, 'pymeshlab');
+        $trimeshCommand = buildTrimeshCommand($trimeshInterpreter, $middlePath, $workOutput);
+        list ($commandMayRun, $trimeshCommand) = sandboxCommand($trimeshCommand, $middlePath, $workOutput, FALSE, 'trimesh');
         if (!$commandMayRun) {
           $ConversionErrors = TRUE;
           errorEntry('Bubblewrap is missing or non functional, so this model conversion cannot be isolated!', 9003, FALSE);
           break; }
-        redeclare($lastCommand, $meshlabCommand);
-        list ($returnData, $stageStatus) = runPipelineCommand($meshlabCommand);
+        redeclare($lastCommand, $trimeshCommand);
+        list ($returnData, $stageStatus) = runPipelineCommand($trimeshCommand);
         redeclare($exitStatus, modelAttemptStatus($exitStatus, $stageStatus)); } }
     // / An output a converter that ended before it finished left may be part of one. pipelineRetryIsDue() takes it away, from v4.3.5, before
     // / the attempt is made again where that is allowed. This pipeline took it away itself until then.
@@ -407,7 +412,7 @@ function convertModels($pathname, $newPathname, $extension) {
     // / meant the one case that needed explaining was the one case that explained nothing.
     if (trim($returnData) === '' && trim($assimpData) === '') warningEntry('Neither utility produced any output at all. The command was found & run, & it printed nothing on either stream.'); }
   // / Log the output of each utility to the logfile, if it is not blank.
-  if ($Verbose && trim($returnData) !== '') logEntry('PyMeshLab returned the following: '.$Lol.'  '.str_replace($Lol, $Lol.'  ', str_replace($Lolol, $Lol, str_replace($Lolol, $Lol, trim($returnData)))));
+  if ($Verbose && trim($returnData) !== '') logEntry('trimesh returned the following: '.$Lol.'  '.str_replace($Lol, $Lol.'  ', str_replace($Lolol, $Lol, str_replace($Lolol, $Lol, trim($returnData)))));
   if ($Verbose && trim($assimpData) !== '') logEntry('Assimp returned the following: '.$Lol.'  '.str_replace($Lol, $Lol.'  ', str_replace($Lolol, $Lol, str_replace($Lolol, $Lol, trim($assimpData)))));
   // / Only the output leaves the work folder, & a gltf's buffer with it.
   if ($conversionRoute !== '' && is_file($workOutput)) {
@@ -420,7 +425,7 @@ function convertModels($pathname, $newPathname, $extension) {
   // / The output file is the only verdict on whether the conversion produced anything.
   if ($outputIsPlaced && file_exists($newPathname)) $ConversionSuccess = TRUE;
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $pyMeshLabInterpreter, $assimpBinary, $commandMayRun, $foldersAreMade, $inputIsStaged, $outputIsPlaced, $readsOnlyItsOwn, $nameWasFound, $assimpIsNeeded, $meshlabIsNeeded, $returnData, $assimpData, $inputExt, $outputExt, $pyMeshLabRefusal, $conversionRoute, $meshlabCommand, $assimpCommand, $lastCommand, $workFolder, $inFolder, $midFolder, $outFolder, $stagedInput, $middlePath, $workOutput, $workName, $bufferPath, $freePath, $freeName, $placementReason, $assimpReads, $meshlabReads, $assimpWrites, $meshlabWrites, $otherFormats, $stopper, $exitStatus, $stageStatus, $sleepTime, $pathname);
+  purgeSensitiveMemory($EnableMemoryProtection, $trimeshInterpreter, $assimpBinary, $commandMayRun, $foldersAreMade, $inputIsStaged, $outputIsPlaced, $readsOnlyItsOwn, $nameWasFound, $assimpIsNeeded, $trimeshIsNeeded, $returnData, $assimpData, $inputExt, $outputExt, $trimeshRefusal, $conversionRoute, $trimeshCommand, $assimpCommand, $lastCommand, $workFolder, $inFolder, $midFolder, $outFolder, $stagedInput, $middlePath, $workOutput, $workName, $bufferPath, $freePath, $freeName, $placementReason, $assimpReads, $trimeshReads, $assimpWrites, $trimeshWrites, $otherFormats, $stopper, $exitStatus, $stageStatus, $sleepTime, $pathname);
   return array($ConversionSuccess, $ConversionErrors, $newPathname, $extension, $OutputFilename, $WorkerPID); }
 // / -----------------------------------------------------------------------------------
 

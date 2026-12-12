@@ -216,9 +216,13 @@ block that holds what a file holds weighs it first.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --HRConvert2's Gate Programs--
 
-Seven programs, each v4.3.9, which the Model pipeline names. Each reads its format as the reader behind
-the Model pipeline reads it, MeshLab's for stl, ply, off, 3ds & dae, & Assimp's for obj, gltf & glb, &
-passes only a file whose structure is what it says it is. DEVELOPMENT_NOTES.txt says why.
+Seven programs, each v4.3.9, which the Model pipeline named until v4.4.6. Each reads its format as the
+reader behind the Model pipeline read it then, MeshLab's for stl, ply, off, 3ds & dae, & Assimp's for
+obj, gltf & glb, & passes only a file whose structure is what it says it is. DEVELOPMENT_NOTES.txt says
+why. From v4.4.6 trimesh reads stl, ply & off in MeshLab's place, & the three programs still judge each
+file as MeshLab's readers would, so they may refuse a file trimesh would read, & pass three kinds of
+file it refuses, which DEVELOPMENT_NOTES.txt names. Nothing reads 3ds or dae from v4.4.6, so the Model
+pipeline names five programs, & 3ds.php & dae.php judge nothing until a reader of either comes back.
 
   obj.php    An OBJ names its material libraries on mtllib lines, & a reader opens each from beside
              the OBJ. A plain file name finds nothing, because the OBJ is alone in its folder, so it

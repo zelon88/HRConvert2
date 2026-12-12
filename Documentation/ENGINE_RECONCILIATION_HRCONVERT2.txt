@@ -1506,7 +1506,7 @@ convertCore.php requires the Setup Core at v5.1.2 & the Engine at v5.1.2ur. The 
 
 --How it was taken--
 
-FILES HRCONVERT2 HELD AS CANON'S BASE ARE CANON'S NOW, BYTE FOR BYTE: the three cores & the template above, the Tests
+FILES HRCONVERT2 HELD AS CANON'S BASE ARE CANON'S NOW, BYTE FOR BYTE: the two cores & the template above, the Tests
 README, test_install & test_starter, the application's record & 13 pipeline records.
 
 engine.php IS A THREE WAY MERGE OVER CANON v5.1.1. It takes canon's stamp, the Environment Core's pin & the -u=edge wording.
@@ -1518,12 +1518,13 @@ THE DOCUMENTS TOOK CANON'S HUNKS WITHOUT A CONFLICT: ABOUT_COMMAND_LINE_ARGUMENT
 ERROR_DESCRIPTIONS.txt & DEVELOPMENT_NOTES.txt. HRConvert2's own ABOUT_COMMAND_LINE_ARGUMENTS.md says the default branch too,
 & names master as HRConvert2's.
 
-THE 14 RECORDS THAT DIFFER FROM CANON'S TOOK THE RENEWALS BY THEIR ANSWERS. Each dependency canon v5.1.4 renewed took canon's
-answers whole, & each record was rendered by the tree's own approvals tool from HRConvert2's manifest, so its facts are
-HRConvert2's. Where those facts differ from canon's, they are HRConvert2's on purpose: Calibre, its own copy, with no package
-& needing libEGL & libOpenGL; Assimp, its own build of 6.0.6; PyMeshLab, its fork's build, needing libGL & libOpenGL; & the
-purposes of Python 3.14 & Poppler Utils, whose XPS work went to GXPS Utils at v4.4.0. Canon's answers for Assimp, PyMeshLab &
-Calibre name HRConvert2's artifacts, as Purple_Team NCR-0016 notes, so they fit these facts.
+THE 14 RECORDS THAT DIFFERED FROM CANON'S TOOK THE RENEWALS BY THEIR ANSWERS. Each dependency canon v5.1.4 renewed took
+canon's answers whole, & each record was rendered by the tree's own approvals tool from HRConvert2's manifest, so its facts are
+HRConvert2's. 13 still differ. The Image record differed only in ImageMagick's answers, which the renewal replaced, so it is
+canon's byte for byte now. Where those facts differ from canon's, they are HRConvert2's on purpose: Calibre, its own copy,
+with no package & needing libEGL & libOpenGL; Assimp, its own build of 6.0.6; PyMeshLab, its fork's build, needing libGL &
+libOpenGL; & the purposes of Python 3.14 & Poppler Utils, whose XPS work went to GXPS Utils at v4.4.0. Canon's answers for
+Assimp, PyMeshLab & Calibre name HRConvert2's artifacts, as Purple_Team NCR-0016 notes, so they fit these facts.
   Every other section, every facts block & every header is byte for byte. A --refresh changes none of the 29 records. --states
   gives canon's state, section by section, for all 66 dependencies the two name.
 
@@ -1542,4 +1543,54 @@ Canon's README.txt, ENGINE_CHANGELOG.txt & Example/, as before. The Example's co
 
 Everything under v4.4.4: the help rework, the account of GHSA-m3wr-pvgw-v8p9 & HRC2-SignIn.js in ABOUT_AUTHENTICATION.txt,
 HRConvert2's own tools in ABOUT_QUALITY_CONTROL.txt, the help's warning in ERROR_DESCRIPTIONS.txt & the note on Argon2.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--v4.4.6--
+
+NO ENGINE FILE CHANGES. engine.php IS STILL v5.1.2ur, & THE CORE STILL PINS IT.
+
+--What v4.4.6 corrects above--
+
+v4.4.5's section said three cores & the template are canon's now, & that the 14 records that differed from canon's carry
+HRConvert2's own facts. Two cores & the template are, & 13 records do: the Image record differed only in ImageMagick's answers,
+& is canon's byte for byte. Both are corrected in place, Purple_Team REL-HRConvert2-v4.4.5 finding 4.
+
+--The Engine's documents--
+
+ABOUT_AUTHENTICATION.txt says a form sent out of the page carries no key wherever its target sends it, which is HRC2-SignIn.js,
+HRConvert2's own. ABOUT_QUALITY_CONTROL.txt lists hrconvert2-test-html.py, new in v4.4.6, & says what each of HRConvert2's own
+tools leaves behind, & that the egress test answers --help. ABOUT_ENGINE_CONTRACT.txt & ABOUT_NETWORK_ISOLATION.txt name the
+trimesh profile in the pymeshlab profile's place. Each keeps canon's stamp, as before. ABOUT_THE_GATE.txt, already HRConvert2's
+at v5.0.1ur, says its stl, ply & off programs still judge a file as MeshLab's readers would, & that 3ds.php & dae.php judge
+nothing now.
+
+--A convention for canon to take: UNAPPROVED--
+
+At the Owner's request, HRConvert2 keeps a pipeline with no current approval whole beneath Resources/Pipelines/UNAPPROVED, with
+what it last ran on & a REACTIVATE.md that puts back its pin, its manifest entries & its sandbox profile. HRConvert2 builds it
+first, as an Engine convention every application may keep, & the Model pipeline that ran PyMeshLab is the first in it, as
+UNAPPROVED/ModelMeshLab. No Engine file changed for it. The Pipeline Core loads only a name $EngineAcceptedPipelines pins & refuses
+a name with a slash, so nothing there loads. hrconvert2-check.py & hrconvert2-check.sh walk every .php file, so each parked PHP
+file ends in .parked, or it would be reported as functions defined twice & a version nothing pins. The approvals tool &
+hrconvert2-doccheck.py read a record one folder down, so a parked record is neither refreshed nor checked. Canon is asked to take
+the folder & its README as a convention, to have its checkers & the approvals tool pass over UNAPPROVED by name, so a parked file
+may keep its own name, & to say what a parked pipeline is in ABOUT_PIPELINE_COMPONENTS.txt. Until canon does, .parked stays.
+
+--Seen, & left for the Engine's maintainer--
+
+The Engine judges an approval's day in PHP's zone & the approvals tool in the host's, Purple_Team NCR-0017. Until the two agree,
+INSTALLATION_INSTRUCTIONS names the zone in which PyMeshLab's approval lapses.
+test_events failed one of 50 runs on v4.4.6's tree, the second of ten rounds, & passed the other 49. Its four writers begin a new
+day's record at once, & one of the 1000 events was not kept: writer b's first, so b said kept 249. openFileWithoutFollowing() in
+the kernel calls lstat(), finds no file & creates it with x, & where another writer made it in between, that fopen() fails, & the
+event is lost. A writer whose x finds the name taken should open the file as an existing one, by the same lstat() & r+ & the same
+device & inode check. The kernel is canon's, v5.1.0 & unchanged here, so HRConvert2 leaves it for the Engine's maintainer.
+Canon's own Model pipeline, v4.2.1, still runs PyMeshLab, & Purple_Team WO-0007 is canon's as well as HRConvert2's. HRConvert2's
+Model pipeline at v4.4.6, the trimesh profile & the manifest's trimesh entry are there to take, once trimesh is approved.
+
+--Still HRConvert2's--
+
+Everything under v4.4.4 & v4.4.5. The Model pipeline at v4.4.6 & its pin, the trimesh profile in getSandboxProfiles(), the
+manifest's trimesh entry, libOpenGL declared under Ebooks, & the UNAPPROVED folder.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

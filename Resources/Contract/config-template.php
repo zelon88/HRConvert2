@@ -545,7 +545,7 @@ $UserSVGOutputArray = array('png', 'pdf', 'ps', 'eps', 'emf', 'wmf', 'svg', 'svg
 // /   All three are required. A config missing any of them is refused at startup & no
 // /   command adds a missing setting, so take the shipped file or add them by hand.
 // /   This one remains because other code reads the combined list.
-$UserModelArray = array('stl', 'ply', 'off', '3ds', 'fbx', 'dae', 'gltf', 'glb', 'obj');
+$UserModelArray = array('stl', 'ply', 'off', 'fbx', 'gltf', 'glb', 'obj');
 // /  --Supported Model Input Formats--
 // /   What a user may upload for a model conversion.
 // /   Every entry must be a format the Model pipeline declares as an input, or the upload is
@@ -554,15 +554,18 @@ $UserModelArray = array('stl', 'ply', 'off', '3ds', 'fbx', 'dae', 'gltf', 'glb',
 // /   HRConvert2's own Assimp no importer. An older config.php keeps them here, & the three should go.
 // /   x3d & ctm are written & not read, from v4.3.7, & an older config.php keeps them here & in
 // /   --Supported Model Formats-- too. Both should go.
-$UserModelInputArray = array('stl', 'ply', 'off', '3ds', 'fbx', 'dae', 'gltf', 'glb', 'obj');
+// /   3ds & dae are read by nothing from v4.4.6, when trimesh took MeshLab's place, & an older
+// /   config.php keeps them here & in --Supported Model Formats--. Both should go, because the
+// /   pipeline refuses either with error 9005.
+$UserModelInputArray = array('stl', 'ply', 'off', 'fbx', 'gltf', 'glb', 'obj');
 // /  --Supported Model Output Formats--
 // /   What a user may ask for. This list is longer than the input list & that is the whole
 // /   reason the two are separate.
-// /   wrl is written by MeshLab & read by it poorly, so it is an output & never an input.
-// /   u3d is deliberately absent. MeshLab writes it only through a separate converter
-// /   PyMeshLab does not carry, & a format that works most of the time is worse than one that
-// /   was never offered.
-$UserModelOutputArray = array('stl', 'ply', 'off', '3ds', 'fbx', 'dae', 'gltf', 'glb', 'obj', '3mf', 'x3d', 'dxf', 'x', 'ctm', 'wrl', 'assbin', 'json');
+// /   dxf, wrl & ctm were written by MeshLab until v4.4.6, & are written by nothing now. An older
+// /   config.php keeps them here, & the three should go, as the pipeline refuses each with
+// /   error 9004. u3d was never offered, because MeshLab wrote it only through a separate
+// /   converter, & a format that works most of the time is worse than one never offered.
+$UserModelOutputArray = array('stl', 'ply', 'off', '3ds', 'fbx', 'dae', 'gltf', 'glb', 'obj', '3mf', 'x3d', 'x', 'assbin', 'json');
 // /  --Supported SCAD Input Formats--
 // /   What a user may upload. Every entry is a format the Scad pipeline declares
 // /   as an input, so nothing here is offered & then refused.

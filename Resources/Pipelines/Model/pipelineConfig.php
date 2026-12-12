@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.9.
+// / v4.4.6.
 // / This file declares what the Model conversion pipeline is & what it can do.
 // / It is read by pipelineCore.php on every request & it must stay cheap.
 // / It assigns variables & does nothing else, with no functions, no logic & no output.
@@ -33,7 +33,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / The version of this pipeline folder. Read without executing this file, then matched
 // / exactly against the pin in getAcceptedPipelines(). This version covers the whole
 // / folder, so pipeline.php beside it ships & moves with this file.
-$PipelineVersion = 'v4.3.9';
+$PipelineVersion = 'v4.4.6';
 
 // / What this pipeline is dispatched as. A conversion pipeline takes one file & returns
 // / the six value contract. An operation pipeline takes a selection & returns its own
@@ -58,8 +58,9 @@ $PipelineEntryPoint = 'convertModels';
 // / This string must match a Subsystem name in depends.php exactly.
 // / Naming the subsystem rather than the package keeps one source of truth for the version.
 // / Two programs serve this family & both are in this subsystem.
-// / Assimp converts between scene formats & MeshLab, through HRConvert2's build of PyMeshLab, handles what Assimp will not. The
-// / pipeline asks the manifest for each it needs through verifiedToolPath(), & for PyMeshLab, a library, through its verdict.
+// / Assimp converts between scene formats & trimesh, from v4.4.6, handles what Assimp will not, as MeshLab did through HRConvert2's
+// / build of PyMeshLab until then. The pipeline asks the manifest for each it needs through verifiedToolPath(), & for trimesh, a
+// / library, through its verdict.
 $PipelineSubsystem = '3D Models';
 
 // / Shared modules this pipeline needs, loaded before its converter is loaded.
@@ -77,44 +78,46 @@ $PipelineRequestFields = array('Extension');
 // / config.php is authoritative in that mode, so an omission here cannot delete a
 // / conversion. They become authoritative in the detected modes.
 // / Each input is read by one program, from v4.3.2. Assimp, which is HRConvert2's own build with three importers, reads obj, fbx,
-// / gltf & glb, & MeshLab reads the rest. Until then Assimp read every input, with every importer a distribution builds, & blend,
-// / lwo, ms3d, ac, b3d, q3d, irr, md2, md3, md5mesh, smd, ase & raw were declared here as well.
-// / x, 3mf & dxf are written & not read, from v4.3.2, because MeshLab has no reader for any of them & the own build no importer.
-// / x3d & ctm are written & not read, from v4.3.7. Assimp writes x3d & MeshLab writes ctm.
+// / gltf & glb, & trimesh, from v4.4.6, reads stl, ply & off. Until then Assimp read every input, with every importer a distribution
+// / builds, & blend, lwo, ms3d, ac, b3d, q3d, irr, md2, md3, md5mesh, smd, ase & raw were declared here as well.
+// / x, 3mf & dxf are written & not read, from v4.3.2, & x3d from v4.3.7, because nothing here has a reader for any of them.
+// / 3ds & dae were read & dxf, wrl & ctm written by MeshLab, until v4.4.6. Nothing reads 3ds or dae, or writes dxf, wrl or ctm, now.
+// / An older config.php keeps them, & a conversion that asks for one is refused with error 9005 or 9004 before anything runs.
 $Capabilities = array(
   'Input' => array(
     'obj', 'fbx', 'gltf', 'glb',
-    'stl', 'ply', 'off', '3ds', 'dae'),
-  // / A format here that neither Assimp nor MeshLab can write is refused at conversion time with error 9004.
+    'stl', 'ply', 'off'),
+  // / A format here that neither Assimp nor trimesh can write is refused at conversion time with error 9004.
   // / The writer lists live in pipeline.php beside the route selection that consults them.
-  // / 3mf & x are written by Assimp, & stl, ply, ctm, dxf & wrl by the MeshLab route, stl & ply from v4.3.2.
-  // / u3d is left out, because MeshLab writes it only through an IDTF converter PyMeshLab does not carry.
+  // / 3mf, x, 3ds & dae are written by Assimp, & stl, ply & off by trimesh, from v4.4.6, as they were by MeshLab from v4.3.2.
   // / A format that works most of the time is worse than one never offered.
   'Output' => array(
     'obj', 'stl', 'ply', 'dae', 'fbx', 'gltf', 'glb', 'x3d', 'off', '3ds', 'assbin', 'json',
-    '3mf', 'x', 'ctm', 'dxf', 'wrl'));
+    '3mf', 'x'));
 
 // / Pairs removed from the cross product above, written as 'input>output'.
 // / A conversion that produces the format it was handed is not a conversion.
 $PipelineExclude = array(
-    'obj>obj', 'stl>stl', 'ply>ply', 'dae>dae', 'fbx>fbx', 'gltf>gltf', 'glb>glb',
+    'obj>obj', 'stl>stl', 'ply>ply', 'fbx>fbx', 'gltf>gltf', 'glb>glb',
     // / A format that is only an output cannot pair with itself, so adding one as an input adds a line here.
-    // / x, 3mf & dxf are outputs alone from v4.3.2, & x3d & ctm from v4.3.7, so their pairs are gone.
-    'off>off', '3ds>3ds');
+    // / x, 3mf & dxf are outputs alone from v4.3.2, x3d & ctm from v4.3.7, & 3ds & dae from v4.4.6, so their pairs are gone.
+    'off>off');
 
 // / The tools this pipeline cannot run without, by their names in depends.php, from v4.2.1.
 // / A pipeline is offered only where one tool of each entry is installed. An array in it names tools any one of which will do.
 // / Assimp reads or writes almost every model this pipeline converts, so it is offered only where Assimp is installed.
-// / MeshLab, through HRConvert2's build of PyMeshLab, reads what Assimp's own build does not & writes what it cannot, & a format
-// / neither reads or writes is refused with its own error, as is a route that needs PyMeshLab where it cannot be verified.
+// / trimesh, from v4.4.6, reads what Assimp's own build does not & writes what it cannot, & a format neither reads or writes is
+// / refused with its own error, as is a route that needs trimesh where it cannot be verified.
 $PipelineRequiredDependencies = array('Assimp');
 
 // / The gate program that judges each input before this pipeline is handed it, from v4.3.9, by its name in the Gates folder.
 // / The Gate Core runs it at dispatch, & a pipeline is never handed an input named here unjudged. See Documentation/ABOUT_THE_GATE.txt.
 // / fbx is read by HRConvert2's own build of Assimp, whose FBX importer the Assimp review of v4.3.2 covered, & is named by none.
 // / The obj program may hand this pipeline a copy without the lines that name a material library by a path.
+// / The stl, ply & off programs were written for MeshLab's readers, & judge each file before trimesh reads it, from v4.4.6. 3ds & dae
+// / are read by nothing from v4.4.6, so their programs stay in the Gates folder & judge nothing here.
 $PipelineGates = array(
   'obj' => 'obj.php', 'gltf' => 'gltf.php', 'glb' => 'gltf.php',
-  'stl' => 'stl.php', 'ply' => 'ply.php', 'off' => 'off.php', '3ds' => '3ds.php', 'dae' => 'dae.php');
+  'stl' => 'stl.php', 'ply' => 'ply.php', 'off' => 'off.php');
 // / -----------------------------------------------------------------------------------
 ?>

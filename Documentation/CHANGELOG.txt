@@ -27,6 +27,34 @@ The authoritative list of dependencies is Resources/Engine/depends.php & Resourc
 
 --------------------
 COMMIT 12/11/2026
+v4.4.6 - trimesh takes MeshLab's place, a retired pipeline is kept in UNAPPROVED, & pages pass the Nu Html Checker as drawn.
+
+-v4.4.6.
+-The Model pipeline is v4.4.6. trimesh 5.2.4, pinned by its SHA-256, reads & writes stl, ply & off in place of HRConvert2's build of PyMeshLab, which the Owner did not renew. Purple_Team MN-0003 & WO-0007.
+-A glb carries a model between Assimp & trimesh both ways. trimesh writes nothing for a model of no face.
+-3ds & dae are read by nothing, & dxf, wrl & ctm written by nothing. config-template.php & the settings model drop them, & config.php keeps them until they are removed by hand.
+-New, Resources/Pipelines/UNAPPROVED keeps a pipeline with no current approval whole & unloaded, with a REACTIVATE.md. The Model pipeline that ran PyMeshLab is the first.
+-The manifest is v4.4.6. trimesh is new, PyMeshLab, libGL & PHP XML are gone, & libOpenGL is declared under Ebooks. The trimesh profile replaces pymeshlab, & -v reports trimesh.
+-The Model record drops PyMeshLab, libGL, PHP XML & libOpenGL. The Ebook record files libOpenGL under Ebooks.
+-trimesh, NumPy 3.14, Python 3.14 & pip 3.14 are approved for the Model pipeline, & libOpenGL for Calibre, to 01/01/2028, by the Owner on 12/11/2026.
+-Pages show --Application Name String-- & --Application Title String-- as config.php sets them. buildGUI() never declared either, so a language pack's default stood in.
+-A form sent out of the page carries no key, whether its target is _BLANK, a window by name or its button's formtarget. Only _blank was let go.
+-Both interfaces are v4.4.6. The page's title is escaped. No div or p carries a name, no number box a size, & each status picture has alt text.
+-The footer closes its last link only where a pack leaves it open. Five packs' links to the author lose a space, & the Bengali heading a stray <.
+-Every page names its language. The drop zone's words are a JSON string. The upload page lists what OCR reads & writes from the settings. The footer's header opens with its copyright.
+-An upload whose name is not UTF-8 is refused with 6000, & the file list writes a stand in for one that arrives another way.
+-New, hrconvert2-test-html.py validates each page as sent & as drawn with the Nu Html Checker, & holds each to a quiet console. Purple_Team REL-HRConvert2-v4.4.4 finding 1.
+-hrconvert2-test-signin.py lets every route go before its context closes, & checks the forms above.
+-hrconvert2-plant-faults.py keeps what each run printed. hrconvert2-faults.txt names each fault's tool by register ID. F15 & F16 plant the old form rule, F17 & F18 the old names, & F20 a library a page cannot load.
+-hrconvert2-test-dropin.py upgrades by INSTALLATION_INSTRUCTIONS' route: --touch, --config --repair & the listener restarted.
+-hrconvert2-test-egress.sh answers --help & refuses other arguments.
+-hrconvert2-test-e2e.py converts an stl to ply & an off to glb as well. F19 plants a trimesh program that writes nothing.
+-INSTALLATION_INSTRUCTIONS names PHP's zone for PyMeshLab's lapse. DEVELOPMENT_NOTES & ENGINE_RECONCILIATION_HRCONVERT2 count v4.4.5's records truly.
+-ERROR_DESCRIPTIONS' 6000 & 9000 to 9005, ABOUT_THE_GATE, ABOUT_ENGINE_CONTRACT, ABOUT_NETWORK_ISOLATION, ABOUT_AUTHENTICATION, ABOUT_QUALITY_CONTROL, CREATING_GUIS & ABOUT_COMMAND_LINE_ARGUMENTS.md follow.
+-The approvals tool wrote the Model, Ebook & ScanCore READMEs again, the last for PHP 8.1.
+
+--------------------
+COMMIT 12/11/2026
 v4.4.5 - Take the HRProprietary Engine v5.1.4, & the dependency approvals it renewed.
 
 -v4.4.5.

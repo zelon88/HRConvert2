@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / File information ...
-// / v4.4.1.
+// / v4.4.6.
 // / HRConvert2 Dependency Manifest, the application's half.
 // / This file is data. It defines nothing & does nothing.
 // / The Engine's verifyDependsManifest() reads it. Nothing else may.
@@ -129,7 +129,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-2: Thi
 
 // / -----------------------------------------------------------------------------------
 // / The component version. convertCore.php reads this without executing the file.
-$DependsVersion = 'v4.4.1';
+$DependsVersion = 'v4.4.6';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -340,28 +340,22 @@ $DependsManifest = array(
     'Fallback' => array('Version' => '6.0.6', 'Sha256' => '', 'Always' => TRUE,
       'BuildCommand' => 'bash '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Documentation'.DIRECTORY_SEPARATOR.'Build'.DIRECTORY_SEPARATOR.'build-assimp.sh'),
       'Source' => 'https://github.com/assimp/assimp', 'License' => 'BSD-3-Clause'),
-    // / Assimp is asked nothing about what it reads & writes, from v4.3.2. MeshLab serves 3D Models as well & cannot be asked, so
-    // / detection judged the subsystem by Assimp's answer alone, & against the own build that answer contradicted 140 of the Model
-    // / pipeline's 176 pairs, every one MeshLab reads or writes & every one to json. Advisory mode warned of each such conversion &
-    // / a narrowing mode refused it. The own build reads & writes what build-assimp.sh checked it for before it was installed, & the Model pipeline
-    // / refuses any other, so the pipeline's declarations stand in every mode. Until v4.3.2 this entry asked listext & listexport.
+    // / Assimp is asked nothing about what it reads & writes, from v4.3.2. MeshLab served 3D Models as well & could not be asked, as
+    // / trimesh serves it & cannot be asked from v4.4.6, so detection judged the subsystem by Assimp's answer alone, & against the own
+    // / build that answer contradicted 140 of the Model pipeline's 176 pairs, every one MeshLab read or wrote & every one to json.
+    // / Advisory mode warned of each such conversion & a narrowing mode refused it. The own build reads & writes what build-assimp.sh
+    // / checked it for before it was installed, & the Model pipeline refuses any other, so the pipeline's declarations stand in every
+    // / mode. Until v4.3.2 this entry asked listext & listexport.
     'Required' => FALSE, 'Subsystem' => '3D Models', 'Requires' => array('Bubblewrap'),
     'License' => 'BSD-3-Clause', 'Source' => 'https://github.com/assimp/assimp', 'Purpose' => 'Converts between 3D model formats.'),
-  // / PHP's XML extension reads a Collada document for the DAE gate program, from v4.3.9. The gate reads a dae with it before
-  // / MeshLab opens one, & says it could not judge the file where the extension is missing, so no dae converts without it.
-  // / It is asked for by name, as every PHP extension is. Debian & Ubuntu package dom, xml, simplexml, xmlreader & xmlwriter as php-xml.
-  array('Name' => 'PHP XML', 'Binary' => '', 'Type' => 'php-extension', 'Package' => 'xml',
-    'MinimumVersion' => '', 'VersionCommand' => 'php -r "exit(extension_loaded(\'dom\') ? 0 : 1);"', 'VersionPattern' => '',
-    'Required' => FALSE, 'Subsystem' => '3D Models', 'Requires' => array('PHP'),
-    'License' => 'PHP-3.01', 'Source' => 'https://www.php.net/manual/en/book.dom.php', 'Purpose' => 'Reads a Collada document for the DAE gate program. Without it no dae is converted.'),
   // / grep picks the versions out of what the version sources of Python 3.14 & pip 3.14 print, from v4.3.8 on the record.
   // / Without it a version source offers nothing, & the build command's own version is built.
   array('Name' => 'Grep', 'Binary' => 'grep', 'Type' => 'system', 'Package' => 'grep',
     'MinimumVersion' => '', 'VersionCommand' => 'grep --version', 'VersionPattern' => '/\(GNU grep\) (\d+\.\d+)/',
     'Required' => FALSE, 'Subsystem' => '3D Models', 'Requires' => array(),
     'License' => 'GPL-3.0', 'Source' => 'https://www.gnu.org/software/grep', 'Purpose' => 'Picks the versions a version source offers out of what it prints, for Python 3.14 & pip 3.14.'),
-  // / The interpreter HRConvert2's build of PyMeshLab is compiled for, from v4.3.7, as PyPI's was before it.
-  // / A compiled extension loads under one Python minor version & under no other, & both of the build's wheels are cp314.
+  // / The interpreter trimesh runs in, from v4.4.6, & HRConvert2's build of PyMeshLab ran in from v4.3.7 until then.
+  // / A compiled extension loads under one Python minor version & under no other, & NumPy, which trimesh imports, is one.
   // / Type is source, because no mainstream distribution packages this version yet. Debian bookworm ships 3.11 & Ubuntu 24.04 3.12.
   // / It is optional. Without it the Model pipeline converts only what Assimp reads & writes.
   // / Install it ALONGSIDE the system interpreter & never in place of it.
@@ -380,13 +374,13 @@ $DependsManifest = array(
     'VersionSource' => 'curl -q -fsSL --proto =https --max-time 30 https://www.python.org/ftp/python/ 2>/dev/null | grep -oE [0-9]+[.][0-9]+[.][0-9]+/ | tr -d /',
     'BuildCommand' => 'bash '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Documentation'.DIRECTORY_SEPARATOR.'Build'.DIRECTORY_SEPARATOR.'hrconvert2-python-build.sh'),
     'Required' => FALSE, 'Subsystem' => '3D Models', 'Requires' => array(),
-    'License' => 'PSF-2.0', 'Source' => 'https://www.python.org', 'Purpose' => 'Runs HRConvert2\'s build of PyMeshLab.'),
-  // / NumPy, which PyMeshLab imports before it does anything else.
-  // / It is installed against the SAME interpreter PyMeshLab is built for rather than
+    'License' => 'PSF-2.0', 'Source' => 'https://www.python.org', 'Purpose' => 'Runs trimesh, which reads & writes stl, ply & off for the Model pipeline.'),
+  // / NumPy, which trimesh imports before it does anything else, from v4.4.6, as PyMeshLab did until then.
+  // / It is installed against the SAME interpreter trimesh runs in rather than
   // / against the system one. A host may carry numpy for python3 & none for python3.14 &
   // / those are two different installations that share a name.
-  // / PyMeshLab catches an import failure & re-raises its own ImportError: initialization
-  // / failed, which names neither numpy nor anything else. Four separate theories about Qt
+  // / PyMeshLab caught an import failure & re-raised its own ImportError: initialization
+  // / failed, which named neither numpy nor anything else. Four separate theories about Qt
   // / plugins & library paths were tested against that message before the real cause was
   // / read by importing the inner module directly & letting the original exception through.
   // / A dependency this manifest does not declare is a dependency nobody installs.
@@ -431,60 +425,28 @@ $DependsManifest = array(
     // / --prefer-binary asks for a wheel first without forbidding a source build, so a host with no wheel still succeeds slowly rather than being refused.
     'ArchitectureOverrides' => array(
       'arm64' => array('BuildCommand' => 'python3.14 -m ensurepip --upgrade; python3.14 -m pip install --prefer-binary --upgrade numpy',
-        'Purpose' => 'Imported by PyMeshLab. On arm pip often has no wheel & compiles it, which takes a long time on a small board.'),
+        'Purpose' => 'Imported by trimesh. On arm pip often has no wheel & compiles it, which takes a long time on a small board.'),
       'arm' => array('BuildCommand' => 'python3.14 -m ensurepip --upgrade; python3.14 -m pip install --prefer-binary --upgrade numpy',
-        'Purpose' => 'Imported by PyMeshLab. On arm pip often has no wheel & compiles it, which takes a long time on a small board.')),
-    'License' => 'BSD-3-Clause', 'Source' => 'https://numpy.org', 'Purpose' => 'Imported by PyMeshLab. Without it PyMeshLab cannot load at all.'),
+        'Purpose' => 'Imported by trimesh. On arm pip often has no wheel & compiles it, which takes a long time on a small board.')),
+    'License' => 'BSD-3-Clause', 'Source' => 'https://numpy.org', 'Purpose' => 'Imported by trimesh. Without it trimesh cannot load at all.'),
 
-  // / libGL.so.1, the GL dispatch library libglvnd builds & libgl1 ships, is linked by HRConvert2's build of PyMeshLab & is not in
-  // / its wheel, from v4.3.8. MeshLab's package brought libgl1 with it until v4.3.7 retired that package, so a host that installs
-  // / 3D Models alone had none, & PyMeshLab read as absent with a line naming libGL.so.1.
-  // / It is a library, so its version command is the whole of the evidence. Python 3.14 opens it by its name, through the
-  // / dynamic linker, as PyMeshLab's import does, & fails where it is missing. It needs no version, so none is read.
-  // / --uninstall-depends --subsystem="3D Models" removes libgl1, & the package manager then removes every package that needs
-  // / it. On a desktop that is most of the desktop, & on a server running HRConvert2 it includes Calibre & OpenSCAD. See
-  // / INSTALLATION_INSTRUCTIONS.txt before removing 3D Models from a host that runs anything else.
-  array('Name' => 'libGL', 'Binary' => '', 'Type' => 'apt', 'Package' => 'libgl1',
-    'MinimumVersion' => '', 'VersionCommand' => 'python3.14 -I -c '.escapeshellarg('import ctypes; ctypes.CDLL("libGL.so.1")'), 'VersionPattern' => '',
-    'Required' => FALSE, 'Subsystem' => '3D Models', 'Requires' => array('Python 3.14'),
-    'License' => 'MIT', 'Source' => 'https://gitlab.freedesktop.org/glvnd/libglvnd', 'Purpose' => 'Gives HRConvert2\'s build of PyMeshLab the libGL.so.1 it links & does not carry.'),
-  // / libOpenGL.so.0, which libglvnd builds & libopengl0 ships, is linked by the readers of HRConvert2's build of PyMeshLab & is not
-  // / in its wheel, from v4.3.9. libgl1 does not bring it, so a host with libGL alone imports PyMeshLab, & then reads no stl, ply or
-  // / off, because the plugin that reads them is not loaded, & PyMeshLab says the format is unknown.
-  // / The Qt in Calibre's release links it too, from v4.4.1. Calibre requires it, so an install of Ebooks installs it as well.
-  // / It is a library, so its version command is the whole of the evidence. PHP looks for it in the dynamic linker's cache, which
-  // / names every library the linker finds by name, by its soname alone or at the end of a path, from v4.4.1. Python 3.14 opened it
-  // / until then, which would have tied Calibre to 3D Models' own Python. It needs no version, so none is read.
-  // / --uninstall-depends --subsystem="3D Models" removes libopengl0, & the package manager then removes every package that needs it,
-  // / & Calibre waits on it until it is installed again.
-  array('Name' => 'libOpenGL', 'Binary' => '', 'Type' => 'apt', 'Package' => 'libopengl0',
-    'MinimumVersion' => '', 'VersionCommand' => 'php -r '.escapeshellarg('if (preg_match("#[\x00/]libOpenGL\.so\.0\x00#", (string)@file_get_contents("/etc/ld.so.cache")) === 1) exit(0); echo "The dynamic linker knows no libOpenGL.so.0 on this host.", PHP_EOL; exit(1);'), 'VersionPattern' => '',
-    'Required' => FALSE, 'Subsystem' => '3D Models', 'Requires' => array('PHP'),
-    'License' => 'MIT', 'Source' => 'https://gitlab.freedesktop.org/glvnd/libglvnd', 'Purpose' => 'Gives PyMeshLab\'s readers & Calibre\'s Qt the libOpenGL.so.0 they link & do not carry.'),
-
-  // / PYMESHLAB IS HRCONVERT2'S OWN BUILD, from v4.3.7: PyMeshLab 2025.7.post1 with patches to its readers, built by the workflow of
-  // / the fork at https://github.com/zelon88/PyMeshLab, & published there as a release of one wheel for each architecture.
-  // / pip installs the wheel this host's architecture names, by its address, & checks it against the SHA-256 pinned here before it
-  // / installs anything. --require-hashes refuses it without one, as pip's approval asks, --isolated keeps the host's pip settings
-  // / out, & --no-deps keeps pip from fetching anything else, because NumPy is an entry of its own. --force-reinstall puts the build
-  // / in place of PyPI's, which carries the same version number.
-  // / HRCONVERT2_BUILD.txt inside the package names the build, & the version read here is that build's number. A PyMeshLab without
-  // / the file, PyPI's among them, answers with no version, so it is absent here & refused by the Model pipeline, & --install-depends
-  // / installs the build in its place. A build carrying more patches carries a higher number, & raising MinimumVersion to it has
-  // / --update-depends install it. PyPI's returns once a release there carries the fixes.
-  // / The wheels need glibc 2.35 or newer, which means Ubuntu 22.04, Debian 12 or later. An older host, or another architecture, has
-  // / no PyMeshLab, & the Model pipeline converts only what Assimp reads & writes there, because meshlabserver is no longer run.
-  // / The build needs no display & no Qt setting to load or to convert, so it is probed & run as it is, by an isolated interpreter.
-  // / libGL.so.1 is required at runtime & is not in the wheel. The libGL entry below gives it, from v4.3.8, so PyMeshLab requires it.
-  array('Name' => 'PyMeshLab', 'Binary' => '', 'Type' => 'source', 'Package' => '',
-    'MinimumVersion' => '1', 'VersionCommand' => 'python3.14 -I -c '.escapeshellarg('import os, sys, pymeshlab; marker = os.path.join(os.path.dirname(pymeshlab.__file__), "HRCONVERT2_BUILD.txt"); print(open(marker).readline().strip()) if os.path.isfile(marker) else sys.exit("This PyMeshLab carries no HRCONVERT2_BUILD.txt, so it is not the one HRConvert2 builds.")'),
-    'VersionPattern' => '/HRConvert2\'s build (\d+) of PyMeshLab /',
-    'BuildCommand' => 'python3.14 -m pip install --isolated --require-hashes --no-deps --force-reinstall '.escapeshellarg('https://github.com/zelon88/PyMeshLab/releases/download/hrconvert2-2025.7.post1-1/pymeshlab-2025.7.post1-cp314-cp314-manylinux_2_35_x86_64.whl#sha256=f785d05f780d59cb01bccde97369c214153ec3c2c2791e1d77d84e270c478664'),
-    'Architectures' => array('x86_64', 'arm64'),
-    'ArchitectureOverrides' => array(
-      'arm64' => array('BuildCommand' => 'python3.14 -m pip install --isolated --require-hashes --no-deps --force-reinstall '.escapeshellarg('https://github.com/zelon88/PyMeshLab/releases/download/hrconvert2-2025.7.post1-1/pymeshlab-2025.7.post1-cp314-cp314-manylinux_2_35_aarch64.whl#sha256=e3a5a940a481d25af8349283c0effb49d4012ccd552533f82c0484375fcc9c05'))),
-    'Required' => FALSE, 'Subsystem' => '3D Models', 'Requires' => array('Assimp', 'Python 3.14', 'pip 3.14', 'NumPy 3.14', 'libGL', 'libOpenGL'),
-    'License' => 'GPL-3.0', 'Source' => 'https://github.com/zelon88/PyMeshLab', 'Purpose' => 'Reads stl, ply, off, 3ds & dae, & writes stl, ply, off, dxf, wrl & ctm, as HRConvert2\'s own build of MeshLab\'s readers & writers.'),
+  // / TRIMESH READS STL, PLY & OFF, & WRITES STL, PLY & OFF, for the Model pipeline, from v4.4.6, in place of HRConvert2's build of
+  // / PyMeshLab, which the Owner did not renew, Purple_Team MN-0003 & WO-0007. Its readers are Python, & its wheel holds no compiled
+  // / code, so a file it reads meets Python's & NumPy's checks & no reader of its own in C.
+  // / Its one wheel is pure Python, for every machine, & pip installs it from PyPI by its address & checks it against the SHA-256
+  // / pinned here before it installs anything. --require-hashes refuses it without one, as pip's approval asks, --isolated keeps the
+  // / host's pip settings out, & --no-deps keeps pip from fetching anything else, because NumPy, its one requirement, is an entry of
+  // / its own. --force-reinstall puts the pinned wheel in place of any copy of the same version installed from elsewhere.
+  // / 5.3 is the first version refused, so a release the audit has not seen is never run. A pin moved to a new release names its
+  // / wheel & SHA-256 here, & raising MinimumVersion to it has --update-depends install it.
+  // / PyMeshLab's entry, & the libGL & PHP XML entries only it & its pipeline needed, are kept with that pipeline, in
+  // / Resources/Pipelines/UNAPPROVED/ModelMeshLab/REACTIVATE.md.
+  array('Name' => 'trimesh', 'Binary' => '', 'Type' => 'source', 'Package' => '',
+    'MinimumVersion' => '5.2.4', 'MaximumVersion' => '5.3', 'VersionCommand' => 'python3.14 -I -c '.escapeshellarg('import trimesh; print("trimesh " + trimesh.__version__)'),
+    'VersionPattern' => '/trimesh (\d+\.\d+\.\d+)/',
+    'BuildCommand' => 'python3.14 -m pip install --isolated --require-hashes --no-deps --force-reinstall '.escapeshellarg('https://files.pythonhosted.org/packages/48/6f/e6a7b0d326c48687b1dca2fe0d210c2561e5990526063813aeb5aac49fab/trimesh-5.2.4-py3-none-any.whl#sha256=7df0c41da5733bc55b701d2ad5a22f2100733c006d6a2a83177c39264d0d1b03'),
+    'Required' => FALSE, 'Subsystem' => '3D Models', 'Requires' => array('Python 3.14', 'pip 3.14', 'NumPy 3.14'),
+    'License' => 'MIT', 'Source' => 'https://github.com/mikedh/trimesh', 'Purpose' => 'Reads stl, ply & off, & writes stl, ply & off, for the Model pipeline.'),
 
   // / ---- Optical character recognition. ----
   array('Name' => 'Tesseract', 'Binary' => 'tesseract', 'Type' => 'apt', 'Package' => 'tesseract-ocr tesseract-ocr-eng',
@@ -552,7 +514,7 @@ $DependsManifest = array(
     'Required' => FALSE, 'Subsystem' => 'Ebooks', 'Requires' => array(),
     'License' => '0BSD', 'Source' => 'https://tukaani.org/xz', 'Purpose' => 'Unpacks the tar.xz Calibre publishes when this application fetches its own copy of Calibre.'),
   // / libEGL.so.1, which libglvnd builds & libegl1 ships, is linked by the Qt in Calibre's release & is not in the release, from
-  // / v4.4.1. A server rarely has it, & Calibre's own guide names it, with libOpenGL, which 3D Models declares.
+  // / v4.4.1. A server rarely has it, & Calibre's own guide names it, with libOpenGL, which is declared below it.
   // / It is a library, so its version command is the whole of the evidence, read as libOpenGL's is.
   // / --uninstall-depends --subsystem=Ebooks removes libegl1, & the package manager then removes every package that needs it. On a
   // / desktop that is most of the desktop. See INSTALLATION_INSTRUCTIONS.txt before removing Ebooks from a host that runs anything else.
@@ -560,6 +522,19 @@ $DependsManifest = array(
     'MinimumVersion' => '', 'VersionCommand' => 'php -r '.escapeshellarg('if (preg_match("#[\x00/]libEGL\.so\.1\x00#", (string)@file_get_contents("/etc/ld.so.cache")) === 1) exit(0); echo "The dynamic linker knows no libEGL.so.1 on this host.", PHP_EOL; exit(1);'), 'VersionPattern' => '',
     'Required' => FALSE, 'Subsystem' => 'Ebooks', 'Requires' => array('PHP'),
     'License' => 'MIT', 'Source' => 'https://gitlab.freedesktop.org/glvnd/libglvnd', 'Purpose' => 'Gives the Qt in Calibre\'s release the libEGL.so.1 it links & the release does not carry.'),
+  // / libOpenGL.so.0, which libglvnd builds & libopengl0 ships, is linked by the Qt in Calibre's release & is not in the release, from
+  // / v4.4.1, as libEGL.so.1 is. It was declared under 3D Models from v4.3.9, because HRConvert2's build of PyMeshLab linked it too,
+  // / until v4.4.6, when trimesh, which links nothing of the kind, took PyMeshLab's place. Calibre requires it, so an install of Ebooks
+  // / installs it.
+  // / It is a library, so its version command is the whole of the evidence. PHP looks for it in the dynamic linker's cache, which
+  // / names every library the linker finds by name, by its soname alone or at the end of a path, from v4.4.1. Python 3.14 opened it
+  // / until then, which would have tied Calibre to 3D Models' own Python. It needs no version, so none is read.
+  // / --uninstall-depends --subsystem=Ebooks removes libopengl0, & the package manager then removes every package that needs it. On a
+  // / desktop that is most of the desktop. See INSTALLATION_INSTRUCTIONS.txt before removing Ebooks from a host that runs anything else.
+  array('Name' => 'libOpenGL', 'Binary' => '', 'Type' => 'apt', 'Package' => 'libopengl0',
+    'MinimumVersion' => '', 'VersionCommand' => 'php -r '.escapeshellarg('if (preg_match("#[\x00/]libOpenGL\.so\.0\x00#", (string)@file_get_contents("/etc/ld.so.cache")) === 1) exit(0); echo "The dynamic linker knows no libOpenGL.so.0 on this host.", PHP_EOL; exit(1);'), 'VersionPattern' => '',
+    'Required' => FALSE, 'Subsystem' => 'Ebooks', 'Requires' => array('PHP'),
+    'License' => 'MIT', 'Source' => 'https://gitlab.freedesktop.org/glvnd/libglvnd', 'Purpose' => 'Gives the Qt in Calibre\'s release the libOpenGL.so.0 it links & the release does not carry.'),
   // / CALIBRE IS THIS APPLICATION'S OWN COPY, from v4.4.1: the release Calibre's author publishes, pinned by version & by the SHA-256 of
   // / each architecture's file, & installed whole, because it runs only from the folder it unpacks into. 9.13 is the floor, & no LTS
   // / release carries it. Ubuntu 24.04 carries 7.6 & Debian 13 8.5, so the package manager is never asked, & 'Always' keeps the pinned

@@ -252,27 +252,22 @@ $refreshURL = 'convertCore.php?'.$sessionParams.$sortParams;
               <li><?php echo $gui1GraphArr; ?></li>
               <?php } ?>
             </ol>
-            <?php } if (in_array('OCR', $OfferedConversionTypes)) { ?>
+            <?php } if (in_array('OCR', $OfferedConversionTypes)) {
+            // / OCR reads what --Supported OCR Formats-- names, & writes PDF & what --Supported Document Output Formats-- names, as the
+            // / file list offers them, from v4.4.6. Until then both lists were written out here, & did not follow either setting. ?>
             <strong><?php echo $Gui1Text25; ?></strong>
             <p><i><?php echo $Gui1Text20; ?></i></p>
             <p><i><?php echo $Gui1Text26; ?></i></p>
             <ol>
-              <li>Jpg</li>
-              <li>Jpeg</li>
-              <li>Png</li>
-              <li>Bmp</li>
-              <li>Pdf</li>
-              <li>Gif</li>
-              <li>Webp</li>
-              </ol>
+              <?php foreach ($PDFWorkArr as $gui1OcrArr) { ?>
+              <li><?php echo $gui1OcrArr; ?></li>
+              <?php } ?>
+            </ol>
             <p><i><?php echo $Gui1Text27; ?></i></p>
             <ol>
-              <li>Doc</li>
-              <li>Docx</li>
-              <li>Txt</li>
-              <li>Rtf</li>
-              <li>Odt</li>
-              <li>Pdf</li>
+              <?php foreach (array_unique(array_merge(array('pdf'), $DocumentOutputArray)) as $gui1OcrArr) { ?>
+              <li><?php echo $gui1OcrArr; ?></li>
+              <?php } ?>
             </ol>
             <?php } ?>
           </div>

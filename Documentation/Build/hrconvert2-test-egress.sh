@@ -12,9 +12,12 @@
 # / on a server for users of any web browser without authentication.
 # /
 # / File Information ...
-# / v4.4.4.
+# / v4.4.6.
 # / This file proves the egress design end to end on THIS host.
-# / Run as the web server account:  sudo -u www-data bash Documentation/Build/hrconvert2-test-egress.sh
+# /
+# / Usage, as the web server account:
+# /   sudo -u www-data bash Documentation/Build/hrconvert2-test-egress.sh
+# /   --help prints this, & any other argument is refused, from v4.4.6.
 # /
 # / It starts pasta, which gives an unshared namespace an interface, then bwrap, which
 # / installs the egress filter & runs curl twice: once to a pinned address, which must
@@ -38,7 +41,15 @@
 # /
 # / <3 Open-Source
 # / -----------------------------------------------------------------------------------
+# / Prints how this file is used, which is its header from Usage to its hardware requirements, so the two never differ.
+print_usage() { sed -n '/^# \/ Usage/,/^# \/ Hardware Requirements/p' "$0" | sed '$d' | sed -e 's/^# \/ //' -e 's/^# \/$//'; }
 set -u
+for argument in "$@"; do
+  case "$argument" in
+    --help|-h) print_usage; exit 0 ;;
+    *) echo "Unrecognized argument: $argument"; print_usage; exit 2 ;;
+  esac
+done
 cd "$(dirname "$0")/../.." || exit 2
 for tool in pasta bwrap nft curl; do
   command -v "$tool" >/dev/null 2>&1 || { echo "  $tool is not installed"; exit 2; }

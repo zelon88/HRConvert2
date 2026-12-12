@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.5.
+// / v4.4.6.
 // / HRConvert2 Convert Core.
 // / This file contains the core logic of the application.
 // /
@@ -45,7 +45,7 @@ function verifyInstallation() {
   // / Define what version of HRConvert2 this core file represents.
   // / Note that this number does not have to match the version numbers of individual components listed below.
   // / The version of the core is typically several versions ahead of individual component versions. This is normal.
-  $HRConvertVersion = 'v4.4.5';
+  $HRConvertVersion = 'v4.4.6';
   $HRConvertVersion = ltrim($HRConvertVersion, 'vV');
   // / Handed to the Engine here, where it is defined, so there is only ever one copy.
   $EngineApplicationVersion = $HRConvertVersion;
@@ -59,7 +59,7 @@ function verifyInstallation() {
   // / Note that this check looks for the component version to be identical to what is listed below.
   // / A GUI version that does not exactly match the version listed below is not considered acceptable.
   // / This is because Guis are not always guaranteed to be forward or reverse compatible.
-  $RequiredGuiVersion = 'v4.4.4';
+  $RequiredGuiVersion = 'v4.4.6';
   $RequiredGuiVersion = ltrim($RequiredGuiVersion, 'vV');
   // / Define the Language Pack version that this convertCore.php can accept.
   // / Note that this check looks for the component version to be identical to what is listed below.
@@ -82,7 +82,7 @@ function verifyInstallation() {
   // / The dependency manifest version this core requires.
   // / Raise this whenever a dependency is added, removed, or its minimum version moves.
   // / A manifest from another release may name a package that no longer exists.
-  $RequiredDependsVersion = 'v4.4.1';
+  $RequiredDependsVersion = 'v4.4.6';
   $RequiredDependsVersion = ltrim($RequiredDependsVersion, 'vV');
   // / The Pipeline Core component version this core requires.
   // / This is an exact match, because a component built for another core may declare an entry point whose arguments have moved, or capabilities this core cannot honour.
@@ -825,8 +825,8 @@ function applicationVersionReport() {
   $ReportSections = array('Dependencies' => array(), 'DependencyNotes' => array(), 'SectionsAfterDependencies' => array(), 'SwitchedOff' => array(), 'SectionsAfterSwitchedOff' => array(), 'SectionsAfterResources' => array());
   $modelsAreValid = $ocrToolsAreValid = $archiveToolsAreValid = $libreOfficeIsValid = $subsystemIsReady = FALSE;
   $ffmpegBinary = $inkscapeBinary = $diaBinary = $scadBinary = $imageBinary = $ebookBinary = FALSE;
-  $assimpBinary = $pythonBinary = $pyMeshLabPath = $pyMeshLabIsValid = $tesseractBinary = $pdftotextBinary = FALSE;
-  $pyMeshLabStatus = $pyMeshLabOutput = $pyMeshLabShortfall = '';
+  $assimpBinary = $pythonBinary = $trimeshPath = $trimeshIsValid = $tesseractBinary = $pdftotextBinary = FALSE;
+  $trimeshStatus = $trimeshOutput = $trimeshShortfall = '';
   $sevenZipBinary = $rarBinary = $zipBinary = $tarBinary = $mkisofsBinary = $isoHybridBinary = FALSE;
   $fileBinary = $probeBinary = $pdfInfoBinary = $gxpsBinary = FALSE;
   $pdfUniteBinary = $pdfSeparateBinary = $mat2Binary = FALSE;
@@ -843,14 +843,15 @@ function applicationVersionReport() {
   $imageBinary = toolPath('ImageMagick');
   $ebookBinary = toolPath('Calibre');
   $assimpBinary = toolPath('Assimp');
-  // / PyMeshLab is a library, so toolPath() verifies it & hands back no path, & its verdict says whether it may be used, from v4.3.7.
-  // / It is the one the Model pipeline runs, HRConvert2's own build, with the Python 3.14 that loads it, & nothing stands in for it.
+  // / trimesh is a library, so toolPath() verifies it & hands back no path, & its verdict says whether it may be used, from v4.4.6.
+  // / It is the one the Model pipeline runs, the release depends.php pins, with the Python 3.14 that loads it. HRConvert2's build of
+  // / PyMeshLab was asked here from v4.3.7 until then.
   $pythonBinary = toolPath('Python 3.14');
   if ($pythonBinary !== FALSE && function_exists('verifiedToolVerdict')) {
-    $pyMeshLabPath = toolPath('PyMeshLab');
-    list ($pyMeshLabStatus, $pyMeshLabOutput) = verifiedToolVerdict('PyMeshLab'); }
-  $pyMeshLabIsValid = ($pythonBinary !== FALSE && $pyMeshLabStatus === 'ok');
-  $modelsAreValid = ($assimpBinary !== FALSE && $pyMeshLabIsValid);
+    $trimeshPath = toolPath('trimesh');
+    list ($trimeshStatus, $trimeshOutput) = verifiedToolVerdict('trimesh'); }
+  $trimeshIsValid = ($pythonBinary !== FALSE && $trimeshStatus === 'ok');
+  $modelsAreValid = ($assimpBinary !== FALSE && $trimeshIsValid);
   $tesseractBinary = toolPath('Tesseract');
   $pdftotextBinary = toolPath('Poppler Utils');
   // / XPS & OXPS are converted by GXPS Utils' xpstopdf, which --install-depends installs from v4.4.0.
@@ -885,8 +886,8 @@ function applicationVersionReport() {
   $graphvizBinary = toolPath('Graphviz');
   // / Dependencies. An optional one says so, because losing it costs a feature rather than a subsystem.
   // / A tool that fails says how it falls short, from v4.4.0, so a tool that is missing & one that is too old no longer read alike.
-  // / PyMeshLab is asked only where the Python that loads it answers, so where that Python does not, the line says so instead.
-  $pyMeshLabShortfall = ($pythonBinary === FALSE ? 'Python 3.14 '.toolShortfall('Python 3.14') : ($pyMeshLabStatus === 'absent' ? 'HRConvert2\'s build is not installed' : 'HRConvert2\'s build, '.toolShortfall('PyMeshLab')));
+  // / trimesh is asked only where the Python that loads it answers, so where that Python does not, the line says so instead.
+  $trimeshShortfall = ($pythonBinary === FALSE ? 'Python 3.14 '.toolShortfall('Python 3.14') : toolShortfall('trimesh'));
   $dependencyChecks = array(
     'FFMPEG, media & streams' => array($ffmpegBinary !== FALSE, toolShortfall('FFMPEG'), TRUE),
     'LibreOffice, documents' => array($libreOfficeIsValid, toolShortfall('LibreOffice'), TRUE),
@@ -896,7 +897,7 @@ function applicationVersionReport() {
     'Dia, drawings' => array($diaBinary !== FALSE, toolShortfall('Dia'), TRUE),
     'OpenSCAD, scad' => array($scadBinary !== FALSE, toolShortfall('OpenSCAD'), TRUE),
     'Assimp, models' => array($assimpBinary !== FALSE, toolShortfall('Assimp'), TRUE),
-    'PyMeshLab, models' => array($pyMeshLabIsValid, $pyMeshLabShortfall, FALSE),
+    'trimesh, models' => array($trimeshIsValid, $trimeshShortfall, FALSE),
     'Tesseract, OCR' => array($tesseractBinary !== FALSE, toolShortfall('Tesseract'), TRUE),
     'Pdftotext, OCR' => array($pdftotextBinary !== FALSE, toolShortfall('Poppler Utils'), TRUE),
     '7-Zip, all extraction' => array($sevenZipBinary !== FALSE, toolShortfall('7-Zip'), TRUE),
@@ -973,7 +974,7 @@ function applicationVersionReport() {
   // / What this installation converts ends the report.
   $ReportSections['SectionsAfterResources']['Enabled conversion types'] = array(array('Label' => '', 'Text' => implode(', ', $SupportedConversionTypes), 'Failed' => FALSE));
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $modelsAreValid, $ocrToolsAreValid, $archiveToolsAreValid, $libreOfficeIsValid, $subsystemIsReady, $ffmpegBinary, $inkscapeBinary, $diaBinary, $scadBinary, $imageBinary, $ebookBinary, $assimpBinary, $pythonBinary, $pyMeshLabPath, $pyMeshLabIsValid, $pyMeshLabStatus, $pyMeshLabOutput, $pyMeshLabShortfall, $gxpsBinary, $tesseractBinary, $pdftotextBinary, $sevenZipBinary, $rarBinary, $zipBinary, $tarBinary, $mkisofsBinary, $isoHybridBinary, $fileBinary, $probeBinary, $pdfInfoBinary, $pdfUniteBinary, $pdfSeparateBinary, $mat2Binary, $daselBinary, $yqBinary, $latexBinary, $potraceBinary, $emailBinary, $pandocBinary, $resvgBinary, $graphvizBinary, $dependencyChecks, $dependencyState, $subsystemChecks, $sectionRows, $guiMatches, $langMatches, $dependencyName, $subsystemName, $installedGui, $installedLang, $installedEndonym, $checkDir, $checkFile, $foundVersion, $langLine, $langOk, $langTotal);
+  purgeSensitiveMemory($EnableMemoryProtection, $modelsAreValid, $ocrToolsAreValid, $archiveToolsAreValid, $libreOfficeIsValid, $subsystemIsReady, $ffmpegBinary, $inkscapeBinary, $diaBinary, $scadBinary, $imageBinary, $ebookBinary, $assimpBinary, $pythonBinary, $trimeshPath, $trimeshIsValid, $trimeshStatus, $trimeshOutput, $trimeshShortfall, $gxpsBinary, $tesseractBinary, $pdftotextBinary, $sevenZipBinary, $rarBinary, $zipBinary, $tarBinary, $mkisofsBinary, $isoHybridBinary, $fileBinary, $probeBinary, $pdfInfoBinary, $pdfUniteBinary, $pdfSeparateBinary, $mat2Binary, $daselBinary, $yqBinary, $latexBinary, $potraceBinary, $emailBinary, $pandocBinary, $resvgBinary, $graphvizBinary, $dependencyChecks, $dependencyState, $subsystemChecks, $sectionRows, $guiMatches, $langMatches, $dependencyName, $subsystemName, $installedGui, $installedLang, $installedEndonym, $checkDir, $checkFile, $foundVersion, $langLine, $langOk, $langTotal);
   return $ReportSections; }
 // / -----------------------------------------------------------------------------------
 
@@ -1983,17 +1984,18 @@ function getSandboxProfiles() {
       'ReadOnlyPaths' => array('/var/cache/fontconfig'),
       'Reason' => 'The font cache spares a graph a read of every font.'),
 
-    // / PyMeshLab reads a model an upload holds, from v4.3.7 as HRConvert2's own build alone, & writes into a folder of the conversion's
-    // / own. It renders nothing & starts no X server, so it is shown no display, no Mesa & nothing of MeshLab's, & runs as the Engine's own
-    // / account rather than as root. MeshLab's readers are not HRConvert2's to review whole, so it never runs without a sandbox, & each of
-    // / its processes is held to the memory a model is allowed. A million triangles convert well inside the Model figure.
-    // / meshlabserver ran under a meshlab profile until v4.3.7, as root of its namespace & with an X server, because it initialized GLEW
-    // / whatever it was asked to do. Neither is run now, & the profile is gone with it.
-    'pymeshlab' => array(
+    // / trimesh reads a model an upload holds, from v4.4.6, & writes into a folder of the conversion's own. Its readers are Python, & its
+    // / wheel holds no compiled code, so a file it reads meets Python's & NumPy's checks & no reader of its own in C. It renders nothing,
+    // / so it is shown no display & no Mesa, & runs as the Engine's own account rather than as root. It never runs without a sandbox,
+    // / because a glTF names other files by a path, & each of its processes is held to the memory a model is allowed, because what it
+    // / holds grows with the model, & a binary stl of 66 MB took 758 MiB. PyMeshLab ran under a pymeshlab profile from v4.3.7 until
+    // / then, & meshlabserver under a meshlab profile until v4.3.7. The pymeshlab profile is kept with its pipeline, in
+    // / Resources/Pipelines/UNAPPROVED/ModelMeshLab.
+    'trimesh' => array(
       'OperationType' => 'Model',
       'RequireSandbox' => TRUE,
       'AddressSpaceLimit' => TRUE,
-      'Reason' => 'A model read by HRConvert2\'s build of PyMeshLab, with no display & as no root, its address space held to the memory a model is allowed.'),
+      'Reason' => 'A model read by trimesh, with no display & as no root, its address space held to the memory a model is allowed.'),
 
     // / Assimp reads a model an upload holds, from v4.3.2 with HRConvert2's own build & its three importers, & writes into a folder of the
     // / conversion's own. It needs no display, no Mesa & nothing of MeshLab's, so it is shown none of them, & runs as the Engine's own
@@ -2179,9 +2181,9 @@ function applicationConfigModel() {
       'UserDrawingOutputArray' => array('Type' => 'array', 'Default' => 'array(\'dxf\', \'vdx\', \'fig\', \'dia\', \'wpg\', \'shape\', \'png\', \'svg\', \'pdf\', \'eps\', \'emf\', \'plt\', \'tex\')', 'Depends' => '', 'Description' => 'Supported Drawing Output Formats'),
       'UserSVGInputArray' => array('Type' => 'array', 'Default' => 'array(\'svg\', \'plain-svg\', \'svgz\', \'ai\', \'pdf\', \'emf\', \'wmf\', \'cdr\', \'vsd\')', 'Depends' => '', 'Description' => 'Supported SVG Input Formats'),
       'UserSVGOutputArray' => array('Type' => 'array', 'Default' => 'array(\'png\', \'pdf\', \'ps\', \'eps\', \'emf\', \'wmf\', \'svg\', \'svgz\', \'dxf\', \'hpgl\', \'tex\')', 'Depends' => '', 'Description' => 'Supported SVG Output Formats'),
-      'UserModelArray' => array('Type' => 'array', 'Default' => 'array(\'stl\', \'ply\', \'off\', \'3ds\', \'fbx\', \'dae\', \'gltf\', \'glb\', \'obj\')', 'Depends' => '', 'Description' => 'Supported Model Formats'),
-      'UserModelInputArray' => array('Type' => 'array', 'Default' => 'array(\'stl\', \'ply\', \'off\', \'3ds\', \'fbx\', \'dae\', \'gltf\', \'glb\', \'obj\')', 'Depends' => '', 'Description' => 'Supported Model Input Formats'),
-      'UserModelOutputArray' => array('Type' => 'array', 'Default' => 'array(\'stl\', \'ply\', \'off\', \'3ds\', \'fbx\', \'dae\', \'gltf\', \'glb\', \'obj\', \'3mf\', \'x3d\', \'dxf\', \'x\', \'ctm\', \'wrl\', \'assbin\', \'json\')', 'Depends' => '', 'Description' => 'Supported Model Output Formats'),
+      'UserModelArray' => array('Type' => 'array', 'Default' => 'array(\'stl\', \'ply\', \'off\', \'fbx\', \'gltf\', \'glb\', \'obj\')', 'Depends' => '', 'Description' => 'Supported Model Formats'),
+      'UserModelInputArray' => array('Type' => 'array', 'Default' => 'array(\'stl\', \'ply\', \'off\', \'fbx\', \'gltf\', \'glb\', \'obj\')', 'Depends' => '', 'Description' => 'Supported Model Input Formats'),
+      'UserModelOutputArray' => array('Type' => 'array', 'Default' => 'array(\'stl\', \'ply\', \'off\', \'3ds\', \'fbx\', \'dae\', \'gltf\', \'glb\', \'obj\', \'3mf\', \'x3d\', \'x\', \'assbin\', \'json\')', 'Depends' => '', 'Description' => 'Supported Model Output Formats'),
       'UserSCADInputArray' => array('Type' => 'array', 'Default' => 'array(\'scad\')', 'Depends' => '', 'Description' => 'Supported SCAD Input Formats'),
       'UserSCADOutputArray' => array('Type' => 'array', 'Default' => 'array(\'stl\', \'off\', \'amf\', \'3mf\', \'csg\')', 'Depends' => '', 'Description' => 'Supported SCAD Output Formats'),
       'UserSubtitleInputArray' => array('Type' => 'array', 'Default' => 'array(\'sub\', \'sbv\', \'srt\', \'sup\', \'webvtt\', \'wtv\', \'oma\', \'rso\', \'scc\', \'jacosub\', \'kvag\', \'microdvd\', \'ffmetadata\', \'fits\', \'dvbsub\', \'dvbtxt\', \'gsm\', \'ass\', \'vobsub\', \'mpl2\', \'mpsub\', \'pjs\', \'realtext\', \'sami\', \'stl\', \'subviewer\', \'subviewer1\', \'tedcaptions\', \'txd\', \'vtt\', \'ssa\', \'dvb\', \'vplayer\', \'smi\')', 'Depends' => '', 'Description' => 'Supported Subtitle Input Formats'),
@@ -2457,9 +2459,11 @@ function verifyFile($file, $UserFilename, $UserExtension, $clean, $copy, $skip) 
 // / Files like header, footer, styleCore, convertGui1 & convertGui2 have access to them.
 // / Every language string is a function local rather than a global, because the language
 // / pack is required from inside this function. Nothing outside this call can read them.
+// / The application's name & title are config.php's from v4.4.6. Until then neither was
+// / declared here, so each pack's own default stood in for them, whatever config.php said.
 function buildGUI($guiType, $ShowGUI, $ButtonCode) {
   // / Set variables.
-  global $GuiFiles, $LanguageFiles, $LanguageStringsFile, $LanguageBaselineFile, $GuiHeaderFile, $GuiFooterFile, $GuiUI1File, $GuiUI2File, $CoreLoaded, $ConvertDir, $ConvertTempDir, $Token1, $Token2, $SesHash, $SesHash2, $SesHash3, $SesHash4, $Date, $Time, $TOSURL, $PPURL, $ShowFinePrint, $PDFWorkArr, $ArchiveArray, $DearchiveArray, $DocumentInputArray, $DocumentOutputArray, $SpreadsheetInputArray, $SpreadsheetOutputArray, $ImageInputArray, $ImageOutputArray, $ModelArray, $ModelInputArray, $ModelOutputArray, $DrawingInputArray, $DrawingOutputArray, $VideoInputArray, $VideoOutputArray, $SubtitleInputArray, $SubtitleOutputArray, $StreamArray, $MediaInputArray, $MediaOutputArray, $PresentationInputArray, $PresentationOutputArray, $XPSInputArray, $XPSOutputArray, $ConvertGuiCounter1, $ConsolidatedLogFileName, $Alert, $Alert1, $Alert2, $Alert3, $FCPlural, $FCPlural1, $FCPlural2, $FCPlural3, $File, $Files, $FileCount, $SpinnerStyle, $SpinnerColor, $PacmanLoc, $Allowed, $AllowUserVirusScan, $AllowUserShare, $SupportedConversionTypes, $FullURL, $LanguageDir, $FaviconPath, $DropzonePath, $DropzoneStylesheetPath, $StylesheetPath, $JsLibraryPath, $WorkflowsJsPath, $JqueryPath, $GUIDirection, $SupportedFormatCount, $GUIAlignment, $HeaderDisplayed, $UIDisplayed, $FooterDisplayed, $LanguageStringsLoaded, $GUIDisplayed, $GuiResourcesDir, $GuiImageDir, $GuiCSSDir, $GuiJSDir, $StreamOutputArray, $SCADInputArray, $SCADOutputArray, $AllowUserSelectableColor, $AllowUserSelectableGui, $AllowUserSelectableLanguage, $SupportedColors, $SupportedGuis, $SupportedLanguages, $ColorToUse, $GuiToUse, $LanguageToUse, $GuiDir, $SVGInputArray, $SVGOutputArray, $LanguageFlagFile, $LanguageVersion, $RequiredLanguageVersion, $DefaultLanguage, $BootableIsoArray, $AllowBootableIsoImage, $EbookInputArray, $EbookOutputArray, $DataInputArray, $DataOutputArray, $LaTeXInputArray, $LaTeXOutputArray, $TraceInputArray, $TraceOutputArray, $EmailInputArray, $EmailOutputArray, $MarkupInputArray, $MarkupOutputArray, $GraphInputArray, $GraphOutputArray, $EnableMemoryProtection, $NoGui, $ShowFiles, $FileListOnly, $Verbose, $AllowUserURLDownload, $GuiMaxWidth, $GuiWidth, $LogoURL, $ResolvedLogoURL, $AllowUserIdentify, $SortToUse, $FileDetails, $EnableWorkflows, $EnableWorkflowBuilder, $EnableWorkflowImportExport, $GuiEngineFile, $GuiTaskbarFile, $EngineAnswer, $EnginePageState;
+  global $ApplicationName, $ApplicationTitle, $GuiFiles, $LanguageFiles, $LanguageStringsFile, $LanguageBaselineFile, $GuiHeaderFile, $GuiFooterFile, $GuiUI1File, $GuiUI2File, $CoreLoaded, $ConvertDir, $ConvertTempDir, $Token1, $Token2, $SesHash, $SesHash2, $SesHash3, $SesHash4, $Date, $Time, $TOSURL, $PPURL, $ShowFinePrint, $PDFWorkArr, $ArchiveArray, $DearchiveArray, $DocumentInputArray, $DocumentOutputArray, $SpreadsheetInputArray, $SpreadsheetOutputArray, $ImageInputArray, $ImageOutputArray, $ModelArray, $ModelInputArray, $ModelOutputArray, $DrawingInputArray, $DrawingOutputArray, $VideoInputArray, $VideoOutputArray, $SubtitleInputArray, $SubtitleOutputArray, $StreamArray, $MediaInputArray, $MediaOutputArray, $PresentationInputArray, $PresentationOutputArray, $XPSInputArray, $XPSOutputArray, $ConvertGuiCounter1, $ConsolidatedLogFileName, $Alert, $Alert1, $Alert2, $Alert3, $FCPlural, $FCPlural1, $FCPlural2, $FCPlural3, $File, $Files, $FileCount, $SpinnerStyle, $SpinnerColor, $PacmanLoc, $Allowed, $AllowUserVirusScan, $AllowUserShare, $SupportedConversionTypes, $FullURL, $LanguageDir, $FaviconPath, $DropzonePath, $DropzoneStylesheetPath, $StylesheetPath, $JsLibraryPath, $WorkflowsJsPath, $JqueryPath, $GUIDirection, $SupportedFormatCount, $GUIAlignment, $HeaderDisplayed, $UIDisplayed, $FooterDisplayed, $LanguageStringsLoaded, $GUIDisplayed, $GuiResourcesDir, $GuiImageDir, $GuiCSSDir, $GuiJSDir, $StreamOutputArray, $SCADInputArray, $SCADOutputArray, $AllowUserSelectableColor, $AllowUserSelectableGui, $AllowUserSelectableLanguage, $SupportedColors, $SupportedGuis, $SupportedLanguages, $ColorToUse, $GuiToUse, $LanguageToUse, $GuiDir, $SVGInputArray, $SVGOutputArray, $LanguageFlagFile, $LanguageVersion, $RequiredLanguageVersion, $DefaultLanguage, $BootableIsoArray, $AllowBootableIsoImage, $EbookInputArray, $EbookOutputArray, $DataInputArray, $DataOutputArray, $LaTeXInputArray, $LaTeXOutputArray, $TraceInputArray, $TraceOutputArray, $EmailInputArray, $EmailOutputArray, $MarkupInputArray, $MarkupOutputArray, $GraphInputArray, $GraphOutputArray, $EnableMemoryProtection, $NoGui, $ShowFiles, $FileListOnly, $Verbose, $AllowUserURLDownload, $GuiMaxWidth, $GuiWidth, $LogoURL, $ResolvedLogoURL, $AllowUserIdentify, $SortToUse, $FileDetails, $EnableWorkflows, $EnableWorkflowBuilder, $EnableWorkflowImportExport, $GuiEngineFile, $GuiTaskbarFile, $EngineAnswer, $EnginePageState;
   $GUIDisplayed = FALSE;
   $guiUIFile = $GuiUI1File;
   $Files = $FileDetails = $ArchiveOperationArray = $ExtractOperationArray = $MetadataOperationArray = $OfferedOperations = $OfferedConversionTypes = $OfferedScanners = array();
@@ -2611,7 +2615,9 @@ function uploadFiles() {
   foreach ($_FILES['file']['name'] as $uploadIndex => $file) {
     $UploadComplete = FALSE;
     list ($file, $variableIsSanitized) = sanitize($file, TRUE);
-    if (!$variableIsSanitized or !is_string($file) or $file === '' or $file === '.' or $file === '..' or $file === 'index.html') {
+    // / A name that is not UTF-8 is refused too, from v4.4.6. A browser never sends one, & a page cannot write one into its scripts,
+    // / so one another client sent left the file list's tools without the session's files.
+    if (!$variableIsSanitized or !is_string($file) or $file === '' or $file === '.' or $file === '..' or $file === 'index.html' or preg_match('//u', $file) !== 1) {
       $OperationErrors = TRUE;
       errorEntry('Could not sanitize the input file!', 6000, FALSE);
       continue; }

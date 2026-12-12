@@ -274,12 +274,13 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
       <?php } ?>
     </div>
     <div id='utilityupper' align='center'>
-
-      <p><img id='loadingCommandDiv' name='loadingCommandDiv' src='<?php echo $PacmanLoc; ?>' style='max-width:24px; max-height:24px; display:none;'/>
+      <?php // / Each status picture carries the words a reader is read in its place, from v4.4.6, from strings every pack holds.
+            // / A picture with none was read by its file's name, & was an error to the Nu Html Checker. ?>
+      <p><img id='loadingCommandDiv' name='loadingCommandDiv' src='<?php echo $PacmanLoc; ?>' style='max-width:24px; max-height:24px; display:none;' alt='<?php echo htmlspecialchars($Gui2Text140, ENT_QUOTES, 'UTF-8'); ?>'/>
       
-      <img id='victoryCommandDiv' name='victoryCommandDiv' src='<?php echo $GuiImageDir; ?>checkmark.png' style='max-width:24px; max-height:24px; display:none;'/>
+      <img id='victoryCommandDiv' name='victoryCommandDiv' src='<?php echo $GuiImageDir; ?>checkmark.png' style='max-width:24px; max-height:24px; display:none;' alt='<?php echo htmlspecialchars($Gui2Text142, ENT_QUOTES, 'UTF-8'); ?>'/>
 
-      <img id='failureCommandDiv' name='failureCommandDiv' src='<?php echo $GuiImageDir; ?>xcircle.png' style='max-width:24px; max-height:24px; display:none;'/></p>
+      <img id='failureCommandDiv' name='failureCommandDiv' src='<?php echo $GuiImageDir; ?>xcircle.png' style='max-width:24px; max-height:24px; display:none;' alt='<?php echo htmlspecialchars($Gui2Text74, ENT_QUOTES, 'UTF-8'); ?>'/></p>
 
       <a id='downloadTarget' href='about:blank' style='display: none;' download></a>
     </div>
@@ -333,9 +334,11 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
       // / The list publishes the files it was drawn from, every time it is drawn.
       // / Start Over reads these when pressed, so it empties the files a user can see
       // / rather than the files the page held when it was first drawn.
+      // / A name that is not UTF-8 is written with a stand in for what will not encode, from v4.4.6, as the footer writes its strings.
+      // / Until then one such name left configure() with nothing, & Start Over with no files.
       ?>
       <script type='text/javascript'>
-        HRC2.configure(<?php echo json_encode(array('sessionFiles' => array_values($Files))); ?>);
+        HRC2.configure(<?php echo json_encode(array('sessionFiles' => array_values($Files)), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE); ?>);
       </script>
       <?php
       // / The sort controls. Each one is a form submission, as the selector's are, because the
@@ -401,7 +404,8 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
         $ConvertGuiCounter1++;
       ?>
 
-      <div id='file<?php echo $ConvertGuiCounter1; ?>' name='<?php echo $ConvertGuiCounter1; ?>' style='padding-top: 6px; '>
+      <?php // / No div or p of the list carries a name from v4.4.6. HTML allows none there, nothing found one by it, & each was an error to the Nu Html Checker. ?>
+      <div id='file<?php echo $ConvertGuiCounter1; ?>' style='padding-top: 6px; '>
 
         <?php
         // / The file's box. It carries the file's name, its row & its kinds, which is all HRC2-Functions.js reads.
@@ -410,11 +414,12 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
         <label class='hrc2-pick' style='float:<?php echo $GUIAlignment; ?>;' title='<?php echo htmlspecialchars($Gui2Text109.' '.$File, ENT_QUOTES, 'UTF-8'); ?>'><input type='checkbox' class='hrc2-pick-box' data-hrc2-file='<?php echo htmlspecialchars($File, ENT_QUOTES, 'UTF-8'); ?>' data-hrc2-row='<?php echo $ConvertGuiCounter1; ?>' data-hrc2-kinds='<?php echo htmlspecialchars(implode(' ', isset($FileDetails[$File]['Kinds']) ? $FileDetails[$File]['Kinds'] : array()), ENT_QUOTES, 'UTF-8'); ?>' aria-label='<?php echo htmlspecialchars($Gui2Text109.' '.$File, ENT_QUOTES, 'UTF-8'); ?>'><span class='hrc2-pick-mark' aria-hidden='true'></span></label>
         <a style='float:<?php echo $GUIAlignment; ?>;'><strong><?php echo $ConvertGuiCounter1; ?>.</strong> <u style="color: #3d71b3;  font-weight: 700;  font-size: 18px;  text-decoration: none; "><?php echo $File; ?></u>&nbsp;&nbsp;</a>
 
-          <img id='loadingCommandDiv<?php echo $ConvertGuiCounter1; ?>' name='loadingCommandDiv<?php echo $ConvertGuiCounter1; ?>' src='<?php echo $PacmanLoc; ?>' style='float:<?php echo $GUIAlignment; ?>; max-width:24px; max-height:24px; display:none;'/>
+          <?php // / A file's status pictures carry words as the page's do, from v4.4.6. ?>
+          <img id='loadingCommandDiv<?php echo $ConvertGuiCounter1; ?>' name='loadingCommandDiv<?php echo $ConvertGuiCounter1; ?>' src='<?php echo $PacmanLoc; ?>' style='float:<?php echo $GUIAlignment; ?>; max-width:24px; max-height:24px; display:none;' alt='<?php echo htmlspecialchars($Gui2Text140, ENT_QUOTES, 'UTF-8'); ?>'/>
 
-          <img id='victoryCommandDiv<?php echo $ConvertGuiCounter1; ?>' name='victoryCommandDiv<?php echo $ConvertGuiCounter1; ?>' src='<?php echo $GuiImageDir; ?>checkmark.png' style='float:<?php echo $GUIAlignment; ?>; max-width:24px; max-height:24px; display:none;'/>
+          <img id='victoryCommandDiv<?php echo $ConvertGuiCounter1; ?>' name='victoryCommandDiv<?php echo $ConvertGuiCounter1; ?>' src='<?php echo $GuiImageDir; ?>checkmark.png' style='float:<?php echo $GUIAlignment; ?>; max-width:24px; max-height:24px; display:none;' alt='<?php echo htmlspecialchars($Gui2Text142, ENT_QUOTES, 'UTF-8'); ?>'/>
 
-          <img id='failureCommandDiv<?php echo $ConvertGuiCounter1; ?>' name='failureCommandDiv<?php echo $ConvertGuiCounter1; ?>' src='<?php echo $GuiImageDir; ?>xcircle.png' style='float:<?php echo $GUIAlignment; ?>; max-width:24px; max-height:24px; display:none;'/>
+          <img id='failureCommandDiv<?php echo $ConvertGuiCounter1; ?>' name='failureCommandDiv<?php echo $ConvertGuiCounter1; ?>' src='<?php echo $GuiImageDir; ?>xcircle.png' style='float:<?php echo $GUIAlignment; ?>; max-width:24px; max-height:24px; display:none;' alt='<?php echo htmlspecialchars($Gui2Text74, ENT_QUOTES, 'UTF-8'); ?>'/>
 
         <?php
         // / The size & the time the file changed, which the core read when it drew the list, & what Identify says it is once it has been asked.
@@ -424,7 +429,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
         <br>
 
         <?php // / A file's buttons may run onto a second line where it has many, so the row grows to hold them rather than spilling over the file below it. ?>
-        <div id='buttonDiv<?php echo $ConvertGuiCounter1; ?>' name='buttonDiv<?php echo $ConvertGuiCounter1; ?>' style='min-height:45px; display:flow-root;'>
+        <div id='buttonDiv<?php echo $ConvertGuiCounter1; ?>' style='min-height:45px; display:flow-root;'>
           <a style='float:<?php echo $GUIAlignment; ?>;'>&nbsp;&nbsp;&nbsp;&nbsp;</a>
 
           <img id='downloadfilebutton<?php echo $ConvertGuiCounter1; ?>' name='downloadfilebutton<?php echo $ConvertGuiCounter1; ?>' src='<?php echo $GuiImageDir; ?>download.png' style='float:<?php echo $GUIAlignment; ?>; display:block;' onclick='toggle_visibility("loadingCommandDiv<?php echo $ConvertGuiCounter1; ?>");' title='<?php echo htmlspecialchars($Gui2Text5.' '.$File, ENT_QUOTES, 'UTF-8'); ?>' alt='<?php echo htmlspecialchars($Gui2Text5.' '.$File, ENT_QUOTES, 'UTF-8'); ?>'/>
@@ -702,7 +707,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
         </div>
 
         <?php if ($OfferedOperations['Archive']) { ?>
-        <div id='archfileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='archfileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style='max-width:750px; display:none;'>
+        <div id='archfileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style='max-width:750px; display:none;'>
           <p style='max-width:500px;'></p>
           <p><strong><?php echo $Gui2Text16; ?></strong></p>
           <p><?php echo $Gui2Text17; ?><input type='text' id='userarchfilefilename<?php echo $ConvertGuiCounter1; ?>' name='userarchfilefilename<?php echo $ConvertGuiCounter1; ?>' value='<?php echo htmlspecialchars(str_replace('.', '', $FileNoExt), ENT_QUOTES, 'UTF-8'); ?>'>
@@ -726,7 +731,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
         // / What an archive holds joins the session, so the list is drawn again & nothing is downloaded.
         // / A selected selection of archives is extracted one after another, as a selected selection is converted.
         ?>
-        <div id='extractfileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='extractfileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style='max-width:750px; display:none;'>
+        <div id='extractfileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style='max-width:750px; display:none;'>
           <p style='max-width:500px;'></p>
           <p><strong><?php echo $Gui2Text194; ?></strong></p>
           <p><?php echo $Gui2Text195; ?></p>
@@ -741,7 +746,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
         // / A clean copy is made beside the file & downloaded, as a conversion is, & the file itself is kept.
         // / A selected file's button cleans every selected file whose own row offers it, one after another.
         ?>
-        <div id='stripfileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='stripfileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style='max-width:750px; display:none;'>
+        <div id='stripfileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style='max-width:750px; display:none;'>
           <p style='max-width:500px;'></p>
           <p><strong><?php echo $Gui2Text208; ?></strong></p>
           <p><?php echo $Gui2Text209; ?></p>
@@ -756,7 +761,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
         // / Merge puts every selected PDF into one, in the order they were selected, & downloads it, as an archive of a selection is.
         // / Split makes a PDF of each page, which stays in the session as what an archive holds does, because a PDF may have a great many pages.
         ?>
-        <div id='pagesfileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='pagesfileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style='max-width:750px; display:none;'>
+        <div id='pagesfileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style='max-width:750px; display:none;'>
           <p style='max-width:500px;'></p>
           <?php if ($OfferedOperations['Merge']) { ?>
           <p><strong><?php echo $Gui2Text214; ?></strong></p>
@@ -778,12 +783,12 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
         <?php } ?>
 
         <?php if ($AllowUserShare) { ?>
-        <div id='sharefileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='sharefileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:450px; display:none;">
+        <div id='sharefileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:450px; display:none;">
           <p style="max-width:500px;"></p>
           <p><strong><?php echo $Gui2Text23; ?></strong></p>
-          <p id='sharelinkStatus<?php echo $ConvertGuiCounter1; ?>' name='sharelinkStatus<?php echo $ConvertGuiCounter1; ?>'><?php echo $Gui2Text24; ?><i><?php echo $Gui2Text25; ?></i></p>
-          <p id='shareclipStatus<?php echo $ConvertGuiCounter1; ?>' name='shareclipStatus<?php echo $ConvertGuiCounter1; ?>'><?php echo $Gui2Text27; ?><i><?php echo $Gui2Text25; ?></i></p>
-          <p id='sharelinkURL<?php echo $ConvertGuiCounter1; ?>' name='sharelinkURL<?php echo $ConvertGuiCounter1; ?>'><?php echo $Gui2Text29; ?><i><?php echo $Gui2Text25; ?></i></p>
+          <p id='sharelinkStatus<?php echo $ConvertGuiCounter1; ?>'><?php echo $Gui2Text24; ?><i><?php echo $Gui2Text25; ?></i></p>
+          <p id='shareclipStatus<?php echo $ConvertGuiCounter1; ?>'><?php echo $Gui2Text27; ?><i><?php echo $Gui2Text25; ?></i></p>
+          <p id='sharelinkURL<?php echo $ConvertGuiCounter1; ?>'><?php echo $Gui2Text29; ?><i><?php echo $Gui2Text25; ?></i></p>
           <input type="submit" id="sharegeneratebutton<?php echo $ConvertGuiCounter1; ?>" name="sharegeneratebutton<?php echo $ConvertGuiCounter1; ?>" value='<?php echo htmlspecialchars($Gui2Text32, ENT_QUOTES, 'UTF-8'); ?>' onclick="toggle_visibility('loadingCommandDiv<?php echo $ConvertGuiCounter1; ?>');">
           <input type="submit" id="sharecopybutton<?php echo $ConvertGuiCounter1; ?>" name="sharecopybutton<?php echo $ConvertGuiCounter1; ?>" value='<?php echo htmlspecialchars($Gui2Text33, ENT_QUOTES, 'UTF-8'); ?>' onclick="toggle_visibility('loadingCommandDiv<?php echo $ConvertGuiCounter1; ?>');">
           <script type='text/javascript'>
@@ -802,7 +807,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
         </div>
         <?php } ?>
 
-        <div id='deletefileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='deletefileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
+        <div id='deletefileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
           <p style="max-width:500px;"></p>
           <p><strong><?php echo $Gui2Text69; ?></strong></p>
           <p id='deletefileNote<?php echo $ConvertGuiCounter1; ?>' role='status'></p>
@@ -817,7 +822,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
         // / The field starts with the file's name, without its extension, which a tar.gz has two of.
         // / A selected file's Rename renames every selected file from the one pattern, & its panel says how many.
         ?>
-        <div id='renamefileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='renamefileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style='max-width:750px; display:none;'>
+        <div id='renamefileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style='max-width:750px; display:none;'>
           <p style='max-width:500px;'></p>
           <p><strong><?php echo $Gui2Text203; ?></strong></p>
           <p><label for='renamepattern<?php echo $ConvertGuiCounter1; ?>'><?php echo $Gui2Text204; ?></label> <input type='text' id='renamepattern<?php echo $ConvertGuiCounter1; ?>' name='renamepattern<?php echo $ConvertGuiCounter1; ?>' value='<?php echo htmlspecialchars((string)preg_replace('/\.(tar\.(?:gz|bz2|xz|zst)|[^.]+)$/i', '', $File), ENT_QUOTES, 'UTF-8'); ?>' maxlength='64' dir='auto'></p>
@@ -831,7 +836,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
         <?php } ?>
 
         <?php if ($OfferedOperations['Scan']) { ?>
-        <div id='scanfileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='scanfileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
+        <div id='scanfileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
           <p style="max-width:500px;"></p>
           <p><strong><?php echo $Gui2Text34; ?></strong></p>
           <?php
@@ -863,7 +868,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
         // / Every value is written into the page as text by the script, & never as markup.
         // / A report is written only when the box is checked, & the name beside it is greyed out until it is.
         ?>
-        <div id='identifyOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='identifyOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;" data-identify-file='<?php echo htmlspecialchars($File, ENT_QUOTES, 'UTF-8'); ?>' data-identify-suffix='<?php echo $ConvertGuiCounter1; ?>'>
+        <div id='identifyOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;" data-identify-file='<?php echo htmlspecialchars($File, ENT_QUOTES, 'UTF-8'); ?>' data-identify-suffix='<?php echo $ConvertGuiCounter1; ?>'>
           <p style="max-width:500px;"></p>
           <p><strong><?php echo $Gui2Text88; ?></strong></p>
           <table class='identify-table'>
@@ -890,7 +895,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
 
         if (in_array($extension, $PDFWorkArr) && $OfferedOperations['OCR']) { 
         ?>
-        <div id='pdfOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='pdfOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
+        <div id='pdfOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
           <p style="max-width:500px;"></p>
           <p><strong><?php echo $Gui2Text38; ?></strong></p>
           <p><?php echo $Gui2Text17; ?><input type="text" id='userpdffilename<?php echo $ConvertGuiCounter1; ?>' name='userpdffilename<?php echo $ConvertGuiCounter1; ?>' value='<?php echo htmlspecialchars(str_replace('.', '', $FileNoExt), ENT_QUOTES, 'UTF-8'); ?>'>
@@ -923,7 +928,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
         // / $ArchiveArray is what the output can be WRITTEN to & stays the list below.
         if (in_array($extension, $DearchiveArray) && in_array('Archive', $OfferedConversionTypes)) {
         ?>
-        <div id='archiveOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='archiveOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
+        <div id='archiveOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
           <p style="max-width:500px;"></p>
           <p><strong><?php echo $Gui2Text42; ?></strong></p>
           <p><?php echo $Gui2Text17; ?><input type="text" id='userarchivefilename<?php echo $ConvertGuiCounter1; ?>' name='userarchivefilename<?php echo $ConvertGuiCounter1; ?>' value='<?php echo htmlspecialchars(str_replace('.', '', $FileNoExt), ENT_QUOTES, 'UTF-8'); ?>'>
@@ -951,7 +956,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
         // / applied by the core, which rebuilds the URL & refuses anything that does not
         // / resolve to a publicly routable address.
         ?>
-        <div id='urlfileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='urlfileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
+        <div id='urlfileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
           <p style="max-width:500px;"></p>
           <p><strong><?php echo htmlspecialchars($Gui2Text84, ENT_QUOTES, 'UTF-8'); ?></strong></p>
           <p><input type="text" size="60" style="width:100%; max-width:520px; box-sizing:border-box;" id='userURLDownload<?php echo $ConvertGuiCounter1; ?>' name='userURLDownload<?php echo $ConvertGuiCounter1; ?>' value='' placeholder="https://example.com/file.m3u8"></p>
@@ -967,7 +972,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
 
         if (in_array($extension, $DocumentInputArray) && in_array('Document', $OfferedConversionTypes)) {
         ?>
-        <div id='docOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='docOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
+        <div id='docOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
           <p style="max-width:500px;"></p>
           <p><strong><?php echo $Gui2Text43; ?></strong></p>
           <p><?php echo $Gui2Text17; ?><input type="text" id='userdocfilename<?php echo $ConvertGuiCounter1; ?>' name='userdocfilename<?php echo $ConvertGuiCounter1; ?>' value='<?php echo htmlspecialchars(str_replace('.', '', $FileNoExt), ENT_QUOTES, 'UTF-8'); ?>'>
@@ -988,7 +993,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
 
         if (in_array($extension, $EbookInputArray) && in_array('Ebook', $OfferedConversionTypes)) {
         ?>
-        <div id='ebookOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='ebookOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
+        <div id='ebookOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
           <p style="max-width:500px;"></p>
           <p><strong><?php echo $Gui2Text81; ?></strong></p>
           <p><?php echo $Gui2Text17; ?><input type="text" id='userebookfilename<?php echo $ConvertGuiCounter1; ?>' name='userebookfilename<?php echo $ConvertGuiCounter1; ?>' value='<?php echo htmlspecialchars(str_replace('.', '', $FileNoExt), ENT_QUOTES, 'UTF-8'); ?>'>
@@ -1009,7 +1014,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
 
         if (in_array($extension, $SpreadsheetInputArray) && in_array('Document', $OfferedConversionTypes)) {
         ?>
-        <div id='spreadOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='spreadOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
+        <div id='spreadOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
           <p style="max-width:500px;"></p>
           <p><strong><?php echo $Gui2Text44; ?></strong></p>
           <p><?php echo $Gui2Text17; ?><input type="text" id='userspreadfilename<?php echo $ConvertGuiCounter1; ?>' name='userspreadfilename<?php echo $ConvertGuiCounter1; ?>' value='<?php echo htmlspecialchars(str_replace('.', '', $FileNoExt), ENT_QUOTES, 'UTF-8'); ?>'>
@@ -1031,7 +1036,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
 
         if (in_array($extension, $XPSInputArray) && in_array('Document', $OfferedConversionTypes)) {
         ?>
-        <div id='xpsOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='xpsOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
+        <div id='xpsOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
           <p style="max-width:500px;"></p>
           <p><strong><?php echo $Gui2Text78; ?></strong></p>
           <p><?php echo $Gui2Text17; ?><input type="text" id='userxpsfilename<?php echo $ConvertGuiCounter1; ?>' name='userxpsfilename<?php echo $ConvertGuiCounter1; ?>' value='<?php echo htmlspecialchars(str_replace('.', '', $FileNoExt), ENT_QUOTES, 'UTF-8'); ?>'>
@@ -1052,7 +1057,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
         <?php }
         if (in_array($extension, $PresentationInputArray) && in_array('Document', $OfferedConversionTypes)) {
         ?>
-        <div id='presentationOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='presentationOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
+        <div id='presentationOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
           <p style="max-width:500px;"></p>
           <p><strong><?php echo $Gui2Text77; ?></strong></p>
           <p><?php echo $Gui2Text17; ?><input type="text" id='userpresentationfilename<?php echo $ConvertGuiCounter1; ?>' name='userpresentationfilename<?php echo $ConvertGuiCounter1; ?>' value='<?php echo htmlspecialchars(str_replace('.', '', $FileNoExt), ENT_QUOTES, 'UTF-8'); ?>'>
@@ -1074,7 +1079,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
 
         if (in_array($extension, $MediaInputArray) && in_array('Audio', $OfferedConversionTypes)) {
         ?>
-        <div id='audioOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='audioOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
+        <div id='audioOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
           <p style="max-width:500px;"></p>
           <p><strong><?php echo $Gui2Text45; ?></strong></p>
           <p><?php echo $Gui2Text17; ?><input type="text" id='useraudiofilename<?php echo $ConvertGuiCounter1; ?>' name='useraudiofilename<?php echo $ConvertGuiCounter1; ?>' value='<?php echo htmlspecialchars(str_replace('.', '', $FileNoExt), ENT_QUOTES, 'UTF-8'); ?>'>
@@ -1084,7 +1089,8 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
             <option value="<?php echo $gui2AudArr; ?>"><?php echo $gui2AudArr; ?></option>
             <?php } ?>
           </select></p>
-          <p><?php echo $Gui2Text66; ?><input type="number" size="6" id='bitrate<?php echo $ConvertGuiCounter1; ?>' name='bitrate<?php echo $ConvertGuiCounter1; ?>' value="0" min="0" max="100000"></p>
+          <?php // / No box for a number carries a size from v4.4.6. HTML allows one only on a box for text, & a browser drew none. ?>
+          <p><?php echo $Gui2Text66; ?><input type="number" id='bitrate<?php echo $ConvertGuiCounter1; ?>' name='bitrate<?php echo $ConvertGuiCounter1; ?>' value="0" min="0" max="100000"></p>
           <input type="submit" id="audioconvertSubmit<?php echo $ConvertGuiCounter1; ?>" name="audioconvertSubmit<?php echo $ConvertGuiCounter1; ?>" value='<?php echo htmlspecialchars($Gui2Text57, ENT_QUOTES, 'UTF-8'); ?>' onclick="toggle_visibility('loadingCommandDiv<?php echo $ConvertGuiCounter1; ?>');">
           <script type='text/javascript'>
             HRC2.bindRun('audioconvertSubmit<?php echo $ConvertGuiCounter1; ?>', '<?php echo $ConvertGuiCounter1; ?>',
@@ -1097,7 +1103,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
 
         if (in_array($extension, $VideoInputArray) && in_array('Video', $OfferedConversionTypes)) {
         ?>
-        <div id='videoOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='videoOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
+        <div id='videoOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
           <p style="max-width:500px;"></p>
           <p><strong><?php echo $Gui2Text46; ?></strong></p>
           <p><?php echo $Gui2Text17; ?><input type="text" id='uservideofilename<?php echo $ConvertGuiCounter1; ?>' name='uservideofilename<?php echo $ConvertGuiCounter1; ?>' value='<?php echo htmlspecialchars(str_replace('.', '', $FileNoExt), ENT_QUOTES, 'UTF-8'); ?>'>
@@ -1119,7 +1125,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
 
         if (in_array($extension, $StreamArray) && in_array('Stream', $OfferedConversionTypes)) {
         ?>
-        <div id='streamOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='streamOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
+        <div id='streamOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
           <p style="max-width:500px;"></p>
           <p><strong><?php echo $Gui2Text47; ?></strong></p>
           <p><?php echo $Gui2Text17; ?><input type="text" id='userstreamfilename<?php echo $ConvertGuiCounter1; ?>' name='userstreamfilename<?php echo $ConvertGuiCounter1; ?>' value='<?php echo htmlspecialchars(str_replace('.', '', $FileNoExt), ENT_QUOTES, 'UTF-8'); ?>'>
@@ -1152,7 +1158,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
 
         if (in_array($extension, $ModelInputArray) && in_array('Model', $OfferedConversionTypes)) {
         ?>
-        <div id='modelOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='modelOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
+        <div id='modelOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
           <p style="max-width:500px;"></p>
           <p><strong><?php echo $Gui2Text48; ?></strong></p>
           <p><?php echo $Gui2Text17; ?><input type="text" id='usermodelfilename<?php echo $ConvertGuiCounter1; ?>' name='usermodelfilename<?php echo $ConvertGuiCounter1; ?>' value='<?php echo htmlspecialchars(str_replace('.', '', $FileNoExt), ENT_QUOTES, 'UTF-8'); ?>'>
@@ -1174,7 +1180,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
 
         if (in_array($extension, $SCADInputArray) && in_array('Scad', $OfferedConversionTypes)) {
         ?>
-        <div id='scadOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='scadOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
+        <div id='scadOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
           <p style="max-width:500px;"></p>
           <p><strong><?php echo $Gui2Text79; ?></strong></p>
           <p><?php echo $Gui2Text17; ?><input type="text" id='userscadfilename<?php echo $ConvertGuiCounter1; ?>' name='userscadfilename<?php echo $ConvertGuiCounter1; ?>' value='<?php echo htmlspecialchars(str_replace('.', '', $FileNoExt), ENT_QUOTES, 'UTF-8'); ?>'>
@@ -1196,7 +1202,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
 
         if (in_array($extension, $SubtitleInputArray) && in_array('Subtitle', $OfferedConversionTypes)) {
         ?>
-        <div id='subtitleOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='subtitleOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
+        <div id='subtitleOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
           <p style="max-width:500px;"></p>
           <p><strong><?php echo $Gui2Text75; ?></strong></p>
           <p><?php echo $Gui2Text17; ?><input type="text" id='usersubtitlefilename<?php echo $ConvertGuiCounter1; ?>' name='usersubtitlefilename<?php echo $ConvertGuiCounter1; ?>' value='<?php echo htmlspecialchars(str_replace('.', '', $FileNoExt), ENT_QUOTES, 'UTF-8'); ?>'>
@@ -1218,7 +1224,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
 
         if (in_array($extension, $DrawingInputArray) && in_array('Drawing', $OfferedConversionTypes)) {
         ?>
-        <div id='drawingOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='drawingOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
+        <div id='drawingOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
           <p style="max-width:500px;"></p>
           <p><strong><?php echo $Gui2Text49; ?></strong></p>
           <p><?php echo $Gui2Text17; ?><input type="text" id='userdrawingfilename<?php echo $ConvertGuiCounter1; ?>' name='userdrawingfilename<?php echo $ConvertGuiCounter1; ?>' value='<?php echo htmlspecialchars(str_replace('.', '', $FileNoExt), ENT_QUOTES, 'UTF-8'); ?>'>
@@ -1240,7 +1246,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
 
         if (in_array($extension, $SVGInputArray) && in_array('SVG', $OfferedConversionTypes)) {
         ?>
-        <div id='svgOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='svgOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
+        <div id='svgOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
           <p style="max-width:500px;"></p>
           <p><strong><?php echo $Gui2Text49; ?></strong></p>
           <p><?php echo $Gui2Text17; ?><input type="text" id='svgfilename<?php echo $ConvertGuiCounter1; ?>' name='usersvgfilename<?php echo $ConvertGuiCounter1; ?>' value='<?php echo htmlspecialchars(str_replace('.', '', $FileNoExt), ENT_QUOTES, 'UTF-8'); ?>'>
@@ -1251,7 +1257,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
             <?php } ?>
           </select></p>
           <p><?php echo $Gui2Text64; ?></p>
-          <p><input type="number" size="4" value="0" id='width<?php echo $ConvertGuiCounter1; ?>' name='width<?php echo $ConvertGuiCounter1; ?>' min="0" max="10000"> X <input type="number" size="4" value="0" id="height<?php echo $ConvertGuiCounter1; ?>" name="height<?php echo $ConvertGuiCounter1; ?>" min="0"  max="10000"></p> 
+          <p><input type="number" value="0" id='width<?php echo $ConvertGuiCounter1; ?>' name='width<?php echo $ConvertGuiCounter1; ?>' min="0" max="10000"> X <input type="number" value="0" id="height<?php echo $ConvertGuiCounter1; ?>" name="height<?php echo $ConvertGuiCounter1; ?>" min="0"  max="10000"></p> 
           <input type="submit" id="svgconvertSubmit<?php echo $ConvertGuiCounter1; ?>" name="svgconvertSubmit<?php echo $ConvertGuiCounter1; ?>" value='<?php echo htmlspecialchars($Gui2Text61, ENT_QUOTES, 'UTF-8'); ?>' onclick="toggle_visibility('loadingCommandDiv<?php echo $ConvertGuiCounter1; ?>');">     
           <script type='text/javascript'>
             HRC2.bindRun('svgconvertSubmit<?php echo $ConvertGuiCounter1; ?>', '<?php echo $ConvertGuiCounter1; ?>',
@@ -1266,7 +1272,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
         // / a conversion to the format the file has.
         if (in_array($extension, $LaTeXInputArray) && in_array('LaTeX', $OfferedConversionTypes)) {
         ?>
-        <div id='latexOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='latexOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
+        <div id='latexOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
           <p style="max-width:500px;"></p>
           <p><strong><?php echo $Gui2Text243; ?></strong></p>
           <p><?php echo $Gui2Text17; ?><input type="text" id='userlatexfilename<?php echo $ConvertGuiCounter1; ?>' name='userlatexfilename<?php echo $ConvertGuiCounter1; ?>' value='<?php echo htmlspecialchars(str_replace('.', '', $FileNoExt), ENT_QUOTES, 'UTF-8'); ?>'>
@@ -1287,7 +1293,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
 
         if (in_array($extension, $DataInputArray) && in_array('Data', $OfferedConversionTypes)) {
         ?>
-        <div id='dataOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='dataOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
+        <div id='dataOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
           <p style="max-width:500px;"></p>
           <p><strong><?php echo $Gui2Text241; ?></strong></p>
           <p><?php echo $Gui2Text17; ?><input type="text" id='userdatafilename<?php echo $ConvertGuiCounter1; ?>' name='userdatafilename<?php echo $ConvertGuiCounter1; ?>' value='<?php echo htmlspecialchars(str_replace('.', '', $FileNoExt), ENT_QUOTES, 'UTF-8'); ?>'>
@@ -1308,7 +1314,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
 
         if (in_array($extension, $TraceInputArray) && in_array('Trace', $OfferedConversionTypes)) {
         ?>
-        <div id='traceOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='traceOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
+        <div id='traceOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
           <p style="max-width:500px;"></p>
           <p><strong><?php echo $Gui2Text244; ?></strong></p>
           <p><?php echo $Gui2Text17; ?><input type="text" id='usertracefilename<?php echo $ConvertGuiCounter1; ?>' name='usertracefilename<?php echo $ConvertGuiCounter1; ?>' value='<?php echo htmlspecialchars(str_replace('.', '', $FileNoExt), ENT_QUOTES, 'UTF-8'); ?>'>
@@ -1329,7 +1335,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
 
         if (in_array($extension, $EmailInputArray) && in_array('Email', $OfferedConversionTypes)) {
         ?>
-        <div id='emailOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='emailOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
+        <div id='emailOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
           <p style="max-width:500px;"></p>
           <p><strong><?php echo $Gui2Text246; ?></strong></p>
           <p><?php echo $Gui2Text17; ?><input type="text" id='useremailfilename<?php echo $ConvertGuiCounter1; ?>' name='useremailfilename<?php echo $ConvertGuiCounter1; ?>' value='<?php echo htmlspecialchars(str_replace('.', '', $FileNoExt), ENT_QUOTES, 'UTF-8'); ?>'>
@@ -1350,7 +1356,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
 
         if (in_array($extension, $MarkupInputArray) && in_array('Markup', $OfferedConversionTypes)) {
         ?>
-        <div id='markupOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='markupOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
+        <div id='markupOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
           <p style="max-width:500px;"></p>
           <p><strong><?php echo $Gui2Text248; ?></strong></p>
           <p><?php echo $Gui2Text17; ?><input type="text" id='usermarkupfilename<?php echo $ConvertGuiCounter1; ?>' name='usermarkupfilename<?php echo $ConvertGuiCounter1; ?>' value='<?php echo htmlspecialchars(str_replace('.', '', $FileNoExt), ENT_QUOTES, 'UTF-8'); ?>'>
@@ -1371,7 +1377,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
 
         if (in_array($extension, $GraphInputArray) && in_array('Graph', $OfferedConversionTypes)) {
         ?>
-        <div id='graphOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='graphOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
+        <div id='graphOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
           <p style="max-width:500px;"></p>
           <p><strong><?php echo $Gui2Text253; ?></strong></p>
           <p><?php echo $Gui2Text17; ?><input type="text" id='usergraphfilename<?php echo $ConvertGuiCounter1; ?>' name='usergraphfilename<?php echo $ConvertGuiCounter1; ?>' value='<?php echo htmlspecialchars(str_replace('.', '', $FileNoExt), ENT_QUOTES, 'UTF-8'); ?>'>
@@ -1392,7 +1398,7 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
 
         if (in_array($extension, $ImageInputArray) && in_array('Image', $OfferedConversionTypes)) {
         ?>
-        <div id='imageOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='imageOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:450px; display:none;">
+        <div id='imageOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:450px; display:none;">
           
           <strong><?php echo $Gui2Text50; ?></strong>
           <p><?php echo $Gui2Text17; ?><input type="text" id='userphotofilename<?php echo $ConvertGuiCounter1; ?>' name='userphotofilename<?php echo $ConvertGuiCounter1; ?>' value='<?php echo htmlspecialchars(str_replace('.', '', $FileNoExt), ENT_QUOTES, 'UTF-8'); ?>'>
@@ -1405,8 +1411,8 @@ box-shadow: 1px 1px 5px 5px rgba(0,0,0,.3);'>
             <?php } ?>
           </select></p>
           <p><?php echo $Gui2Text64; ?></p>
-          <p><input type="number" size="4" value="0" id='width<?php echo $ConvertGuiCounter1; ?>' name='width<?php echo $ConvertGuiCounter1; ?>' min="0" max="10000"> X <input type="number" size="4" value="0" id="height<?php echo $ConvertGuiCounter1; ?>" name="height<?php echo $ConvertGuiCounter1; ?>" min="0"  max="10000"></p> 
-          <p><?php echo $Gui2Text65; ?><input type="number" size="3" id='rotate<?php echo $ConvertGuiCounter1; ?>' name='rotate<?php echo $ConvertGuiCounter1; ?>' value="0" min="0" max="359"></p>
+          <p><input type="number" value="0" id='width<?php echo $ConvertGuiCounter1; ?>' name='width<?php echo $ConvertGuiCounter1; ?>' min="0" max="10000"> X <input type="number" value="0" id="height<?php echo $ConvertGuiCounter1; ?>" name="height<?php echo $ConvertGuiCounter1; ?>" min="0"  max="10000"></p> 
+          <p><?php echo $Gui2Text65; ?><input type="number" id='rotate<?php echo $ConvertGuiCounter1; ?>' name='rotate<?php echo $ConvertGuiCounter1; ?>' value="0" min="0" max="359"></p>
           <input type="submit" id='convertPhotoSubmit<?php echo $ConvertGuiCounter1; ?>' name='convertPhotoSubmit<?php echo $ConvertGuiCounter1; ?>' value='<?php echo htmlspecialchars($Gui2Text62, ENT_QUOTES, 'UTF-8'); ?>' onclick="toggle_visibility('loadingCommandDiv<?php echo $ConvertGuiCounter1; ?>');">
           <script type='text/javascript'>
             HRC2.bindRun('convertPhotoSubmit<?php echo $ConvertGuiCounter1; ?>', '<?php echo $ConvertGuiCounter1; ?>',

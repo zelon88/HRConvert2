@@ -484,8 +484,8 @@ it calls. Not a byte of the lifted code changes for it.
 --About HRConvert2's Own Tools--
 
 HRCONVERT2 CARRIES TOOLS OF ITS OWN BESIDE THE ENGINE'S, IN Documentation/Build, FROM v4.4.4.
-Each prints its usage for --help & refuses an argument it does not know. Purple_Team's TR-HRConvert2
-registers each, & says how it was seen to fail.
+Each prints its usage for --help & refuses an argument it does not know, the egress test from v4.4.6.
+Purple_Team's TR-HRConvert2 registers each, & says how it was seen to fail.
 
   hrconvert2-run-suites.sh       Runs every suite in Documentation/Build/Tests inside contained.sh, &
                                  HRConvert2's own hrconvert2-test-*-cli.php once, & reports each count.
@@ -496,13 +496,23 @@ registers each, & says how it was seen to fail.
   hrconvert2-test-dropin.py      Tests a drop in against the release it was cut for, & the upgrade it makes.
   hrconvert2-test-signin.py      Tests signing in, in a real browser, with accounts on: the trade, a page
                                  left as its key is traded, & frames. It needs Playwright & an account.
+  hrconvert2-test-html.py        Validates each page in each state a user reaches it in, as sent & as drawn,
+                                 with the Nu Html Checker, & checks that no error reached the browser's
+                                 console on the way to it, from v4.4.6. It needs Playwright, Java & vnu.jar.
   hrconvert2-test-egress.sh      Tests that a sandboxed command reaches no network, on a host with pasta.
   hrconvert2-plant-faults.py     Plants each fault hrconvert2-faults.txt declares, one at a time, & says
                                  whether the tool it names caught it & passed again once it was taken out.
 
-The runner & the end to end & sign in tests change nothing an installation keeps. The drop in test's
-second part upgrades the installation it is given, & a fault planted in an installation is planted in
-its files until it is taken out, so run both only on an installation kept for testing.
+The runner changes nothing an installation keeps. The end to end test leaves what a visitor's
+conversions leave: a session of its own, which the installation's sweep takes away, & its log lines.
+The sign in test changes no setting, & leaves what any sign in leaves: the account's sign in records
+& last sign in time, the sessions its pages opened & their log lines. The page test leaves what a
+visitor's uploads leave & what a sign in leaves, & keeps each page it validated in a folder of its
+own in /tmp. It uploads nothing signed in. The drop in test's second part upgrades the installation
+it is given, by the route INSTALLATION_INSTRUCTIONS gives from v4.4.6, & a fault planted in an
+installation is planted in its files until it is taken out, so run both only on an installation kept
+for testing. From v4.4.6 the planter keeps what each run printed, with the fault & with it taken
+out, in a folder of its own in /tmp.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

@@ -153,7 +153,7 @@ if ($taskbarIsSignedIn && isset($taskbarAccount['FileLifetimes']) && is_array($t
           <?php } ?>
         </form>
         <?php if ($FileCount > 0 && !$taskbarIsSignedIn) { ?>
-        <div id='startOverOptionsDiv' name='startOverOptionsDiv' class='hrc2-menu-section'>
+        <div id='startOverOptionsDiv' class='hrc2-menu-section'>
           <p><strong><?php echo $Gui1Text35; ?></strong></p>
           <input type='submit' id='startOverConfirm' name='startOverConfirm' class='info-button' value='<?php echo htmlspecialchars($Gui1Text36, ENT_QUOTES, 'UTF-8'); ?>'>
         </div>
@@ -168,15 +168,17 @@ if ($taskbarIsSignedIn && isset($taskbarAccount['FileLifetimes']) && is_array($t
               'sessionFiles' => array_values($Files),
               // / Refresh POSTS the tokens & keeps the session. Start Over NAVIGATES with no tokens, which is what makes the core issue a new one,
               // / & the address carries the interface, language & colour across, so only the session changes. It is the upload page's.
+              // / A file's name that is not UTF-8 is written with a stand in, from v4.4.6, as the file list writes it.
               'newSessionURL' => 'convertCore.php?'.$sessionParams.$sortParams,
-              'operationFailedText' => $Gui2Text74)); ?>);
+              'operationFailedText' => $Gui2Text74), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE); ?>);
             HRC2.bindStartOver('startOverConfirm');
           }
         </script>
         <?php } ?>
       </div>
-      <?php } if ($taskbarIsSignedIn) { ?>
-      <div id='hrc2AccountPanel' name='hrc2AccountPanel' class='hrc2-panel hrc2-menu hrc2-taskbar-panel' style='display:none;'>
+      <?php } if ($taskbarIsSignedIn) {
+            // / The account's panel carries no name from v4.4.6, as Start Over's carries none. HTML allows none on a div, & the bar finds each by its id. ?>
+      <div id='hrc2AccountPanel' class='hrc2-panel hrc2-menu hrc2-taskbar-panel' style='display:none;'>
         <p><?php echo $GuiAuthText17; ?> <strong><bdi><?php echo htmlspecialchars($taskbarUsername, ENT_QUOTES, 'UTF-8'); ?></bdi></strong></p>
         <button type='button' id='hrc2SignOut' class='info-button'><?php echo $GuiAuthText2; ?></button>
         <?php if (count($taskbarLifetimes) > 0) {

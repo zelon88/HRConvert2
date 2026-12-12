@@ -7,7 +7,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / FILE INFORMATION ...
-// / v4.4.4.
+// / v4.4.6.
 // / The page's half of signing in. The server's half is the Engine's Authentication Core.
 // / A signed in page holds a key in its memory & in window.name, & nowhere a browser keeps for a site, so no cookie is ever set.
 // / window.name belongs to the tab. It is never sent to a server, it survives a reload & a link followed in the same tab, & it goes
@@ -24,6 +24,7 @@
 // / From v4.4.4 no trade is begun while a form is taking the page away, & a worker that cannot start is replaced by the page's own
 // / timer, as HRCloud3 v1.1.0 found & fixed in the copy it took of this file. A page left just as its key was traded ended the sign in.
 // / From v4.4.4 a page shown inside a page of another site neither takes up a key nor keeps one, whatever the server's headers did.
+// / From v4.4.6 a form sent out of the page & its frames carries no key, whatever the case of its target or the window it names.
 // /
 // / <3 Open-Source
 // / -----------------------------------------------------------------------------------
@@ -201,7 +202,8 @@ var HRC2SignIn = {
   // / Add the key to every request this page sends its core, a form posted, a request a script sends & an upload alike.
   // / A form waits for a trade already under way, so a page that is left carries the newest key. From v4.4.4 so does a form a script sends,
   // / as every button that goes to another page does, & once a form that takes the page away is sent, no trade is begun for ten seconds.
-  // / A form that opens a new tab carries no key & waits for nothing, because the tab it opens never holds one.
+  // / A form sent out of this page & its frames, into a new tab or a window of its own, carries no key & waits for nothing, because
+  // / the page it opens never holds one. From v4.4.6 that is any target but this page or a frame of it, as a browser reads it.
   hook: function () {
     var self = this;
     var opener = XMLHttpRequest.prototype.open;
@@ -213,12 +215,32 @@ var HRC2SignIn = {
       if (!field) { field = document.createElement('input'); field.type = 'hidden'; field.name = 'SignInKey'; form.appendChild(field); }
       field.value = self.presentable();
     };
-    // / Says whether a form takes this page away once it is sent, as every form does but one sent into a frame or a new tab.
-    var leaves = function (form) { var target = String(form.target || ''); return (target === '' || target === '_self' || target === '_top' || target === '_parent'); };
+    // / Takes out a key an earlier sending left in a form, so a form sent out of the page carries none.
+    var unstamp = function (form) { form.querySelectorAll('input[name="SignInKey"]').forEach(function (field) { field.parentNode.removeChild(field); }); };
+    // / Gives where a form is sent: the formtarget of the button that sent it, else the form's own target, else the page's base target.
+    // / Each is read as an attribute, because a field named target would stand in for the form's own property.
+    var targetOf = function (form, button) {
+      var base = document.querySelector('base[target]');
+      if (button && button.hasAttribute && button.hasAttribute('formtarget')) return String(button.getAttribute('formtarget'));
+      if (form.hasAttribute('target')) return String(form.getAttribute('target'));
+      return (base ? String(base.getAttribute('target')) : '');
+    };
+    // / Says whether a form sent to a target takes this page away, as every form does but one sent into a frame or out of the page.
+    // / A browser reads a target's keywords in any case, so _SELF is _self.
+    var leaves = function (target) { return ['', '_self', '_top', '_parent'].indexOf(target.toLowerCase()) !== -1; };
+    // / Says whether a form sent to a target goes out of this page & its frames. _blank does, in any case, & so does any name no
+    // / frame of this page carries, because a browser opens a window by that name. Until v4.4.6 only a target written _blank did.
+    var elsewhere = function (target) {
+      var frames = document.querySelectorAll('iframe[name], frame[name]');
+      if (leaves(target)) return false;
+      if (target.toLowerCase() === '_blank') return true;
+      for (var i = 0; i < frames.length; i++) if (frames[i].getAttribute('name') === target) return false;
+      return true;
+    };
     // / Sends a form with the newest key, & begins no trade while it takes the page away.
-    var send = function (form) {
+    var send = function (form, target) {
       stamp(form);
-      if (leaves(form)) self.leavingUntil = Date.now() + 10000;
+      if (leaves(target)) self.leavingUntil = Date.now() + 10000;
       submitter.call(form);
     };
     if (this.hooked) return;
@@ -234,20 +256,24 @@ var HRC2SignIn = {
     };
     HTMLFormElement.prototype.submit = function () {
       var form = this;
-      if (!self.ownsAddress(form.action) || form.target === '_blank') return submitter.call(form);
-      if (self.waiting) self.waiting.push(function () { send(form); });
-      else send(form);
+      var target = targetOf(form, null);
+      if (elsewhere(target)) unstamp(form);
+      if (!self.ownsAddress(form.action) || elsewhere(target)) return submitter.call(form);
+      if (self.waiting) self.waiting.push(function () { send(form, target); });
+      else send(form, target);
     };
     document.addEventListener('submit', function (event) {
       var form = event.target;
-      if (!form || !self.key || !self.ownsAddress(form.action) || form.target === '_blank') return;
+      var target = (form && form.getAttribute) ? targetOf(form, event.submitter || null) : '';
+      if (form && form.getAttribute && elsewhere(target)) unstamp(form);
+      if (!form || !self.key || !self.ownsAddress(form.action) || elsewhere(target)) return;
       if (self.waiting) {
         event.preventDefault();
-        self.waiting.push(function () { send(form); });
+        self.waiting.push(function () { send(form, target); });
         return;
       }
       stamp(form);
-      if (leaves(form)) self.leavingUntil = Date.now() + 10000;
+      if (leaves(target)) self.leavingUntil = Date.now() + 10000;
     }, true);
   },
 

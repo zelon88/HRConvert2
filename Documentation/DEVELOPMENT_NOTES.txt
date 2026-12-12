@@ -3497,6 +3497,52 @@ button's formtarget says before its own target, & to the page's base target wher
 the script reads all three as attributes, because a field named target stands in for the form's own
 property, & a form sent anywhere but this page or a frame of it goes with no key, after any key an
 earlier sending left in it is taken out. Purple_Team REL-HRConvert2-v4.4.4 finding 6.
+
+A SIGN OUT & A SAVE WAIT FOR A TRADE UNDER WAY, & NAME THE KEY IT WAS TRADED FOR. v4.4.7.
+A sign out pressed during a trade named the key that trade spent. Once the spent key's grace had
+passed that ended nothing, & the trade's answer left its new key in the tab for the next page to take
+up. A save of how long files are kept that crossed a trade was answered signed-out the same way, &
+the page signed itself out while its sign in went on. Both send through the script's askWithKey now,
+which waits for a trade under way, names the key it was traded for, & lets no trade begin until it is
+answered. A second press of sign out sends nothing. HRCloud3 v1.1.4 made the same fix, as changeKeys.
+
+AN ATTEMPT IS COUNTED AS IT IS MADE, & TAKEN BACK WHERE IT DID NOT FAIL. v4.4.7.
+An attempt counts toward the limit from the moment it is made, under its record's lock, before its
+password or code is read, so it counts while it is judged. One that did not fail is taken back, so a
+right password, or one refused before it was read, costs nothing. An attempt whose record cannot be
+opened or written is refused, because a limit that cannot be counted cannot be held, & the warning
+tells the administrator why. The Owner chose refusal. The Authentication Core is v5.1.1ur.
+
+A TRADE WHOSE ANSWER IS LOST IS ASKED AGAIN, WITH THE SAME NUMBER. v4.4.7.
+A trade spends the key it sends, so a trade whose answer was lost, to the network, to a proxy's error
+or to a page left during it, left the page holding the spent key, & its next trade presented that
+key, which is what a copy looks like. The sign in ended, with the warning that somebody else may have
+held one. Honouring a spent key for a while was ruled out, because a copy could trade it in that
+while too. So each trade carries a number of 128 random bits, which the page keeps beside its key
+until any answer comes. The core makes the new secret from the spent secret & that number, with a salt
+it keeps & never sends, so the same trade asked again with the same number is answered with the same
+key while that key lives & has not been traded, & the core keeps no new secret to do it. A spent key
+with any other number, or none, still ends the sign in. One asked again once the new key's life is
+over is signed-out with no warning, because the sign in lapsed.
+
+AN UPLOAD IS SIGNED IN BY A PASS, HOWEVER LONG IT TAKES. v4.4.7.
+An upload is judged once the whole of it has arrived, & its page trades its key while it is sent, so
+an upload longer than a trade or two was judged by a key spent before it arrived: a visitor's upload,
+or one refused where visitors are. Honouring the key an upload began with was ruled out, because a
+key honoured as long as an upload takes is one a copy could use as long. So the page asks for a pass
+just before each upload & sends it beside the key. A pass signs in one upload, is spent as that upload
+is judged, & signs it in only where it began within --Sign In Upload Pass Window-- seconds of the pass
+being given, so a copy of the upload sent again is refused, & so is a request held open from before.
+The window covers the pass reaching the page & the upload's first line reaching the server, & none of
+the upload, so it can be short. The Owner made it a setting, 5 seconds by default, & it is held to a
+key's life. When an upload began is PHP's REQUEST_TIME_FLOAT, which Apache's own PHP module takes as it
+reads the request's first line. An upload that presents a pass & is signed in by neither is answered
+403 & nothing of it is kept, where a spent key made it a visitor's upload without a word.
+
+FOUND BY INSPECTION. THE GRACE OF A SPENT KEY ENDS AT THE NEXT TRADE. v4.4.7.
+ABOUT_AUTHENTICATION gave the grace as a third of a key's life, 10 seconds by default. Each trade
+spends the key before the one it trades, so the grace ends at the next trade, & is no longer than
+--Sign In Exchange Interval-- seconds in practice. The document says so now.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -3772,4 +3818,15 @@ CODING_CONVENTIONS rule 16 allows no error in a browser's console, & only the si
 reached the console on the way to it, which takes in a script that would not run & a file a page
 asked for that did not come. F20 points the page at a script library that is not there, & the
 upload page's console check fails.
+
+THE SIGN IN TEST HOLDS TRADES, LOSES THEIR ANSWERS & SLOWS AN UPLOAD. v4.4.7.
+hrconvert2-test-signin.py holds a trade open in the browser while the page signs out & saves, in
+Parts 4 & 5, loses a trade's answer to the network & to a page left during it, in Part 6, & slows an
+upload in the browser to 40 KB a second until two trades pass, in Part 7, then sends the same upload
+again without the key, & one with a pass never given, & expects 403 for both. Part 7 holds that
+Chromium's network emulation slows an upload's body & not its first line, so the upload begins when
+it is sent, & its first run bore that out: a 640 KB upload that took two trades was signed in by its
+pass, which only an upload begun inside the window can be. F21 to F27 plant each old rule, & each
+fails the part that checks it. test_userkeys, the Engine's suite, checks the limit on attempts in
+Part 13, & a trade asked again & a pass in Part 14, with each upload's $_FILES & start made up.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

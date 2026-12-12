@@ -418,6 +418,17 @@ $SignInKeyLifetime = 30;
 // /   Valid options are integers 2 and larger.
 // /   Default is 6.
 $SignInExchangeInterval = 6;
+// /  --Sign In Upload Pass Window--
+// /   The seconds within which an upload must begin once its page is given a pass for it. A
+// /   signed in page takes a pass just before each upload, & the pass signs that upload in
+// /   however long it takes, where it began inside this window, so the window covers only the
+// /   pass reaching the page & the upload's first line reaching the server. A pass is spent as
+// /   its upload is judged. Values below 1 are raised to 1, & values above
+// /   --Sign In Key Lifetime-- are lowered to it.
+// /   Requires --Enable Authentication--.
+// /   Valid options are integers 1 and larger.
+// /   Default is 5.
+$SignInUploadPassWindow = 5;
 // /  --Sign In Maximum Lifetime--
 // /   The seconds a sign in may last however busy its page is, after which the user signs
 // /   in again. Set it to 0 to let a sign in last as long as its page is open.

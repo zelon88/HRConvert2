@@ -495,7 +495,9 @@ Purple_Team's TR-HRConvert2 registers each, & says how it was seen to fail.
                                    sudo python3 Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.4
   hrconvert2-test-dropin.py      Tests a drop in against the release it was cut for, & the upgrade it makes.
   hrconvert2-test-signin.py      Tests signing in, in a real browser, with accounts on: the trade, a page
-                                 left as its key is traded, & frames. It needs Playwright & an account.
+                                 left as its key is traded, & frames, & from v4.4.7 a sign out & a save
+                                 across a trade, a trade whose answer is lost, & a slow upload with a pass.
+                                 It needs Playwright & an account.
   hrconvert2-test-html.py        Validates each page in each state a user reaches it in, as sent & as drawn,
                                  with the Nu Html Checker, & checks that no error reached the browser's
                                  console on the way to it, from v4.4.6. It needs Playwright, Java & vnu.jar.
@@ -504,15 +506,17 @@ Purple_Team's TR-HRConvert2 registers each, & says how it was seen to fail.
                                  whether the tool it names caught it & passed again once it was taken out.
 
 The runner changes nothing an installation keeps. The end to end test leaves what a visitor's
-conversions leave: a session of its own, which the installation's sweep takes away, & its log lines.
-The sign in test changes no setting, & leaves what any sign in leaves: the account's sign in records
-& last sign in time, the sessions its pages opened & their log lines. The page test leaves what a
-visitor's uploads leave & what a sign in leaves, & keeps each page it validated in a folder of its
-own in /tmp. It uploads nothing signed in. The drop in test's second part upgrades the installation
-it is given, by the route INSTALLATION_INSTRUCTIONS gives from v4.4.6, & a fault planted in an
-installation is planted in its files until it is taken out, so run both only on an installation kept
-for testing. From v4.4.6 the planter keeps what each run printed, with the fault & with it taken
-out, in a folder of its own in /tmp.
+conversions leave: a session of its own, which the installation's sweep takes away, & its log
+lines. The sign in test changes no setting, & leaves what any sign in leaves: the account's sign in
+records & last sign in time, the sessions its pages opened & their log lines. From v4.4.7 it leaves
+two small files it uploads in the account's folder as well, & two warnings, for an upload it sends
+again & for one with a pass the core never gave. The page test leaves what a visitor's uploads
+leave & what a sign in leaves, & keeps each page it validated in a folder of its own in /tmp. It
+uploads nothing signed in. The drop in test's second part upgrades the installation it is given, by
+the route INSTALLATION_INSTRUCTIONS gives from v4.4.6, & a fault planted in an installation is
+planted in its files until it is taken out, so run both only on an installation kept for testing.
+From v4.4.6 the planter keeps what each run printed, with the fault & with it taken out, in a
+folder of its own in /tmp.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

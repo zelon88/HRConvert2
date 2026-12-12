@@ -1594,3 +1594,109 @@ Model pipeline at v4.4.6, the trimesh profile & the manifest's trimesh entry are
 Everything under v4.4.4 & v4.4.5. The Model pipeline at v4.4.6 & its pin, the trimesh profile in getSandboxProfiles(), the
 manifest's trimesh entry, libOpenGL declared under Ebooks, & the UNAPPROVED folder.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--v4.4.7--
+
+THE AUTHENTICATION CORE IS v5.1.1ur. A TRADE ASKED AGAIN IS ANSWERED WITH THE SAME KEY, AN UPLOAD IS SIGNED IN BY A PASS, & THE
+LIMIT ON ATTEMPTS IS HARDENED.
+
+  Resources/Engine/Cores/authenticationCore.php   v5.1.1 to v5.1.1ur
+  Resources/Engine/engine.php                     v5.1.2ur, changed again
+  Resources/Engine/config-template.php            v5.1.2 to v5.1.2ur
+  Documentation/Build/Tests/test_userkeys-cli.php changed
+  Documentation/Build/Tests/README.txt            changed
+
+convertCore.php requires the Authentication Core at v5.1.1ur, & the contract maps the new setting. The kernel is unchanged, & so
+is the Authentication Manager, v5.1.1. Every change in the core is marked from v5.1.1ur. The Owner had all three built here first,
+& takes them to canon as his quota allows.
+
+--The limit on attempts--
+
+WHAT CHANGED. New claimAttempt() counts an attempt under its record's lock before it is judged, & refuses it once the limit is
+reached. New withdrawAttempt() takes back that one claim where the attempt did not fail. registerAccount(), confirmAccount(),
+resendAccountCode(), requestAccountRecovery(), resetAccountPassword(), checkKeyPassword(), signInAccount(),
+changeAccountPassword(), requestAddressChange() & confirmAddressChange() each claim before they judge. attemptIsAllowed() &
+recordFailedAttempt() are kept: registerAccount() still reads the first, so too-many is said before anything else, &
+unlockAccountKeys() counts a recovery key that unlocks nothing with the second. An attempt whose record cannot be opened or
+written is refused, answered too-many & warned of, by the Owner's decision.
+
+WHY. Purple_Team SOP-002. The account of what it fixes is the Owner's, kept privately until he sets a date. Canon & HRCloud3 carry
+the code it replaces until they take it.
+
+NEW WARNING. An attempt that could not be counted, & so was refused.
+
+HOW TO TAKE IT. Copy the two functions & each caller's hunks. test_userkeys Part 13 holds the core to it.
+
+--A trade asked again--
+
+WHAT CHANGED. exchangeSignInKey() takes the trade's number as a second argument, $tradeNonce, & returns a sanity check as a third
+value. A trade presenting the current key with a usable number makes the new secret with new tradeSecret(), an HMAC-SHA256 of the
+spent secret & the number, keyed with 32 random bytes the sign in keeps as TradeSalt. The previous key with the same number, while
+the new key lives & has not been traded, is answered with that key, & nothing changes. Once that key's life is over it is
+signed-out, & the record is removed with no warning, because the sign in lapsed. The previous key with any other number, or none,
+ends the sign in with the warning, as before. A trade with no number keeps no salt & cannot be asked again. authenticationInput()
+reads a new kind, nonce, 32 lowercase hexadecimal digits, & answerAuthenticationAction() reads SignInNonce & answers a failed sanity
+check unavailable, with a new warning.
+
+WHY. A trade whose answer was lost, to the network, to a proxy's error or to a page left during it, ended the sign in with the
+warning that somebody else held a copy. Honouring a spent key for a grace was ruled out, because a copy could trade it in that
+grace too. The number is never kept, & neither is the new secret, so a copy of the accounts folder works out no key.
+
+NEW WARNING. A trade answered with an outcome no page names, or a key that is not one.
+
+HOW TO TAKE IT. Copy the hunks & tradeSecret(). EVERY CALLER OF exchangeSignInKey() PASSES TWO ARGUMENTS NOW. HRCloud3's suites
+call it with one, which PHP refuses with an ArgumentCountError, so each passes '' where it means a trade with no number.
+HRC2-SignIn.js is HRConvert2's own, & HRCloud3's HRC3-SignIn.js gains nothing until it makes & keeps a number as HRC2-SignIn.js
+does. A page that sends none is answered as before. test_userkeys Part 14 holds the core to it.
+
+--A pass for an upload--
+
+WHAT CHANGED. A new action, pass, is answered by new issueUploadPass(): the sign in's identifier & 64 random hexadecimal digits,
+the sign in keeping the hash of the secret & when it was given, to the millisecond, as Passes, its newest 16. The key that asks
+must be the current or the previous one, under the record's lock. adoptAuthenticationIdentity() reads SignInPass, & where the
+request carries an upload, by new requestCarriesUpload(), spends the pass with new spendUploadPass(): it is removed under the lock
+whether or not it signs in, & signs in where the sign in is live & the request began no earlier than the pass was given & no
+later than PassWindow seconds after. A request whose key signs it in spends its pass too. An upload that presents a pass & ends
+up not signed in is answered 403 with a SignIn reply of signed-out, nothing reaches the application, & a new warning says so.
+New setting $SignInUploadPassWindow, --Sign In Upload Pass Window--, 5 by default, in the template & in engineConfigModel().
+authenticationSettings() holds it to at least 1 & at most a key's life, as PassWindow.
+
+WHY. An upload is judged once the whole of it has arrived, & its page trades its key while it is sent, so an upload longer than a
+trade or two was judged by a spent key, & kept as a visitor's or refused. Honouring the key an upload began with was ruled out,
+because a key honoured as long as an upload takes is one a copy could use as long. The window covers the pass reaching the page &
+the upload's first line reaching the server, & none of the upload, because when a request began is REQUEST_TIME_FLOAT, which
+Apache's own PHP module takes as it reads the request's first line. The Owner made it a setting, 5 seconds by default.
+
+NEW WARNING. An upload that presented a pass & was refused.
+
+HOW TO TAKE IT. Copy the hunks, the three functions, the template's setting & the model's line. An application reads the setting
+only where its contract maps SignInUploadPassWindow in $EngineSettingNames, & is given 5 otherwise, so the Example & HRCloud3 map
+it. Every command refuses with 28000 until config.php holds it, so each installation runs --config --repair once. test_userkeys
+Part 14 holds the core to it.
+
+--The Engine's documents--
+
+ABOUT_AUTHENTICATION.txt says the grace of a spent key ends at the next trade, & describes a trade asked again, the pass, the
+refusal of an attempt that cannot be counted, the records' new fields & the setting. ABOUT_REST_API.txt & .md give SignInNonce,
+the pass action & SignInPass. ERROR_DESCRIPTIONS.txt has three new warnings & two changed. Tests/README.txt describes Parts 13 &
+14. ABOUT_QUALITY_CONTROL.txt says what the sign in test checks & leaves from v4.4.7, in HRConvert2's own section. Each keeps
+canon's stamp, as before.
+
+--Seen, & left for canon--
+
+A LIBRARY UPLOAD AT THE USER LEVEL. signedInUserKeys() opens a sign in's keys with the key the request presents, & answers
+signed-out for an upload signed in by its pass, whose key no longer signs in. So an application that seals an upload at the user
+level, as HRCloud3 does, has no keys to seal a long upload with. HRConvert2 seals nothing, so it is not met here. issueUploadPass()
+could wrap the sign in's keys for the pass's secret, as exchangeKeyRing() wraps them for a new key, & signedInUserKeys() open
+them with the pass.
+PHP RUN ANOTHER WAY. Where PHP is handed a request only once its body has arrived, as PHP-FPM is behind a proxy that buffers an
+upload, REQUEST_TIME_FLOAT is that moment, & a long upload presenting a pass is refused. HRConvert2 runs under Apache's own PHP
+module. ABOUT_AUTHENTICATION.txt & ERROR_DESCRIPTIONS.txt say so.
+askWithKey() in HRC2-SignIn.js, which sends a sign out & a save of how long files are kept only once a trade under way is
+answered, is HRCloud3 v1.1.4's changeKeys, & the pass is asked for through it.
+
+--Still HRConvert2's--
+
+Everything under v4.4.4 to v4.4.6, & HRC2-SignIn.js's sign out, save, number & pass.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------

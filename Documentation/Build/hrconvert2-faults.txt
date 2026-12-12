@@ -7,7 +7,7 @@
 # https://www.gnu.org/licenses/gpl-3.0.html
 #
 # File Information ...
-# v4.4.6.
+# v4.4.7.
 # The faults HRConvert2's own tools are calibrated with, declared so that anybody plants the same faults & sees the same
 # failures. Documentation/Build/hrconvert2-plant-faults.py plants them, one at a time, & says whether each was caught.
 # Purple_Team NCR-0010 asked for this list, because a fault planter is the reference every calibration rests on.
@@ -91,8 +91,8 @@ Tool: T-HRCONVERT2-012 hrconvert2-test-signin.py
 Measures: a trade is begun while a form takes the page away
 Where: hosted
 File: UI/Default/Resources/JS/HRC2-SignIn.js
-Find:     if (!this.key || Date.now() < this.leavingUntil) { if (onDone) onDone(false); return; }
-Replace:     if (!this.key) { if (onDone) onDone(false); return; }
+Find:     if (!this.key || this.presenting > 0 || Date.now() < this.leavingUntil) { if (onDone) onDone(false); return; }
+Replace:     if (!this.key || this.presenting > 0) { if (onDone) onDone(false); return; }
 Run: python3 -I -B Documentation/Build/hrconvert2-test-signin.py --parts=2
 Expect: FAIL  2.5 no trade is begun while a form takes the page away
 
@@ -133,7 +133,7 @@ Where: installed
 File: Resources/Engine/engine.php
 Find:   if ($cliCommand === '--help-all') $CommandStatus = (showHelpInfo(TRUE) ? 0 : 1);\n  else if (in_array($cliCommand, $managerCommands, TRUE))
 Replace:   if (in_array($cliCommand, $managerCommands, TRUE))
-Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.6 --parts=1
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.7 --parts=1
 Expect: FAIL  1.8 --help-all exits 0
 
 FAULT F12
@@ -143,7 +143,7 @@ Where: installed
 File: Resources/Engine/Cores/authenticationCore.php
 Find:     header('X-Frame-Options: SAMEORIGIN');\n
 Replace:
-Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.6 --parts=2
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.7 --parts=2
 Expect: FAIL  2.3 with accounts on
 
 FAULT F13
@@ -153,7 +153,7 @@ Where: installed
 File: Resources/Engine/Cores/authenticationCore.php
 Find:     header('Content-Security-Policy: frame-ancestors \'self\'');\n
 Replace:
-Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.6 --parts=2
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.7 --parts=2
 Expect: FAIL  2.3 with accounts on
 
 FAULT F14
@@ -215,7 +215,7 @@ Where: installed
 File: Resources/Pipelines/Model/pipeline.php
 Find: else mesh.export(sys.argv[2])';
 Replace: else None';
-Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.6 --parts=2
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.7 --parts=2
 Expect: FAIL  2.5 a model in stl converts over HTTP to ply
 Timeout: 900
 
@@ -229,3 +229,73 @@ Find: $JsLibraryPath = $GuiJSDir.'HRC2-Functions.js';
 Replace: $JsLibraryPath = $GuiJSDir.'HRC2-Functions-planted.js';
 Run: python3 -I -B Documentation/Build/hrconvert2-test-html.py --guis=Default
 Expect: FAIL  1.3 no error reached the console by the upload page, in Default
+
+FAULT F21
+Tool: T-HRCONVERT2-012 hrconvert2-test-signin.py
+Measures: a sign out is sent at once with the key the page holds, as until v4.4.7, & waits for no trade under way
+Where: hosted
+File: UI/Default/Resources/JS/HRC2-SignIn.js
+Find:     this.askWithKey([['SignInAction', 'signout']], function () { self.end('signed-out-quietly'); self.go(home, []); });
+Replace:     this.ask([['SignInAction', 'signout'], ['SignInKey', this.presentable()]], function () { self.end('signed-out-quietly'); self.go(home, []); });
+Run: python3 -I -B Documentation/Build/hrconvert2-test-signin.py --parts=4
+Expect: FAIL  4.3 signing out waits while a trade of its key is under way, & sends nothing
+
+FAULT F22
+Tool: T-HRCONVERT2-012 hrconvert2-test-signin.py
+Measures: a save of how long files are kept is sent at once with the key the page holds, as until v4.4.7, & waits for no trade under way
+Where: hosted
+File: UI/Default/Resources/JS/HRC2-SignIn.js
+Find:     this.askWithKey([['SignInAction', 'lifetime'], ['SignInFileLifetime', String(choice.value)]], function (reply) {
+Replace:     this.ask([['SignInAction', 'lifetime'], ['SignInKey', this.presentable()], ['SignInFileLifetime', String(choice.value)]], function (reply) {
+Run: python3 -I -B Documentation/Build/hrconvert2-test-signin.py --parts=5
+Expect: FAIL  5.2 saving how long files are kept waits while a trade of the key is under way, & sends nothing
+
+FAULT F23
+Tool: T-HRCONVERT2-012 hrconvert2-test-signin.py
+Measures: a trade is begun while an action that presents the key waits for its answer
+Where: hosted
+File: UI/Default/Resources/JS/HRC2-SignIn.js
+Find:     if (!this.key || this.presenting > 0 || Date.now() < this.leavingUntil) { if (onDone) onDone(false); return; }
+Replace:     if (!this.key || Date.now() < this.leavingUntil) { if (onDone) onDone(false); return; }
+Run: python3 -I -B Documentation/Build/hrconvert2-test-signin.py --parts=4
+Expect: FAIL  4.6 no trade is begun while the sign out waits for its answer
+
+FAULT F24
+Tool: T-HRCONVERT2-012 hrconvert2-test-signin.py
+Measures: a trade that met no answer is asked again with a new number, so the core takes it for a copy of the key
+Where: hosted
+File: UI/Default/Resources/JS/HRC2-SignIn.js
+Find:     if (!this.pending) {\n      this.pending = this.nonce();
+Replace:     if (true) {\n      this.pending = this.nonce();
+Run: python3 -I -B Documentation/Build/hrconvert2-test-signin.py --parts=6
+Expect: FAIL  6.2 the trade is asked again with the same key & the same number
+
+FAULT F25
+Tool: T-HRCONVERT2-012 hrconvert2-test-signin.py
+Measures: an upload is sent with the key alone, as until v4.4.7, so one the page traded its key twice during is a visitor's
+Where: hosted
+File: UI/Default/Resources/JS/HRC2-SignIn.js
+Find:         if (self.carriesFile(body)) return self.uploadWithPass(this, body, sender);\n
+Replace:
+Run: python3 -I -B Documentation/Build/hrconvert2-test-signin.py --parts=7
+Expect: FAIL  7.3 & it was kept as the signed in user's, whose files list it, & the page stays signed in
+
+FAULT F26
+Tool: T-HRCONVERT2-012 hrconvert2-test-signin.py
+Measures: a trade asked again with its number is not known for one, so it ends the sign in, as until v5.1.1ur
+Where: installed
+File: Resources/Engine/Cores/authenticationCore.php
+Find:     $tradeIsAskedAgain = ($retrySecret !== '' && hash_equals((string)($signInRecord['CurrentHash'] ?? ''), hash('sha256', $retrySecret)));
+Replace:     $tradeIsAskedAgain = FALSE;
+Run: python3 -I -B Documentation/Build/hrconvert2-test-signin.py --parts=6
+Expect: FAIL  6.3 & is answered with the key the lost answer carried
+
+FAULT F27
+Tool: T-HRCONVERT2-012 hrconvert2-test-signin.py
+Measures: a pass is not spent as it is judged, so a copy of an upload sent again at once is signed in by it
+Where: installed
+File: Resources/Engine/Cores/authenticationCore.php
+Find:     unset($keptPasses[$passIndex]);\n
+Replace:
+Run: python3 -I -B Documentation/Build/hrconvert2-test-signin.py --parts=7
+Expect: FAIL  7.4 the same upload sent again with its pass & without the key is refused with 403, & answered signed-out

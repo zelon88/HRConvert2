@@ -155,11 +155,16 @@ The following is a list of supported POST inputs, organized into sections based 
       Key is empty but where Outcome is signed-in or exchanged. Life is the seconds a key lives & Interval the seconds
       between trades. Every action may also be answered unavailable, where accounts cannot be used on this server.
       SignInAction
-          signin, signout, register, confirm, resend, recover, reset, exchange, lifetime or page.
+          signin, signout, register, confirm, resend, recover, reset, exchange, pass, lifetime or page.
           signin     With SignInUsername & SignInPassword. signed-in, credentials-wrong, too-many, unconfirmed or disabled.
                      A username no account has is answered credentials-wrong.
           exchange   With SignInKey. exchanged, with a new key, signed-out for a key that is unknown or over, or ended for a
-                     key that was traded already, which ends the sign in.
+                     key that was traded already, which ends the sign in. From v4.4.7 send SignInNonce with each trade as
+                     well, & where no answer came, ask again with the same SignInKey & the same SignInNonce, which is
+                     answered with the key the trade was answered with while that key lives & has not been traded. A
+                     trade sent without SignInNonce cannot be asked again. Any trade may also be answered unavailable.
+          pass       With SignInKey, from v4.4.7. pass, with a pass for one upload as Pass, or signed-out for a key that
+                     signs nobody in. Send the upload at once, with the pass as SignInPass & the key as SignInKey.
           signout    With SignInKey. Always signed-out.
           register   With SignInUsername, SignInEmail & SignInPassword. registered-confirm when a code was emailed,
                      registered-unsent when it could not be, registered-ready when no code is needed, registration-closed,
@@ -185,6 +190,17 @@ The following is a list of supported POST inputs, organized into sections based 
           signin, register, confirm, recover or reset.
       SignInFileLifetime
           Integer, in seconds. 0, 3600, 86400, 604800 or 2592000, from v4.2.3. 0 keeps files until they are deleted.
+      SignInNonce
+          String. 32 lower case hexadecimal digits, from v4.4.7. Make a new one at random for each trade, & keep it until the
+          trade is answered, because a trade asked again must carry the same one.
+      SignInPass
+          String. 96 hexadecimal digits, from v4.4.7, as the action pass gives it.
+          Send it with an upload. An upload whose SignInKey no longer signs it in, because the caller traded its key while
+          the upload was sent, is signed in by its pass where it began within --Sign In Upload Pass Window-- seconds, 5 by
+          default, of the pass being given, however long it takes. A pass is spent as its upload is judged, so it signs in
+          one upload. An upload that sends a pass & is signed in by neither it nor its key is refused with HTTP status 403
+          & answered signed-out, & nothing of it is kept. Ask for a pass just before each upload. An upload sent without
+          one is judged by its key alone.
       SignInKey
           String. 96 hexadecimal digits.
           A signed in caller sends it with EVERY request, an upload & an operation alike. A request presenting the key it

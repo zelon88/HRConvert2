@@ -26,6 +26,23 @@ The authoritative list of dependencies is Resources/Engine/depends.php & Resourc
 
 
 --------------------
+COMMIT 12/12/2026
+v4.4.7 - A sign out waits for a trade under way, a trade whose answer is lost is asked again, & an upload is signed in by a pass however long it takes.
+
+-v4.4.7.
+-Harden the limit on attempts.
+-Sign out & a save of how long files are kept wait for a trade under way & name the key it was traded for. A second press of sign out sends nothing.
+-A trade whose answer is lost is asked again with the same number & answered with the same key, so the sign in goes on. Each trade sends SignInNonce.
+-An upload takes a pass just before it is sent, & the pass signs it in however long it takes. New action pass & field SignInPass. An upload that presents a pass & is signed in by neither it nor its key is refused with 403.
+-New setting --Sign In Upload Pass Window--, the seconds an upload has to begin once its pass is given, 5 by default. Run --config --repair once. -u adds it.
+-The Authentication Core is v5.1.1ur, & the core requires it. config-template.php is v5.1.2ur, & engine.php models the setting. ENGINE_RECONCILIATION_HRCONVERT2.txt says what changed.
+-The core & both interfaces are v4.4.7, & the core requires the interfaces. The language packs stay v4.3.0, & config.php v4.2.8.
+-ABOUT_AUTHENTICATION says the grace of a spent key ends at the next trade.
+-test_userkeys checks the limit on attempts in Part 13, & a trade asked again & a pass in Part 14.
+-hrconvert2-test-signin.py signs out & saves across a trade held open, loses a trade's answer, & sends a slow upload with a pass, in Parts 4 to 7. F21 to F27 plant the old rules, & F07 follows the new guard.
+-ABOUT_AUTHENTICATION, ABOUT_REST_API, ERROR_DESCRIPTIONS, ABOUT_QUALITY_CONTROL, CREATING_GUIS, the tests' README, INSTALLATION_INSTRUCTIONS, DEVELOPMENT_NOTES & ENGINE_RECONCILIATION_HRCONVERT2 follow.
+
+--------------------
 COMMIT 12/11/2026
 v4.4.6 - trimesh takes MeshLab's place, a retired pipeline is kept in UNAPPROVED, & pages pass the Nu Html Checker as drawn.
 

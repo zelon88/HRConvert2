@@ -4,6 +4,9 @@
 // says, as TestRecoveryKeys stands in for it: offered, required, forbidden & a value that is none of the three. From v5.1.0 it holds
 // the core to the terms of service & the privacy policy an administrator may ask a user to agree to, as TestTermsFile, TestPrivacyFile,
 // TestRequireAgreement & TestAgreeAgain stand in for them, in Part 10.
+// From v5.1.1ur it holds the core to the limit on attempts, in Part 13, to what an attempt that did not fail takes back, & to an attempt
+// whose record cannot be opened, which is refused. From v5.1.1ur it holds the core to a trade asked again & to a pass for an upload, in
+// Part 14, with each upload's $_FILES & REQUEST_TIME_FLOAT made up here.
 //
 //   sudo bash Documentation/Build/Tests/contained.sh php Documentation/Build/Tests/test_userkeys-cli.php
 // Run it from the root of the application under test. A tree named after it is tested instead, & must be that root.
@@ -61,12 +64,13 @@ liftFunctions($encryptionCoreFile, array('encryptionFormat', 'encryptionIsAvaila
 liftFunctions($authenticationCoreFile, array('authenticationSettings', 'authenticationInput', 'accountUsernameIsUsable', 'accountAddressIsUsable', 'requestAddress', 'authenticationFolder',
   'authenticationRecordText', 'parseAuthenticationRecord', 'authenticationRecordPath', 'readAuthenticationRecord', 'lockAuthenticationRecord', 'saveAuthenticationRecord',
   'releaseAuthenticationRecord', 'accountsSalt', 'accountRecordName', 'hashAccountPassword', 'unknownAccountHash', 'verifyAccountPassword', 'attemptIsAllowed', 'recordFailedAttempt',
-  'forgetFailedAttempts', 'emailCoreIsLoaded', 'accountByUsername', 'keepAccountCode', 'issueAccountCode', 'checkAccountCode', 'sendAccountCode', 'registerAccount', 'resetAccountPassword',
+  'claimAttempt', 'withdrawAttempt', 'forgetFailedAttempts', 'emailCoreIsLoaded', 'accountByUsername', 'keepAccountCode', 'issueAccountCode', 'checkAccountCode', 'sendAccountCode', 'registerAccount', 'resetAccountPassword',
   'signInFingerprint', 'startSignIn', 'signInAccount', 'signInIsLive', 'presentSignInKey', 'sendAccountNotice', 'changeAccountPassword', 'accountFolderPath', 'answerAuthenticationAction',
   'confirmAccount', 'resendAccountCode', 'requestAccountRecovery', 'accountFileLifetimes', 'setAccountFileLifetime', 'requestAddressChange', 'confirmAddressChange',
   'accountKeysAreUsable', 'accountKeysAreOffered', 'emptyAccountKeys', 'accountKeysAreWhole', 'readAccountKeys', 'accountKeyIds', 'settleAccountKeys', 'openAccountKeys', 'rewrapAccountKeys',
   'lockKeysOfAccount', 'keepSignInKeys', 'exchangeKeyRing', 'signedInUserKeys', 'checkKeyPassword', 'makeAccountRecoveryKey', 'unlockAccountKeys', 'readRecoveryKeySetting', 'recoveryKeyPolicy',
-  'describeRecoveryKeys', 'readAgreementDocument', 'agreementDocuments', 'judgeAgreement', 'webAccountMayReadDocument', 'describeAgreement'), array());
+  'describeRecoveryKeys', 'readAgreementDocument', 'agreementDocuments', 'judgeAgreement', 'webAccountMayReadDocument', 'describeAgreement', 'tradeSecret', 'issueUploadPass',
+  'requestCarriesUpload', 'spendUploadPass'), array());
 liftFunctions($authenticationCoreFile, array('createAuthenticationRecord', 'removeAuthenticationRecord', 'spendAccountCode', 'exchangeSignInKey', 'signOutKey', 'writeAccountKeys', 'removeAccountKeys'),
   array('unlink', 'rename'));
 
@@ -188,13 +192,13 @@ check('nothing on the disk holds the key, or anything the page holds, so a copy 
   && count(filesHolding($AccountLoc, (string)$bobKey)) === 0 && count(filesHolding($AccountLoc, substr($firstSignIn, 32))) === 0);
 list ($secondOutcome, $secondSignIn) = signIn('bob', 'bob password one');
 check('signing in again opens the key it has, & gives it no other', $secondOutcome === 'signed-in' && count(keysOnDisk($bobName)['Keys']) === 1 && keysFor($secondSignIn)[1] === array($bobKeyId => $bobKey));
-list ($exchangeOutcome, $exchangedKey) = exchangeSignInKey($secondSignIn);
+list ($exchangeOutcome, $exchangedKey) = exchangeSignInKey($secondSignIn, '');
 check('an exchange hands the keys on to the new key, & the key before it keeps them for its grace', $exchangeOutcome === 'exchanged' && keysFor($exchangedKey)[1] === array($bobKeyId => $bobKey)
   && keysFor($secondSignIn)[1] === array($bobKeyId => $bobKey) && (string)signInOnDisk($exchangedKey)['KeyRing'] !== (string)signInOnDisk($exchangedKey)['PreviousKeyRing']);
 $ringBeforeKeeping = (string)signInOnDisk($exchangedKey)['KeyRing'];
 check('keys handed to a sign in through the key before it are kept for that key alone, & the key now keeps the ring it had', keepSignInKeys($secondSignIn, array($bobKeyId => $bobKey)) === TRUE
   && (string)signInOnDisk($exchangedKey)['KeyRing'] === $ringBeforeKeeping && keysFor($exchangedKey)[1] === array($bobKeyId => $bobKey) && keysFor($secondSignIn)[1] === array($bobKeyId => $bobKey));
-list ($nextOutcome, $nextKey) = exchangeSignInKey($exchangedKey);
+list ($nextOutcome, $nextKey) = exchangeSignInKey($exchangedKey, '');
 check('a key two exchanges old has no keys, because it signs nothing in', $nextOutcome === 'exchanged' && keysFor($nextKey)[1] === array($bobKeyId => $bobKey) && keysFor($secondSignIn)[3] === 'signed-out');
 $damagedSignIn = signInOnDisk($nextKey);
 $lockedSignIn = lockAuthenticationRecord($AccountLoc.'/SignIns/'.substr($nextKey, 0, 32).'.php', FALSE);
@@ -202,7 +206,7 @@ $damagedSignIn['KeyRing'] = substr((string)$damagedSignIn['KeyRing'], 0, -2).((s
 saveAuthenticationRecord($lockedSignIn[0], $damagedSignIn);
 $GLOBALS['TestLog'] = array();
 $damagedKeys = keysFor($nextKey);
-list ($damagedExchange, $afterDamage) = exchangeSignInKey($nextKey);
+list ($damagedExchange, $afterDamage) = exchangeSignInKey($nextKey, '');
 check('keys a sign in keeps that were changed open nothing, are a warning, & are let go at the next exchange, so the page is asked to sign in again', $damagedKeys === array(FALSE, array(), $bobFolder, 'no-keys')
   && logHolds('WARNING!!! The encryption keys the sign in of bob keeps could not be opened') && $damagedExchange === 'exchanged' && (string)signInOnDisk($afterDamage)['KeyRing'] === ''
   && logHolds('WARNING!!! The encryption keys a sign in kept could not be opened as its key was exchanged'), implode("\n", $GLOBALS['TestLog']));
@@ -550,7 +554,7 @@ $frankWritten = writeAccountKeys($frankName, array_merge(emptyAccountKeys(), arr
   'Keys' => array(array('Id' => $digitId, 'Wrap' => wrapUserKey($digitKey, $digitId, $frankWrapKey), 'Previous' => '', 'Seal' => '')))));
 $logBeforeFrank = count($TestLog);
 list ($frankOutcome, $frankSignIn) = signIn('frank', 'frank password');
-list ($frankExchange, $frankExchanged) = exchangeSignInKey($frankSignIn);
+list ($frankExchange, $frankExchanged) = exchangeSignInKey($frankSignIn, '');
 $frankLog = array_slice($TestLog, $logBeforeFrank);
 check('a key whose identifier is a whole number in decimal digits is kept by a sign in & handed on at an exchange, as any other is',
   preg_match('/^[1-9][0-9]{15}$/D', $digitId) === 1 && $frankWrapMade && $frankWritten === TRUE && $frankOutcome === 'signed-in' && keysFor($frankSignIn)[1] === array($digitId => $digitKey)
@@ -747,6 +751,183 @@ setHooks(array());
 check('every request the core judges is sent the framing policy right after its opener policy, & is warned of where it could not be',
   preg_match('/if \(!sendOpenerPolicy\(\)\) warningEntry\([^\n]*\);\n\s*if \(!sendFramingPolicy\(\)\) warningEntry\(\'This page was sent without a policy that keeps it out of a frame of another site, because something was written before its headers\. A page of another site could hold it in a frame\.\'\);\n/',
   (string)file_get_contents($authenticationCoreFile)) === 1);
+
+// Part 13. The limit on attempts, from v5.1.1ur. Each attempt is counted as it is made, before its password is checked. Twice the limit
+// of processes, forked here, each send kim a wrong password at one moment, & each writes what it was answered to a file of its own.
+forgetFailedAttempts('register', requestAddress());
+$kimName = makeAccount('kim', 'kim password');
+$attemptSettings = authenticationSettings();
+$burstSize = 2 * $attemptSettings['AttemptLimit'];
+forgetFailedAttempts('signin', requestAddress());
+forgetFailedAttempts('signin', $kimName);
+$burstOutcomes = array();
+if (!function_exists('pcntl_fork') or !function_exists('pcntl_waitpid')) $burstOutcomes[] = 'PHP\'s pcntl extension is not loaded here, so no attempts could be sent at once.';
+else {
+  $burstFolder = makeFolder(scratchPath('burst'), 0700);
+  $burstStart = microtime(TRUE) + 1;
+  $burstChildren = array();
+  for ($burstIndex = 0; $burstIndex < $burstSize; $burstIndex++) {
+    $burstChild = pcntl_fork();
+    if ($burstChild === -1) testStop('A process could not be forked to send an attempt.');
+    if ($burstChild === 0) {
+      while (microtime(TRUE) < $burstStart) usleep(1000);
+      list ($childOutcome) = signInAccount('kim', 'not kim password');
+      writeScratchFile($burstFolder.'/'.$burstIndex, (string)$childOutcome, 0600);
+      exit(0); }
+    $burstChildren[] = $burstChild; }
+  foreach ($burstChildren as $burstChild) pcntl_waitpid($burstChild, $childStatus);
+  for ($burstIndex = 0; $burstIndex < $burstSize; $burstIndex++) $burstOutcomes[] = (string)@file_get_contents($burstFolder.'/'.$burstIndex); }
+$burstCounts = array_count_values($burstOutcomes);
+check('of twice the limit of wrong passwords sent at once, only the limit are judged, & the rest are refused before their password is read',
+  ($burstCounts['credentials-wrong'] ?? 0) === $attemptSettings['AttemptLimit'] && ($burstCounts['too-many'] ?? 0) === $burstSize - $attemptSettings['AttemptLimit']
+  && attemptIsAllowed('signin', $kimName) === array(FALSE, $attemptSettings['AttemptLimit']) && attemptIsAllowed('signin', requestAddress()) === array(FALSE, $attemptSettings['AttemptLimit']),
+  json_encode($burstOutcomes));
+// Only a wrong password is a failure, so an attempt whose password was right takes back what it counted, whatever it was answered,
+// & a sign in forgets its account's failures, as before. An attempt one subject refuses counts nothing against the other.
+forgetFailedAttempts('signin', requestAddress());
+forgetFailedAttempts('signin', $kimName);
+list ($kimSignedIn, $kimKey) = signInAccount('kim', 'kim password');
+$kimWrong = array(signInAccount('kim', 'not kim password')[0], signInAccount('kim', 'not kim password')[0]);
+$countsAfterWrong = array(attemptIsAllowed('signin', $kimName)[1], attemptIsAllowed('signin', requestAddress())[1]);
+list ($kimShort) = changeAccountPassword($kimKey, 'kim password', 'short');
+list ($kimChecked) = checkKeyPassword($kimKey, 'kim password');
+$countsAfterRight = array(attemptIsAllowed('signin', $kimName)[1], attemptIsAllowed('signin', requestAddress())[1]);
+list ($kimAgain) = signInAccount('kim', 'kim password');
+$countsAfterSignIn = array(attemptIsAllowed('signin', $kimName)[1], attemptIsAllowed('signin', requestAddress())[1]);
+for ($wrongIndex = 0; $wrongIndex < $attemptSettings['AttemptLimit'] - 2; $wrongIndex++) $kimWrong[] = signInAccount('kim', 'not kim password')[0];
+list ($kimRefused) = signInAccount('kim', 'not kim password');
+$countsAfterRefused = array(attemptIsAllowed('signin', $kimName)[1], attemptIsAllowed('signin', requestAddress())[1]);
+check('an attempt whose password was right counts nothing, a sign in forgets its account\'s failures, & one the address refuses counts nothing against the account',
+  $kimSignedIn === 'signed-in' && $kimWrong === array_fill(0, $attemptSettings['AttemptLimit'], 'credentials-wrong') && $countsAfterWrong === array(2, 2) && $kimShort === 'password-short'
+  && $kimChecked === '' && $countsAfterRight === array(2, 2) && $kimAgain === 'signed-in' && $countsAfterSignIn === array(0, 2) && $kimRefused === 'too-many'
+  && $countsAfterRefused === array($attemptSettings['AttemptLimit'] - 2, $attemptSettings['AttemptLimit']),
+  json_encode(array($kimSignedIn, $kimWrong, $countsAfterWrong, $kimShort, $kimChecked, $countsAfterRight, $kimAgain, $countsAfterSignIn, $kimRefused, $countsAfterRefused)));
+// A code is the same. A wrong one is counted, & a right one, & a request refused before its code is read, take back what each counted.
+forgetFailedAttempts('signin', requestAddress());
+forgetFailedAttempts('code', requestAddress());
+$codeWrong = confirmAccount('kim', '000000');
+list ($kimCodeKept, $kimCode) = issueAccountCode($kimName, 'recover', 1800);
+$codeRight = resetAccountPassword('kim', $kimCode, 'kim password two');
+$codeShort = resetAccountPassword('kim', '000000', 'short');
+list ($codeAllowed, $codeCounted) = attemptIsAllowed('code', requestAddress());
+check('a wrong code is counted, & a right one, or one sent with a password too short, counts nothing', $codeWrong === 'code-wrong' && $kimCodeKept === TRUE
+  && $codeRight === 'reset-done' && $codeShort === 'password-short' && $codeAllowed === TRUE && $codeCounted === 1, json_encode(array($codeWrong, $codeRight, $codeShort, $codeCounted)));
+forgetFailedAttempts('code', requestAddress());
+// An attempt whose record cannot be opened is refused, & that is a warning. A folder stands where its record would be.
+list ($blockedSaltIsReady, $blockedSalt) = accountsSalt();
+makeFolder(authenticationRecordPath('Limits', accountRecordName($blockedSalt, 'limit|signin', 'a subject whose record cannot be opened')), 0700);
+$logBeforeBlocked = count($TestLog);
+list ($blockedAllowed, $blockedCounted, $blockedClaim) = claimAttempt('signin', 'a subject whose record cannot be opened');
+check('an attempt whose record cannot be opened is refused, counts nothing & is a warning', $blockedSaltIsReady === TRUE && $blockedAllowed === FALSE && $blockedClaim === 0
+  && count(preg_grep('/^WARNING!!! An attempt of the kind signin could not be counted, because the record that counts it could not be opened or written, so it was refused\./', array_slice($TestLog, $logBeforeBlocked))) === 1,
+  implode("\n", array_slice($TestLog, $logBeforeBlocked)));
+
+// Part 14. A trade asked again, & a pass for an upload, from v5.1.1ur. A page sends each trade with a number of its own, & asks again
+// with the same key & the same number where it had no answer, & is answered with the key it was answered with, while that key lives &
+// has not been traded. A spent key with any other number, or with none, still ends the sign in. A pass signs in the one upload that
+// presents it, begun within PassWindow seconds of the pass being given, however long it takes, & is spent as it is judged.
+$TestUserLevel = TRUE;
+forgetFailedAttempts('register', requestAddress());
+$lenaName = makeAccount('lena', 'lena password one');
+$tradeNonce = bin2hex(random_bytes(16));
+list ($lenaOutcome, $lenaKey) = signIn('lena', 'lena password one');
+list ($tradeOutcome, $tradedKey, $tradeIsJudged) = exchangeSignInKey($lenaKey, $tradeNonce);
+$tradedRecord = signInOnDisk($tradedKey);
+list ($againOutcome, $againKey, $againIsJudged) = exchangeSignInKey($lenaKey, $tradeNonce);
+check('a trade asked again with its number is answered with the key it was answered with, which opens the keys the sign in keeps, & nothing is changed',
+  $lenaOutcome === 'signed-in' && $tradeOutcome === 'exchanged' && $tradeIsJudged === TRUE && $againOutcome === 'exchanged' && $againIsJudged === TRUE && $againKey === $tradedKey
+  && signInOnDisk($tradedKey) === $tradedRecord && preg_match('/^[a-f0-9]{64}$/D', (string)($tradedRecord['TradeSalt'] ?? '')) === 1 && keysFor($tradedKey)[0] === TRUE,
+  json_encode(array($tradeOutcome, $againOutcome, $againKey === $tradedKey)));
+check('the sign in keeps neither the number nor any secret, so a copy of the accounts folder works out no key', count(filesHolding($AccountLoc, $tradeNonce)) === 0
+  && count(filesHolding($AccountLoc, substr($tradedKey, 32))) === 0 && count(filesHolding($AccountLoc, substr($lenaKey, 32))) === 0);
+$logBeforeOther = count($TestLog);
+list ($otherOutcome) = exchangeSignInKey($lenaKey, bin2hex(random_bytes(16)));
+check('the spent key with any other number ends the sign in, as a copy of a key does, & that is a warning', $otherOutcome === 'ended' && signInOnDisk($tradedKey) === NULL
+  && count(preg_grep('/^WARNING!!! A spent sign in key for lena was presented to be exchanged again/', array_slice($TestLog, $logBeforeOther))) === 1);
+list ($plainSignedIn, $plainKey) = signIn('lena', 'lena password one');
+list ($plainOutcome, $plainTraded) = exchangeSignInKey($plainKey, '');
+$plainSalt = (string)(signInOnDisk($plainTraded)['TradeSalt'] ?? 'missing');
+list ($plainAgain) = exchangeSignInKey($plainKey, $tradeNonce);
+check('a trade sent without a number keeps no random bytes for one, & cannot be asked again', $plainSignedIn === 'signed-in' && $plainOutcome === 'exchanged' && $plainSalt === ''
+  && $plainAgain === 'ended', json_encode(array($plainOutcome, $plainSalt, $plainAgain)));
+list ($onwardSignedIn, $onwardKey) = signIn('lena', 'lena password one');
+$onwardNonce = bin2hex(random_bytes(16));
+list ($onwardFirst, $onwardOne) = exchangeSignInKey($onwardKey, $onwardNonce);
+list ($onwardSecond, $onwardTwo) = exchangeSignInKey($onwardOne, bin2hex(random_bytes(16)));
+list ($onwardAgain) = exchangeSignInKey($onwardKey, $onwardNonce);
+check('a trade asked again once the key it handed out has been traded ends the sign in', $onwardFirst === 'exchanged' && $onwardSecond === 'exchanged' && $onwardAgain === 'ended'
+  && signInOnDisk($onwardTwo) === NULL, json_encode(array($onwardFirst, $onwardSecond, $onwardAgain)));
+list ($lateSignedIn, $lateKey) = signIn('lena', 'lena password one');
+$lateNonce = bin2hex(random_bytes(16));
+list ($lateFirst, $lateTraded) = exchangeSignInKey($lateKey, $lateNonce);
+$lateLock = lockAuthenticationRecord($AccountLoc.'/SignIns/'.substr($lateKey, 0, 32).'.php', FALSE);
+$lateLock[2]['CurrentIssued'] = time() - authenticationSettings()['KeyLifetime'] - 5;
+saveAuthenticationRecord($lateLock[0], $lateLock[2]);
+$logBeforeLate = count($TestLog);
+list ($lateAgain) = exchangeSignInKey($lateKey, $lateNonce);
+check('a trade asked again once the key it handed out has outlived its life is signed-out, because the sign in lapsed, & no warning says a copy was held',
+  $lateFirst === 'exchanged' && $lateAgain === 'signed-out' && signInOnDisk($lateTraded) === NULL && count(preg_grep('/^WARNING!!! /', array_slice($TestLog, $logBeforeLate))) === 0,
+  implode("\n", array_slice($TestLog, $logBeforeLate)));
+$_POST = array('SignInNonce' => str_repeat('a1', 16), 'SignInNonceUpper' => str_repeat('A1', 16), 'SignInNonceShort' => str_repeat('a1', 15));
+$noncesRead = array(authenticationInput('SignInNonce', 'nonce'), authenticationInput('SignInNonceUpper', 'nonce'), authenticationInput('SignInNonceShort', 'nonce'), authenticationInput('SignInNonceMissing', 'nonce'));
+$_POST = array();
+check('a trade\'s number is read only as 32 lower case hexadecimal digits, & the secret it makes needs all three of its parts', $noncesRead === array(array(str_repeat('a1', 16), TRUE), array('', FALSE), array('', FALSE), array('', FALSE))
+  && tradeSecret(str_repeat('a', 64), str_repeat('b', 32), str_repeat('c', 64)) !== '' && tradeSecret(str_repeat('a', 64), str_repeat('B', 32), str_repeat('c', 64)) === ''
+  && tradeSecret(str_repeat('a', 64), str_repeat('b', 31), str_repeat('c', 64)) === '' && tradeSecret(str_repeat('a', 64), str_repeat('b', 32), '') === ''
+  && tradeSecret(str_repeat('a', 64), str_repeat('b', 32), str_repeat('c', 64)) !== tradeSecret(str_repeat('a', 64), str_repeat('b', 32), str_repeat('d', 64)), json_encode($noncesRead));
+// A pass for an upload. Each request is made up here: $_FILES holds a field, as an upload's does, & REQUEST_TIME_FLOAT says when it began.
+$passSettings = authenticationSettings();
+list ($passSignedIn, $passKey) = signIn('lena', 'lena password one');
+list ($passOutcome, $uploadPass) = issueUploadPass($passKey);
+$passGiven = (float)(signInOnDisk($passKey)['Passes'][0]['Given'] ?? 0);
+$_FILES = array('file' => array('name' => 'upload.txt', 'type' => 'text/plain', 'tmp_name' => '', 'error' => UPLOAD_ERR_NO_FILE, 'size' => 0));
+$_SERVER['REQUEST_TIME_FLOAT'] = $passGiven + 0.5;
+list ($passIsValid, $passAccount, $passName, $passSignIn) = spendUploadPass($uploadPass);
+list ($passAgain) = spendUploadPass($uploadPass);
+check('a pass signs in the upload that presents it as the account whose sign in gave it, & is spent as it is judged, so a copy of the upload sent again is not signed in',
+  $passSignedIn === 'signed-in' && $passOutcome === 'pass' && substr($uploadPass, 0, 32) === substr($passKey, 0, 32) && $uploadPass !== $passKey && $passIsValid === TRUE
+  && $passName === $lenaName && (string)($passAccount['Username'] ?? '') === 'lena' && $passSignIn === substr($passKey, 0, 32) && $passAgain === FALSE
+  && signInOnDisk($passKey)['Passes'] === array(), json_encode(array($passOutcome, $passIsValid, $passName === $lenaName, $passAgain)));
+check('the sign in keeps only a hash of a pass, so a copy of the accounts folder holds no pass that works', count(filesHolding($AccountLoc, substr($uploadPass, 32))) === 0);
+list ($earlyOutcome, $earlyPass) = issueUploadPass($passKey);
+$_SERVER['REQUEST_TIME_FLOAT'] = (float)(signInOnDisk($passKey)['Passes'][0]['Given'] ?? 0) - 1;
+list ($earlyIsValid) = spendUploadPass($earlyPass);
+list ($lateOutcome, $latePass) = issueUploadPass($passKey);
+$_SERVER['REQUEST_TIME_FLOAT'] = (float)(signInOnDisk($passKey)['Passes'][0]['Given'] ?? 0) + $passSettings['PassWindow'] + 1;
+list ($latePassIsValid) = spendUploadPass($latePass);
+check('a request begun before its pass was given, or more than PassWindow seconds after, is not signed in by it, & the pass is spent all the same',
+  $earlyOutcome === 'pass' && $earlyIsValid === FALSE && $lateOutcome === 'pass' && $latePassIsValid === FALSE && $passSettings['PassWindow'] === 5 && signInOnDisk($passKey)['Passes'] === array());
+// --Sign In Upload Pass Window-- is read through the contract's name for it, is 5 where it is not set, & is held to at least 1 & at most a key's life.
+$EngineSettingNames['SignInUploadPassWindow'] = 'TestPassWindow';
+$windowsRead = array();
+foreach (array(12, 0, -4, 9999) as $TestPassWindow) $windowsRead[] = authenticationSettings()['PassWindow'];
+unset($EngineSettingNames['SignInUploadPassWindow'], $TestPassWindow);
+check('--Sign In Upload Pass Window-- sets the window, which is never under 1 second or over a key\'s life', $windowsRead === array(12, 1, 1, authenticationSettings()['KeyLifetime'])
+  && authenticationSettings()['PassWindow'] === 5, json_encode($windowsRead));
+list ($bareOutcome, $barePass) = issueUploadPass($passKey);
+$_SERVER['REQUEST_TIME_FLOAT'] = (float)(signInOnDisk($passKey)['Passes'][0]['Given'] ?? 0) + 0.5;
+$_FILES = array();
+list ($bareIsValid) = spendUploadPass($barePass);
+$barePassesKept = count(signInOnDisk($passKey)['Passes']);
+$_FILES = array('file' => array('name' => 'upload.txt', 'type' => 'text/plain', 'tmp_name' => '', 'error' => UPLOAD_ERR_NO_FILE, 'size' => 0));
+list ($bareThenValid) = spendUploadPass($barePass);
+check('a pass signs in only a request that carries an upload, & one that carries none leaves it unspent', $bareOutcome === 'pass' && $bareIsValid === FALSE && $barePassesKept === 1 && $bareThenValid === TRUE);
+$passesGiven = array();
+for ($passNumber = 0; $passNumber < 17; $passNumber++) $passesGiven[] = issueUploadPass($passKey)[1];
+$_SERVER['REQUEST_TIME_FLOAT'] = microtime(TRUE);
+$passesKept = count(signInOnDisk($passKey)['Passes']);
+list ($oldestIsValid) = spendUploadPass($passesGiven[0]);
+list ($newestIsValid) = spendUploadPass($passesGiven[16]);
+check('a sign in keeps its newest 16 passes, & the oldest given before them signs nothing in', $passesKept === 16 && $oldestIsValid === FALSE && $newestIsValid === TRUE);
+list ($endedPassOutcome, $endedPass) = issueUploadPass($passKey);
+$_SERVER['REQUEST_TIME_FLOAT'] = microtime(TRUE);
+signOutKey($passKey);
+list ($endedIsValid) = spendUploadPass($endedPass);
+list ($strangerOutcome, $strangerPass) = issueUploadPass(substr($passKey, 0, 32).bin2hex(random_bytes(32)));
+check('a pass signs nothing in once its sign in is over, & a key that signs nothing in is given none', $endedPassOutcome === 'pass' && $endedIsValid === FALSE && $strangerOutcome === 'signed-out'
+  && $strangerPass === '');
+$_FILES = array();
+unset($_SERVER['REQUEST_TIME_FLOAT']);
 
 check('nothing was ever logged as an error but the one record of keys this suite damaged on purpose, & the one it kept from being written',
   count(preg_grep('/^ERROR!!! (?!43004|43003, The encryption keys of gina could not be written)/', $TestLog)) === 0, implode("\n", $TestLog));

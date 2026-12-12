@@ -90,7 +90,8 @@ Where the administrator has turned accounts on, a caller may sign in and present
 | `SignInAction` | Sent with | Outcomes |
 | --- | --- | --- |
 | `signin` | `SignInUsername`, `SignInPassword` | `signed-in`, `credentials-wrong`, `too-many`, `unconfirmed`, `disabled` |
-| `exchange` | `SignInKey` | `exchanged` with a new key, `signed-out` for a key that is unknown or over, `ended` for a key traded already |
+| `exchange` | `SignInKey`, & from v4.4.7 `SignInNonce` | `exchanged` with a new key, `signed-out` for a key that is unknown or over, `ended` for a key traded already. A trade asked again with the same key & `SignInNonce`, where no answer came, is answered with the same key while it lives & has not been traded. From v4.4.7 |
+| `pass` | `SignInKey` | `pass`, with a pass for one upload as `Pass`, or `signed-out` for a key that signs nobody in. From v4.4.7 |
 | `signout` | `SignInKey` | `signed-out` |
 | `register` | `SignInUsername`, `SignInEmail`, `SignInPassword` | `registered-confirm`, `registered-unsent`, `registered-ready`, `registration-closed`, `too-many`, `username-invalid`, `email-invalid`, `password-short`, `username-taken` |
 | `confirm` | `SignInUsername`, `SignInCode` | `confirmed`, `code-wrong`, `code-expired`, `too-many` |
@@ -103,6 +104,10 @@ Where the administrator has turned accounts on, a caller may sign in and present
 * `SignInKey` *(String, 96 hexadecimal digits)*
   * **A signed in caller sends it with every request**, an upload and an operation alike. The newest key inside its life signs a request in, and so does the key before it for a short grace. A request without one is anonymous.
   * Trade it with `exchange` every `Interval` seconds and always use the newest. Presenting a key does not spend it, and trading one does. A key traded twice ends the sign in.
+* `SignInNonce` *(String, 32 lower case hexadecimal digits)*, from v4.4.7. Make a new one at random for each trade and keep it until the trade is answered, because a trade asked again must carry the same one. A trade sent without one cannot be asked again.
+* `SignInPass` *(String, 96 hexadecimal digits)*, from v4.4.7, as the action `pass` gives it.
+  * Ask for one just before each upload, and send it with the upload beside `SignInKey`. An upload whose key no longer signs it in, because the caller traded its key while the upload was sent, is signed in by its pass where it began within `--Sign In Upload Pass Window--` seconds of the pass being given, 5 by default, however long it takes.
+  * A pass is spent as its upload is judged. An upload that sends a pass and is signed in by neither it nor its key is refused with HTTP status 403 and answered `signed-out`, and nothing of it is kept.
 * `SignInPassword` is sent as typed and is never sanitized. One longer than 1024 bytes is refused.
 * `SignInFileLifetime` *(Integer, seconds)* is `0`, `3600`, `86400`, `604800` or `2592000`, from v4.2.3. The account keeps its files that long, and a file unchanged for longer is deleted, unless a workflow is running. `0` keeps them until they are deleted.
 

@@ -403,6 +403,16 @@ on a desktop is most of the desktop, & on a server running HRConvert2 includes C
 Tar is the Engine's now & part of the operating system, so --install-depends never installs it &
 --uninstall-depends never removes it.
 
+RUN  'sudo php convertCore.php --config --repair'  ONCE AFTER UNPACKING THE v4.4.7 DROP IN, &
+BEFORE -fp. v4.4.7 adds the Engine's --Sign In Upload Pass Window--, 5 as shipped, & every other
+command refuses with error 28000 until it has run. -u adds it by itself. config.php stays v4.2.8.
+Both interfaces are v4.4.7, & the core requires that version exactly, so move a GUI of your own to
+v4.4.7 with the new HRC2-SignIn.js, as CREATING_GUIS says. Where accounts are on, a signed in upload
+takes a pass just before it is sent, & the pass signs it in however long it takes, where it began
+within --Sign In Upload Pass Window-- seconds of the pass being given. An upload that presents a pass
+& is signed in by neither it nor its key is refused with 403, & a WARNING says why. A client of your
+own asks for a pass as ABOUT_REST_API says, or sends its uploads with the key alone, as before.
+
 THE v4.4.6 DROP IN NEEDS NO REPAIR. It adds no setting & changes none, & config.php stays v4.2.8.
 Run -fp, as after any drop in. Both interfaces are v4.4.6, & the core requires that version exactly,
 so move a GUI of your own to v4.4.6 with the new HRC2-SignIn.js, as CREATING_GUIS says. Pages now

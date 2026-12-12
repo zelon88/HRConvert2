@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.1.1.
+// / v5.1.1ur.
 // / The Authentication Core, one of the Engine's cores.
 // / It keeps accounts, signs users in & out, confirms an address, recovers an account & limits how often each may be tried.
 // / A signed in page holds a key in its memory & nowhere a browser keeps for a site, so no cookie is ever set.
@@ -22,6 +22,8 @@
 // / their password with Argon2id & kept in Keys, apart from their account. A sign in keeps it for its page, wrapped for the key the page
 // / holds, & a change of password wraps it again. A password reset locks it, & a recovery key the user chose to make unlocks it.
 // / From v5.1.1 every page is kept out of a frame of a page of another site.
+// / From v5.1.1ur an attempt is counted before it is judged, a trade of a key asked again is answered with the same key, & an upload
+// / is signed in by a pass its page took for it, however long it takes.
 // / The Email Core sends each code. Without it, signing in with valid credentials still works, & every email that would
 // / have been sent & every incorrect password is a warning in the log.
 // / The application pins it exactly via $RequiredAuthenticationCoreVersion, & the Engine loads it where authentication is on.
@@ -43,7 +45,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A c
 
 // / -----------------------------------------------------------------------------------
 // / The version of this component. Read by the application without executing this file.
-$AuthenticationCoreVersion = 'v5.1.1';
+$AuthenticationCoreVersion = 'v5.1.1ur';
 // / -----------------------------------------------------------------------------------
 
 
@@ -60,6 +62,10 @@ $AuthenticationCoreVersion = 'v5.1.1';
 // / TermsFile & PrivacyFile name the text files holding this server's terms of service & privacy policy, from v5.1.0, & are empty
 // / where none is offered. RequireAgreement says whether a user must agree to them, & AgreeAgain whether they agree again once either
 // / changes, as agreementDocuments() reads them.
+// / PassWindow is --Sign In Upload Pass Window--, the seconds within which an upload must begin once its page is given a pass for it,
+// / from v5.1.1ur, as spendUploadPass() judges it. It covers the pass reaching the page & the upload's first line reaching the server,
+// / & none of the time the upload takes. It is at least 1, & at most a key's life, so a pass never lets an upload begin later than
+// / the key that asked for it could have begun one.
 function authenticationSettings() {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -81,6 +87,7 @@ function authenticationSettings() {
     'KeyLifetime' => $keyLifetime,
     'ExchangeInterval' => $exchangeInterval,
     'KeyGrace' => max(3, (int)floor($keyLifetime / 3)),
+    'PassWindow' => min(max(1, (int)applicationSetting('SignInUploadPassWindow', 5)), $keyLifetime),
     'MaximumLifetime' => max(0, (int)applicationSetting('SignInMaximumLifetime', 43200)),
     'MinimumPasswordLength' => max(8, (int)applicationSetting('MinimumPasswordLength', 12)),
     'AttemptLimit' => max(1, (int)applicationSetting('SignInAttemptLimit', 5)),
@@ -114,6 +121,8 @@ function authenticationSettings() {
 // / spaces, as readRecoveryKey() reads it, & is never written, logged or shown.
 // / An agreement, from v5.1.0, is the hash of the documents a page showed its user, which it sends once they tick that they
 // / agree, as judgeAgreement() reads it. A page is terms or privacy as well, from v5.1.0, which shows one of them.
+// / A trade's number, from v5.1.1ur, is the 32 hexadecimal digits a page sends with a trade of its key, as exchangeSignInKey() reads
+// / it. An action is pass as well, from v5.1.1ur, which asks for a pass for an upload, & a pass is read as a key is.
 function authenticationInput($fieldName, $fieldKind) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -135,7 +144,8 @@ function authenticationInput($fieldName, $fieldKind) {
         if ($fieldKind === 'username' && accountUsernameIsUsable($cleanValue)) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
         else if ($fieldKind === 'code' && preg_match('/^[A-HJ-NP-Z2-9]{10}$/', strtoupper($cleanValue)) === 1) list ($InputValue, $InputIsUsable) = array(strtoupper($cleanValue), TRUE);
         else if ($fieldKind === 'key' && preg_match('/^[a-f0-9]{96}$/', $cleanValue) === 1) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
-        else if ($fieldKind === 'action' && in_array($cleanValue, array('signin', 'signout', 'register', 'confirm', 'resend', 'recover', 'reset', 'exchange', 'page', 'lifetime', 'password', 'address', 'address-confirm', 'recovery-make', 'recovery-unlock'), TRUE)) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
+        else if ($fieldKind === 'action' && in_array($cleanValue, array('signin', 'signout', 'register', 'confirm', 'resend', 'recover', 'reset', 'exchange', 'pass', 'page', 'lifetime', 'password', 'address', 'address-confirm', 'recovery-make', 'recovery-unlock'), TRUE)) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
+        else if ($fieldKind === 'nonce' && preg_match('/^[a-f0-9]{32}$/', $cleanValue) === 1) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
         else if ($fieldKind === 'page' && in_array($cleanValue, array('signin', 'register', 'confirm', 'recover', 'reset', 'terms', 'privacy'), TRUE)) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
         else if ($fieldKind === 'lifetime' && preg_match('/^[0-9]{1,8}$/', $cleanValue) === 1 && in_array((int)$cleanValue, accountFileLifetimes(), TRUE)) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
         else if ($fieldKind === 'agreement' && preg_match('/^[a-f0-9]{64}$/', $cleanValue) === 1) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE); } } }
@@ -578,6 +588,78 @@ function recordFailedAttempt($attemptKind, $attemptSubject) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to count an attempt against a subject before it is made, from v5.1.1ur.
+// / Accepts the kind & the subject. Returns whether the attempt may be made, the failures counted before it & the time it was counted
+// / at, in that order.
+// / The failures are counted & the attempt is added to them under the record's lock, before the attempt is judged, & no more than the
+// / limit are judged inside the window. An attempt that did not fail is taken back with withdrawAttempt(), & a refused attempt counts
+// / nothing. A claim that brings a subject to the limit is a warning, as a failure that brought it there was.
+// / Where the accounts salt is not ready, nothing is allowed, as before. Where the record cannot be opened or written, the attempt is
+// / refused, & that is a warning, because the limit cannot be held until the accounts folder is put right. Its page is answered as
+// / though there were too many attempts, & the warning tells the administrator why.
+function claimAttempt($attemptKind, $attemptSubject) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $AttemptIsAllowed = FALSE;
+  $FailuresCounted = $ClaimTime = 0;
+  $authenticationSettings = $limitRecord = $keptFailures = array();
+  $saltIsReady = $limitWasRead = $recordWasOpened = $claimWasSaved = FALSE;
+  $accountsSalt = $limitPath = '';
+  $limitHandle = NULL;
+  $failureTime = 0;
+  $authenticationSettings = authenticationSettings();
+  list ($saltIsReady, $accountsSalt) = accountsSalt();
+  if ($saltIsReady) $limitPath = authenticationRecordPath('Limits', accountRecordName($accountsSalt, 'limit|'.$attemptKind, $attemptSubject));
+  if ($limitPath !== '') list ($limitHandle, $limitWasRead, $limitRecord) = lockAuthenticationRecord($limitPath, TRUE);
+  $recordWasOpened = is_resource($limitHandle);
+  if ($recordWasOpened) {
+    if ($limitWasRead && isset($limitRecord['Failures']) && is_array($limitRecord['Failures'])) foreach ($limitRecord['Failures'] as $failureTime) if ((int)$failureTime > time() - $authenticationSettings['AttemptWindow']) $keptFailures[] = (int)$failureTime;
+    $FailuresCounted = count($keptFailures);
+    $AttemptIsAllowed = ($FailuresCounted < $authenticationSettings['AttemptLimit']);
+    if (!$AttemptIsAllowed) releaseAuthenticationRecord($limitHandle);
+    else {
+      $ClaimTime = time();
+      $keptFailures[] = $ClaimTime;
+      $claimWasSaved = saveAuthenticationRecord($limitHandle, array('Kind' => (string)$attemptKind, 'Failures' => $keptFailures)); } }
+  if ($saltIsReady && (!$recordWasOpened or ($AttemptIsAllowed && !$claimWasSaved))) {
+    list ($AttemptIsAllowed, $ClaimTime) = array(FALSE, 0);
+    warningEntry('An attempt of the kind '.$attemptKind.' could not be counted, because the record that counts it could not be opened or written, so it was refused.'); }
+  else if ($claimWasSaved && count($keptFailures) === $authenticationSettings['AttemptLimit']) warningEntry('Attempts of the kind '.$attemptKind.' reached the limit of '.$authenticationSettings['AttemptLimit'].' in '.$authenticationSettings['AttemptWindow'].' seconds, & are refused until the oldest is that old.');
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $limitRecord, $keptFailures, $saltIsReady, $limitWasRead, $recordWasOpened, $claimWasSaved, $accountsSalt, $limitPath, $limitHandle, $failureTime, $attemptKind, $attemptSubject);
+  return array($AttemptIsAllowed, $FailuresCounted, $ClaimTime); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to take back an attempt claimAttempt() counted, once it did not fail, from v5.1.1ur.
+// / Accepts the kind, the subject & the time the attempt was counted at. Returns TRUE when it was taken back, or nothing was counted.
+// / Only that one attempt is taken back, so the failures counted before it, & the attempts counted beside it, stay counted.
+// / The record is kept even where nothing is left in it, because a record removed while another attempt waits for its lock would lose
+// / what that attempt counts. The Authentication Manager's sweep removes it once nothing in it is inside the window.
+function withdrawAttempt($attemptKind, $attemptSubject, $claimTime) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $AttemptWasWithdrawn = FALSE;
+  $limitRecord = $keptFailures = array();
+  $saltIsReady = $limitWasRead = $claimWasFound = FALSE;
+  $accountsSalt = $limitPath = '';
+  $limitHandle = NULL;
+  $failureTime = 0;
+  $AttemptWasWithdrawn = ((int)$claimTime <= 0);
+  if (!$AttemptWasWithdrawn) list ($saltIsReady, $accountsSalt) = accountsSalt();
+  if ($saltIsReady) $limitPath = authenticationRecordPath('Limits', accountRecordName($accountsSalt, 'limit|'.$attemptKind, $attemptSubject));
+  if ($limitPath !== '') list ($limitHandle, $limitWasRead, $limitRecord) = lockAuthenticationRecord($limitPath, FALSE);
+  if ($limitWasRead && isset($limitRecord['Failures']) && is_array($limitRecord['Failures'])) foreach ($limitRecord['Failures'] as $failureTime) {
+    if (!$claimWasFound && (int)$failureTime === (int)$claimTime) $claimWasFound = TRUE;
+    else $keptFailures[] = (int)$failureTime; }
+  if ($claimWasFound) $AttemptWasWithdrawn = saveAuthenticationRecord($limitHandle, array('Kind' => (string)$attemptKind, 'Failures' => $keptFailures));
+  else releaseAuthenticationRecord($limitHandle);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $limitRecord, $keptFailures, $saltIsReady, $limitWasRead, $claimWasFound, $accountsSalt, $limitPath, $limitHandle, $failureTime, $attemptKind, $attemptSubject, $claimTime);
+  return $AttemptWasWithdrawn; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to forget the failed attempts counted against a subject.
 // / Accepts the kind & the subject. Returns TRUE when nothing is counted against it afterwards.
 // / A user who signs in forgets their account's failures, & a request's address keeps its own, so one success does not clear an attack.
@@ -763,6 +845,8 @@ function sendAccountCode($accountRecord, $codePurpose, $accountCode, $codeLifeti
 // / The account is made exclusively, so two requests for one username cannot both have it.
 // / From v5.1.0 a visitor agrees to the terms of service & the privacy policy as they register, where the setting mapped as
 // / RequireAgreement says they must, as judgeAgreement() reads from the request, & the account keeps what they agreed to from the moment it is made.
+// / From v5.1.1ur an attempt that reaches the account is counted as it is made, by claimAttempt(). The count is read first as well, so a
+// / limit already reached is still said before anything else.
 function registerAccount($accountUsername, $emailAddress, $accountPassword) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -770,7 +854,7 @@ function registerAccount($accountUsername, $emailAddress, $accountPassword) {
   $authenticationSettings = $accountRecord = $existingRecord = $agreementRecord = array();
   $attemptIsAllowed = $saltIsReady = $accountWasMade = $codeWasKept = $codeWasSent = $accountExists = $agreementIsNeeded = $agreementIsGiven = FALSE;
   $accountsSalt = $accountName = $accountPath = $passwordHash = $passwordScheme = $accountCode = $existingName = $existingPath = $agreementOutcome = '';
-  $failuresCounted = 0;
+  $failuresCounted = $claimTime = 0;
   $authenticationSettings = authenticationSettings();
   list ($attemptIsAllowed, $failuresCounted) = attemptIsAllowed('register', requestAddress());
   list ($saltIsReady, $accountsSalt) = accountsSalt();
@@ -779,8 +863,9 @@ function registerAccount($accountUsername, $emailAddress, $accountPassword) {
   else if (!$attemptIsAllowed) $RegistrationOutcome = 'too-many';
   else if (mb_strlen((string)$accountPassword, 'UTF-8') < $authenticationSettings['MinimumPasswordLength']) $RegistrationOutcome = 'password-short';
   else if ($agreementOutcome !== '') $RegistrationOutcome = $agreementOutcome;
-  else if ($saltIsReady) {
-    recordFailedAttempt('register', requestAddress());
+  else if ($saltIsReady) list ($attemptIsAllowed, $failuresCounted, $claimTime) = claimAttempt('register', requestAddress());
+  if ($saltIsReady && $RegistrationOutcome === 'unavailable' && !$attemptIsAllowed) $RegistrationOutcome = 'too-many';
+  else if ($saltIsReady && $RegistrationOutcome === 'unavailable') {
     $accountName = accountRecordName($accountsSalt, 'account', $accountUsername);
     $accountPath = authenticationRecordPath('Users', $accountName);
     list ($passwordHash, $passwordScheme) = hashAccountPassword($accountPassword);
@@ -799,7 +884,7 @@ function registerAccount($accountUsername, $emailAddress, $accountPassword) {
     if ($accountWasMade) logEntry('An account was registered for '.$accountUsername.'. Outcome: '.$RegistrationOutcome.'.'); }
   if ($RegistrationOutcome === 'unavailable') warningEntry('An account could not be registered for '.(string)$accountUsername.', because the accounts folder could not be written.');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $accountRecord, $existingRecord, $agreementRecord, $attemptIsAllowed, $saltIsReady, $accountWasMade, $codeWasKept, $codeWasSent, $accountExists, $agreementIsNeeded, $agreementIsGiven, $accountsSalt, $accountName, $accountPath, $passwordHash, $passwordScheme, $accountCode, $existingName, $existingPath, $agreementOutcome, $failuresCounted, $accountUsername, $emailAddress, $accountPassword);
+  purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $accountRecord, $existingRecord, $agreementRecord, $attemptIsAllowed, $saltIsReady, $accountWasMade, $codeWasKept, $codeWasSent, $accountExists, $agreementIsNeeded, $agreementIsGiven, $accountsSalt, $accountName, $accountPath, $passwordHash, $passwordScheme, $accountCode, $existingName, $existingPath, $agreementOutcome, $failuresCounted, $claimTime, $accountUsername, $emailAddress, $accountPassword);
   return $RegistrationOutcome; }
 // / -----------------------------------------------------------------------------------
 
@@ -809,6 +894,7 @@ function registerAccount($accountUsername, $emailAddress, $accountPassword) {
 // / A username that has no account, & an account that has confirmed already, are answered as a wrong code is, so confirming
 // / tells nobody which usernames exist. Until v4.2.1 an account that had confirmed was answered confirmed whatever code was sent.
 // / Every wrong code is counted against the request's address. The fifth wrong try at a code that was sent is answered as expired.
+// / From v5.1.1ur each try is counted as it is made, by claimAttempt(), & taken back where the code was not wrong.
 function confirmAccount($accountUsername, $accountCode) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -817,8 +903,8 @@ function confirmAccount($accountUsername, $accountCode) {
   $attemptIsAllowed = $accountWasFound = $codeIsCorrect = $recordWasRead = FALSE;
   $accountName = $accountPath = $codeFinding = '';
   $accountHandle = NULL;
-  $failuresCounted = 0;
-  list ($attemptIsAllowed, $failuresCounted) = attemptIsAllowed('code', requestAddress());
+  $failuresCounted = $claimTime = 0;
+  list ($attemptIsAllowed, $failuresCounted, $claimTime) = claimAttempt('code', requestAddress());
   if (!$attemptIsAllowed) $ConfirmationOutcome = 'too-many';
   else {
     list ($accountWasFound, $accountRecord, $accountName, $accountPath) = accountByUsername($accountUsername);
@@ -831,9 +917,9 @@ function confirmAccount($accountUsername, $accountCode) {
         logEntry('The account '.$accountUsername.' confirmed its address.'); }
       else releaseAuthenticationRecord($accountHandle); }
     else if ($codeFinding === 'expired') $ConfirmationOutcome = 'code-expired';
-    if ($ConfirmationOutcome === 'code-wrong' or $ConfirmationOutcome === 'code-expired') recordFailedAttempt('code', requestAddress()); }
+    if ($ConfirmationOutcome !== 'code-wrong' && $ConfirmationOutcome !== 'code-expired') withdrawAttempt('code', requestAddress(), $claimTime); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $accountRecord, $lockedRecord, $attemptIsAllowed, $accountWasFound, $codeIsCorrect, $recordWasRead, $accountName, $accountPath, $codeFinding, $accountHandle, $failuresCounted, $accountUsername, $accountCode);
+  purgeSensitiveMemory($EnableMemoryProtection, $accountRecord, $lockedRecord, $attemptIsAllowed, $accountWasFound, $codeIsCorrect, $recordWasRead, $accountName, $accountPath, $codeFinding, $accountHandle, $failuresCounted, $claimTime, $accountUsername, $accountCode);
   return $ConfirmationOutcome; }
 // / -----------------------------------------------------------------------------------
 
@@ -841,6 +927,7 @@ function confirmAccount($accountUsername, $accountCode) {
 // / A function to send a new confirmation code to an account that has not confirmed its address.
 // / Accepts the username. Returns resent, or too-many when the request's address has asked too often.
 // / The answer is the same whether or not the account exists, so asking tells nobody which usernames exist.
+// / From v5.1.1ur each request is counted as it is made, by claimAttempt().
 function resendAccountCode($accountUsername) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -848,18 +935,17 @@ function resendAccountCode($accountUsername) {
   $authenticationSettings = $accountRecord = array();
   $attemptIsAllowed = $accountWasFound = $codeWasKept = FALSE;
   $accountName = $accountPath = $accountCode = '';
-  $failuresCounted = 0;
+  $failuresCounted = $claimTime = 0;
   $authenticationSettings = authenticationSettings();
-  list ($attemptIsAllowed, $failuresCounted) = attemptIsAllowed('resend', requestAddress());
+  list ($attemptIsAllowed, $failuresCounted, $claimTime) = claimAttempt('resend', requestAddress());
   if (!$attemptIsAllowed) $ResendOutcome = 'too-many';
   else {
-    recordFailedAttempt('resend', requestAddress());
     list ($accountWasFound, $accountRecord, $accountName, $accountPath) = accountByUsername($accountUsername);
     if ($accountWasFound && empty($accountRecord['Confirmed']) && empty($accountRecord['Disabled'])) {
       list ($codeWasKept, $accountCode) = issueAccountCode($accountName, 'confirm', $authenticationSettings['UnconfirmedLifetime']);
       if ($codeWasKept) sendAccountCode($accountRecord, 'confirm', $accountCode, $authenticationSettings['UnconfirmedLifetime']); } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $accountRecord, $attemptIsAllowed, $accountWasFound, $codeWasKept, $accountName, $accountPath, $accountCode, $failuresCounted, $accountUsername);
+  purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $accountRecord, $attemptIsAllowed, $accountWasFound, $codeWasKept, $accountName, $accountPath, $accountCode, $failuresCounted, $claimTime, $accountUsername);
   return $ResendOutcome; }
 // / -----------------------------------------------------------------------------------
 
@@ -868,6 +954,7 @@ function resendAccountCode($accountUsername) {
 // / Accepts the username. Returns recovery-sent, or too-many when the request's address has asked too often.
 // / The answer is the same whether or not the account exists, so asking tells nobody which usernames exist.
 // / Only a confirmed account that may sign in is sent a code, because an unconfirmed address may not be its owner's.
+// / From v5.1.1ur each request is counted as it is made, by claimAttempt().
 function requestAccountRecovery($accountUsername) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -875,18 +962,17 @@ function requestAccountRecovery($accountUsername) {
   $authenticationSettings = $accountRecord = array();
   $attemptIsAllowed = $accountWasFound = $codeWasKept = FALSE;
   $accountName = $accountPath = $accountCode = '';
-  $failuresCounted = 0;
+  $failuresCounted = $claimTime = 0;
   $authenticationSettings = authenticationSettings();
-  list ($attemptIsAllowed, $failuresCounted) = attemptIsAllowed('recover', requestAddress());
+  list ($attemptIsAllowed, $failuresCounted, $claimTime) = claimAttempt('recover', requestAddress());
   if (!$attemptIsAllowed) $RecoveryOutcome = 'too-many';
   else {
-    recordFailedAttempt('recover', requestAddress());
     list ($accountWasFound, $accountRecord, $accountName, $accountPath) = accountByUsername($accountUsername);
     if ($accountWasFound && !empty($accountRecord['Confirmed']) && empty($accountRecord['Disabled'])) {
       list ($codeWasKept, $accountCode) = issueAccountCode($accountName, 'recover', $authenticationSettings['RecoveryLifetime']);
       if ($codeWasKept) sendAccountCode($accountRecord, 'recover', $accountCode, $authenticationSettings['RecoveryLifetime']); } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $accountRecord, $attemptIsAllowed, $accountWasFound, $codeWasKept, $accountName, $accountPath, $accountCode, $failuresCounted, $accountUsername);
+  purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $accountRecord, $attemptIsAllowed, $accountWasFound, $codeWasKept, $accountName, $accountPath, $accountCode, $failuresCounted, $claimTime, $accountUsername);
   return $RecoveryOutcome; }
 // / -----------------------------------------------------------------------------------
 
@@ -897,6 +983,7 @@ function requestAccountRecovery($accountUsername) {
 // / A username that has no account is answered as a wrong code is, & every wrong code is counted against the request's address.
 // / From v5.1.0 the account's encryption keys are locked as it takes the new password, as lockKeysOfAccount() says, & its
 // / recovery key unlocks them once its user signs in.
+// / From v5.1.1ur each try is counted as it is made, by claimAttempt(), & taken back where the code was not wrong.
 function resetAccountPassword($accountUsername, $accountCode, $accountPassword) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -905,9 +992,9 @@ function resetAccountPassword($accountUsername, $accountCode, $accountPassword) 
   $attemptIsAllowed = $accountWasFound = $codeIsCorrect = $recordWasRead = $keysAreLocked = FALSE;
   $accountName = $accountPath = $codeFinding = $passwordHash = $passwordScheme = '';
   $accountHandle = NULL;
-  $failuresCounted = 0;
+  $failuresCounted = $claimTime = 0;
   $authenticationSettings = authenticationSettings();
-  list ($attemptIsAllowed, $failuresCounted) = attemptIsAllowed('code', requestAddress());
+  list ($attemptIsAllowed, $failuresCounted, $claimTime) = claimAttempt('code', requestAddress());
   if (!$attemptIsAllowed) $ResetOutcome = 'too-many';
   else if (mb_strlen((string)$accountPassword, 'UTF-8') < $authenticationSettings['MinimumPasswordLength']) $ResetOutcome = 'password-short';
   else {
@@ -926,11 +1013,11 @@ function resetAccountPassword($accountUsername, $accountCode, $accountPassword) 
         forgetFailedAttempts('signin', $accountName);
         warningEntry('The account '.$accountUsername.' was given a new password with a recovery code, & every sign in made before it was ended.'); }
       else releaseAuthenticationRecord($accountHandle); }
-    else if ($codeFinding === 'expired') $ResetOutcome = 'code-expired';
-    if ($ResetOutcome === 'code-wrong' or $ResetOutcome === 'code-expired') recordFailedAttempt('code', requestAddress()); }
+    else if ($codeFinding === 'expired') $ResetOutcome = 'code-expired'; }
+  if ($attemptIsAllowed && $ResetOutcome !== 'code-wrong' && $ResetOutcome !== 'code-expired') withdrawAttempt('code', requestAddress(), $claimTime);
   purgeSensitiveMemory($EnableMemoryProtection, $keysAreLocked);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $accountRecord, $lockedRecord, $attemptIsAllowed, $accountWasFound, $codeIsCorrect, $recordWasRead, $accountName, $accountPath, $codeFinding, $passwordHash, $passwordScheme, $accountHandle, $failuresCounted, $accountUsername, $accountCode, $accountPassword);
+  purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $accountRecord, $lockedRecord, $attemptIsAllowed, $accountWasFound, $codeIsCorrect, $recordWasRead, $accountName, $accountPath, $codeFinding, $passwordHash, $passwordScheme, $accountHandle, $failuresCounted, $claimTime, $accountUsername, $accountCode, $accountPassword);
   return $ResetOutcome; }
 // / -----------------------------------------------------------------------------------
 
@@ -1650,6 +1737,7 @@ function signedInUserKeys() {
 // / What happened is signed-out, too-many, credentials-wrong or empty where the password is the account's. The password is checked as
 // / signing in checks it, & a wrong one is counted against the account & the request's address alike, as changeAccountPassword() counts
 // / it, so a page left signed in cannot be used to guess the password it was signed in with.
+// / From v5.1.1ur each check is counted as it is made, by claimAttempt(), & taken back where the password was not wrong.
 function checkKeyPassword($signInKey, $accountPassword) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -1659,25 +1747,26 @@ function checkKeyPassword($signInKey, $accountPassword) {
   $CheckIsJudged = FALSE;
   $keyIsValid = $accountAllowed = $addressAllowed = $passwordIsCorrect = FALSE;
   $signInId = '';
-  $accountFailures = $addressFailures = 0;
+  $accountFailures = $addressFailures = $accountClaim = $addressClaim = 0;
   list ($keyIsValid, $AccountRecord, $AccountName, $signInId) = presentSignInKey($signInKey);
   if ($keyIsValid) {
-    list ($accountAllowed, $accountFailures) = attemptIsAllowed('signin', $AccountName);
-    list ($addressAllowed, $addressFailures) = attemptIsAllowed('signin', requestAddress());
+    list ($accountAllowed, $accountFailures, $accountClaim) = claimAttempt('signin', $AccountName);
+    if ($accountAllowed) list ($addressAllowed, $addressFailures, $addressClaim) = claimAttempt('signin', requestAddress());
     if (!$accountAllowed or !$addressAllowed) $CheckOutcome = 'too-many';
     else {
       $passwordIsCorrect = verifyAccountPassword($accountPassword, (string)($AccountRecord['PasswordHash'] ?? ''), (string)($AccountRecord['PasswordScheme'] ?? ''));
       if ($passwordIsCorrect) $CheckOutcome = '';
       else {
-        recordFailedAttempt('signin', $AccountName);
-        recordFailedAttempt('signin', requestAddress());
         $CheckOutcome = 'credentials-wrong';
-        logEntry('An incorrect password was entered for '.(string)($AccountRecord['Username'] ?? '').' to change its encryption keys.'); } } }
+        logEntry('An incorrect password was entered for '.(string)($AccountRecord['Username'] ?? '').' to change its encryption keys.'); } }
+    if ($CheckOutcome !== 'credentials-wrong') {
+      withdrawAttempt('signin', $AccountName, $accountClaim);
+      withdrawAttempt('signin', requestAddress(), $addressClaim); } }
   if ($CheckOutcome !== '') list ($AccountRecord, $AccountName) = array(array(), '');
   $CheckIsJudged = ($CheckOutcome === '') === ($AccountName !== '');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $CheckOutcome, $AccountRecord, $AccountName & $CheckIsJudged are not purged, because they are the return values.
-  purgeSensitiveMemory($EnableMemoryProtection, $keyIsValid, $accountAllowed, $addressAllowed, $passwordIsCorrect, $signInId, $accountFailures, $addressFailures, $signInKey, $accountPassword);
+  purgeSensitiveMemory($EnableMemoryProtection, $keyIsValid, $accountAllowed, $addressAllowed, $passwordIsCorrect, $signInId, $accountFailures, $addressFailures, $accountClaim, $addressClaim, $signInKey, $accountPassword);
   return array($CheckOutcome, $AccountRecord, $AccountName, $CheckIsJudged); }
 // / -----------------------------------------------------------------------------------
 
@@ -1864,6 +1953,8 @@ function startSignIn($accountName, $accountRecord) {
 // / From v5.1.0 an account that must agree to the terms of service & the privacy policy, as judgeAgreement() says, is answered
 // / agreement-needed or agreement-changed & is not signed in until the request agrees, which its record keeps while it is locked.
 // / What an account must agree to is worked out for every attempt, so a wrong password takes as long whether it must or not.
+// / From v5.1.1ur each attempt is counted against the account & the address before its password is checked, by claimAttempt(), & what
+// / an attempt counted is taken back below wherever its password was not wrong.
 function signInAccount($accountUsername, $accountPassword) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -1874,18 +1965,16 @@ function signInAccount($accountUsername, $accountPassword) {
   $keysWereReadBefore = $keysWereReadAfter = $recoveryWasLetGo = $noticeWasSent = $agreementIsNeeded = $agreementIsGiven = FALSE;
   $accountName = $accountPath = $newHash = $newScheme = $keyId = $userKey = $agreementOutcome = '';
   $accountHandle = NULL;
-  $accountFailures = $addressFailures = 0;
+  $accountFailures = $addressFailures = $accountClaim = $addressClaim = 0;
   list ($accountWasFound, $accountRecord, $accountName, $accountPath) = accountByUsername($accountUsername);
-  list ($accountAllowed, $accountFailures) = attemptIsAllowed('signin', ($accountName === '' ? 'unknown' : $accountName));
-  list ($addressAllowed, $addressFailures) = attemptIsAllowed('signin', requestAddress());
+  if ($accountName !== '') list ($accountAllowed, $accountFailures, $accountClaim) = claimAttempt('signin', $accountName);
+  if ($accountAllowed) list ($addressAllowed, $addressFailures, $addressClaim) = claimAttempt('signin', requestAddress());
   list ($agreementIsNeeded, $agreementIsGiven, $agreementOutcome, $agreementRecord) = judgeAgreement($accountWasFound ? $accountRecord : array());
   if ($accountName === '') $SignInOutcome = 'unavailable';
   else if (!$accountAllowed or !$addressAllowed) $SignInOutcome = 'too-many';
   else {
     $passwordIsCorrect = verifyAccountPassword($accountPassword, ($accountWasFound ? (string)($accountRecord['PasswordHash'] ?? '') : ''), (string)($accountRecord['PasswordScheme'] ?? ''));
     if (!$passwordIsCorrect) {
-      recordFailedAttempt('signin', $accountName);
-      recordFailedAttempt('signin', requestAddress());
       if (!emailCoreIsLoaded()) warningEntry('An incorrect password was entered for '.(string)$accountUsername.'. The account cannot be recovered, because the Email Core is not loaded.');
       else logEntry('An incorrect password was entered for '.(string)$accountUsername.'.'); }
     else if (empty($accountRecord['Confirmed'])) $SignInOutcome = 'unconfirmed';
@@ -1919,7 +2008,11 @@ function signInAccount($accountUsername, $accountPassword) {
       foreach ($openKeys as $keyId => $userKey) shredEncryptionBytes($openKeys[$keyId]);
       if ($agreementIsGiven && $recordWasRead) logEntry('The account '.(string)$accountUsername.' agreed to this server\'s terms of service & privacy policy.');
       logEntry('The account '.(string)$accountUsername.' signed in.'); } }
-  purgeSensitiveMemory($EnableMemoryProtection, $openKeys, $keysWereKept, $keyId, $userKey, $keysBefore, $keysAfter, $keysWereReadBefore, $keysWereReadAfter, $recoveryWasLetGo, $noticeWasSent, $agreementRecord, $agreementIsNeeded, $agreementIsGiven, $agreementOutcome);
+  // / Only a wrong password is a failure, so every other attempt takes back what it counted, a refused one included.
+  if ($SignInOutcome !== 'credentials-wrong') {
+    withdrawAttempt('signin', $accountName, $accountClaim);
+    withdrawAttempt('signin', requestAddress(), $addressClaim); }
+  purgeSensitiveMemory($EnableMemoryProtection, $openKeys, $keysWereKept, $keyId, $userKey, $keysBefore, $keysAfter, $keysWereReadBefore, $keysWereReadAfter, $recoveryWasLetGo, $noticeWasSent, $agreementRecord, $agreementIsNeeded, $agreementIsGiven, $agreementOutcome, $accountClaim, $addressClaim);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $accountRecord, $lockedRecord, $accountAllowed, $addressAllowed, $accountWasFound, $passwordIsCorrect, $signInWasStarted, $recordWasRead, $accountName, $accountPath, $newHash, $newScheme, $accountHandle, $accountFailures, $addressFailures, $accountUsername, $accountPassword);
   return array($SignInOutcome, $SignInKey); }
@@ -1980,22 +2073,35 @@ function presentSignInKey($signInKey) {
 
 // / -----------------------------------------------------------------------------------
 // / A function to exchange a page's key for a new one, which spends it.
-// / Accepts the key. Returns what happened & the new key, in that order.
+// / Accepts the key & the number the page sent with the trade, from v5.1.1ur, which is an empty string where it sent none.
+// / Returns what happened, the new key & a sanity check, in that order. The sanity check is from v5.1.1ur, because the function grew
+// / longer than 35 lines.
 // / exchanged hands back a new key. signed-out means the key does not sign anything in, & the page should say so.
 // / ended means the key had already been spent. Only a copy of it could be presented now, so the sign in is ended for every holder,
 // / the page included, & that is a warning, because somebody else may have held the key.
 // / The sign in is changed under its lock, so two exchanges of one key cannot both succeed.
 // / The encryption keys a sign in keeps are wrapped for the new key as it is handed out, from v5.1.0, by exchangeKeyRing().
-function exchangeSignInKey($signInKey) {
+// / A TRADE ASKED AGAIN IS ANSWERED WITH THE SAME KEY, FROM v5.1.1ur. A page sends each trade with a number of its own, made at random,
+// / & where it had no answer it asks again with the same key & the same number. A trade with a number makes the new secret from the
+// / secret it spends, the number & 32 random bytes the sign in keeps as TradeSalt, as tradeSecret() makes it, so the same trade asked
+// / again works out the same key. While that key lives & has not been traded, the trade asked again is answered with it, & nothing is
+// / changed. One asked again once that key's life is over is signed-out, because its sign in lapsed. Until v5.1.1ur a trade whose answer
+// / was lost, to the network or to a page left during it, left the page holding the key it spent, & its next trade ended the sign in
+// / with the warning that somebody else may have held a copy. A spent key presented with any other number, or with none, still ends
+// / the sign in, so a copy of a key alone is caught as it was. The number is never kept, & neither is any secret, so a copy of the
+// / folder works out no key.
+function exchangeSignInKey($signInKey, $tradeNonce) {
   // / Set variables.
   global $EnableMemoryProtection;
   $ExchangeOutcome = 'signed-out';
   $NewSignInKey = '';
+  $ExchangeIsJudged = FALSE;
   $authenticationSettings = $signInRecord = $accountRecord = $spentHashes = array();
-  $signInId = $secretHash = $signInPath = $newSecret = $accountName = '';
+  $signInId = $secretHash = $signInPath = $newSecret = $accountName = $tradeSalt = $retrySecret = '';
   $signInHandle = NULL;
-  $signInWasRead = $signInIsLive = FALSE;
+  $signInWasRead = $signInIsLive = $nonceIsUsable = $tradeIsAskedAgain = FALSE;
   $authenticationSettings = authenticationSettings();
+  $nonceIsUsable = (preg_match('/^[a-f0-9]{32}$/D', (string)$tradeNonce) === 1);
   if (preg_match('/^[a-f0-9]{96}$/', (string)$signInKey) === 1) {
     $signInId = substr($signInKey, 0, 32);
     $secretHash = hash('sha256', substr($signInKey, 32));
@@ -2003,19 +2109,31 @@ function exchangeSignInKey($signInKey) {
     list ($signInHandle, $signInWasRead, $signInRecord) = lockAuthenticationRecord($signInPath, FALSE);
     if ($signInWasRead) list ($signInIsLive, $accountRecord, $accountName) = signInIsLive($signInRecord, $signInId);
     $spentHashes = ($signInWasRead && isset($signInRecord['Spent']) && is_array($signInRecord['Spent'])) ? $signInRecord['Spent'] : array();
+    // / A trade asked again presents the key the trade spent & the number it was sent with, & works out the key it was answered with.
+    if ($signInWasRead && $nonceIsUsable && (string)($signInRecord['PreviousHash'] ?? '') !== '' && hash_equals((string)$signInRecord['PreviousHash'], $secretHash)) $retrySecret = tradeSecret(substr($signInKey, 32), $tradeNonce, (string)($signInRecord['TradeSalt'] ?? ''));
+    $tradeIsAskedAgain = ($retrySecret !== '' && hash_equals((string)($signInRecord['CurrentHash'] ?? ''), hash('sha256', $retrySecret)));
     if (!is_resource($signInHandle)) $ExchangeOutcome = 'signed-out';
     else if (!$signInWasRead or !$signInIsLive) {
       removeAuthenticationRecord($signInHandle, $signInPath);
       $ExchangeOutcome = 'signed-out'; }
     else if (hash_equals((string)($signInRecord['CurrentHash'] ?? ''), $secretHash) && (int)($signInRecord['CurrentIssued'] ?? 0) + $authenticationSettings['KeyLifetime'] >= time()) {
-      $newSecret = bin2hex(random_bytes(32));
+      $tradeSalt = $nonceIsUsable ? bin2hex(random_bytes(32)) : '';
+      $newSecret = $nonceIsUsable ? tradeSecret(substr($signInKey, 32), $tradeNonce, $tradeSalt) : bin2hex(random_bytes(32));
       if ((string)($signInRecord['PreviousHash'] ?? '') !== '') $spentHashes[] = (string)$signInRecord['PreviousHash'];
       $signInRecord['Spent'] = array_slice($spentHashes, -8);
       list ($signInRecord['PreviousHash'], $signInRecord['PreviousRetired']) = array((string)$signInRecord['CurrentHash'], time());
-      list ($signInRecord['CurrentHash'], $signInRecord['CurrentIssued']) = array(hash('sha256', $newSecret), time());
+      list ($signInRecord['CurrentHash'], $signInRecord['CurrentIssued'], $signInRecord['TradeSalt']) = array(hash('sha256', $newSecret), time(), $tradeSalt);
       // / The keys the sign in keeps go with the new key, & stay with the old one for its grace, from v5.1.0.
       if ((string)($signInRecord['KeyRing'] ?? '') !== '') list ($signInRecord['KeyRing'], $signInRecord['PreviousKeyRing']) = exchangeKeyRing((string)$signInRecord['KeyRing'], substr($signInKey, 32), $newSecret, $signInId);
-      if (saveAuthenticationRecord($signInHandle, $signInRecord)) list ($ExchangeOutcome, $NewSignInKey) = array('exchanged', $signInId.$newSecret); }
+      if ($newSecret !== '' && saveAuthenticationRecord($signInHandle, $signInRecord)) list ($ExchangeOutcome, $NewSignInKey) = array('exchanged', $signInId.$newSecret);
+      else releaseAuthenticationRecord($signInHandle); }
+    else if ($tradeIsAskedAgain && (int)($signInRecord['CurrentIssued'] ?? 0) + $authenticationSettings['KeyLifetime'] >= time()) {
+      releaseAuthenticationRecord($signInHandle);
+      list ($ExchangeOutcome, $NewSignInKey) = array('exchanged', $signInId.$retrySecret);
+      logEntry('A trade of the sign in key for '.(string)($accountRecord['Username'] ?? 'an account').' was asked again, & was answered with the key it was answered with before.'); }
+    else if ($tradeIsAskedAgain) {
+      removeAuthenticationRecord($signInHandle, $signInPath);
+      $ExchangeOutcome = 'signed-out'; }
     else if (hash_equals((string)($signInRecord['PreviousHash'] ?? ''), $secretHash) or in_array($secretHash, $spentHashes, TRUE)) {
       removeAuthenticationRecord($signInHandle, $signInPath);
       $ExchangeOutcome = 'ended';
@@ -2024,9 +2142,28 @@ function exchangeSignInKey($signInKey) {
       removeAuthenticationRecord($signInHandle, $signInPath);
       $ExchangeOutcome = 'signed-out'; }
     else releaseAuthenticationRecord($signInHandle); }
+  // / A new key is only ever handed out with exchanged, & is always a key.
+  $ExchangeIsJudged = in_array($ExchangeOutcome, array('exchanged', 'signed-out', 'ended'), TRUE) && (($ExchangeOutcome === 'exchanged') === (preg_match('/^[a-f0-9]{96}$/D', $NewSignInKey) === 1));
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $signInRecord, $accountRecord, $spentHashes, $signInId, $secretHash, $signInPath, $newSecret, $accountName, $signInHandle, $signInWasRead, $signInIsLive, $signInKey);
-  return array($ExchangeOutcome, $NewSignInKey); }
+  purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $signInRecord, $accountRecord, $spentHashes, $signInId, $secretHash, $signInPath, $newSecret, $accountName, $tradeSalt, $retrySecret, $signInHandle, $signInWasRead, $signInIsLive, $nonceIsUsable, $tradeIsAskedAgain, $signInKey, $tradeNonce);
+  return array($ExchangeOutcome, $NewSignInKey, $ExchangeIsJudged); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to make the secret of the key a trade with a number hands out, from v5.1.1ur.
+// / Accepts the secret the trade spends, the number the page sent with it & the random bytes the sign in keeps for it, as hexadecimal.
+// / Returns the new secret, 64 hexadecimal digits, or an empty string where any of the three is not what a trade sends & keeps.
+// / It is an HMAC-SHA256 of the spent secret & the number, keyed with the random bytes, so the same trade asked again works out the same
+// / secret, & nobody works it out without both the spent secret & the number, which the sign in never keeps.
+function tradeSecret($spentSecret, $tradeNonce, $tradeSalt) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $TradeSecret = '';
+  if (preg_match('/^[a-f0-9]{64}$/D', (string)$spentSecret) === 1 && preg_match('/^[a-f0-9]{32}$/D', (string)$tradeNonce) === 1 && preg_match('/^[a-f0-9]{64}$/D', (string)$tradeSalt) === 1) $TradeSecret = hash_hmac('sha256', $spentSecret.$tradeNonce, $tradeSalt);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $TradeSecret is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $spentSecret, $tradeNonce, $tradeSalt);
+  return $TradeSecret; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -2051,6 +2188,96 @@ function signOutKey($signInKey) {
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $accountRecord, $signInRecord, $keyIsValid, $signInWasRead, $accountName, $signInId, $signInPath, $signInHandle, $signInKey);
   return $SignInWasEnded; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to give a signed in page a pass for one upload, from v5.1.1ur.
+// / Accepts the page's key. Returns what happened & the pass, in that order.
+// / An upload is judged once the whole of it has arrived, & its page goes on trading its key while it is sent, so until v5.1.1ur a
+// / long upload was judged by a key spent before it arrived, & was kept as a visitor's or refused. A page takes a pass just before it
+// / sends an upload, & the pass signs that upload in however long it takes, as spendUploadPass() judges it.
+// / A pass is the sign in's identifier & a secret of its own, 96 hexadecimal digits as a key is. The sign in keeps only a hash of the
+// / secret & when the pass was given, & its newest 16, so a copy of the folder holds no pass that works.
+// / What happened is pass, or signed-out where the key signs nothing in, or is no longer the sign in's once its lock is held.
+function issueUploadPass($signInKey) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $PassOutcome = 'signed-out';
+  $UploadPass = '';
+  $accountRecord = $signInRecord = $keptPasses = array();
+  $keyIsValid = $signInWasRead = $keyIsKept = FALSE;
+  $accountName = $signInId = $signInPath = $secretHash = $passSecret = '';
+  $signInHandle = NULL;
+  list ($keyIsValid, $accountRecord, $accountName, $signInId) = presentSignInKey($signInKey);
+  if ($keyIsValid) {
+    $secretHash = hash('sha256', substr($signInKey, 32));
+    $signInPath = authenticationRecordPath('SignIns', $signInId);
+    list ($signInHandle, $signInWasRead, $signInRecord) = lockAuthenticationRecord($signInPath, FALSE); }
+  $keyIsKept = ($signInWasRead && (hash_equals((string)($signInRecord['CurrentHash'] ?? ''), $secretHash) or ((string)($signInRecord['PreviousHash'] ?? '') !== '' && hash_equals((string)$signInRecord['PreviousHash'], $secretHash))));
+  if (!$keyIsKept) releaseAuthenticationRecord($signInHandle);
+  else {
+    $passSecret = bin2hex(random_bytes(32));
+    $keptPasses = (isset($signInRecord['Passes']) && is_array($signInRecord['Passes'])) ? array_values($signInRecord['Passes']) : array();
+    $keptPasses[] = array('Hash' => hash('sha256', $passSecret), 'Given' => floor(microtime(TRUE) * 1000) / 1000);
+    $signInRecord['Passes'] = array_slice($keptPasses, -16);
+    if (saveAuthenticationRecord($signInHandle, $signInRecord)) list ($PassOutcome, $UploadPass) = array('pass', $signInId.$passSecret); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $accountRecord, $signInRecord, $keptPasses, $keyIsValid, $signInWasRead, $keyIsKept, $accountName, $signInId, $signInPath, $secretHash, $passSecret, $signInHandle, $signInKey);
+  return array($PassOutcome, $UploadPass); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether a request carries an upload, from v5.1.1ur.
+// / Accepts nothing. Returns TRUE where PHP was sent a file field with the request, whether or not the file was kept.
+function requestCarriesUpload() {
+  // / Set variables.
+  $RequestCarriesUpload = FALSE;
+  $RequestCarriesUpload = (isset($_FILES) && is_array($_FILES) && count($_FILES) > 0);
+  return $RequestCarriesUpload; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to judge the pass an upload presents, & spend it, from v5.1.1ur.
+// / Accepts the pass. Returns whether it signs the upload in, the account, its record name & the sign in's identifier, in that order.
+// / A pass signs in only a request that carries an upload, where its sign in is live, the pass is one the sign in gave & has not spent,
+// / & the request began no earlier than the pass was given & no later than PassWindow seconds after. The window covers the pass reaching
+// / the page & the upload's first line reaching the server, & none of the time the upload takes. When a request began is
+// / REQUEST_TIME_FLOAT, which PHP's Apache module takes from the moment Apache read the request's first line, before its body. Where PHP
+// / is run another way that takes it later, a long upload's pass is late, & the upload is refused rather than signed in.
+// / A pass is spent as it is judged, under the sign in's lock, whether it signs the upload in or not, so it signs in one upload at most,
+// / & a copy of an upload sent again signs nothing in. A request held open from before a pass was given cannot take it up.
+function spendUploadPass($uploadPass) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $PassIsValid = FALSE;
+  $AccountRecord = array();
+  $AccountName = $SignInId = '';
+  $authenticationSettings = $signInRecord = $keptPasses = $keptPass = array();
+  $signInPath = $passHash = '';
+  $signInHandle = NULL;
+  $signInWasRead = $passWasSpent = $signInIsLive = FALSE;
+  $requestBegan = $passGiven = 0.0;
+  $passIndex = 0;
+  $authenticationSettings = authenticationSettings();
+  if (preg_match('/^[a-f0-9]{96}$/D', (string)$uploadPass) === 1 && requestCarriesUpload()) {
+    $SignInId = substr($uploadPass, 0, 32);
+    $passHash = hash('sha256', substr($uploadPass, 32));
+    $requestBegan = floor((float)($_SERVER['REQUEST_TIME_FLOAT'] ?? 0) * 1000) / 1000;
+    $signInPath = authenticationRecordPath('SignIns', $SignInId);
+    list ($signInHandle, $signInWasRead, $signInRecord) = lockAuthenticationRecord($signInPath, FALSE); }
+  $keptPasses = ($signInWasRead && isset($signInRecord['Passes']) && is_array($signInRecord['Passes'])) ? array_values($signInRecord['Passes']) : array();
+  foreach ($keptPasses as $passIndex => $keptPass) if (!$passWasSpent && is_array($keptPass) && hash_equals((string)($keptPass['Hash'] ?? ''), $passHash)) {
+    $passGiven = (float)($keptPass['Given'] ?? 0);
+    unset($keptPasses[$passIndex]);
+    $signInRecord['Passes'] = array_values($keptPasses);
+    $passWasSpent = saveAuthenticationRecord($signInHandle, $signInRecord); }
+  if (!$passWasSpent) releaseAuthenticationRecord($signInHandle);
+  else list ($signInIsLive, $AccountRecord, $AccountName) = signInIsLive($signInRecord, $SignInId);
+  $PassIsValid = ($signInIsLive && $requestBegan >= $passGiven && $requestBegan <= $passGiven + $authenticationSettings['PassWindow']);
+  if (!$PassIsValid) list ($AccountRecord, $AccountName, $SignInId) = array(array(), '', '');
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $signInRecord, $keptPasses, $keptPass, $signInPath, $passHash, $signInHandle, $signInWasRead, $passWasSpent, $signInIsLive, $requestBegan, $passGiven, $passIndex, $uploadPass);
+  return array($PassIsValid, $AccountRecord, $AccountName, $SignInId); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -2130,6 +2357,7 @@ function sendAccountNotice($accountRecord, $noticeChange) {
 // / so a page left signed in cannot be used to guess the password it was signed in with.
 // / From v5.1.0 the account's encryption keys are wrapped under the new password first, as rewrapAccountKeys() says, & the
 // / password is not changed where they cannot be, which is a warning, because a key left wrapped under neither would be lost.
+// / From v5.1.1ur each change is counted as it is made, by claimAttempt(), & taken back where the password was not wrong.
 // / Returns a sanity check, because it is longer than 35 lines.
 function changeAccountPassword($signInKey, $currentPassword, $newPassword) {
   // / Set variables.
@@ -2140,20 +2368,18 @@ function changeAccountPassword($signInKey, $currentPassword, $newPassword) {
   $keyIsValid = $accountAllowed = $addressAllowed = $passwordIsCorrect = $recordWasRead = $noticeWasSent = $keysWereRead = $keysAreReady = $rewrapIsJudged = FALSE;
   $accountName = $signInId = $accountPath = $passwordHash = $passwordScheme = $accountUsername = '';
   $accountHandle = NULL;
-  $accountFailures = $addressFailures = 0;
+  $accountFailures = $addressFailures = $accountClaim = $addressClaim = 0;
   $authenticationSettings = authenticationSettings();
   list ($keyIsValid, $accountRecord, $accountName, $signInId) = presentSignInKey($signInKey);
   $accountUsername = (string)($accountRecord['Username'] ?? '');
   if ($keyIsValid) {
-    list ($accountAllowed, $accountFailures) = attemptIsAllowed('signin', $accountName);
-    list ($addressAllowed, $addressFailures) = attemptIsAllowed('signin', requestAddress());
+    list ($accountAllowed, $accountFailures, $accountClaim) = claimAttempt('signin', $accountName);
+    if ($accountAllowed) list ($addressAllowed, $addressFailures, $addressClaim) = claimAttempt('signin', requestAddress());
     if (!$accountAllowed or !$addressAllowed) $PasswordOutcome = 'too-many';
     else if (mb_strlen((string)$newPassword, 'UTF-8') < $authenticationSettings['MinimumPasswordLength']) $PasswordOutcome = 'password-short';
     else {
       $passwordIsCorrect = verifyAccountPassword($currentPassword, (string)($accountRecord['PasswordHash'] ?? ''), (string)($accountRecord['PasswordScheme'] ?? ''));
       if (!$passwordIsCorrect) {
-        recordFailedAttempt('signin', $accountName);
-        recordFailedAttempt('signin', requestAddress());
         $PasswordOutcome = 'credentials-wrong';
         logEntry('An incorrect password was entered for '.$accountUsername.' to change its password.'); }
       else {
@@ -2178,10 +2404,13 @@ function changeAccountPassword($signInKey, $currentPassword, $newPassword) {
         else {
           forgetFailedAttempts('signin', $accountName);
           logEntry('The account '.$accountUsername.' changed its own password, & every sign in made before it was ended.');
-          $noticeWasSent = sendAccountNotice($lockedRecord, 'The password of your account was changed, & every sign in made with the old one was ended.'); } } } }
+          $noticeWasSent = sendAccountNotice($lockedRecord, 'The password of your account was changed, & every sign in made with the old one was ended.'); } } }
+    if ($PasswordOutcome !== 'credentials-wrong') {
+      withdrawAttempt('signin', $accountName, $accountClaim);
+      withdrawAttempt('signin', requestAddress(), $addressClaim); } }
   // / Every outcome is one the page names, & a key that signs nobody in reaches none of the checks.
   $PasswordIsJudged = in_array($PasswordOutcome, array('signed-out', 'too-many', 'password-short', 'credentials-wrong', 'password-changed', 'unavailable'), TRUE);
-  purgeSensitiveMemory($EnableMemoryProtection, $keyRecord, $rewrappedRecord, $keysWereRead, $keysAreReady, $rewrapIsJudged);
+  purgeSensitiveMemory($EnableMemoryProtection, $keyRecord, $rewrappedRecord, $keysWereRead, $keysAreReady, $rewrapIsJudged, $accountClaim, $addressClaim);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $accountRecord, $lockedRecord, $keyIsValid, $accountAllowed, $addressAllowed, $passwordIsCorrect, $recordWasRead, $noticeWasSent, $accountName, $signInId, $accountPath, $passwordHash, $passwordScheme, $accountUsername, $accountHandle, $accountFailures, $addressFailures, $signInKey, $currentPassword, $newPassword);
   return array($PasswordOutcome, $PasswordIsJudged); }
@@ -2194,6 +2423,8 @@ function changeAccountPassword($signInKey, $currentPassword, $newPassword) {
 // / never replaces one somebody does. address-code-sent means it was sent, & address-unsent that it could not be.
 // / The password is checked as signing in checks it, & every code sent is counted against the request's address, as sending a
 // / confirmation again is, so no page can send codes to addresses without end. A code may be used for --Recovery Code Lifetime--.
+// / From v5.1.1ur the password check & the code are each counted as the request is made, by claimAttempt(). What the password
+// / check counted is taken back where the password was not wrong, & what the code counted where no code was asked for.
 // / Returns a sanity check, because it is longer than 35 lines.
 function requestAddressChange($signInKey, $currentPassword, $newAddress) {
   // / Set variables.
@@ -2203,25 +2434,22 @@ function requestAddressChange($signInKey, $currentPassword, $newAddress) {
   $authenticationSettings = $accountRecord = array();
   $keyIsValid = $accountAllowed = $addressAllowed = $sendAllowed = $passwordIsCorrect = $codeWasKept = $codeWasSent = FALSE;
   $accountName = $signInId = $accountCode = $accountUsername = '';
-  $accountFailures = $addressFailures = $sendFailures = 0;
+  $accountFailures = $addressFailures = $sendFailures = $accountClaim = $addressClaim = $sendClaim = 0;
   $authenticationSettings = authenticationSettings();
   list ($keyIsValid, $accountRecord, $accountName, $signInId) = presentSignInKey($signInKey);
   $accountUsername = (string)($accountRecord['Username'] ?? '');
   if ($keyIsValid) {
-    list ($accountAllowed, $accountFailures) = attemptIsAllowed('signin', $accountName);
-    list ($addressAllowed, $addressFailures) = attemptIsAllowed('signin', requestAddress());
-    list ($sendAllowed, $sendFailures) = attemptIsAllowed('resend', requestAddress());
+    list ($accountAllowed, $accountFailures, $accountClaim) = claimAttempt('signin', $accountName);
+    if ($accountAllowed) list ($addressAllowed, $addressFailures, $addressClaim) = claimAttempt('signin', requestAddress());
+    if ($addressAllowed) list ($sendAllowed, $sendFailures, $sendClaim) = claimAttempt('resend', requestAddress());
     if (!$accountAllowed or !$addressAllowed or !$sendAllowed) $AddressOutcome = 'too-many';
     else if (!accountAddressIsUsable($newAddress)) $AddressOutcome = 'email-invalid';
     else {
       $passwordIsCorrect = verifyAccountPassword($currentPassword, (string)($accountRecord['PasswordHash'] ?? ''), (string)($accountRecord['PasswordScheme'] ?? ''));
       if (!$passwordIsCorrect) {
-        recordFailedAttempt('signin', $accountName);
-        recordFailedAttempt('signin', requestAddress());
         $AddressOutcome = 'credentials-wrong';
         logEntry('An incorrect password was entered for '.$accountUsername.' to change its address.'); }
       else {
-        recordFailedAttempt('resend', requestAddress());
         list ($codeWasKept, $accountCode) = keepAccountCode($accountName, 'address', $authenticationSettings['RecoveryLifetime'], (string)$newAddress);
         if (!$codeWasKept) {
           $AddressOutcome = 'unavailable';
@@ -2229,11 +2457,15 @@ function requestAddressChange($signInKey, $currentPassword, $newAddress) {
         else {
           $codeWasSent = sendAccountCode(array_merge($accountRecord, array('Email' => (string)$newAddress)), 'address', $accountCode, $authenticationSettings['RecoveryLifetime']);
           $AddressOutcome = $codeWasSent ? 'address-code-sent' : 'address-unsent';
-          logEntry('The account '.$accountUsername.' asked to change its address. Outcome: '.$AddressOutcome.'.'); } } } }
+          logEntry('The account '.$accountUsername.' asked to change its address. Outcome: '.$AddressOutcome.'.'); } } }
+    if ($AddressOutcome !== 'credentials-wrong') {
+      withdrawAttempt('signin', $accountName, $accountClaim);
+      withdrawAttempt('signin', requestAddress(), $addressClaim); }
+    if (!$passwordIsCorrect) withdrawAttempt('resend', requestAddress(), $sendClaim); }
   // / Every outcome is one the page names.
   $AddressIsJudged = in_array($AddressOutcome, array('signed-out', 'too-many', 'email-invalid', 'credentials-wrong', 'address-code-sent', 'address-unsent', 'unavailable'), TRUE);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $accountRecord, $keyIsValid, $accountAllowed, $addressAllowed, $sendAllowed, $passwordIsCorrect, $codeWasKept, $codeWasSent, $accountName, $signInId, $accountCode, $accountUsername, $accountFailures, $addressFailures, $sendFailures, $signInKey, $currentPassword, $newAddress);
+  purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $accountRecord, $keyIsValid, $accountAllowed, $addressAllowed, $sendAllowed, $passwordIsCorrect, $codeWasKept, $codeWasSent, $accountName, $signInId, $accountCode, $accountUsername, $accountFailures, $addressFailures, $sendFailures, $accountClaim, $addressClaim, $sendClaim, $signInKey, $currentPassword, $newAddress);
   return array($AddressOutcome, $AddressIsJudged); }
 // / -----------------------------------------------------------------------------------
 
@@ -2242,6 +2474,7 @@ function requestAddressChange($signInKey, $currentPassword, $newAddress) {
 // / Accepts the key of the page asking & the code. Returns what happened, as one of the outcomes the page names.
 // / address-changed means the account holds the new address, & a notice went to the old one, so an owner whose password somebody
 // / else used learns of it where they still read their email. Every wrong code is counted against the request's address.
+// / From v5.1.1ur each try is counted as it is made, by claimAttempt(), & taken back where the code was not wrong.
 // / Returns a sanity check, because it is longer than 35 lines.
 function confirmAddressChange($signInKey, $accountCode) {
   // / Set variables.
@@ -2252,11 +2485,11 @@ function confirmAddressChange($signInKey, $accountCode) {
   $keyIsValid = $attemptIsAllowed = $codeIsCorrect = $recordWasRead = $noticeWasSent = FALSE;
   $accountName = $signInId = $codeFinding = $newAddress = $oldAddress = $accountPath = $accountUsername = '';
   $accountHandle = NULL;
-  $failuresCounted = 0;
+  $failuresCounted = $claimTime = 0;
   list ($keyIsValid, $accountRecord, $accountName, $signInId) = presentSignInKey($signInKey);
   $accountUsername = (string)($accountRecord['Username'] ?? '');
   if ($keyIsValid) {
-    list ($attemptIsAllowed, $failuresCounted) = attemptIsAllowed('code', requestAddress());
+    list ($attemptIsAllowed, $failuresCounted, $claimTime) = claimAttempt('code', requestAddress());
     if (!$attemptIsAllowed) $ConfirmOutcome = 'too-many';
     else {
       $ConfirmOutcome = 'code-wrong';
@@ -2275,11 +2508,11 @@ function confirmAddressChange($signInKey, $accountCode) {
           logEntry('The account '.$accountUsername.' changed its own address.');
           $noticeWasSent = sendAccountNotice(array_merge($lockedRecord, array('Email' => $oldAddress)), 'The address of your account was changed, so emails for it no longer come to this address.'); } }
       else if ($codeFinding === 'expired') $ConfirmOutcome = 'code-expired';
-      if ($ConfirmOutcome === 'code-wrong' or $ConfirmOutcome === 'code-expired') recordFailedAttempt('code', requestAddress()); } }
+      if ($ConfirmOutcome !== 'code-wrong' && $ConfirmOutcome !== 'code-expired') withdrawAttempt('code', requestAddress(), $claimTime); } }
   // / Every outcome is one the page names.
   $ConfirmIsJudged = in_array($ConfirmOutcome, array('signed-out', 'too-many', 'code-wrong', 'code-expired', 'address-changed', 'unavailable'), TRUE);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $accountRecord, $lockedRecord, $keyIsValid, $attemptIsAllowed, $codeIsCorrect, $recordWasRead, $noticeWasSent, $accountName, $signInId, $codeFinding, $newAddress, $oldAddress, $accountPath, $accountUsername, $accountHandle, $failuresCounted, $signInKey, $accountCode);
+  purgeSensitiveMemory($EnableMemoryProtection, $accountRecord, $lockedRecord, $keyIsValid, $attemptIsAllowed, $codeIsCorrect, $recordWasRead, $noticeWasSent, $accountName, $signInId, $codeFinding, $newAddress, $oldAddress, $accountPath, $accountUsername, $accountHandle, $failuresCounted, $claimTime, $signInKey, $accountCode);
   return array($ConfirmOutcome, $ConfirmIsJudged); }
 // / -----------------------------------------------------------------------------------
 
@@ -2322,6 +2555,8 @@ function accountFolderPath($accountRecord) {
 // / A sanity check a function hands back is consumed here. One that fails names its outcome unavailable, & is a warning.
 // / A reply answering agreement-needed or agreement-changed, from v5.1.0, carries the hash of what its user would agree to as
 // / Agreement, so a page that was drawn before a document changed sends what it shows now.
+// / exchange takes the number a page sends with its trade as SignInNonce, from v5.1.1ur, & a trade whose sanity check failed is
+// / answered unavailable, which is a warning. pass gives a page a pass for one upload, from v5.1.1ur, & the reply carries it as Pass.
 function answerAuthenticationAction($authenticationAction) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -2329,9 +2564,10 @@ function answerAuthenticationAction($authenticationAction) {
   $authenticationSettings = $agreementDocuments = array();
   $agreementHash = '';
   $documentsAreWhole = FALSE;
-  $actionOutcome = $signInKey = $recoveryText = $typedRecovery = '';
+  $actionOutcome = $signInKey = $recoveryText = $typedRecovery = $tradeNonce = $uploadPass = '';
   $accountUsername = $emailAddress = $accountPassword = $accountCode = $presentedKey = $fileLifetime = $newPassword = '';
-  $usernameIsUsable = $addressIsUsable = $passwordIsUsable = $codeIsUsable = $keyIsUsable = $lifetimeIsUsable = $newPasswordIsUsable = $outcomeIsJudged = $changeWasTried = $recoveryIsUsable = FALSE;
+  $usernameIsUsable = $addressIsUsable = $passwordIsUsable = $codeIsUsable = $keyIsUsable = $lifetimeIsUsable = $newPasswordIsUsable = $outcomeIsJudged = $changeWasTried = $recoveryIsUsable = $nonceIsUsable = FALSE;
+  $exchangeIsJudged = TRUE;
   $keysUnlocked = 0;
   $authenticationSettings = authenticationSettings();
   list ($accountUsername, $usernameIsUsable) = authenticationInput('SignInUsername', 'username');
@@ -2342,8 +2578,16 @@ function answerAuthenticationAction($authenticationAction) {
   list ($fileLifetime, $lifetimeIsUsable) = authenticationInput('SignInFileLifetime', 'lifetime');
   list ($newPassword, $newPasswordIsUsable) = authenticationInput('SignInNewPassword', 'password');
   list ($typedRecovery, $recoveryIsUsable) = authenticationInput('SignInRecoveryKey', 'recovery');
+  list ($tradeNonce, $nonceIsUsable) = authenticationInput('SignInNonce', 'nonce');
   if ($authenticationAction === 'signin') list ($actionOutcome, $signInKey) = ($usernameIsUsable && $passwordIsUsable) ? signInAccount($accountUsername, $accountPassword) : array('credentials-wrong', '');
-  else if ($authenticationAction === 'exchange') list ($actionOutcome, $signInKey) = $keyIsUsable ? exchangeSignInKey($presentedKey) : array('signed-out', '');
+  else if ($authenticationAction === 'exchange') {
+    if (!$keyIsUsable) $actionOutcome = 'signed-out';
+    else list ($actionOutcome, $signInKey, $exchangeIsJudged) = exchangeSignInKey($presentedKey, ($nonceIsUsable ? $tradeNonce : ''));
+    // / A trade whose sanity check failed answered with something no page can use, from v5.1.1ur.
+    if (!$exchangeIsJudged) {
+      warningEntry('A trade of a sign in key answered with an outcome no page names, or a key that is not one, so it is answered unavailable.');
+      list ($actionOutcome, $signInKey) = array('unavailable', ''); } }
+  else if ($authenticationAction === 'pass') list ($actionOutcome, $uploadPass) = $keyIsUsable ? issueUploadPass($presentedKey) : array('signed-out', '');
   else if ($authenticationAction === 'signout') {
     // / A page that signs out is answered signed out whatever its key was, because it is signed out either way.
     if ($keyIsUsable) signOutKey($presentedKey);
@@ -2407,9 +2651,11 @@ function answerAuthenticationAction($authenticationAction) {
   // / A recovery key is handed to the page that made it this once, from v5.1.0, & to nothing else, ever.
   if ($actionOutcome === 'recovery-made' && $recoveryText !== '') $AuthenticationReply['RecoveryKey'] = $recoveryText;
   if ($actionOutcome === 'recovery-unlocked') $AuthenticationReply['Unlocked'] = (int)$keysUnlocked;
+  // / A pass is handed to the page that asked for it, from v5.1.1ur, for the one upload it is about to send.
+  if ($actionOutcome === 'pass' && $uploadPass !== '') $AuthenticationReply['Pass'] = $uploadPass;
   if ($actionOutcome === 'agreement-needed' or $actionOutcome === 'agreement-changed') list ($agreementDocuments, $agreementHash, $documentsAreWhole) = agreementDocuments();
   if ($agreementHash !== '') $AuthenticationReply['Agreement'] = $agreementHash;
-  purgeSensitiveMemory($EnableMemoryProtection, $recoveryText, $typedRecovery, $recoveryIsUsable, $keysUnlocked, $agreementDocuments, $agreementHash, $documentsAreWhole);
+  purgeSensitiveMemory($EnableMemoryProtection, $recoveryText, $typedRecovery, $recoveryIsUsable, $keysUnlocked, $agreementDocuments, $agreementHash, $documentsAreWhole, $tradeNonce, $uploadPass, $nonceIsUsable, $exchangeIsJudged);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $actionOutcome, $signInKey, $accountUsername, $emailAddress, $accountPassword, $accountCode, $presentedKey, $fileLifetime, $newPassword, $usernameIsUsable, $addressIsUsable, $passwordIsUsable, $codeIsUsable, $keyIsUsable, $lifetimeIsUsable, $newPasswordIsUsable, $outcomeIsJudged, $changeWasTried, $authenticationAction);
   return $AuthenticationReply; }
@@ -2491,6 +2737,10 @@ function sendFramingPolicy() {
 // / must agree to them & the hash a page sends where they do, as agreementDocuments() works it out, & never their text. A request for
 // / the page terms or privacy is drawn that page, signed in or not, because a visitor must read them before they register, & it holds
 // / Document, which is the one document asked for & its text where it is offered.
+// / An upload carries the pass its page took for it, from v5.1.1ur, which is spent here whether or not its key still signs it in, &
+// / which signs it in where its key was spent while it was sent, as spendUploadPass() judges it. A page sends a pass only with an
+// / upload it means to be signed in, so an upload that presents one & is not signed in is refused with 403 & answered signed-out,
+// / & reaches nothing of the application, rather than being kept as a visitor's. That is a warning.
 function adoptAuthenticationIdentity() {
   // / Set variables.
   global $RunningFromCLI, $CurrentUser, $ApacheUser, $SignedInAccount, $SignedInFolder, $EnginePageState, $EnableMemoryProtection;
@@ -2498,9 +2748,9 @@ function adoptAuthenticationIdentity() {
   $agreementDocuments = array();
   $agreementHash = '';
   $documentsAreWhole = FALSE;
-  $authenticationSettings = $authenticationReply = $accountRecord = $keyRecord = $keyIds = $lockedIds = array();
-  $authenticationAction = $presentedKey = $requestedPage = $accountName = $signInId = $folderPath = $emailReason = '';
-  $actionIsUsable = $keyIsUsable = $pageIsUsable = $keyIsValid = $folderIsReady = $saltIsReady = $accountsAreAvailable = $emailIsAvailable = $keysWereRead = FALSE;
+  $authenticationSettings = $authenticationReply = $accountRecord = $keyRecord = $keyIds = $lockedIds = $passRecord = array();
+  $authenticationAction = $presentedKey = $requestedPage = $accountName = $signInId = $folderPath = $emailReason = $presentedPass = $passName = $passSignIn = '';
+  $actionIsUsable = $keyIsUsable = $pageIsUsable = $keyIsValid = $folderIsReady = $saltIsReady = $accountsAreAvailable = $emailIsAvailable = $keysWereRead = $passIsUsable = $passIsValid = FALSE;
   $accountsSalt = '';
   $authenticationSettings = authenticationSettings();
   $SignedInAccount = array();
@@ -2522,6 +2772,7 @@ function adoptAuthenticationIdentity() {
     list ($authenticationAction, $actionIsUsable) = authenticationInput('SignInAction', 'action');
     list ($presentedKey, $keyIsUsable) = authenticationInput('SignInKey', 'key');
     list ($requestedPage, $pageIsUsable) = authenticationInput('SignInPage', 'page');
+    list ($presentedPass, $passIsUsable) = authenticationInput('SignInPass', 'key');
     if ($actionIsUsable && $authenticationAction !== 'page') {
       $authenticationReply = $accountsAreAvailable ? answerAuthenticationAction($authenticationAction) : array('Outcome' => 'unavailable', 'Key' => '', 'Life' => $authenticationSettings['KeyLifetime'], 'Interval' => $authenticationSettings['ExchangeInterval']);
       if (printAuthenticationReply($authenticationReply)) $EngineAnswer = 'answered'; }
@@ -2531,6 +2782,9 @@ function adoptAuthenticationIdentity() {
       $EnginePageState['Agreement'] = array('Terms' => $agreementDocuments['terms']['Offered'], 'Privacy' => $agreementDocuments['privacy']['Offered'],
         'Required' => ($authenticationSettings['RequireAgreement'] && $agreementHash !== ''), 'Hash' => $agreementHash);
       if ($accountsAreAvailable && $keyIsUsable) list ($keyIsValid, $accountRecord, $accountName, $signInId) = presentSignInKey($presentedKey);
+      // / An upload's pass is spent whether or not its key still signs it in, & signs it in where the key does not, from v5.1.1ur.
+      if ($accountsAreAvailable && $passIsUsable && requestCarriesUpload()) list ($passIsValid, $passRecord, $passName, $passSignIn) = spendUploadPass($presentedPass);
+      if (!$keyIsValid && $passIsValid) list ($keyIsValid, $accountRecord, $accountName, $signInId) = array(TRUE, $passRecord, $passName, $passSignIn);
       if ($keyIsValid) list ($folderIsReady, $folderPath) = accountFolderPath($accountRecord);
       if ($keyIsValid && !$folderIsReady) errorEntry('The folder for the files of '.(string)($accountRecord['Username'] ?? '').' could not be made in '.$authenticationSettings['UserLoc'].', so they were not signed in!', 43001, FALSE);
       else if ($keyIsValid) {
@@ -2548,13 +2802,18 @@ function adoptAuthenticationIdentity() {
         $SignedInAccount['HasRecoveryKey'] = ($keysWereRead && (string)$keyRecord['Recovery'] !== '');
         $EnginePageState['UserKeys'] = (count($keyIds) > 0 or accountKeysAreOffered());
         list ($EnginePageState['HasRecoveryKey'], $EnginePageState['LockedKeys']) = array($SignedInAccount['HasRecoveryKey'], count($lockedIds)); }
-      if ($actionIsUsable && $pageIsUsable && ($requestedPage === 'terms' or $requestedPage === 'privacy')) {
+      // / An upload that presents a pass & is not signed in is refused, from v5.1.1ur, because its page meant it to be.
+      if ($passIsUsable && requestCarriesUpload() && !$EnginePageState['SignedIn']) {
+        if (!headers_sent()) http_response_code(403);
+        warningEntry('An upload that presented a pass was refused, because neither its key nor its pass signed it in. A pass that was spent, that this server did not give, or that was taken up too late signs nothing in, & a copy of an upload sent again is refused this way.');
+        if (printAuthenticationReply(array('Outcome' => 'signed-out', 'Key' => '', 'Life' => $authenticationSettings['KeyLifetime'], 'Interval' => $authenticationSettings['ExchangeInterval']))) $EngineAnswer = 'answered'; }
+      else if ($actionIsUsable && $pageIsUsable && ($requestedPage === 'terms' or $requestedPage === 'privacy')) {
         list ($EnginePageState['Page'], $EngineAnswer) = array($requestedPage, 'page');
         $EnginePageState['Document'] = array('Kind' => $requestedPage, 'Offered' => $agreementDocuments[$requestedPage]['Offered'], 'Text' => $agreementDocuments[$requestedPage]['Text']); }
       else if (!$EnginePageState['SignedIn'] && $actionIsUsable && $pageIsUsable) list ($EnginePageState['Page'], $EngineAnswer) = array($requestedPage, 'page');
       else if (!$EnginePageState['SignedIn'] && !$authenticationSettings['AllowAnonymous']) list ($EnginePageState['Page'], $EngineAnswer) = array('signin', 'page');
       if (!$accountsAreAvailable && !$authenticationSettings['AllowAnonymous']) errorEntry('A visitor must sign in & nobody can, because the accounts folder or the users folder is missing or cannot be written. Run -fp as root!', 43000, FALSE); } }
-  purgeSensitiveMemory($EnableMemoryProtection, $keyRecord, $keyIds, $lockedIds, $keysWereRead, $agreementDocuments, $agreementHash, $documentsAreWhole);
+  purgeSensitiveMemory($EnableMemoryProtection, $keyRecord, $keyIds, $lockedIds, $keysWereRead, $agreementDocuments, $agreementHash, $documentsAreWhole, $passRecord, $presentedPass, $passName, $passSignIn, $passIsUsable, $passIsValid);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $authenticationReply, $accountRecord, $authenticationAction, $presentedKey, $requestedPage, $accountName, $signInId, $folderPath, $emailReason, $actionIsUsable, $keyIsUsable, $pageIsUsable, $keyIsValid, $folderIsReady, $saltIsReady, $accountsAreAvailable, $emailIsAvailable, $accountsSalt);
   return $EngineAnswer; }

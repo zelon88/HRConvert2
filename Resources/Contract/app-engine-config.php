@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v4.4.6.
+// / v4.4.7.
 // / This application's Engine settings, loaded after engineConfig.php, so anything it sets wins.
 // / A package ships a configuration with working defaults, & the thing being configured drops a file beside it that overrides what it needs, as Apache & PHP do.
 // / engineConfig.php belongs to the Engine & is replaced wholesale when a newer Engine arrives, while this file belongs to the application & survives that.
@@ -329,6 +329,7 @@ $EngineSettingNames = array(
   'UserStorageQuota' => 'UserStorageQuota',
   'SignInKeyLifetime' => 'SignInKeyLifetime',
   'SignInExchangeInterval' => 'SignInExchangeInterval',
+  'SignInUploadPassWindow' => 'SignInUploadPassWindow',
   'SignInMaximumLifetime' => 'SignInMaximumLifetime',
   'MinimumPasswordLength' => 'MinimumPasswordLength',
   'SignInAttemptLimit' => 'SignInAttemptLimit',

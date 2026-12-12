@@ -406,6 +406,12 @@ pages by calling submit() on a form stays signed in. A GUI sends a form to its c
 submit button, & never by another route, such as a copy of the form's fields fetched by a script &
 written over the page, which waits for nothing. In a page of another site's frame HRC2-SignIn.js
 takes up & keeps no key, so a GUI drawn inside a frame of a site of its own is shown to a visitor.
+From v4.4.7 an upload a script sends with XMLHttpRequest, as a FormData holding a file, takes a pass
+from the core first, & the pass signs it in however long it takes, so a GUI that uploads that way
+stays signed in through a long upload. An upload sent another way, by fetch() or by a form, is judged
+by its key alone, & one that outlasts a trade or two is a visitor's. Sign out & the account panel's
+save go through the same script, & wait for a trade under way, so a GUI keeps their ids & binds
+nothing of its own to them.
 header.php points $JsLibraryPath at it & loads it before anything that calls into it.
 That file is static javascript & CANNOT read a language pack, so every string it shows a
 user is passed in as an argument by the PHP that calls it. Pass those strings through

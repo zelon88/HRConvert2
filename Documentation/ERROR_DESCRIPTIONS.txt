@@ -9374,6 +9374,15 @@ WARNINGS ABOUT ACCOUNTS
       for each address a request comes from, & signin for each account as well, so one account's password cannot be guessed from
       many addresses at once. The limit is --Sign In Attempt Limit-- & the window --Sign In Attempt Window--.
       A visitor who reached it is told there were too many attempts. Many of these in a short time is somebody guessing.
+      From v5.1.1ur each attempt is counted as it is made, before it is judged, so this is written as the attempt that reaches
+      the limit is counted. Where that attempt's password or code then proves right, it is taken back, & the subject is no
+      longer at the limit, though this was written.
+    WARNING!!! An attempt of the kind <KIND> could not be counted, because the record that counts it could not be opened or written, so it was refused.
+      From v5.1.1ur. <KIND> is as above. Each attempt is counted before it is judged, in a record in Accounts/Limits, & this
+      one's record could not be opened, locked or written whole. The attempt was refused, & its page was told there were too
+      many attempts, because the limit cannot be held for what this server cannot write. Run  sudo php convertCore.php -fp ,
+      which gives Accounts to the web server account. A full disk does it too, & so does anything standing in Accounts/Limits
+      where a record would be.
     WARNING!!! The <PURPOSE> email for <USERNAME> was not sent, because the Email Core is not loaded. Confirming an address & recovering an account are impossible until it is restored.
       <PURPOSE> is confirm, recover or address. address is from v5.0.0, & carries the code that confirms a new address.
       The Email Core is missing or does not report the version this application pins. Signing in with a correct password still
@@ -9392,6 +9401,24 @@ WARNINGS ABOUT ACCOUNTS
       A page trades its key for a new one on a timer, & a key is traded once. A spent key traded again means two pages held
       the same key, so the sign in is ended for both & the user signs in again. A browser that copies a page's key into a second
       tab does it too, & that ends the sign in & nothing more.
+      From v5.1.1ur a page sends each trade with a number of its own, & asks again with the same key & the same number where
+      its answer was lost. That is answered with the key the trade was answered with before, & is not this. Until v5.1.1ur a
+      trade whose answer was lost, to the network, a proxy's error or a page left during it, was this, & nobody held a copy.
+    WARNING!!! A trade of a sign in key answered with an outcome no page names, or a key that is not one, so it is answered unavailable.
+      From v5.1.1ur. A trade ended in an outcome the Engine never hands a page, or handed out something that is not a key,
+      which is a fault in the Engine rather than in the request. The page is told its sign in could not go on, & its user signs
+      in again. The log lines before it say what ran.
+    WARNING!!! An upload that presented a pass was refused, because neither its key nor its pass signed it in. A pass that was spent, that this server did not give, or that was taken up too late signs nothing in, & a copy of an upload sent again is refused this way.
+      From v5.1.1ur. A signed in page takes a pass for each upload just before it sends it, & the pass signs the upload in
+      however long it takes, where the upload began within --Sign In Upload Pass Window-- seconds of the pass being given, 5
+      by default. A pass is spent as its upload is judged. This upload's key no longer signed it in, & its pass was spent
+      already, was not one this server gave, or came with an upload that began too late, so it was answered 403 & nothing of
+      it was kept. A copy of an upload sent again by anybody who held it is refused this way, & so is an upload begun too
+      late, as on a connection so slow, or a browser so busy, that it began after the window was over. Raise
+      --Sign In Upload Pass Window-- where this server's visitors upload over links that slow, & sudo php convertCore.php
+      --config shows it. The time a request began is the one PHP gives, which Apache's own PHP module takes as Apache reads
+      the request's first line. Where PHP is run another way that takes it once the body has arrived, a long upload is
+      refused this way too.
     WARNING!!! A workflow worker was handed an account that is gone or disabled or has no folder, so it acts for nobody.
       A signed in user started a workflow, & before its worker began the account was removed or disabled, or its folder in
       Users could not be made. The worker finds no job & stops, & the workflow does not run. Nothing was wrong with this server

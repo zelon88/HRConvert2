@@ -1,0 +1,33 @@
+# Release gate, for a product repository.
+# Installed from Purple_Team TOOLS/templates/release_gate_workflow.yml, for HRConvert2.
+# It runs on a pull request whose title starts with "Release ", reads the version from the title,
+# & checks it against the Purple Team's records. No third party action is used.
+
+name: Release gate
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+env:
+  PRODUCT: HRConvert2
+
+jobs:
+  gate:
+    if: startsWith(github.event.pull_request.title, 'Release ')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch the Purple Team's records
+        run: git clone -q --depth 1 "$GITHUB_SERVER_URL/zelon88/Purple_Team" purple_team
+      - name: Check the release
+        run: |
+          python3 - <<'EOF' > body.md
+          import json, os
+          event = json.load(open(os.environ['GITHUB_EVENT_PATH']))
+          print(event['pull_request'].get('body') or '')
+          EOF
+          version=$(python3 -c "import json,os,re; t=json.load(open(os.environ['GITHUB_EVENT_PATH']))['pull_request']['title']; m=re.search(r'v?(\d+\.\d+\.\d+)', t); print(m.group(1) if m else '')")
+          python3 purple_team/TOOLS/release_gate.py "$PRODUCT" "$version" --pr-body body.md --purple-team purple_team

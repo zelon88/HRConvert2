@@ -1,7 +1,8 @@
 # Release gate, for a product repository.
 # Installed from Purple_Team TOOLS/templates/release_gate_workflow.yml, for HRConvert2.
-# It runs on a pull request whose title starts with "Release ", reads the version from the title,
-# & checks it against the Purple Team's records. No third party action is used.
+# It runs on a pull request whose title starts with "Release <Product> ", such as
+# "Release HRConvert2 v4.4.6", reads the version from the title, & checks it against the Purple Team's
+# records. Any other pull request skips it, which GitHub counts as passing. No third party action is used.
 
 name: Release gate
 
@@ -17,7 +18,7 @@ env:
 
 jobs:
   gate:
-    if: startsWith(github.event.pull_request.title, 'Release ')
+    if: startsWith(github.event.pull_request.title, 'Release HRConvert2 ')
     runs-on: ubuntu-latest
     steps:
       - name: Fetch the Purple Team's records

@@ -1,6 +1,6 @@
 # 🏛️ HRConvert2 Governance
 
-**Status:** EFFECTIVE once the Owner merges it. Read against the records on 2026-12-18.
+**Status:** EFFECTIVE, approved by the Owner on 2026-12-18. Read against the records on 2026-12-18.
 
 This file says who makes decisions about HRConvert2, how a release is approved or held, how security reports are handled, and where each decision is written down. It summarizes HonestRepair's [Quality Manual](https://github.com/zelon88/Purple_Team/blob/HEAD/QUALITY_MANUAL.md), QM-001, and the procedures it names. All of them are public in [zelon88/Purple_Team](https://github.com/zelon88/Purple_Team). Where this file and those records differ, the records win.
 
@@ -18,7 +18,7 @@ HRConvert2 has one human maintainer, Justin Grimes ([@zelon88](https://github.co
 | **Canon** | The HRProprietary Engine session | The Engine HRConvert2 is built on. Engine changes made in HRConvert2 are reconciled there. |
 | **Purple Team: Quality Manager** | The Purple Team session | Writes the procedures & keeps the records. Ships no product code. |
 | **Purple Team: Inspector** | A fresh session for each release | Inspects one release it did not build, records PASS or HOLD, & fixes nothing. |
-| **Town_Crier** | The marketing session | Speaks about HonestRepair in public. It may state a security or privacy claim only in the words a Purple Team clearance record gives, word for word. |
+| **Town_Crier** | The marketing session | Drafts what HonestRepair says in public, from its Claims Register. It may state a security or privacy claim only in the words a Purple Team clearance record gives, word for word. It sends nothing: the Owner sends, posts & submits. |
 
 The team that builds a release is never the team that inspects it. That separation is procedural. Every role answers to the same Owner, & the Purple Team is HonestRepair's own quality function, not an outside auditor.
 
@@ -108,6 +108,5 @@ These gaps are known & open:
 - **Outside contributions.** No procedure says how pull requests or issues from outside the project are reviewed & accepted.
 - **Conduct.** There is no code of conduct.
 - **Response times.** No target is set for acknowledging or fixing a security report.
-- **Public statements.** Town_Crier's charter is `EFFECTIVE`, but the Quality Manual does not yet name it as a role.
 
 <3 Open-Source

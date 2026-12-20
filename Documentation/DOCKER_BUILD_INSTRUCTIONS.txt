@@ -15,11 +15,13 @@ v3.8.8.
 This file contains a walkthrough guide for building an HRConvert2 Docker Image from source.
 
 HARDWARE REQUIREMENTS ...
-This application requires at least a Raspberry Pi Model B+ or greater.
-This application will run on just about any x86 or x64 computer.
+HRConvert2 is developed & tested on x86_64, on Ubuntu 24.04. Its Docker image is built for
+linux/amd64 & linux/arm64.
 
 DEPENDENCY REQUIREMENTS ...
 The authoritative list of dependencies is Resources/Engine/depends.php & Resources/Contract/depends.php, the Engine's half & the application's, & nothing else. Run  php convertCore.php -v  to see what this installation has.
+The image is Debian 12's, whose Blender 3.4.1 is older than HRConvert2 accepts from v4.4.8, so the image installs none of
+3D Scenes, & the repository's config.php, which the image takes, names no format only Blender reads.
 
 <3 Open-Source
 -----------------------------------------------------------------------------------
@@ -35,7 +37,7 @@ If you simply want to download and run HRConvert2, you can download the official
 
 Usually people who want to run the official Docker image are people who;
   1. Want to use HRConvert2 for personal, industrial, educational, non-profit, or commercial use on a small number of servers.
-  2. Want to run the most stable, secure, & up-to-date version of HRConvert2 that is available.
+  2. Want to run the most stable & up-to-date version of HRConvert2 that is available.
   3. Just want to convert files.
   4. Are not planning on contributing to development.
   5. Are not planning on modifying the code or dependencies.
@@ -170,13 +172,13 @@ NOTE ON DIAGNOSING A FAILED SMOKE TEST.
   that failed with a line saying the container was not running, whatever its state.
 
 NOTE ON THE SYS_ADMIN CAPABILITY.
-  Every conversion runs inside a bubblewrap sandbox, & a container cannot create the
-  namespace that needs without  '--cap-add SYS_ADMIN'. A container started without it refuses
-  documents, e-books, SVG, drawings, models, audio, video, subtitles & streams, from v4.2.7,
-  because each of their tools reads a file an upload names, & images, OCR, traces & Strip
-  Metadata, from v4.3.1, because ImageMagick, Tesseract & mat2 are never run without a sandbox
-  either. It runs every other conversion unprotected & logs a warning, or refuses it too where
-  --Require Sandbox On Docker-- is TRUE in config.php.
+  HRConvert2 runs its file converters inside a bubblewrap sandbox, & a container cannot
+  create the namespace that needs without  '--cap-add SYS_ADMIN'. A container started
+  without it refuses documents, e-books, SVG, drawings, models, audio, video, subtitles &
+  streams, from v4.2.7, because each of their tools reads a file an upload names, & images,
+  OCR, traces & Strip Metadata, from v4.3.1, because ImageMagick, Tesseract & mat2 are never
+  run without a sandbox either. It runs every other conversion unprotected & logs a warning,
+  or refuses it too where --Require Sandbox On Docker-- is TRUE in config.php.
   No process that converts or serves a user's file holds the capability, or any other.
   '--security-opt seccomp=unconfined'  works instead on some hosts, as the Dockerfile says.
   The workflow tests with the capability, & the README & INSTALLATION_INSTRUCTIONS.txt ask for it.

@@ -7,7 +7,7 @@
 # https://www.gnu.org/licenses/gpl-3.0.html
 #
 # File Information ...
-# v4.4.7.
+# v4.4.8.
 # The faults HRConvert2's own tools are calibrated with, declared so that anybody plants the same faults & sees the same
 # failures. Documentation/Build/hrconvert2-plant-faults.py plants them, one at a time, & says whether each was caught.
 # Purple_Team NCR-0010 asked for this list, because a fault planter is the reference every calibration rests on.
@@ -21,8 +21,10 @@
 #   File       The file planted in, from the root of where it is planted.
 #   Find       The text the fault replaces. It must occur exactly once, or the fault is refused.
 #   Replace    The text put in its place. Empty takes Find out.
-#   Run        The tool's command, run from the root of the tree. A fault in an installation reads HRC2_TEST_USER &
-#              HRC2_TEST_PASSWORD from the environment where its tool signs in, & HRC2_VNU where its tool validates pages.
+#   Run        The tool's command, run from the root of the tree. {version} in it is the version the tree's convertCore.php
+#              declares, from v4.4.8, so a fault that names the version does not change each release. A fault in an
+#              installation reads HRC2_TEST_USER & HRC2_TEST_PASSWORD from the environment where its tool signs in, & HRC2_VNU
+#              where its tool validates pages.
 #   Expect     A line the tool must print with the fault planted. The tool must exit with a status that is not 0 as well,
 #              & exit 0 once the fault is taken out.
 #   Timeout    Seconds before a tool still running is stopped. 600 unless named.
@@ -133,7 +135,7 @@ Where: installed
 File: Resources/Engine/engine.php
 Find:   if ($cliCommand === '--help-all') $CommandStatus = (showHelpInfo(TRUE) ? 0 : 1);\n  else if (in_array($cliCommand, $managerCommands, TRUE))
 Replace:   if (in_array($cliCommand, $managerCommands, TRUE))
-Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.7 --parts=1
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=1
 Expect: FAIL  1.8 --help-all exits 0
 
 FAULT F12
@@ -143,7 +145,7 @@ Where: installed
 File: Resources/Engine/Cores/authenticationCore.php
 Find:     header('X-Frame-Options: SAMEORIGIN');\n
 Replace:
-Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.7 --parts=2
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=2
 Expect: FAIL  2.3 with accounts on
 
 FAULT F13
@@ -153,7 +155,7 @@ Where: installed
 File: Resources/Engine/Cores/authenticationCore.php
 Find:     header('Content-Security-Policy: frame-ancestors \'self\'');\n
 Replace:
-Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.7 --parts=2
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=2
 Expect: FAIL  2.3 with accounts on
 
 FAULT F14
@@ -212,10 +214,11 @@ FAULT F19
 Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
 Measures: trimesh reads a model & writes nothing, so the Model pipeline's routes through it convert nothing
 Where: installed
+Needs: python3.14
 File: Resources/Pipelines/Model/pipeline.php
 Find: else mesh.export(sys.argv[2])';
 Replace: else None';
-Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.7 --parts=2
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=2
 Expect: FAIL  2.5 a model in stl converts over HTTP to ply
 Timeout: 900
 
@@ -299,3 +302,102 @@ Find:     unset($keptPasses[$passIndex]);\n
 Replace:
 Run: python3 -I -B Documentation/Build/hrconvert2-test-signin.py --parts=7
 Expect: FAIL  7.4 the same upload sent again with its pass & without the key is refused with 403, & answered signed-out
+
+FAULT F28
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: the Preview pipeline never asks the gate, so Blender draws a model the gate refuses
+Where: installed
+Needs: blender
+File: Resources/Pipelines/Preview/pipeline.php
+Find: list ($gateOutcome, $readPath, $gateFolder) = judgeInputAtGate('Preview', $stagedInput, $fileExtension);
+Replace: list ($gateOutcome, $readPath, $gateFolder) = array('open', $stagedInput, '');
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=3
+Expect: FAIL  3.15 an obj the gate refuses is not drawn
+
+FAULT F29
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: Blender's own program opens a blend, which Blender is not approved to read, where it refused one from v4.4.8
+Where: installed
+Needs: blender
+File: Resources/Pipelines/Shared/blender.php
+Find:     if source_extension not in ('obj', 'ply', 'stl', 'fbx', 'gltf', 'glb', 'x3d', 'wrl', '3ds', 'dxf'):\n
+Replace:     if source_extension == 'blend':\n        return bpy.ops.wm.open_mainfile(filepath=source_path, load_ui=False, use_scripts=False)\n    if source_extension not in ('obj', 'ply', 'stl', 'fbx', 'gltf', 'glb', 'x3d', 'wrl', '3ds', 'dxf'):\n
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=3
+Expect: FAIL  3.16 Blender's own program refuses a blend before it opens it
+
+FAULT F30
+Tool: T-HRCONVERT2-015 hrconvert2-test-html.py
+Measures: a model's Preview panel carries a name, so the file list it is drawn in is invalid
+Where: installed
+Needs: java blender
+File: UI/Default/convertGui2.php
+Find: <div id='previewfileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel'
+Replace: <div id='previewfileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' name='previewfileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel'
+Run: python3 -I -B Documentation/Build/hrconvert2-test-html.py --guis=Default
+Expect: FAIL  3.2 the file list, as drawn, in Default
+
+FAULT F31
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: the ModelBlender pipeline reads NumPy's verdict without asking for it, as the first build did, so it takes no glb or gltf
+Where: installed
+Needs: blender
+File: Resources/Pipelines/ModelBlender/pipeline.php
+Find:       $numpyPath = verifiedToolPath('NumPy');\n
+Replace:
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=3
+Expect: FAIL  3.9 a glb that moves converts to fbx by Blender, & the fbx keeps its animation
+
+FAULT F32
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: the Preview pipeline reads NumPy's verdict without asking for it, as the first build did, so it draws no glb or gltf
+Where: installed
+Needs: blender
+File: Resources/Pipelines/Preview/pipeline.php
+Find:         $numpyPath = verifiedToolPath('NumPy');\n
+Replace:
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=3
+Expect: FAIL  3.13 a glb is drawn by workbench as a webp, & what it drew is a webp
+
+FAULT F33
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: the gltf gate program passes a data uri that is not base64, as it did until v4.4.8
+Where: installed
+Needs: blender
+File: Resources/Pipelines/Gates/gltf.php
+Find:     else if ($commaAt < 12 or substr((string)$uriHead, $commaAt - 7, 7) !== ';base64') $UnsafeReason = 'a data URI that is not base64'; }
+Replace:     }
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=3
+Expect: FAIL  3.19 a gltf whose picture is a data uri that is not base64 converts to nothing, because the gate refuses it
+
+FAULT F34
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: the obj gate program keeps a material library named as the obj itself, as it did until v4.4.8
+Where: installed
+Needs: blender
+File: Resources/Pipelines/Gates/obj.php
+Find: if ($ownName !== '' && strtolower($bareName) === $ownName) $LibraryIsSafe = FALSE; } }
+Replace: } }
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=3
+Expect: FAIL  3.20 an obj that names itself as its material library converts to blend without that library, & the gate says it left the line out
+
+FAULT F35
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: the obj gate program takes only a space or a tab for the space after mtllib, as it did until v4.4.8, where Blender takes any byte up to 0x20
+Where: installed
+Needs: blender
+File: Resources/Pipelines/Gates/obj.php
+Find: (?:[\x01-\x09\x0b\x0e-\x20]([^\r
+Replace: (?:[ \t]([^\r
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=3
+Expect: FAIL  3.21 an obj whose mtllib has a vertical tab before it & for the space after it converts to blend without that library, & the gate says it left the line out
+
+FAULT F36
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: Blender's own program leaves the X3D add-on its own picture conversion, which runs a program through a shell for a gif
+Where: installed
+Needs: blender
+File: Resources/Pipelines/Shared/blender.php
+Find:         x3d_reader.imageConvertCompat = lambda image_path: image_path\n
+Replace:
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=3
+Expect: FAIL  3.17 Blender's own program reads an x3d whose picture is a gif beside it, & runs no shell for it

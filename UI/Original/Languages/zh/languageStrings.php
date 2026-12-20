@@ -31,7 +31,7 @@
 $LanguageStringsLoaded = TRUE;
 // / The version of this language pack for compatibility checking.
 // / Compatibility check takes place in convertCore.php, buildGui() function.
-$LanguageVersion = 'v4.3.0';
+$LanguageVersion = 'v4.4.8';
 $LanguageVersion = ltrim($LanguageVersion, 'vV');
 // / Set the reading direction for text on the page.
 $GUIDirection = 'ltr';
@@ -671,6 +671,16 @@ $Gui2Text253 = '转换此关系图';
 $Gui2Text254 = '转换关系图';
 // / 'Graphs'
 $Gui2Text255 = '关系图';
+// / 'Preview'
+$Gui2Text256 = '预览';
+// / 'Close Preview Options'
+$Gui2Text257 = '关闭预览选项';
+// / 'Draw A Picture Of This Model'
+$Gui2Text258 = '绘制此模型的图片';
+// / 'A picture of it is drawn beside it, from above & to one side. Workbench is quick & plain, & Cycles is lit & shaded, & slower.'
+$Gui2Text259 = '在旁边绘制一张从斜上方看的图片。Workbench 快速而简洁，Cycles 有光照和阴影，但更慢。';
+// / 'Renderer'
+$Gui2Text260 = '渲染器';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

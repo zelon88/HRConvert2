@@ -1,0 +1,469 @@
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+COPYRIGHT INFORMATION ...
+HRConvert2, Copyright on 10/30/2026 by Justin Grimes, www.github.com/zelon88
+
+LICENSE INFORMATION ...
+This project is protected by the GNU GPLv3 Open-Source license.
+https://www.gnu.org/licenses/gpl-3.0.html
+
+APPLICATION INFORMATION ...
+This application is designed to provide a web-interface for converting file formats on a server for users of any web browser without authentication.
+
+FILE INFORMATION ...
+v5.1.0.
+This plain text file is the dependency approval record for the Model Preview pipeline.
+It is written by Documentation/Build/hrconvert2-approvals.py. Every factual field is read from the dependency manifest & is rewritten by that tool. Every audit answer & every note is written by a person & is kept across a refresh.
+The procedure these questions come from is in Documentation/ABOUT_DEPENDENCIES.txt.
+
+HARDWARE REQUIREMENTS ...
+This application requires at least a Raspberry Pi Model B+ or greater.
+This application will run on just about any x86 or x64 computer.
+
+DEPENDENCY REQUIREMENTS ...
+The authoritative list of dependencies is Resources/Engine/depends.php & Resources/Contract/depends.php, the Engine's half & the application's, & nothing else. Run  php convertCore.php -v  to see what this installation has.
+
+<3 Open-Source
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--About This Record--
+
+These are the dependencies this pipeline uses. The list is worked out from the
+tools the pipeline asks for by name, from whether it isolates a command, & from the
+subsystem it declares. A pipeline is detachable, so this record travels with it.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--Blender--
+
+  Approval record
+    Status                                        ADOPTED
+    Approved on                                   12/19/2026
+    Expires on                                    01/01/2028
+    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
+    Audit outcome                                 PASSED WITH CONDITIONS
+    Notes or Conditions                           Approved as the distribution's blender package, 4.0.2+dfsg-1ubuntu8 on Ubuntu 24.04, audited on amd64, run
+                                                  only by the ModelBlender & Preview pipelines' own programs, through buildBlenderCommand() with --background,
+                                                  --factory-startup, --disable-autoexec & -noaudio, under the blender sandbox profile, which never runs it
+                                                  without a sandbox. It is approved to read obj, ply, stl, fbx, gltf, glb, x3d, wrl, 3ds & dxf, to write every
+                                                  format blenderFormats() lists, & to draw with Workbench or Cycles. It is not approved to read blend.
+                                                  Blender's reader of a blend carries published flaws that 4.0.2 is given no fix for, CVE-2026-119722 among
+                                                  them, & Blender's developers ask that a blend be trusted as a script is, so a blend upload is outside this
+                                                  approval, though a blend Blender writes is not. A gltf or glb is read only behind the gltf gate program from
+                                                  v4.4.8 on, & an obj, ply, stl or 3ds only behind the gate program its pipeline names for it. An x3d or wrl
+                                                  is read only by a program that keeps the X3D add-on from handing a texture to ImageMagick through a shell.
+                                                  Holds while --Enable Per Conversion Limits-- is TRUE, the default, so a scope or a data limit holds Blender
+                                                  to the Model memory: with it FALSE nothing does. Blender's Python is the distribution's Python 3.12, which
+                                                  has a section of its own in this record. A fresh audit is due when the package's version, either pipeline's
+                                                  program, the blender profile or the formats Blender is handed change, or when a flaw is published against a
+                                                  reader it approves.
+
+  Manifest facts, read from Resources/Contract/depends.php
+    Binary                                        blender
+    Programs                                      -
+    Install type                                  apt
+    Package                                       blender
+    Minimum version                               4.0
+    Required                                      NO
+    Subsystem                                     3D Scenes
+    License                                       GPL-2.0-or-later
+    Depends on                                    Bubblewrap
+    Source                                        https://www.blender.org
+    Purpose                                       Converts 3D scenes & models, & draws a picture of one.
+
+  Audit answers. Every one is a judgement a person records here.
+    1a Security design is amenable to ours        In part. A 3D suite in C & C++ that runs once per conversion or picture, from its factory settings, in the
+                                                  background & with --disable-autoexec, so a registered script & a Python driver are skipped, as was seen, &
+                                                  only a driver Blender's own check calls safe is evaluated. It reads obj & ply with its own C++ readers, &
+                                                  stl, fbx, gltf, glb, x3d, wrl, 3ds & dxf with Python add-ons on the distribution's Python 3.12, with NumPy
+                                                  for fbx & glTF. Several follow a path a model names, to a texture, an Inline, a material library or a
+                                                  buffer, so what they reach is what the sandbox shows, which is the system's own files & nothing of the
+                                                  application's. An image a model carries is decoded by Blender's image readers, chosen by its first bytes
+                                                  whatever the model calls it, where the fbx reader asks for one, where a glb is written, & wherever Cycles
+                                                  draws one. A blend is Blender's own memory written out, & reading one reaches every structure Blender has.
+    1b Recent CVEs, issues or exploits            Several, & none is fixed in 4.0.2. CVE-2026-119722, a heap out-of-bounds access in the blend reader's
+                                                  read_struct() that can run code, & CVE-2026-119720 & 119721, out-of-bounds reads in the same reader, are
+                                                  fixed in 4.5.15 & 5.2.3, & CVE-2026-60103, in its SDNA parsing, on 5.3's branch. CVE-2026-119719 is in the
+                                                  thumbnailer, which nothing here runs. On 12/18/2026 Ubuntu's tracker shows 24.04's 4.0.2 affected by
+                                                  CVE-2026-60103 & 119722 with no fix, & Debian shows bookworm's & trixie's vulnerable. Each is in the reader
+                                                  of a blend, which this approval leaves out. None is published against its readers of obj, ply, stl, fbx,
+                                                  gltf, x3d, 3ds or dxf. Its images are read through OpenImageIO 2.4.17 & OpenEXR 3.1.5, from 24.04's
+                                                  universe, where OpenEXR's 2026 fixes reach 24.04 only through Ubuntu Pro.
+    1c Development activity & breakage risk       Upstream is very active: 5.3 is current, since 11/10/2026, & 4.5 & 5.2 are its long term releases, supported
+                                                  to 07/2027 & 07/2028. 4.0 was never one, & has had no release since 4.0.2 in December 2023. Ubuntu last
+                                                  rebuilt 24.04's package on 04/08/2024, with no change, & it sits in universe's release pocket with no update
+                                                  since. So 4.0.2 is what every 24.04 host runs, with no fix coming, until the manifest takes another release.
+                                                  The programs here were written & tried against 4.0.2 alone, which is why 4.1 is refused. From 4.2 Blender
+                                                  ships only its core add-ons, & those for x3d, 3ds & dxf moved to its extensions site, so a later release
+                                                  needs them installed apart.
+    1d What it needs to function                  The distribution's blender package & the libraries it brings, FFmpeg's, OpenImageIO's, OpenEXR's, OpenVDB's,
+                                                  Embree's & OpenColorIO's among them, the system's Python 3.12, NumPy for fbx & glTF, & Mesa for Workbench
+                                                  alone. No display, no GPU & no network. It runs sh -c xdg-user-dir DOCUMENTS as it starts, to find a
+                                                  documents folder, & needs a writable HOME & /tmp, which the sandbox gives it. Here a small model took 190
+                                                  MiB to convert, 486 MiB to draw with Workbench & 281 MiB with Cycles. The product chat measured Workbench
+                                                  failing under 1 GiB of address space.
+    1e Can it be sandboxed or isolated            Yes, & it never runs without one. The blender profile sets RequireSandbox, & an empty PYTHONPATH &
+                                                  PYTHONNOUSERSITE for its Python, & nothing else, so Blender runs as the Engine's own account with no
+                                                  network, the system's folders read only, the folder it reads bound read only & holding a copy of the upload
+                                                  alone, & an empty folder to write into, from which only the output leaves. A scope's ceiling, or a data
+                                                  limit where no scope can be made, holds it to the Model memory, 2048 MiB by default, while --Enable Per
+                                                  Conversion Limits-- is TRUE, & with it FALSE nothing holds its memory. The time limit holds each run to 300
+                                                  seconds by default. A 101 KB blend whose nodes build a grid took 1270 MiB & wrote an 899 MB stl in 51
+                                                  seconds here, so what Blender writes is bounded by the time limit alone. A gzipped x3d or wrl & an fbx's
+                                                  compressed arrays are inflated whole, with no ceiling of their own. Workbench died under a data limit of 512
+                                                  MiB here, where Cycles drew.
+    1f Security options & hardened configuration  --background, --factory-startup, --disable-autoexec & -noaudio, a blend refused before anything opens it,
+                                                  Freestyle turned off before a picture is drawn, & each program handed as --python-expr, with its paths after
+                                                  --, each escaped. Only a driver Blender's check calls safe runs, & a registered script never does. Its
+                                                  Python reads the variables of the environment it is handed, PYTHONPATH among them, because Ubuntu builds it
+                                                  on the system's Python, & the sandbox passes the caller's environment on, so the blender profile gives it an
+                                                  empty PYTHONPATH & PYTHONNOUSERSITE 1. The X3D add-on hands any .gif it finds to ImageMagick's convert
+                                                  through /bin/sh, as was seen, & no option of its own turns that off, so the program gives it a picture
+                                                  conversion that hands each path back as it is, before an x3d or a wrl is read, & then the add-on ran none.
+                                                  The DXF add-on's ACIS export, which writes files beside the drawing, is off by default, & the program leaves
+                                                  it so.
+    1g Could another dependency do this better    For x3d, wrl, 3ds & dxf, & for carrying a model's animation across fbx & glTF, nothing here does it at all:
+                                                  Assimp's build leaves those readers out & trimesh has none. For obj, ply, stl, fbx & glTF, Assimp & trimesh
+                                                  already do, & the pipeline leaves those pairs to them. A Blender of Blender's own build, at 4.5 or 5.2,
+                                                  would carry the blend reader's fixes, at the cost of owning every update after it.
+    1h Origin & supply chain risk                 Ubuntu's universe, from Debian's package, kept by the Debian Multimedia team, & installed from the
+                                                  distribution's signed archive. Universe has no security support from Canonical but Ubuntu Pro's, & Ubuntu
+                                                  has shipped no update to 4.0.2 since 24.04 was released, nor a fix for any of its 2026 flaws. The
+                                                  packaging's patches change install paths & the build, & none fixes a flaw. Blender's developers fix only the
+                                                  current release & the two long term ones, so none comes for 4.0.
+    1i Dependency traps for existing installs     Debian 12 carries 3.4.1 & Ubuntu 22.04 3.0.1, & the manifest refuses both, so such a host, the Docker image
+                                                  among them, converts & draws nothing with Blender, & installs none of 3D Scenes, because NumPy & Mesa
+                                                  require it. The repository's config.php, which the image takes, names no format only Blender reads. An
+                                                  installation upgraded to v4.4.8 offers no format only Blender reads until its config.php's model lists name
+                                                  it, by hand. Installing it brings dozens of libraries, FFmpeg's & OpenVDB's among them. Its Python is the
+                                                  system's, so an upgrade of python3.12, or a package installed into the system's Python, changes what its
+                                                  add-ons run with.
+    2a System package versus a source build       The system package, because Blender is a large build of many libraries, & Ubuntu 24.04 carries 4.0.2. A
+                                                  build of 4.5 or 5.2 from Blender's own releases would carry the blend reader's fixes, at the cost of owning
+                                                  its updates.
+    2b Build flags, libraries & features          Debian's build: Cycles with Embree on amd64, OpenVDB on amd64, FFmpeg, OpenImageIO, OpenEXR, OpenJPEG,
+                                                  libwebp, OpenColorIO & OpenSubdiv, on the system's Python 3.12 rather than its own. No Open Shading
+                                                  Language, so no shader script runs, & no USD, Alembic, Collada, OpenImageDenoise or OpenXR. Its add-ons are
+                                                  4.0's: FBX 5.8.13, glTF 4.0.44, STL 1.1.3, X3D 2.3.1, 3DS 2.4.8 & DXF 0.9.8.
+    2c Minimum version & version edge cases       4.0, & below 4.1, which the manifest refuses, as its VersionPattern reads blender --version. Ubuntu 24.04's
+                                                  4.0.2+dfsg-1ubuntu8 is the one release the programs were tried against. Debian 12's 3.4.1, Ubuntu 22.04's
+                                                  3.0.1 & Ubuntu 26.04's 5.0.1 are refused.
+    2d Licensing implications of the build        GPL-2.0-or-later, with parts of Cycles under Apache-2.0, as Debian's copyright file says. Compatible with
+                                                  GPLv3. HRConvert2 runs it as a separate program & does not redistribute it.
+    3a Distribution method                        The distribution's package, from the manifest's entry, & never bundled.
+    3b Download source used                       The host's package archive, universe on Ubuntu.
+    3c How an installer obtains this version      The application's --setup --install-depends --subsystem="3D Scenes" installs blender with the package
+                                                  manager, & blender --version is read against the manifest's window.
+    3d Inspection of any bundled binary or code   Nothing is bundled. Ubuntu's source for 4.0.2+dfsg-1ubuntu8 was read where an answer rests on it: the image
+                                                  readers, the OBJ importer, the thumbnailer & the packaging's patches.
+    3e Sanity check of the build system           Debian's & Ubuntu's build of the package, with Blender's own CMake. The version command is blender
+                                                  --version, which runs outside the sandbox & reads nothing an upload holds.
+    3f Build script provided                      No. Nothing is built.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--Bubblewrap--
+
+  Approval record
+    Status                                        ADOPTED
+    Approved on                                   12/19/2026
+    Expires on                                    01/01/2028
+    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
+    Audit outcome                                 PASSED WITH CONDITIONS
+    Notes or Conditions                           Approved as the Engine builds its sandboxes at v5.1.1, which engine.php at v5.1.2ur keeps unchanged, for
+                                                  Blender under the blender profile. The folder an upload is in is bound last, & nothing is mounted beneath
+                                                  /in, /out or /work, & the blender profile adds no path, no tmpfs & no mapping to root, & sets two variables
+                                                  alone, PYTHONPATH empty & PYTHONNOUSERSITE 1. That order keeps CVE-2026-87766 out of reach while the
+                                                  distributions' packages carry it, so a change to it, or a profile that mounts beneath those folders, needs a
+                                                  fresh audit first. Holds at 0.8 or later, where every sandbox carries --disable-userns. Never installed or
+                                                  run setuid. A fresh audit is due when a distribution ships the fix for CVE-2026-87766, when the manifest's
+                                                  floor moves, or when the Engine changes the flags every sandbox carries.
+
+  Manifest facts, read from Resources/Engine/depends.php
+    Binary                                        bwrap
+    Programs                                      -
+    Install type                                  apt
+    Package                                       bubblewrap
+    Minimum version                               0.4
+    Required                                      YES
+    Subsystem                                     Sandbox
+    License                                       LGPL-2.0
+    Depends on                                    -
+    Source                                        https://github.com/containers/bubblewrap
+    Purpose                                       Isolates every conversion from the host & the network.
+
+  Audit answers. Every one is a judgement a person records here.
+    1a Security design is amenable to ours        Yes. A small C program that builds a sandbox from unprivileged namespaces, then runs the tool in it & holds
+                                                  no privilege of its own, because nothing here installs it setuid. For these two pipelines it is the boundary
+                                                  between Blender's readers & the host, & a reader that follows a path a model names reaches only what it
+                                                  shows: the system's folders, the Engine's own passwd, group & machine-id, the sandbox's own /proc, & the
+                                                  conversion's own two folders.
+    1b Recent CVEs, issues or exploits            One is open on every platform the products install from, as 12/10's audit found. CVE-2026-87766,
+                                                  GHSA-pxhw-h44j-8pfx, is fixed in 0.12.0, & on 12/18/2026 Ubuntu's tracker still lists 24.04's bubblewrap
+                                                  vulnerable, after USN-8779-2 withdrew its fix, at 0.9.0-1ubuntu0.3. The Engine is not exposed as it builds
+                                                  sandboxes at v5.1.1, because the folder an upload is in is bound last & the blender profile mounts nothing
+                                                  beneath it. CVE-2026-41163 & CVE-2020-5291 affect a setuid bubblewrap alone, which nothing here installs.
+    1c Development activity & breakage risk       Active. 0.11.1 was released in March 2026, 0.11.2 in April, 0.12.0 in August, 0.13.0 in September & 0.13.1
+                                                  in October. 0.11.2 deprecated setuid mode. Every flag the Engine passes has been there since 0.8. The risk
+                                                  is the distributions' own: Ubuntu's fix for CVE-2026-87766 broke Flatpak & was withdrawn, & a fix shipped
+                                                  again may resolve links differently. verifySandboxLauncher() proves a sandbox can be built before any tool
+                                                  runs in one, so a launcher that can no longer build one is reported by -v, & the settings decide whether a
+                                                  tool runs without it.
+    1d What it needs to function                  Unprivileged user namespaces, which a kernel may restrict. Ubuntu 23.10 & later grant one only to a program
+                                                  under an AppArmor profile that allows it, so on such a host every sandbox runs the Engine's own copy of
+                                                  bwrap, under the profile attached to that copy. A container needs the options the Dockerfile names. It needs
+                                                  no network, no service & no state of its own.
+    1e Can it be sandboxed or isolated            It is the sandbox. limitCommand() holds it & Blender beneath it to the time limit, & to the Model memory
+                                                  while per conversion limits are on. The blender profile sets RequireSandbox, so Blender is refused where no
+                                                  sandbox can be built, whatever --Require Sandbox or --Require Sandbox On Docker says.
+    1f Security options & hardened configuration  Every sandbox carries --unshare-all, --die-with-parent & --new-session, the system's folders read only, an
+                                                  empty /tmp & /run, & the Engine's own passwd, group & machine-id where it can make them, with --unshare-user
+                                                  & --disable-userns from 0.8. It passes the caller's environment on, but for what a profile sets, & the
+                                                  blender profile sets an empty PYTHONPATH & PYTHONNOUSERSITE 1 for Blender's Python, which reads both. No
+                                                  seccomp filter is passed, so a flaw in any reader Blender runs meets the whole of the kernel's interface.
+    1g Could another dependency do this better    No. The seccomp filter 12/10's audit asked a work order for matters more for Blender than for most tools
+                                                  here.
+    1h Origin & supply chain risk                 The containers project on GitHub, maintained by Simon McVittie & others, & installed from each
+                                                  distribution's signed archive. The Engine's copy is the system's binary, compared by hash whenever -fp or -v
+                                                  checks it, & reported BEHIND once the system's binary changes.
+    1i Dependency traps for existing installs     On Ubuntu 23.10 & later a sandbox needs the Engine's copy & its AppArmor profile, which --setup
+                                                  --install-depends installs, & -fp reports a copy that is MISSING, UNSAFE, NOT RUNNABLE, ORPHANED or BEHIND.
+                                                  A fix to the system's bubblewrap reaches no sandbox until --setup --update-depends refreshes the copy. A
+                                                  container builds no sandbox unless it was started with the options the Dockerfile names. Below 0.8 a sandbox
+                                                  cannot stop a tool making user namespaces.
+    2a System package versus a source build       The system package, because each distribution's archive carries its fixes & the AppArmor profile attaches to
+                                                  a copy of it. A source build of 0.13.1 would close CVE-2026-87766 on every platform at the cost of owning
+                                                  every update after it, & is not needed while the Engine's mount order keeps that flaw out of reach.
+    2b Build flags, libraries & features          The distributions' builds. Ubuntu 24.04 installs it without the setuid bit, & nothing here adds one.
+    2c Minimum version & version edge cases       The manifest says 0.4. --disable-userns needs 0.8, & CVE-2026-87766 is fixed in 0.12.0. Raising the floor to
+                                                  0.8 is proposed to the Owner, & would leave Ubuntu 22.04's 0.6.1 short of it.
+    2d Licensing implications of the build        LGPL-2.0 or later. It is run as a program & never linked, & the products do not redistribute it.
+    3a Distribution method                        The distribution's package, from the manifest's entry.
+    3b Download source used                       Each distribution's own archive.
+    3c How an installer obtains this version      The application's --setup --install-depends installs it, & on a host that restricts user namespaces copies
+                                                  it to /usr/local/libexec/<application>/bwrap & loads the AppArmor profile attached to that copy. --setup
+                                                  --update-depends refreshes the copy.
+    3d Inspection of any bundled binary or code   Nothing is bundled. The copy is compared by hash with the system's binary whenever -fp or -v checks it.
+    3e Sanity check of the build system           The distribution's.
+    3f Build script provided                      No. Nothing is built.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--Mesa--
+
+  Approval record
+    Status                                        ADOPTED
+    Approved on                                   12/19/2026
+    Expires on                                    01/01/2028
+    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
+    Audit outcome                                 PASSED WITH CONDITIONS
+    Notes or Conditions                           Approved as the distribution's libegl1, 1.7.0-1build1, & Mesa's libegl-mesa0 & libgl1-mesa-dri,
+                                                  25.2.8-0ubuntu0.24.04.5 on Ubuntu 24.04, with the mesa-libgallium & libllvm20 they bring, for Blender's
+                                                  Workbench pictures alone, drawn by llvmpipe through EGL with no surface, under the blender sandbox profile,
+                                                  with no GPU device & no display. Holds while Workbench draws a scene's material colours, as the Preview
+                                                  program sets, so no image a model carries reaches Mesa. A fresh audit is due if anything else draws with it,
+                                                  if the sandbox is given a GPU, or if Workbench is set to draw a model's textures.
+
+  Manifest facts, read from Resources/Contract/depends.php
+    Binary                                        -
+    Programs                                      -
+    Install type                                  apt
+    Package                                       libegl1 libegl-mesa0 libgl1-mesa-dri
+    Minimum version                               -
+    Required                                      NO
+    Subsystem                                     3D Scenes
+    License                                       MIT
+    Depends on                                    PHP, Blender
+    Source                                        https://mesa3d.org
+    Purpose                                       Draws Blender's Workbench pictures in software, with no GPU & no display.
+
+  Audit answers. Every one is a judgement a person records here.
+    1a Security design is amenable to ours        With care. llvmpipe draws in software inside Blender's own process, so the process that parsed the upload
+                                                  also runs LLVM's compiler, which compiles Blender's own Workbench shaders, & no shader comes from an upload.
+                                                  What an upload reaches in Mesa is the geometry & the colours drawn, & with the material colours Workbench
+                                                  uses here, no image. The compiler maps memory it has written as code, which a sandbox with no seccomp filter
+                                                  does not forbid, & which a flaw in any reader of the same process could use too.
+    1b Recent CVEs, issues or exploits            None open that reaches it. USN-8427-1, of 06/15/2026, fixed CVE-2026-40393 in 24.04's Mesa at
+                                                  25.2.8-0ubuntu0.24.04.2, & 24.04 carries 25.2.8-0ubuntu0.24.04.5 on 12/18/2026. libglvnd's CVE-2023-45924 is
+                                                  in libGLX's code, which Workbench does not draw through.
+    1c Development activity & breakage risk       Mesa is very active, & Ubuntu has moved 24.04's from 24.0.5 to 25.2.8 through its updates, with fixes as
+                                                  they come. libglvnd's newest release is 1.7.0, of 09/12/2023.
+    1d What it needs to function                  libglvnd's EGL & dispatch, Mesa's EGL & gallium, & LLVM 20, which the packages bring. No display, no GPU &
+                                                  no network: EGL draws with no surface.
+    1e Can it be sandboxed or isolated            It runs inside Blender's process, under the blender profile, which shows it no GPU device & no display, so
+                                                  it draws in software. Workbench took 486 MiB here, & died under a data limit of 512 MiB, where Cycles drew.
+                                                  A picture Workbench cannot draw is drawn by Cycles, with a warning.
+    1f Security options & hardened configuration  None of its own. Blender asks it for an EGL context with no surface, & the Preview program sets Workbench's
+                                                  studio light & material colours.
+    1g Could another dependency do this better    No, for Workbench. Cycles draws without it, & is the fallback.
+    1h Origin & supply chain risk                 Low. The distribution's signed archive, in main, updated with the host.
+    1i Dependency traps for existing installs     --uninstall-depends --subsystem="3D Scenes" removes libegl1 & Mesa, & the package manager removes every
+                                                  package that needs them, which on a desktop is most of the desktop. INSTALLATION_INSTRUCTIONS says never to,
+                                                  on a host that runs anything else. Mesa requires Blender as well as PHP, so a host whose Blender is refused,
+                                                  the Docker image among them, installs none of it.
+    2a System package versus a source build       The system packages, always.
+    2b Build flags, libraries & features          As the distribution builds them, with llvmpipe on LLVM 20.
+    2c Minimum version & version edge cases       None. The entry asks only that the dynamic linker's cache names libEGL_mesa.so.0.
+    2d Licensing implications of the build        MIT, as the manifest says. Compatible with GPLv3.
+    3a Distribution method                        The distribution's packages, & never bundled.
+    3b Download source used                       The host's package archive, main on Ubuntu.
+    3c How an installer obtains this version      The application's --setup --install-depends --subsystem="3D Scenes" installs libegl1, libegl-mesa0 &
+                                                  libgl1-mesa-dri with the package manager, after PHP & Blender.
+    3d Inspection of any bundled binary or code   Nothing is bundled.
+    3e Sanity check of the build system           The version command reads /etc/ld.so.cache with PHP, & fails, naming why, where it holds no
+                                                  libEGL_mesa.so.0.
+    3f Build script provided                      No, & none is needed.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--NumPy--
+
+  Approval record
+    Status                                        ADOPTED
+    Approved on                                   12/19/2026
+    Expires on                                    01/01/2028
+    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
+    Audit outcome                                 PASSED WITH CONDITIONS
+    Notes or Conditions                           Approved as the distribution's python3-numpy, 1:1.26.4+ds-6ubuntu1 on Ubuntu 24.04, imported by Blender's
+                                                  FBX & glTF add-ons inside the blender sandbox profile, for the ModelBlender & Preview pipelines, & by
+                                                  nothing else of these pipelines'. Its version is asked of Blender's own Python, so the NumPy found is the
+                                                  one Blender loads. It parses the arrays an fbx or a glTF holds. A fresh audit is due if anything else in
+                                                  Blender's Python imports it here, or when the manifest's floor or the distribution's release changes.
+
+  Manifest facts, read from Resources/Contract/depends.php
+    Binary                                        -
+    Programs                                      -
+    Install type                                  apt
+    Package                                       python3-numpy
+    Minimum version                               1.24
+    Required                                      NO
+    Subsystem                                     3D Scenes
+    License                                       BSD-3-Clause
+    Depends on                                    Blender
+    Source                                        https://numpy.org
+    Purpose                                       Imported by Blender's FBX & glTF importers & exporters. Without it Blender reads & writes no fbx, no glb & no gltf.
+
+  Audit answers. Every one is a judgement a person records here.
+    1a Security design is amenable to ours        Yes, with care. Blender's FBX & glTF add-ons import it as they load, & hand it what an upload holds: a
+                                                  glTF's accessors, read with frombuffer as the types the format allows, & an fbx's arrays, after zlib has
+                                                  inflated them. This NumPy is the system's, & nothing here used it before v4.4.8.
+    1b Recent CVEs, issues or exploits            None published against NumPy since 2022, & each before it is fixed in releases older than 1.26. OSS-Fuzz
+                                                  carries a project for it.
+    1c Development activity & breakage risk       Upstream is active, at 2.5 on PyPI, & 1.26.4, of February 2024, was 1.26's last release. Ubuntu keeps
+                                                  24.04's 1.26.4 in main, with Canonical's security support, so the package manager keeps it fixed, & its
+                                                  version does not move within 24.04.
+    1d What it needs to function                  Blender's Python 3.12, & nothing else. No network & no display.
+    1e Can it be sandboxed or isolated            Yes. It runs only inside Blender's process, under the blender profile, with no network & its memory held as
+                                                  Blender's is. Its version command starts Blender outside the sandbox, from its factory settings, & reads
+                                                  nothing an upload holds.
+    1f Security options & hardened configuration  None of its own. Its exposure is what the FBX & glTF add-ons hand it.
+    1g Could another dependency do this better    No. Blender's FBX & glTF add-ons require it.
+    1h Origin & supply chain risk                 Low. It comes from the distribution's signed archive, in main, & is updated with the host.
+    1i Dependency traps for existing installs     The blender package does not require it, so a host can hold Blender without it. Then the pipelines refuse
+                                                  every pair that reads or writes an fbx, a glb or a gltf, with 9102 or 9208, before Blender runs. -v reports
+                                                  it unknown-version there, not absent, because Blender's probe ends with status 0 when its import fails. Its
+                                                  version is read as major & minor alone.
+    2a System package versus a source build       The system package, because Blender's Python is the system's.
+    2b Build flags, libraries & features          As the distribution builds it.
+    2c Minimum version & version edge cases       The manifest says 1.24, read as major & minor from Blender's own Python. 24.04 carries 1.26.4.
+    2d Licensing implications of the build        BSD-3-Clause, compatible with GPLv3.
+    3a Distribution method                        The distribution's package, & never bundled.
+    3b Download source used                       The host's package archive, main on Ubuntu.
+    3c How an installer obtains this version      The application's --setup --install-depends --subsystem="3D Scenes" installs python3-numpy with the package
+                                                  manager, after Blender, which it requires.
+    3d Inspection of any bundled binary or code   Nothing is bundled.
+    3e Sanity check of the build system           The version command asks Blender's Python to import it & print its version, & prints no version where it
+                                                  cannot.
+    3f Build script provided                      No, & none is needed.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--Python 3.12--
+
+  Approval record
+    Status                                        ADOPTED
+    Approved on                                   12/19/2026
+    Expires on                                    01/01/2028
+    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
+    Audit outcome                                 PASSED WITH CONDITIONS
+    Notes or Conditions                           Approved as the distribution's libpython3.12t64 on Ubuntu 24.04, 3.12.3-1ubuntu0.19 or a later update from
+                                                  noble-security, audited on amd64, as Blender embeds it to run the ModelBlender & Preview pipelines' own
+                                                  programs & the add-ons that read & write every format here but obj, ply & blend. It runs only inside
+                                                  Blender's process, under the blender sandbox profile, which gives it an empty PYTHONPATH & PYTHONNOUSERSITE
+                                                  1, so it takes no module from a folder the caller's environment names, or from an account's own. Every .pth
+                                                  file & module in the system's dist-packages folders reaches it, so what the host installs there runs inside
+                                                  every conversion, & this approval does not cover it. A fresh audit is due when Blender is built against
+                                                  another Python, when the manifest's window or the blender profile's environment changes, or when a flaw is
+                                                  published against a module these add-ons run on an upload & 24.04 does not fix it.
+
+  Manifest facts, read from Resources/Contract/depends.php
+    Binary                                        -
+    Programs                                      -
+    Install type                                  apt
+    Package                                       libpython3.12t64
+    Minimum version                               3.12
+    Required                                      NO
+    Subsystem                                     3D Scenes
+    License                                       PSF-2.0
+    Depends on                                    Blender
+    Source                                        https://www.python.org
+    Purpose                                       Runs Blender's programs & the add-ons that read & write every format here but obj, ply & blend.
+
+  Audit answers. Every one is a judgement a person records here.
+    1a Security design is amenable to ours        With care. It is the interpreter Blender embeds, & runs the pipelines' programs & the add-ons that read stl,
+                                                  fbx, gltf, glb, x3d, wrl, 3ds & dxf, in Blender's own process. The add-ons' own code is Python, which cannot
+                                                  read past a buffer's end, so an upload reaches C only in the modules they call, as was traced here: struct
+                                                  for stl & 3ds, zlib for an fbx's arrays & a gzipped x3d or wrl, base64 & json for glTF, & pyexpat, on the
+                                                  system's expat, for an x3d's XML. It reads the PYTHON variables of its environment & imports site, so a
+                                                  folder PYTHONPATH names is searched before its own library, & every .pth file in the system's dist-packages
+                                                  folders runs as it starts.
+    1b Recent CVEs, issues or exploits            Many in 2026, & 24.04 backports each fix. 3.12.3-1ubuntu0.19, of 12/15/2026, fixed 18, & 0.18, of
+                                                  11/25/2026, fixed 7 more, CVE-2026-7210 among them, in the hash salt pyexpat gives expat, which an x3d's XML
+                                                  reaches. 0.15, of 06/19/2026, fixed CVE-2026-6100, a use-after-free in the gzip, bz2 & lzma decoders.
+                                                  CVE-2026-3446, in which base64 decoding stops at the first padded group, is fixed upstream in 3.13.13 &
+                                                  3.14.4, & 24.04's changelog through 0.19 does not carry it. The glTF add-on decodes a data URI with it, & a
+                                                  buffer it cut short here ended the conversion, as smaller than the model asks. The tracker lists
+                                                  CVE-2026-118444, 118447 & 118448 against python3.12 as needing evaluation, & each is pybddisasm's, which
+                                                  nothing here installs. The system's expat, which pyexpat runs on, is 2.6.1-2ubuntu0.9, fixed on 12/07/2026.
+    1c Development activity & breakage risk       Upstream gives 3.12 security fixes alone, as source releases, until October 2028. Ubuntu keeps 24.04's
+                                                  3.12.3 in main, with Canonical's security support, & backports each fix into it, so its version does not
+                                                  move within 24.04, & its fixes come with the host's updates, as 0.19's did on 12/15/2026.
+    1d What it needs to function                  Blender, which embeds it, & the libpython3.12-stdlib, libexpat1 & zlib1g it requires. Its add-ons need NumPy
+                                                  for fbx & glTF. No network & no display.
+    1e Can it be sandboxed or isolated            Yes. It runs only inside Blender's process, under the blender profile, with no network & its memory held as
+                                                  Blender's is. The profile gives it an empty PYTHONPATH & PYTHONNOUSERSITE 1: a module in a folder the
+                                                  caller's PYTHONPATH named was found here without them, & not with them. Its version command starts Blender
+                                                  outside the sandbox, from its factory settings & with a scratch HOME, & reads nothing an upload holds.
+    1f Security options & hardened configuration  Blender starts it from its factory settings with --disable-autoexec, & its path holds Blender's own scripts,
+                                                  its own library & the system's dist-packages folders. Blender's help offers --python-use-system-env to let
+                                                  Python use PYTHONPATH & an account's site-packages, but Ubuntu's build, on the system's Python, reads both &
+                                                  the rest of the PYTHON variables without it, as was seen: a module in a PYTHONPATH folder was found, & a
+                                                  PYTHONHOME naming nothing stopped its Python starting. So the blender profile empties PYTHONPATH & sets
+                                                  PYTHONNOUSERSITE. The rest of the caller's environment still reaches it, which an administrator sets & an
+                                                  upload cannot.
+    1g Could another dependency do this better    No. Blender's add-ons are Python, & Ubuntu's Blender is built against the system's 3.12. A build of
+                                                  Blender's own carries a Python of its own, which would be updated with Blender rather than with the host.
+    1h Origin & supply chain risk                 Low. Ubuntu's main, from Debian's python3.12 package, with Canonical's security support, & installed from
+                                                  the distribution's signed archive.
+    1i Dependency traps for existing installs     Blender requires it, so it is installed with Blender. --uninstall-depends --subsystem="3D Scenes" removes
+                                                  it, & the package manager then removes every package that needs it, which on 24.04 includes vim, gdb,
+                                                  unbound & LibreOffice's python3-uno where they are installed. Every .pth file & module in
+                                                  /usr/lib/python3/dist-packages & /usr/local/lib/python3.12/dist-packages reaches it, so a package installed
+                                                  there, by apt or by pip, runs inside every conversion, as a .pth file planted there did here.
+    2a System package versus a source build       The system package, because Ubuntu's Blender is built against it.
+    2b Build flags, libraries & features          Ubuntu's build: shared, on the system's expat, with computed gotos & without ensurepip, & with Ubuntu's own
+                                                  patches, which carry its security fixes.
+    2c Minimum version & version edge cases       The manifest says 3.12, & refuses 3.13, read from Blender's own Python as python & its version. Every 24.04
+                                                  build reports 3.12.3, so Ubuntu's revision, 0ubuntu0.19 here, is the package manager's to read, not the
+                                                  probe's.
+    2d Licensing implications of the build        PSF-2.0, compatible with GPLv3. HRConvert2 runs it inside Blender & does not redistribute it.
+    3a Distribution method                        The distribution's package, from the manifest's entry, & never bundled.
+    3b Download source used                       The host's package archive, main on Ubuntu, with its fixes from noble-security.
+    3c How an installer obtains this version      The blender package requires it, so the package manager installs it with Blender, & the application's
+                                                  --setup --install-depends --subsystem="3D Scenes" finds it present after Blender, which it requires.
+    3d Inspection of any bundled binary or code   Nothing is bundled. Ubuntu's changelogs for 3.12.3-1ubuntu0.19 & for expat 2.6.1-2ubuntu0.9 were read for
+                                                  1b.
+    3e Sanity check of the build system           The version command asks Blender's Python for its version & prints it, outside the sandbox & from Blender's
+                                                  factory settings, & reads nothing an upload holds.
+    3f Build script provided                      No. Nothing is built.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------

@@ -11,7 +11,7 @@
 # / on a server for users of any web browser without authentication.
 # /
 # / File Information ...
-# / v4.4.6.
+# / v4.4.8.
 # / This file plants the faults Documentation/Build/hrconvert2-faults.txt declares, one at a time, & says whether the tool each
 # / names caught it & passed again once it was taken out. It is how a tool of HRConvert2's is seen to fail, which SOP-007 asks of
 # / a calibration. It was the HRConvert2 chat's own fault planter until v4.4.4, when Purple_Team NCR-0010 asked for it here, with
@@ -31,6 +31,8 @@
 # / is SKIPPED & said so, & counts as neither caught nor missed.
 # / A fault's Run is run from the root of the tree a fault was planted in, or from the root of the tree this file is in for a fault
 # / planted in an installation, because the tools it names are in the tree's Documentation/Build.
+# / {version} in a fault's Run is the version the convertCore.php of the tree this file is in declares, from v4.4.8, so the faults
+# / file need not change each release. Where a fault names it & that version cannot be read, nothing is planted & it exits 2.
 # / Each fault is run twice: with the fault, when its tool must exit with a status that is not 0 & print the Expect line, & with
 # / it taken out, when its tool must exit 0. A fault whose text is not found exactly once is REFUSED, never planted.
 # / What each run printed, with the fault & with it taken out, is kept in a new folder of its own in /tmp, named as the run begins,
@@ -88,7 +90,17 @@ if not os.path.isfile(os.path.join(TREE, 'convertCore.php')) or not os.path.isfi
 # / -----------------------------------------------------------------------------------
 
 # / -----------------------------------------------------------------------------------
+# / Gives the version the convertCore.php of the tree this file is in declares, without its v, or '' where it cannot be read.
+def tree_version():
+  try: core = open(os.path.join(TREE, 'convertCore.php'), encoding='utf-8').read()
+  except OSError: return ''
+  declared = re.search(r"^\s*\$HRConvertVersion = '[vV]?([0-9]+(?:\.[0-9]+)*)';", core, re.M)
+  return declared.group(1) if declared else ''
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
 # / Reads the declared faults. Each begins FAULT <name> & holds one value for each field, & \n in Find or Replace is a line break.
+# / {version} in a Run becomes the version the tree declares, from v4.4.8.
 def read_faults(path):
   faults, current = [], None
   for line in open(path, encoding='utf-8').read().splitlines():
@@ -104,10 +116,16 @@ def read_faults(path):
       print('The faults file holds a line this cannot read: ' + line[:120])
       sys.exit(2)
     current[field] = value.replace('\\n', '\n') if field in ('Find', 'Replace') else value
+  version = tree_version()
   for fault in faults:
     if not all(fault.get(field, '') != '' for field in ('Tool', 'File', 'Find', 'Run', 'Expect')) or fault['Where'] not in PLACES:
       print('Fault ' + fault['Name'] + ' lacks Tool, File, Find, Run or Expect, or names a Where that is not tree, installed or hosted.')
       sys.exit(2)
+    if '{version}' in fault['Run']:
+      if version == '':
+        print('Fault ' + fault['Name'] + ' names {version}, & ' + os.path.join(TREE, 'convertCore.php') + ' declares no $HRConvertVersion this can read.')
+        sys.exit(2)
+      fault['Run'] = fault['Run'].replace('{version}', version)
   return faults
 # / -----------------------------------------------------------------------------------
 

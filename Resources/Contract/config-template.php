@@ -545,7 +545,7 @@ $UserSVGOutputArray = array('png', 'pdf', 'ps', 'eps', 'emf', 'wmf', 'svg', 'svg
 // /   All three are required. A config missing any of them is refused at startup & no
 // /   command adds a missing setting, so take the shipped file or add them by hand.
 // /   This one remains because other code reads the combined list.
-$UserModelArray = array('stl', 'ply', 'off', 'fbx', 'gltf', 'glb', 'obj');
+$UserModelArray = array('stl', 'ply', 'off', 'fbx', 'gltf', 'glb', 'obj', 'x3d', 'wrl', '3ds', 'dxf');
 // /  --Supported Model Input Formats--
 // /   What a user may upload for a model conversion.
 // /   Every entry must be a format the Model pipeline declares as an input, or the upload is
@@ -554,18 +554,25 @@ $UserModelArray = array('stl', 'ply', 'off', 'fbx', 'gltf', 'glb', 'obj');
 // /   HRConvert2's own Assimp no importer. An older config.php keeps them here, & the three should go.
 // /   x3d & ctm are written & not read, from v4.3.7, & an older config.php keeps them here & in
 // /   --Supported Model Formats-- too. Both should go.
-// /   3ds & dae are read by nothing from v4.4.6, when trimesh took MeshLab's place, & an older
-// /   config.php keeps them here & in --Supported Model Formats--. Both should go, because the
-// /   pipeline refuses either with error 9005.
-$UserModelInputArray = array('stl', 'ply', 'off', 'fbx', 'gltf', 'glb', 'obj');
+// /   3ds & dae were read by nothing from v4.4.6, when trimesh took MeshLab's place, & an older
+// /   config.php keeps them here & in --Supported Model Formats--. dae should go from both,
+// /   because the pipeline refuses it with error 9005.
+// /   x3d, wrl, 3ds & dxf are read by Blender, through the ModelBlender pipeline, from v4.4.8,
+// /   where the 3D Scenes subsystem is installed. An older config.php gains them only by hand,
+// /   here & in --Supported Model Formats--. blend is written & never read, so it is in neither.
+// /   A format taken out of this list is neither converted nor drawn by the Preview operation, so
+// /   a reader can be turned off here.
+$UserModelInputArray = array('stl', 'ply', 'off', 'fbx', 'gltf', 'glb', 'obj', 'x3d', 'wrl', '3ds', 'dxf');
 // /  --Supported Model Output Formats--
 // /   What a user may ask for. This list is longer than the input list & that is the whole
 // /   reason the two are separate.
-// /   dxf, wrl & ctm were written by MeshLab until v4.4.6, & are written by nothing now. An older
-// /   config.php keeps them here, & the three should go, as the pipeline refuses each with
+// /   dxf, wrl & ctm were written by MeshLab until v4.4.6. wrl & ctm are written by nothing now. An
+// /   older config.php keeps them here, & the two should go, as the pipeline refuses each with
 // /   error 9004. u3d was never offered, because MeshLab wrote it only through a separate
 // /   converter, & a format that works most of the time is worse than one never offered.
-$UserModelOutputArray = array('stl', 'ply', 'off', '3ds', 'fbx', 'dae', 'gltf', 'glb', 'obj', '3mf', 'x3d', 'x', 'assbin', 'json');
+// /   blend & dxf are written by Blender, through the ModelBlender pipeline, from v4.4.8, where the
+// /   3D Scenes subsystem is installed. An older config.php gains blend only by hand, & keeps dxf.
+$UserModelOutputArray = array('stl', 'ply', 'off', '3ds', 'fbx', 'dae', 'gltf', 'glb', 'obj', '3mf', 'x3d', 'x', 'assbin', 'json', 'blend', 'dxf');
 // /  --Supported SCAD Input Formats--
 // /   What a user may upload. Every entry is a format the Scad pipeline declares
 // /   as an input, so nothing here is offered & then refused.

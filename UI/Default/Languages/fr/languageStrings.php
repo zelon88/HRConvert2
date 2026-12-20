@@ -31,7 +31,7 @@
 $LanguageStringsLoaded = TRUE;
 // / The version of this language pack for compatibility checking.
 // / Compatibility check takes place in convertCore.php, buildGui() function.
-$LanguageVersion = 'v4.3.0';
+$LanguageVersion = 'v4.4.8';
 $LanguageVersion = ltrim($LanguageVersion, 'vV');
 // / Set the reading direction for text on the page.
 $GUIDirection = 'ltr';
@@ -674,6 +674,16 @@ $Gui2Text253 = 'Convertir Ce Graphe';
 $Gui2Text254 = 'Convertir Le Graphe';
 // / 'Graphs'
 $Gui2Text255 = 'Graphes';
+// / 'Preview'
+$Gui2Text256 = 'Aperçu';
+// / 'Close Preview Options'
+$Gui2Text257 = 'Fermer Les Options D\'Aperçu';
+// / 'Draw A Picture Of This Model'
+$Gui2Text258 = 'Dessiner Une Image De Ce Modèle';
+// / 'A picture of it is drawn beside it, from above & to one side. Workbench is quick & plain, & Cycles is lit & shaded, & slower.'
+$Gui2Text259 = 'Une image en est dessinée à côté, vue d\'en haut et de côté. Workbench est rapide et simple, et Cycles est éclairé et ombré, mais plus lent.';
+// / 'Renderer'
+$Gui2Text260 = 'Moteur De Rendu';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

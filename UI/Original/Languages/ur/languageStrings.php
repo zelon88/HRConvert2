@@ -31,7 +31,7 @@
 $LanguageStringsLoaded = TRUE;
 // / The version of this language pack for compatibility checking.
 // / Compatibility check takes place in convertCore.php, buildGui() function.
-$LanguageVersion = 'v4.3.0';
+$LanguageVersion = 'v4.4.8';
 $LanguageVersion = ltrim($LanguageVersion, 'vV');
 // / Set the reading direction for text on the page.
 $GUIDirection = 'rtl';
@@ -675,6 +675,16 @@ $Gui2Text253 = 'اس گراف کو تبدیل کریں';
 $Gui2Text254 = 'گراف تبدیل کریں';
 // / 'Graphs'
 $Gui2Text255 = 'گرافس';
+// / 'Preview'
+$Gui2Text256 = 'پیش منظر';
+// / 'Close Preview Options'
+$Gui2Text257 = 'پیش منظر کے اختیارات بند کریں';
+// / 'Draw A Picture Of This Model'
+$Gui2Text258 = 'اس ماڈل کی تصویر بنائیں';
+// / 'A picture of it is drawn beside it, from above & to one side. Workbench is quick & plain, & Cycles is lit & shaded, & slower.'
+$Gui2Text259 = 'اس کے ساتھ اوپر اور ایک طرف سے اس کی تصویر بنائی جاتی ہے۔ Workbench تیز اور سادہ ہے، اور Cycles روشن اور سایہ دار ہے، لیکن سست ہے۔';
+// / 'Renderer'
+$Gui2Text260 = 'رینڈرر';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

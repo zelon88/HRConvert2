@@ -71,7 +71,7 @@ See ABOUT_COMPONENTS.txt for what a Core is.
 
 A CONVERSION PIPELINE takes one file, returns the six value contract, & is dispatched by
 convert(). Every family is one of these except OCR, Identify, the Archiver, Scan, the Extractor,
-Metadata & PDF, which are operations, & ClamAV, ScanCore & Files, which are the scanner & file kinds.
+Metadata, PDF & Preview, which are operations, & ClamAV, ScanCore & Files, which are the scanner & file kinds.
 
 AN OPERATION PIPELINE takes a SELECTION of files, decides its own route per file, returns
 its own shape, & is dispatched from wherever the core handles that operation. OCR was the
@@ -96,6 +96,8 @@ mat2, beside the file, & returns the name of every copy. The PDF pipeline serves
 of each page. Each places what it makes through the core's placeSessionFile(), as the Extractor
 does, so nothing in the session is written over & every name is held to what an upload's is.
 From v4.2.3 a placed file is given the time it was placed, as an upload is, & not the time an archive gave it.
+HRConvert2's Preview pipeline, from its v4.4.8, draws a picture of each model of a selection with Blender, & places
+each picture through placeSessionFile() as the Metadata pipeline places a copy.
 The Files pipeline, of kind file, renames a file as well as listing, placing & removing one, &
 Delete & Rename hand their work to it rather than to an operation pipeline of their own.
 A SCANNER PIPELINE is handed the paths to scan & returns whether the scan completed, whether a

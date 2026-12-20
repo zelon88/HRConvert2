@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.9.
+// / v4.4.8.
 // / The glTF gate program, which the Gate Core runs on a gltf or a glb before a pipeline that names it opens the file. It converts nothing.
 // / A glTF names its buffers & images by uri, & a reader opens what a uri names & reads it into the model it makes, so a buffer must
 // / be held in the glTF itself, as a data URI, & an image must be that or a plain file name, which finds nothing beside a glTF alone
@@ -34,7 +34,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / -----------------------------------------------------------------------------------
 // / What this gate program is. Each is read without executing this file, & the version is matched exactly against the pin in
 // / getAcceptedGatePrograms(). It judges gltf & glb, by gateGltfModel(), & never rewrites a file.
-$GateProgramVersion = 'v4.3.9';
+$GateProgramVersion = 'v4.4.8';
 $GateProgramFormats = array('gltf', 'glb');
 $GateProgramEntryPoint = 'gateGltfModel';
 $GateProgramRewrites = FALSE;
@@ -47,6 +47,7 @@ $GateProgramRewrites = FALSE;
 // / Returns what is wrong with it, which is empty where nothing is.
 // / A data URI holds what it names. Its header, everything before its first comma, must be shorter than 128 bytes, because a longer
 // / one reaches a read outside the header's buffer in an Assimp without pull request #7029, CVE-2026-129478.
+// / Its header must end ;base64, from v4.4.8, which is how a glTF writer writes one, because a reader may read any other as a path.
 // / A buffer must be a data URI, because a buffer is the geometry & one named by a path is read from that path into the model made.
 // / An image may also be a plain file name, which finds nothing beside a model alone in its folder.
 // / Assimp reads a uri as a data URI where it begins with data: in lower case, & as a path otherwise, so only that spelling is one.
@@ -58,7 +59,9 @@ function gateGltfUnsafeUri($uriHead, $uriIsLonger, $uriIsBuffer) {
   $commaAt = FALSE;
   if (strncmp((string)$uriHead, 'data:', 5) === 0) {
     $commaAt = strpos((string)$uriHead, ',');
-    if ($commaAt === FALSE or $commaAt >= 128) $UnsafeReason = 'a data URI whose header is 128 bytes or longer'; }
+    if ($commaAt === FALSE or $commaAt >= 128) $UnsafeReason = 'a data URI whose header is 128 bytes or longer';
+    // / The shortest that is base64 is data:;base64, whose comma is its thirteenth byte.
+    else if ($commaAt < 12 or substr((string)$uriHead, $commaAt - 7, 7) !== ';base64') $UnsafeReason = 'a data URI that is not base64'; }
   else if ($uriIsBuffer) $UnsafeReason = 'named by a path, where a buffer must be held in a data URI';
   else if ($uriIsLonger) $UnsafeReason = 'named by a path longer than 512 bytes';
   else if (!gatePlainName($uriHead)) $UnsafeReason = 'named by a path, where an image must be a data URI or a plain file name';

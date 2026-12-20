@@ -31,7 +31,7 @@
 $LanguageStringsLoaded = TRUE;
 // / The version of this language pack for compatibility checking.
 // / Compatibility check takes place in convertCore.php, buildGui() function.
-$LanguageVersion = 'v4.3.0';
+$LanguageVersion = 'v4.4.8';
 $LanguageVersion = ltrim($LanguageVersion, 'vV');
 // / Set the reading direction for text on the page.
 $GUIDirection = 'rtl';
@@ -675,6 +675,16 @@ $Gui2Text253 = 'ܫܲܚܠܸܦ ܗܵܢܵܐ ܓܪܵܦ';
 $Gui2Text254 = 'ܫܲܚܠܸܦ ܓܪܵܦ';
 // / 'Graphs'
 $Gui2Text255 = 'ܓܪܵܦܹ̈ܐ';
+// / 'Preview'
+$Gui2Text256 = 'ܚܙܵܝܬܵܐ ܩܲܕܡܵܝܬܵܐ';
+// / 'Close Preview Options'
+$Gui2Text257 = 'ܐܲܚܸܕ ܓܘܼܒܵܝܹܐ ܕܚܙܵܝܬܵܐ ܩܲܕܡܵܝܬܵܐ';
+// / 'Draw A Picture Of This Model'
+$Gui2Text258 = 'ܨܘܼܪ ܨܘܼܪܬܵܐ ܕܗܵܢܵܐ ܛܘܼܦܣܵܐ';
+// / 'A picture of it is drawn beside it, from above & to one side. Workbench is quick & plain, & Cycles is lit & shaded, & slower.'
+$Gui2Text259 = 'ܨܘܼܪܬܹܗ ܡܸܬܨܵܝܪܵܐ ܥܲܠ ܓܸܢܒܹܗ، ܡܸܢ ܠܥܸܠ ܘܡܸܢ ܓܸܢܒܵܐ. Workbench ܩܲܠܝܼܠܵܐ ܘܦܫܝܼܛܵܐ ܝܠܹܗ، ܘCycles ܢܘܼܗܪܵܐ ܘܛܸܠܵܠܵܐ ܐܝܼܬܠܹܗ، ܐܸܠܵܐ ܝܲܩܝܼܪܵܐ ܝܠܹܗ.';
+// / 'Renderer'
+$Gui2Text260 = 'ܡܲܥܒܕܵܢܵܐ ܕܨܘܼܪܬܵܐ';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

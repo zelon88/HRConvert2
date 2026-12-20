@@ -6,7 +6,8 @@
 // TestRequireAgreement & TestAgreeAgain stand in for them, in Part 10.
 // From v5.1.1ur it holds the core to the limit on attempts, in Part 13, to what an attempt that did not fail takes back, & to an attempt
 // whose record cannot be opened, which is refused. From v5.1.1ur it holds the core to a trade asked again & to a pass for an upload, in
-// Part 14, with each upload's $_FILES & REQUEST_TIME_FLOAT made up here.
+// Part 14, with each upload's $_FILES & REQUEST_TIME_FLOAT made up here, & to a pass given before its account is disabled or takes a new
+// password, which signs nothing in.
 //
 //   sudo bash Documentation/Build/Tests/contained.sh php Documentation/Build/Tests/test_userkeys-cli.php
 // Run it from the root of the application under test. A tree named after it is tested instead, & must be that root.
@@ -926,6 +927,26 @@ list ($endedIsValid) = spendUploadPass($endedPass);
 list ($strangerOutcome, $strangerPass) = issueUploadPass(substr($passKey, 0, 32).bin2hex(random_bytes(32)));
 check('a pass signs nothing in once its sign in is over, & a key that signs nothing in is given none', $endedPassOutcome === 'pass' && $endedIsValid === FALSE && $strangerOutcome === 'signed-out'
   && $strangerPass === '');
+// A pass given before its account is disabled, or before the account takes a new password, signs nothing in, because either ends the sign
+// in & leaves its record on the disk, where the pass is found & spent all the same. Each upload begins half a second after its pass was
+// given, so only the sign in decides. Purple_Team REL-HRConvert2-v4.4.7 finding 6 asked for both, from HRConvert2 v4.4.8.
+list ($disabledSignedIn, $disabledKey) = signIn('lena', 'lena password one');
+list ($disabledPassOutcome, $disabledPass) = issueUploadPass($disabledKey);
+list ($lenaDisabled) = changeAccountByAdministrator('lena', 'disable');
+$_SERVER['REQUEST_TIME_FLOAT'] = (float)(signInOnDisk($disabledKey)['Passes'][0]['Given'] ?? 0) + 0.5;
+$disabledSpent = spendUploadPass($disabledPass);
+list ($lenaEnabled) = changeAccountByAdministrator('lena', 'enable');
+check('a pass given before its account is disabled signs nothing in, though its sign in\'s record is still on the disk, & is spent all the same',
+  $disabledSignedIn === 'signed-in' && $disabledPassOutcome === 'pass' && $lenaDisabled === TRUE && $lenaEnabled === TRUE && $disabledSpent === array(FALSE, array(), '', '')
+  && (signInOnDisk($disabledKey)['Passes'] ?? NULL) === array(), json_encode(array($disabledPassOutcome, $lenaDisabled, $disabledSpent[0], $disabledSpent[2] === $lenaName)));
+list ($renewedSignedIn, $renewedKey) = signIn('lena', 'lena password one');
+list ($renewedPassOutcome, $renewedPass) = issueUploadPass($renewedKey);
+list ($renewedOutcome) = changeAccountPassword($renewedKey, 'lena password one', 'lena password two');
+$_SERVER['REQUEST_TIME_FLOAT'] = (float)(signInOnDisk($renewedKey)['Passes'][0]['Given'] ?? 0) + 0.5;
+$renewedSpent = spendUploadPass($renewedPass);
+check('a pass given before its account takes a new password signs nothing in, though its sign in\'s record is still on the disk, & is spent all the same',
+  $renewedSignedIn === 'signed-in' && $renewedPassOutcome === 'pass' && $renewedOutcome === 'password-changed' && $renewedSpent === array(FALSE, array(), '', '')
+  && (signInOnDisk($renewedKey)['Passes'] ?? NULL) === array(), json_encode(array($renewedPassOutcome, $renewedOutcome, $renewedSpent[0], $renewedSpent[2] === $lenaName)));
 $_FILES = array();
 unset($_SERVER['REQUEST_TIME_FLOAT']);
 

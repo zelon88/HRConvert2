@@ -36,6 +36,6 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-2: Thi
 
 // / -----------------------------------------------------------------------------------
 // / The version of this HRConvert2 installation.
-$Version = 'v4.4.7';
+$Version = 'v4.4.8';
 $Version = ltrim($Version, 'vV');
 // / -----------------------------------------------------------------------------------

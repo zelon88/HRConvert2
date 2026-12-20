@@ -37,7 +37,7 @@
 $LanguageStringsLoaded = TRUE;
 // / The version of this language pack for compatibility checking.
 // / Compatibility check takes place in convertCore.php, buildGui() function.
-$LanguageVersion = 'v4.3.0';
+$LanguageVersion = 'v4.4.8';
 $LanguageVersion = ltrim($LanguageVersion, 'vV');
 // / Set the reading direction for text on the page.
 $GUIDirection = 'ltr';
@@ -682,6 +682,16 @@ $Gui2Text253 = 'Konversi Graf Ini';
 $Gui2Text254 = 'Konversi Graf';
 // / 'Graphs'
 $Gui2Text255 = 'Graf';
+// / 'Preview'
+$Gui2Text256 = 'Pratinjau';
+// / 'Close Preview Options'
+$Gui2Text257 = 'Tutup Opsi Pratinjau';
+// / 'Draw A Picture Of This Model'
+$Gui2Text258 = 'Gambar Model Ini';
+// / 'A picture of it is drawn beside it, from above & to one side. Workbench is quick & plain, & Cycles is lit & shaded, & slower.'
+$Gui2Text259 = 'Sebuah gambarnya dibuat di sampingnya, dari atas dan dari samping. Workbench cepat dan sederhana, sedangkan Cycles diberi cahaya dan bayangan, tetapi lebih lambat.';
+// / 'Renderer'
+$Gui2Text260 = 'Perender';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

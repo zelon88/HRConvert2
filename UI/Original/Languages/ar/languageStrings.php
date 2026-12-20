@@ -31,7 +31,7 @@
 $LanguageStringsLoaded = TRUE;
 // / The version of this language pack for compatibility checking.
 // / Compatibility check takes place in convertCore.php, buildGui() function.
-$LanguageVersion = 'v4.3.0';
+$LanguageVersion = 'v4.4.8';
 $LanguageVersion = ltrim($LanguageVersion, 'vV');
 // / Set the reading direction for text on the page.
 $GUIDirection = 'rtl';
@@ -681,6 +681,16 @@ $Gui2Text253 = 'تحويل هذا المخطط';
 $Gui2Text254 = 'تحويل المخطط';
 // / 'Graphs'
 $Gui2Text255 = 'المخططات';
+// / 'Preview'
+$Gui2Text256 = 'معاينة';
+// / 'Close Preview Options'
+$Gui2Text257 = 'إغلاق خيارات المعاينة';
+// / 'Draw A Picture Of This Model'
+$Gui2Text258 = 'رسم صورة لهذا النموذج';
+// / 'A picture of it is drawn beside it, from above & to one side. Workbench is quick & plain, & Cycles is lit & shaded, & slower.'
+$Gui2Text259 = 'تُرسم صورة له بجانبه، من الأعلى ومن جانب واحد. Workbench سريع وبسيط، وCycles مضاء ومظلل، لكنه أبطأ.';
+// / 'Renderer'
+$Gui2Text260 = 'محرك العرض';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

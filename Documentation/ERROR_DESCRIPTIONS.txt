@@ -1109,6 +1109,27 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-37, <SESSION_IDENTIFIER>: Preview Failed!
+
+FILE
+  convertCore.php
+
+FATAL
+  YES
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.4.8. A selection of models was sent to have a picture drawn of each, & no picture was drawn of any of them.
+  The Preview pipeline raised one of 9200 through 9208, or a warning names each file & why it was refused.
+  No Preview pipeline could be reached. ERROR 34006 precedes this one.
+  A picture is drawn beside each model, so nothing a user holds is changed when this error fires.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
   ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-300, <SESSION_IDENTIFIER>: Could not process extension for file <FILE_PATH>!
 
 FILE
@@ -2642,6 +2663,369 @@ ERROR DESCRIPTION
   named another program in the Binary of the Assimp entry in Resources/Contract/depends.php, or the own build was replaced by hand.
   Put the Binary back to assimp & run  sudo php convertCore.php --setup --install-depends --subsystem="3D Models" .
 
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9100, <SESSION_IDENTIFIER>: Blender produced no file after <ADDITIONAL_DATA> attempt(s)! Blender said: <REASON>
+
+FILE
+  Resources/Pipelines/ModelBlender/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.4.8. Blender ran in the ModelBlender pipeline & left no file. A run that ended by itself is not asked again, because it
+  would leave none again, & one a signal stopped is, as pipelineRetryIsDue() decides.
+  <REASON> is the last line Blender printed that is neither its banner nor a notice from Mesa's EGL, & the error ends Blender said
+  nothing. where it printed none. The scene holds no model, so nothing was written. means the file held nothing that can be
+  written as a model, as a scene of cameras & lights alone. Blender reads no <FORMAT> here. & Blender writes no <FORMAT> here.
+  mean the pipeline asked for a format blenderFormats() does not list, which is a fault in the pipeline. An error of Python's,
+  such as RuntimeError, names what the importer or the exporter could not do with this file.
+  A run that ended with status 139 crashed, & one that ended with 124 reached its time limit. Blender needs more than 256 MiB of
+  memory to start, so a Model figure in --Maximum Per Conversion Resources-- scaled below that ends every run.
+  With --Enhanced Logging Verbosity-- on, the entry after this one carries all Blender printed.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9101, <SESSION_IDENTIFIER>: The installed Blender version is missing, unidentifiable, too old or too new! It is <STATUS>: <REASON>
+
+FILE
+  Resources/Pipelines/ModelBlender/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.4.8. The ModelBlender pipeline converts with Blender, & the manifest could not verify it. Nothing was run.
+  <STATUS> is the status the Dependency Core gave Blender, & <REASON> the line of its output that says the most. absent means
+  Blender is not installed, outdated means it is older than 4.0, & a Blender of 4.1 or later is refused too, because a release the
+  audit has not seen is never run. Debian 12 carries 3.4.1 & Ubuntu 22.04 carries 3.0.1, & both are refused.
+  Run  sudo php convertCore.php --setup --install-depends --subsystem="3D Scenes"  to install it.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9102, <SESSION_IDENTIFIER>: NumPy is not usable, so Blender reads & writes no glb, no gltf & no fbx! It is <STATUS>, & said: <REASON>.
+
+FILE
+  Resources/Pipelines/ModelBlender/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.4.8. A conversion that reads or writes a glb, a gltf or an fbx was refused before anything ran, because Blender's glTF &
+  FBX importers & exporters import NumPy before they do anything, & the manifest could not verify it.
+  NumPy is asked of Blender itself, so the NumPy found is the one Blender loads. absent with No module named 'numpy' means the
+  python3-numpy package is not installed. Run  sudo php convertCore.php --setup --install-depends --subsystem="3D Scenes" .
+  Every other pair Blender converts goes on without it.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9103, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this Blender conversion cannot be isolated!
+
+FILE
+  Resources/Pipelines/ModelBlender/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.4.8. The blender sandbox profile sets RequireSandbox, so Blender never runs without a sandbox, whatever --Require
+  Sandbox-- & --Require Sandbox On Docker-- say, because a scene names other files by a path & Blender's readers of obj & ply are
+  C++. Nothing was run.
+  In Docker, start the container with  --cap-add SYS_ADMIN  so it can build the sandbox. Run  php convertCore.php -v  to see
+  whether the sandbox works, & -fp to repair it.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9104, <SESSION_IDENTIFIER>: Blender cannot write the <FILE_TYPE> format here!
+
+FILE
+  Resources/Pipelines/ModelBlender/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.4.8. The ModelBlender pipeline was asked for a format blenderFormats() does not list as one Blender writes, which are
+  blend, obj, ply, stl, fbx, gltf, glb, x3d, 3ds & dxf. Nothing was run.
+  dispatch hands the pipeline only a pair its pipelineConfig.php declares, so this means the two lists differ, which is a fault in
+  the pipeline.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9105, <SESSION_IDENTIFIER>: Blender does not read the <FILE_TYPE> format here!
+
+FILE
+  Resources/Pipelines/ModelBlender/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.4.8. The ModelBlender pipeline was handed a format blenderFormats() does not list as one Blender reads, which are obj,
+  ply, stl, fbx, gltf, glb, x3d, wrl, 3ds & dxf. Nothing was run. blend is written & never read, because a blend is trusted as a
+  script is, so a blend is refused here, & Blender's own program refuses one before it opens it, with Blender reads no blend here.
+  dispatch hands the pipeline only a pair its pipelineConfig.php declares, so this means the two lists differ, which is a fault in
+  the pipeline. Blender reads no off, & the Model pipeline reads it with trimesh.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9106, <SESSION_IDENTIFIER>: Could not stage <FILE_NAME> for conversion!
+
+FILE
+  Resources/Pipelines/ModelBlender/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.4.8. The ModelBlender pipeline converts in a folder of its own beside the staged upload, with an in folder Blender reads
+  & an out folder it writes, & one of them could not be made, or the upload could not be linked or copied into it. Nothing was
+  run.
+  It is raised too where a gltf was asked for & no free name could be found for the buffer written beside it.
+  The session folder is full, or not writable by the web server's account. Run  sudo php convertCore.php -fp .
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9107, <SESSION_IDENTIFIER>: Could not move the converted model to <FILE_NAME>! <REASON>
+
+FILE
+  Resources/Pipelines/ModelBlender/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.4.8. Blender wrote the model, & it could not be placed in the session under the name the core chose. <REASON> says why:
+  what was written is not a plain file, the buffer written beside a gltf is not a plain file or its name was taken, or the model
+  could not be written there. Nothing the user held was written over.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9200, <SESSION_IDENTIFIER>: Blender is missing, unidentifiable, too old or too new, so no picture was drawn! It is <STATUS>: <REASON>
+
+FILE
+  Resources/Pipelines/Preview/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.4.8. The Preview pipeline draws with Blender, & the manifest could not verify it, so no model of the selection was
+  drawn.
+  <STATUS> is the status the Dependency Core gave Blender, & <REASON> the line of its output that says the most. Blender 4.0 is
+  the floor, & 4.1 the first version refused. Run  sudo php convertCore.php --setup --install-depends --subsystem="3D Scenes"  to
+  install it.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9201, <SESSION_IDENTIFIER>: Could not sanitize the input file!
+
+FILE
+  Resources/Pipelines/Preview/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.4.8. A file named in a request for a picture could not be sanitized.
+  The user submitted a request that was incorrect, malformed, or corrupt.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9202, <SESSION_IDENTIFIER>: Could not verify the input file.
+
+FILE
+  Resources/Pipelines/Preview/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.4.8. A model named in a request for a picture is not in the session, or could not be staged.
+  The user asked for a picture of a file that does not exist, or one deleted for exceeding the --File Deletion Age Threshold--
+  specified in config.php.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9203, <SESSION_IDENTIFIER>: Could not perform a virus scan of <FILE_NAME>, so no picture was drawn!
+
+FILE
+  Resources/Pipelines/Preview/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.4.8. --Virus Scanning-- is on, & the scan of the model did not complete, so Blender never read it. The rest of the
+  selection goes on.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9204, <SESSION_IDENTIFIER>: A folder to draw <FILE_NAME> in could not be made, so no picture was drawn!
+
+FILE
+  Resources/Pipelines/Preview/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.4.8. Each picture is drawn in a folder of its own inside the session, with an in folder Blender reads & an out folder it
+  writes, & one of them could not be made, or the model could not be copied into it.
+  The session folder is full, or not writable by the web server's account. Run  sudo php convertCore.php -fp .
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9205, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so no picture can be drawn in isolation!
+
+FILE
+  Resources/Pipelines/Preview/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.4.8. The blender sandbox profile sets RequireSandbox, so Blender never runs without a sandbox, whatever the settings
+  say. Nothing was run.
+  In Docker, start the container with  --cap-add SYS_ADMIN  so it can build the sandbox. Run  php convertCore.php -v  to see
+  whether the sandbox works, & -fp to repair it.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9206, <SESSION_IDENTIFIER>: Blender drew no picture of <FILE_NAME>! Blender said: <REASON>
+
+FILE
+  Resources/Pipelines/Preview/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.4.8. Blender ran & wrote no picture. Where Workbench was asked for, Cycles was asked too, after a warning, so both drew
+  nothing.
+  <REASON> is the last line Blender printed that is neither its banner nor a notice from Mesa's EGL, & the error ends Blender said
+  nothing. where it printed none. The scene holds no model, so no picture was drawn. means the file held nothing that can be
+  drawn, as a scene of cameras & lights alone. An error of Python's names what the importer could not do with this file.
+  A run that ended with status 124 reached its time limit, which a large model drawn with Cycles can. --Maximum Per Conversion
+  Runtime-- sets it, by the Model figure.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9207, <SESSION_IDENTIFIER>: Could not place the picture <FILE_NAME> in the session!
+
+FILE
+  Resources/Pipelines/Preview/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.4.8. Blender drew the picture, & placeSessionFile() could not place it beside the model under its name or the next free
+  one.
+  The session folder is full, or not writable by the web server's account. Nothing the user held was written over.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9208, <SESSION_IDENTIFIER>: NumPy is not usable, so Blender draws no glb, no gltf & no fbx! It is <STATUS>, & said: <REASON>.
+
+FILE
+  Resources/Pipelines/Preview/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.4.8. A picture of a glb, a gltf or an fbx was refused before anything ran, because Blender's glTF & FBX importers import
+  NumPy before they read anything, & the manifest could not verify it. The rest of the selection goes on.
+  Run  sudo php convertCore.php --setup --install-depends --subsystem="3D Scenes" .
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -7918,8 +8302,9 @@ WARNINGS ABOUT THE GATE
       memory_limit judges a larger file. -fp writes PHP's settings for the web server.
     WARNING!!! <FILE_NAME> <REASON>. The <PIPELINE> pipeline read the copy the gate program <NAME> made.
       The program passed the file as a copy it rewrote, & the pipeline read the copy. The OBJ program leaves out of its copy each line
-      that names a material library by a path, & <REASON> counts the lines it left out, because the model converts without those
-      materials. The copy is in a folder of its own beside the staged upload, & goes once the pipeline returns.
+      that names a material library it may not read, & <REASON> counts the lines it left out, because the model converts without
+      those materials. From v4.4.8 the reason says the library is one it may not read, where until then it said a path. The copy
+      is in a folder of its own beside the staged upload, & goes once the pipeline returns.
     WARNING!!! The gate program <NAME> could not judge <FILE_NAME>, because <REASON>.
       The file was not judged, which is no fault of the file's. The program could not read it, the copy it rewrote could not be written,
       or what the program reads with is missing, as PHP's XML extension is for a dae where PHP XML is not installed. The pipeline was
@@ -9416,9 +9801,11 @@ WARNINGS ABOUT ACCOUNTS
       it was kept. A copy of an upload sent again by anybody who held it is refused this way, & so is an upload begun too
       late, as on a connection so slow, or a browser so busy, that it began after the window was over. Raise
       --Sign In Upload Pass Window-- where this server's visitors upload over links that slow, & sudo php convertCore.php
-      --config shows it. The time a request began is the one PHP gives, which Apache's own PHP module takes as Apache reads
-      the request's first line. Where PHP is run another way that takes it once the body has arrived, a long upload is
-      refused this way too.
+      --config shows it. The time a request began is the one PHP gives, which Apache's own PHP module takes as Apache
+      reads the request's first line. Where PHP is run another way that takes it once the body has arrived, a long
+      upload is refused this way too, & so is one that reaches Apache through a proxy that holds the whole of an upload
+      before it passes it on, as nginx does by default. In nginx,  proxy_request_buffering off;  in the location that
+      passes requests to HRConvert2 stops it.
     WARNING!!! A workflow worker was handed an account that is gone or disabled or has no folder, so it acts for nobody.
       A signed in user started a workflow, & before its worker began the account was removed or disabled, or its folder in
       Users could not be made. The worker finds no job & stops, & the workflow does not run. Nothing was wrong with this server
@@ -12386,6 +12773,27 @@ WARNINGS ABOUT IDENTIFYING & STRIPPING FILES
       A clean copy is made only of a format the pipeline strips, of a file the scan found clean, & under a name sanitize() leaves as it is.
     WARNING!!! The folder the metadata of <FILE_NAME> was stripped in could not be removed. It is removed with the session.
       Each copy is stripped in a folder of its own inside the session, which the sweep removes with the session.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+WARNINGS ABOUT DRAWING A MODEL
+  A warning carries no error number & never halts anything. Each says what happened & what was done about it.
+  The Preview pipeline raises these, from Resources/Pipelines/Preview/pipeline.php, from v4.4.8.
+    WARNING!!! A picture was asked for in a format that is neither jpg nor webp, so a jpg was drawn.
+      A page & a workflow offer only those two, so another was not sent by a page.
+    WARNING!!! A picture was asked of a renderer that is neither Workbench nor Cycles, so Workbench drew it.
+      A page & a workflow offer only those two, so another was not sent by a page.
+    WARNING!!! The file <FILE_NAME> is not a format a picture is drawn of here, so none was drawn.
+      A picture is drawn of a format the Preview pipeline reads that --Supported Model Input Formats-- names too.
+    WARNING!!! A virus was found in <FILE_NAME>, so no picture was drawn.
+    WARNING!!! Workbench drew no picture of <FILE_NAME>, so Cycles drew it instead.
+      Workbench draws through Mesa's EGL with no GPU & no display. Where Mesa is missing, or it fails, Cycles draws the picture on the
+      processor, which is slower. Run  sudo php convertCore.php --setup --install-depends --subsystem="3D Scenes"  to install Mesa.
+    WARNING!!! The name <FILE_NAME> is not one this server accepts, so the picture drawn under it was not kept.
+      A picture is kept only under a name sanitize() leaves as it is.
+    WARNING!!! The folder the picture <FILE_NAME> was drawn in could not be removed. It is removed with the session.
+      Each picture is drawn in a folder of its own inside the session, which the sweep removes with the session.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 

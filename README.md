@@ -3,13 +3,13 @@
 </p>
 
 <p align="center">
-  <strong>Convert almost anything, on your own server. Nothing ever leaves it.</strong><br>
-  A self-hosted file converter for the public internet, with every converter locked in a sandbox.
+  <strong>Convert almost anything, on your own server.</strong><br>
+  A self-hosted file converter, built for the public internet.
 </p>
 
 <p align="center">
-  <strong>530+ formats</strong> · <strong>26 languages</strong> · <strong>runs on a Raspberry Pi</strong><br>
-  <strong><a href="#-workflows-that-save-the-clicking">multi-step workflows</a></strong> · <strong><a href="#-optional-accounts-still-no-cookies">optional accounts</a></strong> · <strong>no cookies, database or tracking</strong>
+  <strong>530+ formats</strong> · <strong>26 languages</strong> · <strong>Docker image for amd64 and arm64</strong><br>
+  <strong><a href="#-workflows-that-save-the-clicking">multi-step workflows</a></strong> · <strong><a href="#-optional-accounts-still-no-cookies">optional accounts</a></strong> · <strong>no cookies, database or analytics</strong>
 </p>
 
 <p align="center">
@@ -34,10 +34,10 @@ Free online converters are paid for with your files. Upload a contract, a medica
 
 | Promise | What it means |
 | :--- | :--- |
-| 🏠 **Nothing transmitted** | Every conversion runs on your server, with local tools. No CDN, no analytics, no telemetry. |
-| 👤 **No cookies, no account needed** | Visitors are anonymous, and each gets an isolated folder nobody else can see. Optional accounts, off by default, let a user keep files of their own, still without a cookie. |
+| 🏠 **No analytics or telemetry** | HRConvert2 uses no cookies, no database, no CDN, no analytics and no telemetry. |
+| 👤 **No cookies, no account needed** | Each visitor gets an isolated folder nobody else can see. Optional accounts, off by default, let a user keep files of their own, still without a cookie. |
 | 🗑️ **Files expire** | Uploads and results are deleted automatically after an age you choose, unless a signed-in user keeps them. |
-| 🧱 **Sandboxed converters** | Every tool that parses an upload runs in a bubblewrap sandbox with no network. |
+| 🧱 **Sandboxed converters** | HRConvert2 runs its file converters inside a bubblewrap sandbox. A server that cannot build the sandbox refuses those conversions by default. In Docker, start the container with `--cap-add SYS_ADMIN` so it can build the sandbox. Without it, most converters are refused and the rest run unprotected, with a warning. |
 | 🌍 **Built for strangers** | Designed to be put on the public internet and attacked, and documented that way. |
 
 ---
@@ -52,7 +52,7 @@ Free online converters are paid for with your files. Upload a contract, a medica
 <td valign="top">
 
 1. **Drop files in.** Any number, any mix of types. Archives, photos, documents, 3D models, video.
-2. **Choose what to do with each one.** Convert, compress, extract, run OCR, identify, virus scan, strip metadata, merge or split PDFs, rename, share or delete. Only the options that make sense for that file, and that your server has the tools for, appear.
+2. **Choose what to do with each one.** Convert, compress, extract, run OCR, identify, virus scan, strip metadata, merge or split PDFs, draw a picture of a 3D model, rename, share or delete. Only the options that make sense for that file, and that your server has the tools for, appear.
 3. **Do it to many at once.** Tick several files to convert or archive them together, or hand them to a **[workflow](#-workflows-that-save-the-clicking)** that runs several steps in a row.
 4. **Download the result and walk away.** Files expire on their own, unless you signed in to keep them.
 
@@ -60,14 +60,14 @@ Free online converters are paid for with your files. Upload a contract, a medica
 </tr>
 </table>
 
-Every conversion travels the same path:
+A conversion travels this path, on a server that can build the sandbox:
 
 ```mermaid
 flowchart LR
     A["Browser<br/>no cookie"] -->|upload| B["HRConvert2"]
     B --> C["Pipeline<br/>image, video, document, 3D ..."]
     C --> E
-    subgraph S["bubblewrap sandbox, no network"]
+    subgraph S["bubblewrap sandbox"]
         E["ImageMagick, FFmpeg,<br/>LibreOffice, OpenSCAD ..."]
     end
 ```
@@ -129,7 +129,7 @@ Accounts are **off by default**, and an installation that leaves them off works 
 - **📁 Files that stay.** A signed-in user's uploads go to a private folder that automatic expiry never touches, up to a quota you set. A workflow they start works on their files.
 - **🚦 Guessing goes nowhere.** Failed attempts are limited for each network address and each account. A wrong username is refused exactly like a wrong password, and takes just as long.
 - **📧 Codes, not links.** Confirming an email address and recovering a password use a short emailed code, handed to your server's own mail system. HRConvert2 connects to no mail service itself. No mail system? Make accounts and reset passwords from the terminal.
-- **🚪 You decide who comes in.** Turned on, anyone may register, and anonymous visitors work as before. Close registration and make every account yourself, or require everyone to sign in.
+- **🚪 You decide who comes in.** Turned on, anyone may register, and visitors who do not sign in work as before. Close registration and make every account yourself, or require everyone to sign in.
 
 ```mermaid
 %%{init: {"sequence": {"mirrorActors": false}}}%%
@@ -166,7 +166,9 @@ Then open `http://your-server/HRProprietary/HRConvert2/convertCore.php` and star
 docker run -d -p 8080:80 --cap-add SYS_ADMIN -v hrconvert2-data:/DATA/HRConvert2 zelon88/hrconvert2
 ```
 
-`SYS_ADMIN` lets the container build the sandbox every converter runs in. Leave it off and the container cannot build one, so documents, e-books, SVG, drawings, 3D models, audio, video, subtitles, streams, images, OCR, traces and metadata stripping are refused, and everything else runs unprotected. No process that converts or serves a user's file holds `SYS_ADMIN`, or any other capability. Run `php convertCore.php -v` inside the container to confirm the sandbox works. The named volume keeps sessions, accounts and their files when you replace the container to update, and [DOCKER_BUILD_INSTRUCTIONS](Documentation/DOCKER_BUILD_INSTRUCTIONS.txt) lists what else to keep, such as your settings.
+`SYS_ADMIN` lets the container build the sandbox HRConvert2 runs its converters in. Leave it off and the container cannot build one, so documents, e-books, SVG, drawings, 3D models, audio, video, subtitles, streams, images, OCR, traces and metadata stripping are refused, and everything else runs unprotected. No process that converts or serves a user's file holds `SYS_ADMIN`, or any other capability. Run `php convertCore.php -v` inside the container to confirm the sandbox works. The named volume keeps sessions, accounts and their files when you replace the container to update, and [DOCKER_BUILD_INSTRUCTIONS](Documentation/DOCKER_BUILD_INSTRUCTIONS.txt) lists what else to keep, such as your settings.
+
+The image is built on Debian 12, whose Blender is older than HRConvert2 accepts, so the image draws no model previews and converts none of the formats only Blender reads.
 
 ### 🩺 When Something Is Wrong
 ```bash
@@ -191,7 +193,7 @@ sudo php convertCore.php -fp    # Repair permissions & the web server setup
 | **E-Books** | epub, mobi, azw, azw3, azw4, htmlz |
 | **Archives** | zip, rar, 7z, tar, gz, bz2, xz, cab, arj, deb, rpm |
 | **Extract** | Every file an archive holds, placed beside it, within the size & count limits you set |
-| **3D Models** | obj, fbx, gltf, glb, stl, ply, off, 3ds & collada, into those & x3d, ctm, 3mf, x, dxf & wrl, and OpenSCAD sources |
+| **3D Models** | obj, fbx, gltf, glb, stl, ply, off, 3ds, x3d, wrl & dxf, into obj, fbx, gltf, glb, stl, ply, off, 3ds, x3d, dxf, Blender's blend, collada, 3mf & x, keeping animation between glb, gltf & fbx. OpenSCAD sources too |
 | **Drawings & Vectors** | dxf, dia, vdx, svg, ai, emf, CorelDRAW cdr, Visio vsd |
 | **Tracing** | Trace a logo, a signature or a scanned drawing into svg, dxf, pdf or eps outlines |
 | **Data Files** | json, yaml, toml, xml & csv, into one another |
@@ -204,6 +206,7 @@ sudo php convertCore.php -fp    # Repair permissions & the web server setup
 | **Identify** | Size, type, character set & hashes of any file, and whether its name matches what it holds |
 | **Strip Metadata** | A copy of a photo, PDF, office document, ebook, song or video without its authors, places, dates or the software that made it |
 | **Merge & Split PDFs** | Put several PDFs into one, or make a PDF of each page |
+| **Model Previews** | A picture of a 3D model, as jpg or webp, drawn by Blender with Workbench or Cycles |
 | **Rename & Delete** | Rename one file or every selected file from a pattern, keeping each extension, or delete a selection |
 | **Workflows** | Any of the above, chained into one run. See [Workflows](#-workflows-that-save-the-clicking). |
 | **Live Streams** | Capture and convert m3u8 playlists |
@@ -215,9 +218,9 @@ sudo php convertCore.php -fp    # Repair permissions & the web server setup
 
 HRConvert2 assumes every tool that parses a hostile file can be exploited. So the sandbox is the security boundary, and everything else is a layer on top of it.
 
-- **🧱 Sandboxed converters.** ImageMagick, FFmpeg, LibreOffice, Inkscape, OpenSCAD and every other converter run inside bubblewrap. Each sees only its own input and output, with no network at all.
-- **🧼 Hostile inputs disarmed.** OpenSCAD sources are rewritten before they render. Archives are listed before they are opened & measured while they are extracted, & their links are pruned before they reach anything. Stream URLs are inspected before FFmpeg sees them. Every model but an FBX is judged by a gate program for its format before the reader that converts it opens it, & a model is converted in a folder of its own. Fetched files are checked before they are placed.
-- **📋 An audited supply chain.** Every dependency is declared in one manifest with minimum and maximum versions. Every pipeline carries an approval record for the dependencies it uses, and approvals expire every year. Where a distribution's package is too old, or carries more than HRConvert2 should run, HRConvert2 builds its own, pinned by commit or checksum: Assimp with three reviewed importers, 7-Zip, ImageMagick and FFmpeg.
+- **🧱 Sandboxed converters.** HRConvert2 runs its file converters inside a bubblewrap sandbox. A server that cannot build the sandbox refuses those conversions by default. In Docker, start the container with `--cap-add SYS_ADMIN` so it can build the sandbox. Without it, most converters are refused and the rest run unprotected, with a warning.
+- **🧼 Hostile inputs disarmed.** OpenSCAD sources are rewritten before they render. Archives are listed before they are opened & measured while they are extracted, & their links are pruned before they reach anything. Stream URLs are inspected before FFmpeg sees them. Every model but an fbx, an x3d, a wrl or a dxf is judged by a gate program for its format before the reader that converts it opens it. From v4.4.8 Blender reads those four with no gate program, inside the sandbox. A model is converted in a folder of its own. Fetched files are checked before they are placed.
+- **📋 An audited supply chain.** Every dependency is declared in one manifest, many with a minimum version and some with a maximum. Every pipeline carries an approval record for the dependencies it uses, and approvals expire every year. Where a distribution's package is too old, or carries more than HRConvert2 should run, HRConvert2 builds its own, pinned by commit or checksum: Assimp with three reviewed importers, 7-Zip, ImageMagick and FFmpeg.
 - **🏆 Reports are welcome and credited.** Every advisory is accepted, and every reporter is credited publicly once the fix ships. Two were credited in v4.0.0. See the [Security Policy](Documentation/SECURITY.md).
 - **🔍 Checked by machine as well as by hand.** Two independent linters, in Python and Bash, check every change, and each check is proven against faults planted on purpose. Every error the application can raise is documented with its cause and its fix.
 - **🔑 No guessable secrets.** Sessions derive from a per-install secret, and updates need shell access.
@@ -279,8 +282,10 @@ Every command exits with a status a script can act on. See the [full command ref
 | **OS** | Debian or Ubuntu Linux |
 | **Web server** | Apache 2.4 |
 | **PHP** | 8.0 or later |
-| **Hardware** | Raspberry Pi Model B+. Any x86 or x64 machine is comfortable. |
+| **Hardware** | HRConvert2 is developed and tested on x86_64, on Ubuntu 24.04. |
+| **Docker image** | Built for linux/amd64 and linux/arm64. |
 | **Sandbox** | Bubblewrap |
+| **3D scenes & model previews** | Blender 4.0, which Ubuntu 24.04 carries. Debian 12's and Ubuntu 22.04's are older, and refused. |
 | **Email** | Optional. A local mail system, for confirming email addresses and recovering passwords. HRConvert2 installs none. |
 
 The installer handles every dependency. The authoritative list is the manifest, in two halves: [the Engine's](Resources/Engine/depends.php) and [HRConvert2's](Resources/Contract/depends.php).

@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / File information ...
-// / v4.4.6.
+// / v4.4.8.
 // / HRConvert2 Dependency Manifest, the application's half.
 // / This file is data. It defines nothing & does nothing.
 // / The Engine's verifyDependsManifest() reads it. Nothing else may.
@@ -129,7 +129,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-2: Thi
 
 // / -----------------------------------------------------------------------------------
 // / The component version. convertCore.php reads this without executing the file.
-$DependsVersion = 'v4.4.6';
+$DependsVersion = 'v4.4.8';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -447,6 +447,49 @@ $DependsManifest = array(
     'BuildCommand' => 'python3.14 -m pip install --isolated --require-hashes --no-deps --force-reinstall '.escapeshellarg('https://files.pythonhosted.org/packages/48/6f/e6a7b0d326c48687b1dca2fe0d210c2561e5990526063813aeb5aac49fab/trimesh-5.2.4-py3-none-any.whl#sha256=7df0c41da5733bc55b701d2ad5a22f2100733c006d6a2a83177c39264d0d1b03'),
     'Required' => FALSE, 'Subsystem' => '3D Models', 'Requires' => array('Python 3.14', 'pip 3.14', 'NumPy 3.14'),
     'License' => 'MIT', 'Source' => 'https://github.com/mikedh/trimesh', 'Purpose' => 'Reads stl, ply & off, & writes stl, ply & off, for the Model pipeline.'),
+
+  // / ---- 3D scenes, from v4.4.8. ----
+  // / BLENDER CONVERTS 3D SCENES & MODELS & DRAWS A PICTURE OF ONE, for the ModelBlender & Preview pipelines. It is the distribution's
+  // / package, 4.0.2 on Ubuntu 24.04. It reads obj, ply, stl, fbx, gltf, glb, x3d, wrl, 3ds & dxf, & writes blend, obj, ply, stl, fbx,
+  // / gltf, glb, x3d, 3ds & dxf, each through the importer or exporter it carries for it, & draws with Workbench or with Cycles.
+  // / It runs only inside the sandbox, in the background, from its factory settings, with no audio & with auto-execution off. A render
+  // / runs a blend's Freestyle style modules whatever auto-execution says, which is one reason blend input is refused.
+  // / Its version command runs it outside the sandbox, as every version probe runs, & reads nothing an upload holds.
+  // / 4.1 is the first version refused, so a release the audit has not seen is never run. Debian 12 carries 3.4.1 & Ubuntu 22.04 carries
+  // / 3.0.1, & both are refused.
+  array('Name' => 'Blender', 'Binary' => 'blender', 'Type' => 'apt', 'Package' => 'blender',
+    'MinimumVersion' => '4.0', 'MaximumVersion' => '4.1', 'VersionCommand' => 'blender --version', 'VersionPattern' => '/Blender (\d+\.\d+(?:\.\d+)?)/',
+    'Required' => FALSE, 'Subsystem' => '3D Scenes', 'Requires' => array('Bubblewrap'),
+    'License' => 'GPL-2.0-or-later', 'Source' => 'https://www.blender.org', 'Purpose' => 'Converts 3D scenes & models, & draws a picture of one.'),
+  // / NumPy for the Python Blender carries, which is the distribution's own, from v4.4.8. Blender's glTF & FBX importers & exporters
+  // / import it before they read or write anything, so Blender reads & writes no glb, no gltf & no fbx without it. It is asked of Blender
+  // / itself, so the NumPy found is the one Blender loads, whatever python3 names on the host.
+  array('Name' => 'NumPy', 'Binary' => '', 'Type' => 'apt', 'Package' => 'python3-numpy',
+    'MinimumVersion' => '1.24', 'VersionCommand' => 'blender --background --factory-startup --disable-autoexec -noaudio --python-expr '.escapeshellarg('import numpy; print("numpy " + numpy.__version__)'),
+    'VersionPattern' => '/numpy (\d+\.\d+)/',
+    'Required' => FALSE, 'Subsystem' => '3D Scenes', 'Requires' => array('Blender'),
+    'License' => 'BSD-3-Clause', 'Source' => 'https://numpy.org', 'Purpose' => 'Imported by Blender\'s FBX & glTF importers & exporters. Without it Blender reads & writes no fbx, no glb & no gltf.'),
+  // / The Python Blender runs its programs & its Python add-ons with, which is the distribution's own, from v4.4.8. Blender is built against
+  // / libpython3.12 on Ubuntu 24.04, & its package requires it, so it is installed with Blender. It runs every reader here but Blender's
+  // / own of obj & ply, & each program a pipeline hands Blender. It is asked of Blender itself, as NumPy is, so the Python found is the
+  // / one Blender loads, whatever python3 names on the host. 3.13 is the first version refused, because it would be another Blender.
+  array('Name' => 'Python 3.12', 'Binary' => '', 'Type' => 'apt', 'Package' => 'libpython3.12t64',
+    'MinimumVersion' => '3.12', 'MaximumVersion' => '3.13', 'VersionCommand' => 'blender --background --factory-startup --disable-autoexec -noaudio --python-expr '.escapeshellarg('import sys; print("python " + sys.version.split()[0])'),
+    'VersionPattern' => '/python (\d+\.\d+\.\d+)/',
+    'Required' => FALSE, 'Subsystem' => '3D Scenes', 'Requires' => array('Blender'),
+    'License' => 'PSF-2.0', 'Source' => 'https://www.python.org', 'Purpose' => 'Runs Blender\'s programs & the add-ons that read & write every format here but obj, ply & blend.'),
+  // / Mesa draws Blender's Workbench pictures with no GPU & no display, from v4.4.8, through EGL with no surface & llvmpipe, its renderer
+  // / in software. libegl1 is the EGL that Blender's libepoxy opens, libegl-mesa0 is Mesa's, & libgl1-mesa-dri holds llvmpipe. Cycles
+  // / draws with none of them, so a picture Workbench cannot draw is drawn with Cycles, with a warning.
+  // / It is a library, so its version command is the whole of the evidence, read as libEGL's is.
+  // / It requires Blender as well as PHP, because nothing else here draws with it, so a host whose Blender is refused, as Debian 12's is &
+  // / the Docker image's with it, installs none of 3D Scenes.
+  // / --uninstall-depends --subsystem="3D Scenes" removes all four, & the package manager then removes every package that needs them. On
+  // / a desktop that is most of the desktop. See INSTALLATION_INSTRUCTIONS.txt before removing 3D Scenes from a host that runs anything else.
+  array('Name' => 'Mesa', 'Binary' => '', 'Type' => 'apt', 'Package' => 'libegl1 libegl-mesa0 libgl1-mesa-dri',
+    'MinimumVersion' => '', 'VersionCommand' => 'php -r '.escapeshellarg('if (preg_match("#[\x00/]libEGL_mesa\.so\.0\x00#", (string)@file_get_contents("/etc/ld.so.cache")) === 1) exit(0); echo "The dynamic linker knows no libEGL_mesa.so.0 on this host.", PHP_EOL; exit(1);'), 'VersionPattern' => '',
+    'Required' => FALSE, 'Subsystem' => '3D Scenes', 'Requires' => array('PHP', 'Blender'),
+    'License' => 'MIT', 'Source' => 'https://mesa3d.org', 'Purpose' => 'Draws Blender\'s Workbench pictures in software, with no GPU & no display.'),
 
   // / ---- Optical character recognition. ----
   array('Name' => 'Tesseract', 'Binary' => 'tesseract', 'Type' => 'apt', 'Package' => 'tesseract-ocr tesseract-ocr-eng',

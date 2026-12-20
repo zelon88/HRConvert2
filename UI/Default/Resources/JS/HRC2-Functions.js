@@ -207,6 +207,7 @@ window.HRC2 = {
     filesToArchive: { mode: 'together', nameKey: '', formatKey: '' },
     filesToExtract: { mode: 'each', nameKey: '', formatKey: '' },
     filesToStrip: { mode: 'each', nameKey: '', formatKey: '' },
+    filesToPreview: { mode: 'each', nameKey: '', formatKey: '' },
     filesToSplit: { mode: 'each', nameKey: '', formatKey: '' },
     filesToMerge: { mode: 'together', nameKey: '', formatKey: '' },
     filesToRename: { mode: 'together', nameKey: '', formatKey: '' },

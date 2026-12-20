@@ -310,8 +310,9 @@ A COMMAND IS BUILT ONCE & WRAPPED, NEVER ASSEMBLED IN PIECES ACROSS FUNCTIONS.
 sandboxCommand() takes a finished command & returns a sandboxed one. limitCommand() takes
 that & returns a resource limited one. Each wrapper knows nothing about the command inside
 it, which is why adding the resource ceiling touched one line & covered all twenty three
-call sites at once, & why the time limit, from v4.3.5, covered every pipeline the same way.
-A pipeline never adds a timeout of its own. Seven did until v4.3.5, each with its own figure.
+call sites at once, & why the time limit, from v5.0.0, covered every pipeline the same way.
+A new pipeline adds no timeout of its own. Seven of the library's carry one from before the
+Engine had a time limit, each with its own figure, & lose it as they are reconciled.
 
 A CONVERTER RUNS THROUGH runPipelineCommand(), SO HOW IT ENDED IS KNOWN.
 shell_exec() says nothing of how a command ended. A command the time limit stopped exits 124,

@@ -491,8 +491,11 @@ Purple_Team's TR-HRConvert2 registers each, & says how it was seen to fail.
                                  HRConvert2's own hrconvert2-test-*-cli.php once, & reports each count.
                                    sudo bash Documentation/Build/hrconvert2-run-suites.sh --rounds=10
   hrconvert2-test-e2e.py         Tests an installation: its command line, & a file of each kind it
-                                 converts, uploaded & converted over HTTP.
-                                   sudo python3 Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.4
+                                 converts, uploaded & converted over HTTP. From v4.4.8 its Part 3 tests
+                                 Blender: each new reader & writer, animation, a blend refused, the
+                                 X3D reader's pictures, the gate's rules for gltf & obj, NumPy's own
+                                 errors where it is missing, & a picture by each renderer in each format.
+                                   sudo python3 Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.8
   hrconvert2-test-dropin.py      Tests a drop in against the release it was cut for, & the upgrade it makes.
   hrconvert2-test-signin.py      Tests signing in, in a real browser, with accounts on: the trade, a page
                                  left as its key is traded, & frames, & from v4.4.7 a sign out & a save
@@ -504,10 +507,15 @@ Purple_Team's TR-HRConvert2 registers each, & says how it was seen to fail.
   hrconvert2-test-egress.sh      Tests that a sandboxed command reaches no network, on a host with pasta.
   hrconvert2-plant-faults.py     Plants each fault hrconvert2-faults.txt declares, one at a time, & says
                                  whether the tool it names caught it & passed again once it was taken out.
+                                 From v4.4.8 it fills {version} in a fault's command in from the tree.
 
 The runner changes nothing an installation keeps. The end to end test leaves what a visitor's
 conversions leave: a session of its own, which the installation's sweep takes away, & its log
-lines. The sign in test changes no setting, & leaves what any sign in leaves: the account's sign in
+lines. From v4.4.8 it reads the model lists from the installation's config.php, its Shared/blender.php
+& what its log gained, & runs the host's blender as root & outside any sandbox: on fixed programs of
+its own, to make a blend & to ask whether NumPy imports, & on the installation's own program, to read
+that blend & an x3d of its own, with Python's shell calls replaced by a recorder that runs nothing.
+The sign in test changes no setting, & leaves what any sign in leaves: the account's sign in
 records & last sign in time, the sessions its pages opened & their log lines. From v4.4.7 it leaves
 two small files it uploads in the account's folder as well, & two warnings, for an upload it sends
 again & for one with a pass the core never gave. The page test leaves what a visitor's uploads

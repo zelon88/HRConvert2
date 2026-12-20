@@ -245,12 +245,12 @@ $refreshURL = 'convertCore.php?showFiles=1&'.$sessionParams.$sortParams;
               'refused' => array('disabled' => $Gui2Text146, 'unknown' => $Gui2Text148, 'nothing' => $Gui2Text149, 'files' => $Gui2Text150, 'server' => $Gui2Text151, 'busy' => $Gui2Text152, 'start' => $Gui2Text153, 'builder' => $Gui2Text188, 'invalid' => $Gui2Text186),
               'failed' => array('operation' => $Gui2Text154, 'threat' => $Gui2Text155, 'runtime' => $Gui2Text156, 'files' => $Gui2Text157, 'budget' => $Gui2Text158, 'unavailable' => $Gui2Text159, 'halted' => $Gui2Text160, 'stopped' => $Gui2Text144, 'incomplete' => $Gui2Text229)),
             'operations' => array('Convert' => $Gui2Text14, 'Archive' => $Gui2Text10, 'Extract' => $Gui2Text192, 'OCR' => $Gui2Text12, 'Identify' => $Gui2Text86, 'Scan' => $Gui2Text8, 'Select' => $Gui2Text109,
-              'Delete' => $Gui2Text67, 'Rename' => $Gui2Text201, 'StripMetadata' => $Gui2Text206, 'Merge' => $Gui2Text210, 'Split' => $Gui2Text211),
+              'Delete' => $Gui2Text67, 'Rename' => $Gui2Text201, 'StripMetadata' => $Gui2Text206, 'Merge' => $Gui2Text210, 'Split' => $Gui2Text211, 'Preview' => $Gui2Text256),
             'kinds' => array('Document' => $Gui2Text114, 'Spreadsheet' => $Gui2Text115, 'Presentation' => $Gui2Text116, 'Image' => $Gui2Text117, 'Audio' => $Gui2Text118, 'Video' => $Gui2Text119, 'Archive' => $Gui2Text120,
               'Ebook' => $Gui2Text121, 'Model' => $Gui2Text122, 'Drawing' => $Gui2Text123, 'Vector' => $Gui2Text124, 'Subtitle' => $Gui2Text125, 'Scad' => $Gui2Text126, 'Stream' => $Gui2Text127,
               'Data' => $Gui2Text249, 'LaTeX' => $Gui2Text250, 'Email' => $Gui2Text251, 'Markup' => $Gui2Text252, 'Graph' => $Gui2Text255),
             'optionLabels' => array('Extension' => $Gui2Text18, 'Filename' => $Gui2Text17, 'Width' => $Gui2Text180, 'Height' => $Gui2Text181, 'Rotate' => $Gui2Text65, 'Bitrate' => $Gui2Text66,
-              'Method' => $Gui2Text39, 'Report' => $Gui2Text97, 'Scanner' => $Gui2Text8, 'Pattern' => $Gui2Text204),
+              'Method' => $Gui2Text39, 'Report' => $Gui2Text97, 'Scanner' => $Gui2Text8, 'Pattern' => $Gui2Text204, 'Renderer' => $Gui2Text260),
             // / A pattern's tokens are named where a pointer rests on its field, as they are in a file's Rename panel.
             'optionHints' => array('Pattern' => $Gui2Text205),
             // / OCR's methods are named as the OCR button names them, & each scanner as the button that scans with it.
@@ -480,6 +480,13 @@ $refreshURL = 'convertCore.php?showFiles=1&'.$sessionParams.$sortParams;
            onclick='toggle_visibility("stripfileOptionsDiv<?php echo $ConvertGuiCounter1; ?>"); toggle_visibility("stripfileButton<?php echo $ConvertGuiCounter1; ?>"); toggle_visibility("stripfileXButton<?php echo $ConvertGuiCounter1; ?>");' title='<?php echo htmlspecialchars($Gui2Text206.' '.$File, ENT_QUOTES, 'UTF-8'); ?>' alt='<?php echo htmlspecialchars($Gui2Text206.' '.$File, ENT_QUOTES, 'UTF-8'); ?>'/>
           <img id='stripfileXButton<?php echo $ConvertGuiCounter1; ?>' name='stripfileXButton<?php echo $ConvertGuiCounter1; ?>' src='<?php echo $GuiImageDir; ?>x.png' style='float:<?php echo $GUIAlignment; ?>; display:none;'
            onclick='toggle_visibility("stripfileOptionsDiv<?php echo $ConvertGuiCounter1; ?>"); toggle_visibility("stripfileButton<?php echo $ConvertGuiCounter1; ?>"); toggle_visibility("stripfileXButton<?php echo $ConvertGuiCounter1; ?>");' title='<?php echo htmlspecialchars($Gui2Text207, ENT_QUOTES, 'UTF-8'); ?>' alt='<?php echo htmlspecialchars($Gui2Text207, ENT_QUOTES, 'UTF-8'); ?>'/>
+
+          <?php } if ($OfferedOperations['Preview'] && in_array($extension, $PreviewOperationArray)) { ?>
+          <a style='float:<?php echo $GUIAlignment; ?>;'>&nbsp;|&nbsp;</a>
+          <img id='previewfileButton<?php echo $ConvertGuiCounter1; ?>' name='previewfileButton<?php echo $ConvertGuiCounter1; ?>' src='<?php echo $GuiImageDir; ?>photo.png' style='float:<?php echo $GUIAlignment; ?>; display:block;'
+           onclick='toggle_visibility("previewfileOptionsDiv<?php echo $ConvertGuiCounter1; ?>"); toggle_visibility("previewfileButton<?php echo $ConvertGuiCounter1; ?>"); toggle_visibility("previewfileXButton<?php echo $ConvertGuiCounter1; ?>");' title='<?php echo htmlspecialchars($Gui2Text256.' '.$File, ENT_QUOTES, 'UTF-8'); ?>' alt='<?php echo htmlspecialchars($Gui2Text256.' '.$File, ENT_QUOTES, 'UTF-8'); ?>'/>
+          <img id='previewfileXButton<?php echo $ConvertGuiCounter1; ?>' name='previewfileXButton<?php echo $ConvertGuiCounter1; ?>' src='<?php echo $GuiImageDir; ?>x.png' style='float:<?php echo $GUIAlignment; ?>; display:none;'
+           onclick='toggle_visibility("previewfileOptionsDiv<?php echo $ConvertGuiCounter1; ?>"); toggle_visibility("previewfileButton<?php echo $ConvertGuiCounter1; ?>"); toggle_visibility("previewfileXButton<?php echo $ConvertGuiCounter1; ?>");' title='<?php echo htmlspecialchars($Gui2Text257, ENT_QUOTES, 'UTF-8'); ?>' alt='<?php echo htmlspecialchars($Gui2Text257, ENT_QUOTES, 'UTF-8'); ?>'/>
 
           <?php } if ($extension === 'pdf' && ($OfferedOperations['Merge'] or $OfferedOperations['Split'])) { ?>
           <a style='float:<?php echo $GUIAlignment; ?>;'>&nbsp;|&nbsp;</a>
@@ -740,6 +747,33 @@ $refreshURL = 'convertCore.php?showFiles=1&'.$sessionParams.$sortParams;
           <input type='submit' id='stripfileSubmit<?php echo $ConvertGuiCounter1; ?>' name='stripfileSubmit<?php echo $ConvertGuiCounter1; ?>' value='<?php echo htmlspecialchars($Gui2Text206, ENT_QUOTES, 'UTF-8'); ?>'>
           <script type='text/javascript'>
             HRC2.bindRun('stripfileSubmit<?php echo $ConvertGuiCounter1; ?>', '<?php echo $ConvertGuiCounter1; ?>', <?php echo json_encode(array('filesToStrip' => $File)); ?>, {});
+          </script>
+        </div>
+        <?php } ?>
+
+        <?php if ($OfferedOperations['Preview'] && in_array($extension, $PreviewOperationArray)) {
+        // / A picture of the model is drawn beside it & downloaded, as a conversion is, & the model itself is kept, from v4.4.8.
+        // / A selected model's button draws every selected model whose own row offers it, one after another.
+        // / The format reaches the core as extension & the renderer as method.
+        ?>
+        <div id='previewfileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style='max-width:750px; display:none;'>
+          <p style='max-width:500px;'></p>
+          <p><strong><?php echo $Gui2Text258; ?></strong></p>
+          <p><?php echo $Gui2Text259; ?></p>
+          <p><label for='previewrenderer<?php echo $ConvertGuiCounter1; ?>'><?php echo $Gui2Text260; ?></label>
+          <select id='previewrenderer<?php echo $ConvertGuiCounter1; ?>' name='previewrenderer<?php echo $ConvertGuiCounter1; ?>'>
+            <option value='workbench'>Workbench</option>
+            <option value='cycles'>Cycles</option>
+          </select>
+          <label for='previewextension<?php echo $ConvertGuiCounter1; ?>'><?php echo $Gui2Text18; ?></label>
+          <select id='previewextension<?php echo $ConvertGuiCounter1; ?>' name='previewextension<?php echo $ConvertGuiCounter1; ?>'>
+            <option value='jpg'>jpg</option>
+            <option value='webp'>webp</option>
+          </select></p>
+          <input type='submit' id='previewfileSubmit<?php echo $ConvertGuiCounter1; ?>' name='previewfileSubmit<?php echo $ConvertGuiCounter1; ?>' value='<?php echo htmlspecialchars($Gui2Text256, ENT_QUOTES, 'UTF-8'); ?>'>
+          <script type='text/javascript'>
+            HRC2.bindRun('previewfileSubmit<?php echo $ConvertGuiCounter1; ?>', '<?php echo $ConvertGuiCounter1; ?>', <?php echo json_encode(array('filesToPreview' => $File)); ?>,
+              <?php echo json_encode(array('extension' => 'previewextension'.$ConvertGuiCounter1, 'method' => 'previewrenderer'.$ConvertGuiCounter1)); ?>);
           </script>
         </div>
         <?php } ?>

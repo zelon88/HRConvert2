@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v4.4.7.
+// / v4.4.8.
 // / This application's Engine settings, loaded after engineConfig.php, so anything it sets wins.
 // / A package ships a configuration with working defaults, & the thing being configured drops a file beside it that overrides what it needs, as Apache & PHP do.
 // / engineConfig.php belongs to the Engine & is replaced wholesale when a newer Engine arrives, while this file belongs to the application & survives that.
@@ -123,6 +123,9 @@ $EngineAcceptedPipelines = array(
   'Drawing' => 'v4.3.1',
   'Image' => 'v4.3.1',
   'Model' => 'v4.4.6',
+  // / A second implementation of the Model family, from v4.4.8. Blender converts what nothing else does, & keeps animation between glb,
+  // / gltf & fbx, & is asked before the Model pipeline for each pair it declares.
+  'ModelBlender' => 'v4.4.8',
   'Video' => 'v4.3.1',
   'Ebook' => 'v4.4.1',
   'Audio' => 'v4.3.1',
@@ -147,6 +150,8 @@ $EngineAcceptedPipelines = array(
   // / The sixth & seventh, from v4.1.8. The Metadata pipeline makes a copy of a file without its metadata, & the PDF pipeline merges PDFs & splits them into pages.
   'Metadata' => 'v4.3.8',
   'PDF' => 'v4.3.5',
+  // / The eighth, from v4.4.8. Preview draws a picture of each model with Blender, beside it.
+  'Preview' => 'v4.4.8',
   // / Scanner pipelines. They declare no formats & are chosen by name.
   'ClamAV' => 'v4.3.1',
   // / The first pipeline of kind file. Operations that do not care what is in a file.
@@ -159,21 +164,24 @@ $EngineAcceptedPipelines = array(
 // / workFolder.php gives a conversion a folder of its own, & serves the Data, LaTeX & Trace pipelines alike, from v4.2.5.
 // / ffmpegDemuxers.php names the demuxers FFMPEG & FFprobe may read with, & serves the Video, Audio, Subtitle, Stream & Identify pipelines alike, from v4.3.0, & the Metadata pipeline from v4.3.1.
 // / imageMagickDecoders.php names the decoder ImageMagick reads an image with, & serves the Image & OCR pipelines alike, from v4.3.0.
+// / blender.php builds the command Blender runs & reads a scene, & serves the ModelBlender & Preview pipelines alike, from v4.4.8.
 $EngineAcceptedSharedModules = array(
   'libreOffice.php' => 'v4.3.8',
   'archiveExtraction.php' => 'v4.3.5',
   'workFolder.php' => 'v4.2.5',
   'ffmpegDemuxers.php' => 'v4.3.1',
-  'imageMagickDecoders.php' => 'v4.3.0');
+  'imageMagickDecoders.php' => 'v4.3.0',
+  'blender.php' => 'v4.4.8');
 
 // / The gate programs a pipeline may name & the exact version each must report, from v4.3.9.
 // / A gate program judges what a file of one format holds before the pipeline that will read it opens it, & the Gate Core runs it.
 // / Each is a file in Resources/Pipelines/Gates. A pipeline names the program for each of its inputs in its own $PipelineGates, & a
 // / program not named here is never read, so the pipeline's input is refused rather than handed over unjudged.
-// / The Model pipeline names all seven. See Documentation/ABOUT_THE_GATE.txt.
+// / The Model pipeline names all seven. The ModelBlender & Preview pipelines name five of them, from v4.4.8, 3ds.php among them. See
+// / Documentation/ABOUT_THE_GATE.txt.
 $EngineAcceptedGates = array(
-  'obj.php' => 'v4.3.9',
-  'gltf.php' => 'v4.3.9',
+  'obj.php' => 'v4.4.8',
+  'gltf.php' => 'v4.4.8',
   'stl.php' => 'v4.3.9',
   'ply.php' => 'v4.3.9',
   'off.php' => 'v4.3.9',

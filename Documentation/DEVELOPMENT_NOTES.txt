@@ -329,6 +329,22 @@ build one refuses a document with 2004, & no conversion ever ran the branch that
 again. It asks sandboxWasBuilt() now, & limits the command it builds again, so a profile that stops
 requiring a sandbox does not find the fault, & test_limits holds the module to it.
 
+BLENDER RUNS UNDER A PROFILE OF ITS OWN, & ASKS FOR NO ADDRESS SPACE LIMIT. v4.4.8.
+The blender profile requires a sandbox, & runs Blender as the Engine's own account, with no display.
+Workbench draws through Mesa's EGL with no surface, & Cycles on the processor, so neither needs
+Xvfb, a GPU or root. Blender starts in the background, from its factory settings, with no audio &
+with --disable-autoexec, so a blend's registered scripts are skipped. A render runs a blend's
+Freestyle style modules whatever auto-execution says, which is one reason blend input is refused, &
+the Preview program turns Freestyle off on every scene & every view layer before it draws. The
+profile gives Blender's Python an empty PYTHONPATH & PYTHONNOUSERSITE, because the audit found it
+reads Python's variables & the sandbox passes the caller's environment on. Measured on 12/18, a picture of a small
+model Workbench drew failed under 1 GiB of address space & was drawn under 2 GiB, where Cycles drew
+it under 1 GiB. An address space limit at a model figure an operator lowered would take Workbench
+away long before the memory it used reached the figure. Only a profile measured under it asks, & no
+suite has converted a model with Blender under one, so the blender profile asks for none. The
+scope's ceiling, or the data limit where no scope can be made, holds Blender to the model figure, &
+with per conversion limits off nothing does.
+
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -471,6 +487,16 @@ A MISMATCHED ENGINE CAN ONLY BE REPLACED BY HAND.
 Every repair path reaches into the Engine. --config --repair, --setup --install-complete & -u
 were each measured failing on an Engine call of their own, so the output names the file to
 replace rather than a command.
+
+THE README & THE INSTRUCTIONS CLAIM ONLY WHAT IS RECORDED. v4.4.8.
+The README opened with "Nothing ever leaves it" & "every converter locked in a sandbox", & it & both
+instructions named a Raspberry Pi Model B+ as the least hardware. No record supported any of them, &
+the same documents said a container without SYS_ADMIN runs some conversions unprotected, that the
+Docker image is built for amd64 & arm64, & that two own builds need an x86_64 or arm64 machine. The
+sandbox lines take Purple_Team CLR-0001's cleared words, with their conditions, & the promise on
+cookies & analytics takes CLR-0002's. The network claims are gone. The hardware lines name what
+HRConvert2 is developed & tested on, x86_64 under Ubuntu 24.04, & the image's two platforms. A
+Raspberry Pi named again is named by its model, with a run on it recorded. Purple_Team NCR-0029.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -850,6 +876,29 @@ subsystem declares. Calibre's Qt still links libOpenGL, so it is declared under 
 libEGL, where it belongs, & an install of Ebooks installs it, as one has since v4.4.1 by following
 Calibre's Requires. Removing Ebooks removes it now, & removing 3D Models does not. trimesh is a
 source entry in 3D Models, & requires Python 3.14, pip & NumPy. NumPy is still installed by name.
+
+BLENDER, ITS PYTHON, NUMPY & MESA ARE 3D SCENES. v4.4.8.
+Blender converts & draws models, & is the distribution's package, which Ubuntu 24.04 carries as
+4.0.2. The manifest takes 4.0 & refuses 4.1, because the programs Blender is handed were written &
+tried against 4.0.2 alone, so Debian 12's 3.4.1 & Ubuntu 22.04's 3.0.1 are refused, & such a host
+converts & draws no model with Blender. Its Python is the distribution's 3.12, libpython3.12t64,
+which runs every Python add-on that reads an upload & each program a pipeline hands Blender, so it
+is declared, & its version is asked of Blender, as NumPy's is. NumPy is the distribution's too, &
+its version is asked of Blender's own Python, because Blender's FBX & glTF importers & exporters
+import it, & nothing else Blender runs here does. Where Blender's Python finds none, Blender still
+converts every pair that reads & writes no glb, no gltf & no fbx, & draws every model but a glb, a
+gltf or an fbx. Mesa's EGL & its llvmpipe draw Workbench's pictures in software. Mesa has no program
+that answers with a version, so it is found by libEGL_mesa.so.0 in the loader's cache. It requires
+Blender as well as PHP, because nothing else here draws with it, so a host whose Blender is refused
+installs none of the four. 3D Scenes is a subsystem of its own, so --install-depends
+--subsystem="3D Scenes" installs the four without the rest of 3D Models, & --install-complete
+installs them with every other. Removing 3D Scenes removes libegl1, Mesa & libpython3.12t64, & the package manager
+removes everything that needs them, which on a desktop is most of the desktop, so the instructions
+say never to on a host that runs anything else. The Docker image is Debian 12's, so it installs none
+of them, & the repository's config.php, which the image takes, names no format only Blender reads,
+so the image offers none it could only fail. The template names them, for a new installation, & an
+installation's config.php gains them only by hand. The four, & Bubblewrap with them, are approved
+for both pipelines to 01/01/2028, & both pipelines' records say on what conditions.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -890,6 +939,14 @@ lets go, so a program keeps numbers & text, never a document's own objects, & ga
 visits each object of a JSON value once, from a list, where the count it replaced recursed &
 shredded a copy of everything below each object. Testing found each of these with files made to make
 a program do as much work as it can, & a program is tested with them before it ships.
+
+THE GLTF & OBJ GATE PROGRAMS JUDGE AS BLENDER READS TOO. v4.4.8.
+Blender reads a glTF & an OBJ from v4.4.8, so gltf.php & obj.php are v4.4.8. gltf.php refuses a
+data URI whose header does not end ;base64, which is how a glTF writer writes one, because a reader
+may read any other as a path. obj.php takes every byte up to 0x20 that ends no line for white space
+before mtllib & after it, judges each line's library as Blender reads it as well as Assimp, & leaves
+out of its copy a library it may not read. Its warning says the library is one it may not read,
+where it said a path.
 
 AN APPLICATION THAT ACCEPTS NO PIPELINE CONVERTS NOTHING. v4.3.2.
 Until v4.3.2 an empty $EngineAcceptedPipelines was a warning, error 34001 & a Pipeline Core stood
@@ -1608,6 +1665,55 @@ finds a version nothing pins. The approvals tool & the documentation checker rea
 down, so a parked record is neither refreshed nor checked, & -v never reports it. Bringing a pipeline
 back skips none of its approvals, & nothing embargoed is kept there. It is an Engine convention
 HRConvert2 builds first, & ENGINE_RECONCILIATION_HRCONVERT2.txt asks canon to take it.
+
+MESHLAB 2 IS BUILT INTO UNAPPROVED, & OFFERED NOWHERE. v4.4.8.
+At the Owner's request, the Model pipeline with MeshLab 2 in trimesh's place is built & kept in
+Resources/Pipelines/UNAPPROVED/ModelMeshLab2, never approved & never loaded, with an ACTIVATE.md
+that says what puts it in service. Whether MeshLab 2 counts as MeshLab, which Purple_Team MN-0003
+did not renew, is his to decide. Its release of 12/15, 2026.12.1, carries a Linux wheel of its
+Python module, pymeshlab2, where the trial of 12/11 found only an AppImage, so it installs as
+trimesh does, by pip from its release & checked against a pinned SHA-256. The wheel is for x86_64
+alone. The pipeline is v4.4.6's with trimesh's half given to MeshLab 2. ACTIVATE.md carries its
+manifest entry, its sandbox profile, four words of -v & three lines of ERROR_DESCRIPTIONS, & the
+documentation checker passes a tree with them made. Its record & README were written by the
+approvals tool on such a copy, & name every dependency not yet audited.
+
+BLENDER CONVERTS WHAT NOTHING ELSE HERE DOES, & KEEPS A MODEL'S ANIMATION. v4.4.8.
+At the Owner's request, Blender converts 3D scenes as a second pipeline of the Model family,
+ModelBlender, with every importer it carries for a format here but blend's. It reads x3d, wrl, 3ds &
+dxf, which nothing else here reads, & writes blend & dxf, which nothing else here writes. It keeps
+only those pairs & four more, glb & gltf to fbx & fbx to glb & gltf, because Blender carries a
+model's animation across them. Assimp writes animation curves into the fbx it makes of a moving glb,
+& neither Blender nor Assimp animates anything with them when it reads that fbx back, measured on
+12/18. Every other pair is the Model pipeline's, & is excluded here, so a conversion that worked
+before runs as it did. ModelBlender's priority is 440 & the Model pipeline's 450, so Blender goes
+first for the four, & the Model pipeline converts them where Blender fails. It reads no blend.
+Blender's reader of one carries published flaws that 4.0.2 is given no fix for, & Blender's
+developers ask that a blend be trusted as a script is, so blend is written & never read, & Blender's
+own program refuses one before it opens it. Every scene is read into Blender's factory settings, &
+the 3DS & DXF add-ons are enabled after it, because resetting to factory settings disables them.
+Before an x3d or a wrl is read, the X3D add-on is given a picture conversion that hands each path
+back as it is, because its own runs another program through a shell for a gif. An obj is written
+without its materials, so no mtl is left beside it, & a gltf with its buffer as a bin beside it & no
+images, because Blender 4.0 writes no gltf with its buffer inside it. The gate judges obj, glb,
+gltf, stl, ply & 3ds before Blender reads them, as it does for the Model pipeline, & leaves x3d,
+wrl, dxf & fbx open, so Blender reads each of those as it arrives, inside the sandbox. Errors 9100
+through 9119 are its own.
+
+BLENDER'S PYTHON HAS NO RETURN. v4.4.8.
+Shared/blender.php hands Blender its Python as a nowdoc, & the code checker counts every return in a
+function's text, the nowdoc's included, so a return in the Python read as a second exit from the
+PHP. The Python is written without one, with if & else where a function would have returned, & each
+program builds the list it needs itself.
+
+FOUND BY TESTING. NUMPY'S VERDICT WAS READ BEFORE ANYTHING ASKED FOR IT. v4.4.8.
+verifiedToolVerdict() reads the verdict verifiedToolPath() keeps, & a library has no path, so its
+verdict is the answer, as the Model pipeline reads trimesh's. The ModelBlender & Preview pipelines
+read NumPy's without asking verifiedToolPath() first, so no verdict was ever there, & NumPy was
+unavailable to both on every installation. Every pair that reads or writes a glb or a gltf fell back
+to the Model pipeline, & no glb or gltf was drawn. The trials ran Blender's programs directly, past
+the pipelines, so the end to end test's Part 3 found it, the first time it ran. Both ask first now,
+& F31 & F32 plant the fault again.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -3000,6 +3106,14 @@ Its lists were written out by hand, & matched --Supported OCR Formats-- & no set
 administrator who changed either saw the page say otherwise. It lists --Supported OCR Formats-- & PDF
 with --Supported Document Output Formats--, which are what the file list offers. A hand read of
 the page found it, as SOP-006 asks of a quality pass.
+
+A MODEL'S ROW HAS A PREVIEW BUTTON, SO BOTH INTERFACES & EVERY PACK MOVE. v4.4.8.
+A model's row has a Preview button & a panel in both interfaces, with a renderer & a format to
+choose, & HRC2-Functions.js sends filesToPreview for every selected model whose row has it, as it
+sends filesToStrip. The panel's words are $Gui2Text256 to $Gui2Text260, written in every pack for
+each of the 26 languages, so both interfaces & every pack are v4.4.8, & the core requires that
+version of each. A GUI of its own must move to v4.4.8, as CREATING_GUIS says, & a pack of its own
+still runs, with a warning, on the baseline pack's words for the five it lacks.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -3345,6 +3459,22 @@ A SPLIT IS HELD AS AN EXTRACTION IS.
 A split makes a great many files from one, as an extraction does, so it is held to the same two
 settings. A PDF with more pages than --Maximum Extracted Files-- is refused before it is split, &
 pages holding more than --Maximum Extracted Size-- are measured before any is placed, & none is.
+
+PREVIEW DRAWS A PICTURE OF A MODEL WITH BLENDER. v4.4.8.
+At the Owner's request, a model's row has a Preview button, & a workflow a Preview step, which draw
+a picture of each model beside it, as a jpg or a webp, with Workbench or with Cycles. Workbench is
+quick & plain & Cycles lit & shaded & slower, & each serves a purpose of its own, so the user
+chooses, & Workbench is the default. A picture Workbench cannot draw, as where Mesa is missing, is
+drawn with Cycles, with a warning. Blender reads every format here it has an importer for, as the
+Owner asked, but a blend, which it is not approved to read, & only those --Supported Model Input
+Formats-- names too, so an operator stops it reading one by taking it out of that list, & one
+importer can be taken out of the pipeline as its audit decides. The picture is 1024 pixels square,
+from above & to one side, with a camera fitted to every part of the scene that can be drawn, & shows
+the first frame of any animation. Workbench drew a small model in 2 to 3 seconds here, & Cycles,
+with 32 samples & no denoising, in 3 to 7. Preview is an operation, which convert() never
+dispatches, so it asks the gate itself, through judgeInputAtGate(), before Blender reads each model.
+A model is copied into a folder of its own first, as input & its extension, so Blender reads no name
+a user chose. Errors 9200 through 9219 are its own, & a request that drew nothing ends with 37.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -3543,6 +3673,14 @@ FOUND BY INSPECTION. THE GRACE OF A SPENT KEY ENDS AT THE NEXT TRADE. v4.4.7.
 ABOUT_AUTHENTICATION gave the grace as a third of a key's life, 10 seconds by default. Each trade
 spends the key before the one it trades, so the grace ends at the next trade, & is no longer than
 --Sign In Exchange Interval-- seconds in practice. The document says so now.
+
+FOUND BY INSPECTION. A PROXY THAT HOLDS AN UPLOAD REFUSES A LONG SIGNED IN ONE. v4.4.8.
+A proxy in front of Apache that holds the whole of an upload before it passes it on, as nginx does
+by default, hands Apache the request's first line only once the body has come, so REQUEST_TIME_FLOAT
+is that moment, & a signed in upload longer than its pass's window is refused with 403. The
+documents named only PHP run another way. ABOUT_AUTHENTICATION, the warning's entry in
+ERROR_DESCRIPTIONS & INSTALLATION_INSTRUCTIONS name such a proxy now, & nginx's
+proxy_request_buffering off;  which stops it. Purple_Team REL-HRConvert2-v4.4.7 finding 2.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -3607,6 +3745,15 @@ FFMPEG at 1080p under 512M, Calibre's PDF output, which is Chromium, 192M to 384
 whatever the document, because TeX's arrays are fixed, & PyMeshLab under 768M for a million triangles.
 XeLaTeX is the closest to its figure, LaTeX's & Markup's default 512M. A ClamAV database could not be
 measured here.
+
+BLENDER NEEDS MORE THAN 256 MIB. v4.4.8.
+Measured on 12/18, Blender drawing a small model reached 389 MiB with Workbench & 283 MiB with
+Cycles, & under a data limit of 256 MiB it died with a segmentation fault either way, where 512 MiB
+drew both. Workbench needed more than 512 MiB on the audit's host. The model figure is 2048 MiB as
+shipped, & the listener scales it down under load, never below --Minimum Per Conversion Resources--,
+which is 128 MiB as shipped. So on a loaded host a conversion or a picture Blender makes can fail
+where one the Model pipeline makes would not. A host that converts with Blender under load can raise
+the minimum, which is one figure for every type.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -3687,6 +3834,12 @@ v5.0.0, because canon never had the releases between. A sentence that compared t
 says what changed instead, & a record or a copy an application's earlier release wrote is named by
 what it holds, as a record that names no level, because canon wrote none of them & the application's
 installations hold them. The reconciliation files & the changelogs keep the applications' numbers.
+
+HRCONVERT2'S CODING_CONVENTIONS.TXT IS CANON'S. v4.4.8.
+HRConvert2's copy kept v4.3.5's lines on pipeline timeouts after canon v5.0.0 rewrote them, & no
+reconciliation file said so. The drift check took canon's example stamp, v4.3.1ur, for the copy's
+own & passed it, until Purple_Team corrected the check. The copy is canon's, byte for byte.
+Purple_Team NCR-0024 & REL-HRConvert2-v4.4.7 finding 1.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -3829,4 +3982,37 @@ it is sent, & its first run bore that out: a 640 KB upload that took two trades 
 pass, which only an upload begun inside the window can be. F21 to F27 plant each old rule, & each
 fails the part that checks it. test_userkeys, the Engine's suite, checks the limit on attempts in
 Part 13, & a trade asked again & a pass in Part 14, with each upload's $_FILES & start made up.
+
+THE FAULTS FILE NAMES THE VERSION AS {version}. v4.4.8.
+F11 to F13 & F19 ran hrconvert2-test-e2e.py with --expect-version written out, so the faults file
+changed with every release, & its register entry was calibrated again for nothing else. The planter
+fills {version} in from the version the tree's convertCore.php declares, & plants nothing where a
+fault names it & none can be read. F19 needs python3.14, so a host that cannot build Python 3.14
+says F19 was SKIPPED, where it said MISSED. A host with Python 3.14 & no trimesh still says MISSED,
+because Needs names programs. Purple_Team REL-HRConvert2-v4.4.7 finding 3.
+
+FOUND BY INSPECTION. A PASS GIVEN BEFORE ITS ACCOUNT WAS DISABLED WAS NEVER TRIED. v4.4.8.
+test_userkeys held that a pass signs nothing in once its sign in is over by signing out, which takes
+the sign in's record away, so the pass was never found. A sign in ended by its account being
+disabled, or taking a new password, keeps its record on the disk, & spendUploadPass() finds the pass
+there & asks signInIsLive(). Part 14 tries both now, each upload begun half a second after its pass
+was given, so only the sign in decides. Purple_Team REL-HRConvert2-v4.4.7 finding 6.
+
+THE END TO END TEST HAS A PART FOR BLENDER. v4.4.8.
+Part 3 converts an x3d, a wrl, a 3ds & a dxf, & writes a blend & a dxf, each made by the test. A glb
+that moves is converted to fbx & that fbx to gltf, & each must be written by Blender & keep the
+animation, because Assimp converts the same pairs where Blender cannot, & its fbx holds curves
+nothing animates with. A blend is refused as an input: the one Blender wrote converts to nothing, &
+so does one the test makes with the host's blender, carrying a script registered to run as it is
+opened, which is drawn as nothing too. Blender's own program, as the installation holds it, is run
+with the host's blender on that blend, which it must refuse before it opens it, & on an x3d whose
+picture is a gif beside it, which it must read with no shell call. The shell calls of Python's os
+module are replaced for it by a recorder that runs nothing. The gate programs' v4.4.8 rules for
+gltf & obj are held to, each seen in what a conversion wrote & in the log. Where the host's blender
+imports no NumPy, an fbx must be refused with 9102 & drawn as nothing with 9208, & the checks that
+need NumPy are skipped, so those two are run on a host with NumPy hidden. The Preview operation
+draws an obj & a glb with each renderer in each format, & draws nothing of an obj the gate refuses.
+A check whose formats config.php does not offer is skipped, so an installation that never added
+Blender's formats is tested on what it offers. F28, F29 & F31 to F36 plant a fault one of its checks
+catches, & F30 one the page test catches in a model's Preview panel.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

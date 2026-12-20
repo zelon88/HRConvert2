@@ -15,8 +15,8 @@ v3.7.9.
 This file contains a walkthrough guide for installing HRConvert2.
 
 HARDWARE REQUIREMENTS ...
-This application requires at least a Raspberry Pi Model B+ or greater.
-This application will run on just about any x86 or x64 computer.
+HRConvert2 is developed & tested on x86_64, on Ubuntu 24.04. Its Docker image is built for
+linux/amd64 & linux/arm64.
 
 DEPENDENCY REQUIREMENTS ...
 Nothing is listed here on purpose. Resources/Engine/depends.php & Resources/Contract/depends.php,
@@ -76,8 +76,8 @@ after it, because continuing produces an installation that looks finished & is n
      Gives every managed location its role. The installation is root's & the web server
      user only reads it. See ABOUT_MANAGED_LOCATIONS.txt.
      Writes nothing for ImageMagick. Each pipeline that runs it carries its own policy into
-     every conversion's sandbox, & a policy an earlier release wrote into the host is put back
-     as it was.
+     the sandbox of each conversion it runs, & a policy an earlier release wrote into the host
+     is put back as it was.
      Writes an AppArmor profile named for the application where the kernel can restrict
      unprivileged user namespaces. It is attached to the application's own copy of bubblewrap
      & to nothing else, so every sandbox runs that copy & every other program on the host is
@@ -121,7 +121,7 @@ There are three ways to obtain HRConvert2.
   Option 1. The Docker image.
     a. Visit  'https://hub.docker.com/r/zelon88/hrconvert2'
     b. Run  'docker run -d -p 8080:80 --cap-add SYS_ADMIN zelon88/hrconvert2'
-    c. SYS_ADMIN lets a container create the namespace every conversion is sandboxed in.
+    c. SYS_ADMIN lets a container create the namespace HRConvert2's sandbox needs.
        Without it documents, e-books, SVG, drawings, models, audio, video, subtitles,
        streams, images, OCR, traces & Strip Metadata are refused, & every other conversion
        runs unprotected with a warning, or is refused too where --Require Sandbox On Docker--
@@ -341,7 +341,7 @@ UNPACKING THE v4.3.2 DROP IN. From v4.3.2 Assimp is HRConvert2's own build alone
 FBX & glTF 2.0 importers & ten patches, & the package manager's assimp-utils is never run, so
 models are not offered, & -v says Assimp is absent, until it has run. It installs a compiler, CMake &
 git where there are none, fetches Assimp's pinned commit from GitHub, & takes about a minute & a half
-on two x86 cores, & far longer on a Raspberry Pi. -v names the own build once it is in service.
+on two x86 cores. -v names the own build once it is in service.
 assimp-utils is left installed & is never used, & --uninstall-depends removes it with the subsystem.
 The drop in adds no setting, & config.php stays v4.2.8. x, 3mf & dxf are written & no longer read
 as models, & an existing config.php keeps the three in --Supported Model Formats-- & in
@@ -402,6 +402,35 @@ v4.3.8 it removes libgl1, & the package manager removes every package that needs
 on a desktop is most of the desktop, & on a server running HRConvert2 includes Calibre & OpenSCAD.
 Tar is the Engine's now & part of the operating system, so --install-depends never installs it &
 --uninstall-depends never removes it.
+
+THE v4.4.8 DROP IN NEEDS NO REPAIR. It adds no setting & removes none, & config.php stays v4.2.8.
+Run -fp, as after any drop in. Both interfaces are v4.4.8, & the core requires that version exactly,
+so move a GUI of your own to v4.4.8, as CREATING_GUIS says. Every language pack is v4.4.8, & a pack
+of your own still runs, with a warning, on the baseline pack's words for the five it lacks.
+
+RUN  'sudo php convertCore.php --setup --install-depends --subsystem="3D Scenes"'  ONCE AFTER
+UNPACKING v4.4.8, where this host converts 3D models. v4.4.8 converts & draws models with Blender,
+which Ubuntu 24.04 carries as 4.0.2, with its Python 3.12, NumPy & Mesa beside it. Debian 12's &
+Ubuntu 22.04's Blender are refused. Blender takes every conversion that reads x3d, wrl, 3ds or dxf
+or writes blend or dxf, & glb & gltf to fbx & back, where it keeps a model's animation, & the Model
+pipeline takes the rest. It writes a blend & never reads one, so a blend is no input. A model's
+Preview button draws a picture of it, as a jpg or a webp, with Workbench or Cycles. config.php gains
+the new formats only by hand: add x3d, wrl, 3ds & dxf to --Supported Model Formats-- & --Supported
+Model Input Formats--, & blend & dxf to --Supported Model Output Formats--. Where Blender is refused
+or not installed leave them out, because nothing else here reads or writes them. Take a format out
+of the input lists to stop Blender reading it, & drawing it.
+
+NEVER RUN  --uninstall-depends --subsystem="3D Scenes"  ON A HOST THAT RUNS ANYTHING ELSE. It
+removes libegl1, libegl-mesa0, libgl1-mesa-dri & libpython3.12t64, & the package manager removes
+every package that needs them, which on a desktop is most of the desktop, & on a server includes
+vim, gdb, unbound & LibreOffice's python3-uno where they are installed.
+
+A PROXY THAT HOLDS AN UPLOAD BEFORE APACHE SEES IT REFUSES LONG SIGNED IN UPLOADS, FROM v4.4.7.
+Where accounts are on & a proxy in front of Apache holds the whole of an upload before it passes it
+on, as nginx does by default, Apache reads the upload's first line only once its body has come, so a
+signed in upload that takes longer than its pass's window is refused with 403, & a WARNING says why.
+In nginx, set  proxy_request_buffering off;  in the location that passes requests to HRConvert2.
+Apache with its own PHP module & no proxy is the supported stack.
 
 RUN  'sudo php convertCore.php --config --repair'  ONCE AFTER UNPACKING THE v4.4.7 DROP IN, &
 BEFORE -fp. v4.4.7 adds the Engine's --Sign In Upload Pass Window--, 5 as shipped, & every other

@@ -38,7 +38,7 @@
 $LanguageStringsLoaded = TRUE;
 // / The version of this language pack for compatibility checking.
 // / Compatibility check takes place in convertCore.php, buildGui() function.
-$LanguageVersion = 'v4.3.0';
+$LanguageVersion = 'v4.4.8';
 $LanguageVersion = ltrim($LanguageVersion, 'vV');
 // / Set the reading direction for text on the page.
 $GUIDirection = 'ltr';
@@ -683,6 +683,16 @@ $Gui2Text253 = 'Chuyển Đổi Đồ Thị Này';
 $Gui2Text254 = 'Chuyển Đổi Đồ Thị';
 // / 'Graphs'
 $Gui2Text255 = 'Đồ Thị';
+// / 'Preview'
+$Gui2Text256 = 'Xem Trước';
+// / 'Close Preview Options'
+$Gui2Text257 = 'Đóng Tùy Chọn Xem Trước';
+// / 'Draw A Picture Of This Model'
+$Gui2Text258 = 'Vẽ Hình Ảnh Của Mô Hình Này';
+// / 'A picture of it is drawn beside it, from above & to one side. Workbench is quick & plain, & Cycles is lit & shaded, & slower.'
+$Gui2Text259 = 'Một hình ảnh của nó được vẽ bên cạnh, nhìn từ trên xuống và từ một bên. Workbench nhanh và đơn giản, còn Cycles có ánh sáng và bóng đổ nhưng chậm hơn.';
+// / 'Renderer'
+$Gui2Text260 = 'Trình Kết Xuất';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

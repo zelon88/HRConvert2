@@ -177,7 +177,7 @@ Where the administrator has turned accounts on, a caller may sign in and present
   * Every file each archive holds is placed in the session, under its own name or the next free one, & the reply names every file placed, one per line.
   * An archive refused for a password, its size, its count of files or its format places nothing & is named in a warning. A request that placed nothing ends with error 32.
 
-### ✏️ F3. Rename, Strip Metadata, Merge & Split Operations
+### ✏️ F3. Rename, Strip Metadata, Merge, Split & Preview Operations
 * `filesToRename` *(String or JSON Array)* & `renamepattern` *(String, up to 64 characters)*
   * Renames each file from the pattern. `{name}` is its name without its extension, `{n}` its place in `filesToRename` counting from 1, & `{date}` the day it is renamed, as 2026-11-13.
   * The extension is never changed, a taken name is given the next free one, & no file is ever written over. The reply names the name each file now has, one per line. A request that renamed nothing ends with error 33.
@@ -187,6 +187,8 @@ Where the administrator has turned accounts on, a caller may sign in and present
   * Puts the PDFs named into one, in the order given, named by `userfilename` or `Merged`. The reply names it. A request that merged nothing ends with error 35.
 * `filesToSplit` *(String or JSON Array)*
   * Makes a PDF of each page, `report-1.pdf`, `report-2.pdf` & so on, held to `--Maximum Extracted Files--` & `--Maximum Extracted Size--`. The reply names every page made. A request that made nothing ends with error 36.
+* `filesToPreview` *(String or JSON Array)*, with `extension` & `method`, from v4.4.8
+  * Blender draws a picture of each model beside it, named by `userfilename` or the model's own name, & the next free name when that is taken. `extension` is `jpg` or `webp`, `jpg` by default, & `method` is the renderer, `workbench` or `cycles`, `workbench` by default. The reply names every picture, one per line. A request that drew nothing ends with error 37.
 
 ### 🔍 G. Optical Character Recognition (OCR) Operations
 * `pdfworkSelected` *(String or JSON Array)*

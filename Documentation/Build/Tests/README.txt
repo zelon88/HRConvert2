@@ -150,7 +150,8 @@ WHAT IS HERE.
                                      the web server account may read, & what a wrong password learns, which is nothing new.
                                      From v5.1.1ur, the limit on attempts, what an attempt that did not fail takes back, & an
                                      attempt whose record cannot be opened, which is refused. From v5.1.1ur, a trade asked again
-                                     with its number, & a pass for an upload, each request's $_FILES & start made up.
+                                     with its number, & a pass for an upload, each request's $_FILES & start made up, & a pass
+                                     given before its account is disabled or takes a new password, which signs nothing in.
   test_limits-cli.php                The limits a command runs under, from v5.0.0: a command a user scope holds, run for real
                                      through a stand-in systemd-run, & the time limit, whether sandboxCommand() built a
                                      sandbox & what sandboxWasBuilt() keeps, the LibreOffice module's command with & without

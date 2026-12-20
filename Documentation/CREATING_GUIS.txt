@@ -495,11 +495,16 @@ $ArchiveOperationArray is the formats a file or a selection may be archived in, 
 pipeline writes & config.php allows. Offer it for archiving a file, & keep $ArchiveArray for converting
 an archive, because $ArchiveArray holds the bootable disk images only an archive can be made into.
 $OfferedOperations says which of a file's operations to draw, as Scan, Identify, OCR, Archive,
-Extract, Rename, StripMetadata, Merge & Split, each TRUE or FALSE. Rename is the Files pipeline's,
+Extract, Rename, StripMetadata, Merge, Split & Preview, each TRUE or FALSE. Rename is the Files pipeline's,
 & Merge & Split are the PDF pipeline's, which a page draws for a PDF alone. Each is an operation pipeline's, & one whose pipeline is missing is FALSE,
 so a page draws no button that could only fail, as a workflow offers no step for it. Both are from
 v4.1.6, & Extract is from v4.1.7. From v4.2.1 one whose pipeline cannot run, because a tool it needs is not
 installed, is FALSE too, & so are $ArchiveOperationArray, $ExtractOperationArray & $MetadataOperationArray empty.
+From v4.4.8 Preview is the Preview pipeline's, & $PreviewOperationArray is the models it draws a picture of, which
+are the formats it reads that $ModelInputArray names too. Draw a model's Preview control where Preview is TRUE & the
+model's extension is in $PreviewOperationArray. Its control sends filesToPreview, with the picture's format, jpg or
+webp, as extension & the renderer, workbench or cycles, as method, & downloads the picture, as Strip Metadata does.
+$Gui2Text256 to $Gui2Text260 are its words in every language pack, from v4.4.8.
 $OfferedConversionTypes is the conversion types this server can run, from v4.2.1. It is $SupportedConversionTypes
 less every type whose pipeline is not installed or cannot run, because a tool it cannot run without is not installed.
 Draw a conversion control by it, & never by $SupportedConversionTypes, which still names every type the server accepts
@@ -696,11 +701,11 @@ file selected among others deletes every selected file whose own row has the con
 & pressing openerId writes into noteId how many that is. noteId & openerId are optional.
 HRC2.bindRun(buttonId, suffix, staticPayload, fieldMap, settings) takes settings as run() does, so a
 control whose settings say download false keeps what it made in the session, as Split does. Strip
-Metadata names filesToStrip & Split names filesToSplit in staticPayload, & each is sent once for every
-eligible selected file.
+Metadata names filesToStrip, Split names filesToSplit & Preview names filesToPreview in staticPayload, &
+each is sent once for every eligible selected file.
 
 A selected file converts every eligible selected file. HRC2.bindRun does it for any control whose
-static values name convertSelected, pdfworkSelected, filesToArchive, filesToStrip or filesToSplit, when
+static values name convertSelected, pdfworkSelected, filesToArchive, filesToStrip, filesToSplit or filesToPreview, when
 its file is selected among others. A file is eligible when its own row has the same control, by the same id with its own row
 number, so give every control & every name box an id ending in its row. Each eligible file is sent
 in a request of its own, named by its own row's name box, & an archive is sent once holding them all.

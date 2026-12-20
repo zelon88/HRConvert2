@@ -168,7 +168,11 @@ presents a pass & is signed in by neither it nor its key is refused with 403 & a
 nothing of it is kept, & a WARNING says so. A copy of an upload sent again is refused that way, & so
 is a request held open from before its pass was given. Nothing about how a key is judged changes.
 Where PHP is run another way that takes the time a request began once its body has arrived, a long
-upload is refused, & the page says the upload failed.
+upload is refused, & the page says the upload failed. So is a long upload that reaches Apache
+through a proxy that holds the whole of an upload before it passes it on, as nginx does by default,
+because Apache then reads the request's first line only once the body has come. In nginx,
+proxy_request_buffering off;  in the location that passes requests to HRConvert2 stops it, & so does
+the setting that turns request buffering off in any other proxy.
 
 A PAGE LEFT AS ITS KEY IS TRADED STAYS SIGNED IN, FROM HRConvert2 v4.4.4.
 Until v4.4.4 a page left while a trade was in flight lost the answer with the page, & the next

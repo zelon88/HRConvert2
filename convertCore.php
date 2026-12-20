@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.7.
+// / v4.4.8.
 // / HRConvert2 Convert Core.
 // / This file contains the core logic of the application.
 // /
@@ -45,7 +45,7 @@ function verifyInstallation() {
   // / Define what version of HRConvert2 this core file represents.
   // / Note that this number does not have to match the version numbers of individual components listed below.
   // / The version of the core is typically several versions ahead of individual component versions. This is normal.
-  $HRConvertVersion = 'v4.4.7';
+  $HRConvertVersion = 'v4.4.8';
   $HRConvertVersion = ltrim($HRConvertVersion, 'vV');
   // / Handed to the Engine here, where it is defined, so there is only ever one copy.
   $EngineApplicationVersion = $HRConvertVersion;
@@ -59,13 +59,13 @@ function verifyInstallation() {
   // / Note that this check looks for the component version to be identical to what is listed below.
   // / A GUI version that does not exactly match the version listed below is not considered acceptable.
   // / This is because Guis are not always guaranteed to be forward or reverse compatible.
-  $RequiredGuiVersion = 'v4.4.7';
+  $RequiredGuiVersion = 'v4.4.8';
   $RequiredGuiVersion = ltrim($RequiredGuiVersion, 'vV');
   // / Define the Language Pack version that this convertCore.php can accept.
   // / Note that this check looks for the component version to be identical to what is listed below.
   // / A Language Pack version that does not exactly match the version listed below is not considered acceptable.
   // / This is because Language Packs are not always guaranteed to be forward or reverse compatible.
-  $RequiredLanguageVersion = 'v4.3.0';
+  $RequiredLanguageVersion = 'v4.4.8';
   $RequiredLanguageVersion = ltrim($RequiredLanguageVersion, 'vV');
   // / No Core Manager version is pinned here. Every manager role is a subcomponent of the
   // / Engine & getAcceptedManagers() inside the Engine pins each one exactly.
@@ -82,7 +82,7 @@ function verifyInstallation() {
   // / The dependency manifest version this core requires.
   // / Raise this whenever a dependency is added, removed, or its minimum version moves.
   // / A manifest from another release may name a package that no longer exists.
-  $RequiredDependsVersion = 'v4.4.6';
+  $RequiredDependsVersion = 'v4.4.8';
   $RequiredDependsVersion = ltrim($RequiredDependsVersion, 'vV');
   // / The Pipeline Core component version this core requires.
   // / This is an exact match, because a component built for another core may declare an entry point whose arguments have moved, or capabilities this core cannot honour.
@@ -148,7 +148,7 @@ function verifyInputs() {
   global $ShowGUI, $EnableMemoryProtection, $NoGui, $ShowFiles, $FileListOnly, $StreamBaseURL, $UserURLDownload, $LogoURL, $ResolvedLogoURL, $SupportedLanguages, $SupportedColors, $SupportedGuis;
   $InputsAreVerified = TRUE;
   $GUI = $Color = $Language = $Token1 = $Token2 = $Height = $Width = $Rotate = $Bitrate = $Method = $Download = $UserFilename = $UserExtension = $Archive = $UserScanType = $IdentifyReport = $IdentifyFilename = $Sort = $WorkflowName = $WorkflowDocument = $WorkflowCheck = $WorkflowExport = $WorkflowPreview = $WorkflowPreviewDocument = $WorkflowStage = $WorkflowStageDescriptions = $RenamePattern = $ConversionFamily = $var = $rawInput = '';
-  $variableIsSanitized = $ConvertSelected = $PDFWorkSelected = $FilesToArchive = $FilesToScan = $FilesToDelete = $FilesToIdentify = $FilesToExtract = $FilesToRename = $FilesToStrip = $FilesToMerge = $FilesToSplit = $WorkflowFiles = $logoParts = $logoQuery = array();
+  $variableIsSanitized = $ConvertSelected = $PDFWorkSelected = $FilesToArchive = $FilesToScan = $FilesToDelete = $FilesToIdentify = $FilesToExtract = $FilesToRename = $FilesToStrip = $FilesToMerge = $FilesToSplit = $FilesToPreview = $WorkflowFiles = $logoParts = $logoQuery = array();
   $key = 0;
   // / Determine whether or not to display a full GUI or a minimalized GUI.
   // / The default action is set in config.php. The user can opt for less than the default, but never more.
@@ -272,6 +272,8 @@ function verifyInputs() {
   if (isset($_POST['filesToStrip'])) list ($FilesToStrip, $variableIsSanitized[$key++]) = sanitize($_POST['filesToStrip'], TRUE);
   if (isset($_POST['filesToMerge'])) list ($FilesToMerge, $variableIsSanitized[$key++]) = sanitize($_POST['filesToMerge'], TRUE);
   if (isset($_POST['filesToSplit'])) list ($FilesToSplit, $variableIsSanitized[$key++]) = sanitize($_POST['filesToSplit'], TRUE);
+  // / Preview reads the models to draw, from v4.4.8. The picture's format arrives as extension & the renderer as method.
+  if (isset($_POST['filesToPreview'])) list ($FilesToPreview, $variableIsSanitized[$key++]) = sanitize($_POST['filesToPreview'], TRUE);
   // / A workflow run reads the workflow to run & the files, in the order a user selected them. A preview of a library's workflow names it as a run does.
   if (isset($_POST['workflowRun'])) list ($WorkflowName, $variableIsSanitized[$key++]) = sanitize($_POST['workflowRun'], TRUE);
   if (isset($_POST['workflowPreview'])) list ($WorkflowPreview, $variableIsSanitized[$key++]) = sanitize($_POST['workflowPreview'], TRUE);
@@ -282,7 +284,7 @@ function verifyInputs() {
   foreach ($variableIsSanitized as $var) if (!$var) ($InputsAreVerified = FALSE);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $logoParts, $logoQuery, $variableIsSanitized, $key, $var, $rawInput);
-  return array($InputsAreVerified, $ShowGUI, $GUI, $Color, $Language, $Token1, $Token2, $Height, $Width, $Rotate, $Bitrate, $Method, $Download, $UserFilename, $UserExtension, $FilesToArchive, $PDFWorkSelected, $ConvertSelected, $FilesToScan, $FilesToDelete, $UserScanType, $UserURLDownload, $FilesToIdentify, $IdentifyReport, $IdentifyFilename, $Sort, $WorkflowName, $WorkflowFiles, $WorkflowDocument, $WorkflowCheck, $WorkflowExport, $FilesToExtract, $FilesToRename, $RenamePattern, $FilesToStrip, $FilesToMerge, $FilesToSplit, $WorkflowPreview, $WorkflowPreviewDocument, $WorkflowStage, $WorkflowStageDescriptions, $ConversionFamily); }
+  return array($InputsAreVerified, $ShowGUI, $GUI, $Color, $Language, $Token1, $Token2, $Height, $Width, $Rotate, $Bitrate, $Method, $Download, $UserFilename, $UserExtension, $FilesToArchive, $PDFWorkSelected, $ConvertSelected, $FilesToScan, $FilesToDelete, $UserScanType, $UserURLDownload, $FilesToIdentify, $IdentifyReport, $IdentifyFilename, $Sort, $WorkflowName, $WorkflowFiles, $WorkflowDocument, $WorkflowCheck, $WorkflowExport, $FilesToExtract, $FilesToRename, $RenamePattern, $FilesToStrip, $FilesToMerge, $FilesToSplit, $WorkflowPreview, $WorkflowPreviewDocument, $WorkflowStage, $WorkflowStageDescriptions, $ConversionFamily, $FilesToPreview); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -825,7 +827,7 @@ function applicationVersionReport() {
   $ReportSections = array('Dependencies' => array(), 'DependencyNotes' => array(), 'SectionsAfterDependencies' => array(), 'SwitchedOff' => array(), 'SectionsAfterSwitchedOff' => array(), 'SectionsAfterResources' => array());
   $modelsAreValid = $ocrToolsAreValid = $archiveToolsAreValid = $libreOfficeIsValid = $subsystemIsReady = FALSE;
   $ffmpegBinary = $inkscapeBinary = $diaBinary = $scadBinary = $imageBinary = $ebookBinary = FALSE;
-  $assimpBinary = $pythonBinary = $trimeshPath = $trimeshIsValid = $tesseractBinary = $pdftotextBinary = FALSE;
+  $assimpBinary = $pythonBinary = $trimeshPath = $trimeshIsValid = $blenderBinary = $tesseractBinary = $pdftotextBinary = FALSE;
   $trimeshStatus = $trimeshOutput = $trimeshShortfall = '';
   $sevenZipBinary = $rarBinary = $zipBinary = $tarBinary = $mkisofsBinary = $isoHybridBinary = FALSE;
   $fileBinary = $probeBinary = $pdfInfoBinary = $gxpsBinary = FALSE;
@@ -852,6 +854,8 @@ function applicationVersionReport() {
     list ($trimeshStatus, $trimeshOutput) = verifiedToolVerdict('trimesh'); }
   $trimeshIsValid = ($pythonBinary !== FALSE && $trimeshStatus === 'ok');
   $modelsAreValid = ($assimpBinary !== FALSE && $trimeshIsValid);
+  // / Blender converts the scenes & models the ModelBlender pipeline declares & draws the Preview pipeline's pictures, from v4.4.8.
+  $blenderBinary = toolPath('Blender');
   $tesseractBinary = toolPath('Tesseract');
   $pdftotextBinary = toolPath('Poppler Utils');
   // / XPS & OXPS are converted by GXPS Utils' xpstopdf, which --install-depends installs from v4.4.0.
@@ -898,6 +902,7 @@ function applicationVersionReport() {
     'OpenSCAD, scad' => array($scadBinary !== FALSE, toolShortfall('OpenSCAD'), TRUE),
     'Assimp, models' => array($assimpBinary !== FALSE, toolShortfall('Assimp'), TRUE),
     'trimesh, models' => array($trimeshIsValid, $trimeshShortfall, FALSE),
+    'Blender, scenes & previews' => array($blenderBinary !== FALSE, toolShortfall('Blender'), FALSE),
     'Tesseract, OCR' => array($tesseractBinary !== FALSE, toolShortfall('Tesseract'), TRUE),
     'Pdftotext, OCR' => array($pdftotextBinary !== FALSE, toolShortfall('Poppler Utils'), TRUE),
     '7-Zip, all extraction' => array($sevenZipBinary !== FALSE, toolShortfall('7-Zip'), TRUE),
@@ -974,7 +979,7 @@ function applicationVersionReport() {
   // / What this installation converts ends the report.
   $ReportSections['SectionsAfterResources']['Enabled conversion types'] = array(array('Label' => '', 'Text' => implode(', ', $SupportedConversionTypes), 'Failed' => FALSE));
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $modelsAreValid, $ocrToolsAreValid, $archiveToolsAreValid, $libreOfficeIsValid, $subsystemIsReady, $ffmpegBinary, $inkscapeBinary, $diaBinary, $scadBinary, $imageBinary, $ebookBinary, $assimpBinary, $pythonBinary, $trimeshPath, $trimeshIsValid, $trimeshStatus, $trimeshOutput, $trimeshShortfall, $gxpsBinary, $tesseractBinary, $pdftotextBinary, $sevenZipBinary, $rarBinary, $zipBinary, $tarBinary, $mkisofsBinary, $isoHybridBinary, $fileBinary, $probeBinary, $pdfInfoBinary, $pdfUniteBinary, $pdfSeparateBinary, $mat2Binary, $daselBinary, $yqBinary, $latexBinary, $potraceBinary, $emailBinary, $pandocBinary, $resvgBinary, $graphvizBinary, $dependencyChecks, $dependencyState, $subsystemChecks, $sectionRows, $guiMatches, $langMatches, $dependencyName, $subsystemName, $installedGui, $installedLang, $installedEndonym, $checkDir, $checkFile, $foundVersion, $langLine, $langOk, $langTotal);
+  purgeSensitiveMemory($EnableMemoryProtection, $modelsAreValid, $ocrToolsAreValid, $archiveToolsAreValid, $libreOfficeIsValid, $subsystemIsReady, $ffmpegBinary, $inkscapeBinary, $diaBinary, $scadBinary, $imageBinary, $ebookBinary, $assimpBinary, $pythonBinary, $trimeshPath, $trimeshIsValid, $trimeshStatus, $trimeshOutput, $trimeshShortfall, $blenderBinary, $gxpsBinary, $tesseractBinary, $pdftotextBinary, $sevenZipBinary, $rarBinary, $zipBinary, $tarBinary, $mkisofsBinary, $isoHybridBinary, $fileBinary, $probeBinary, $pdfInfoBinary, $pdfUniteBinary, $pdfSeparateBinary, $mat2Binary, $daselBinary, $yqBinary, $latexBinary, $potraceBinary, $emailBinary, $pandocBinary, $resvgBinary, $graphvizBinary, $dependencyChecks, $dependencyState, $subsystemChecks, $sectionRows, $guiMatches, $langMatches, $dependencyName, $subsystemName, $installedGui, $installedLang, $installedEndonym, $checkDir, $checkFile, $foundVersion, $langLine, $langOk, $langTotal);
   return $ReportSections; }
 // / -----------------------------------------------------------------------------------
 
@@ -1441,6 +1446,20 @@ function metadataOperationFormats() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to list the formats a picture may be drawn of, from v4.4.8.
+// / Accepts nothing. Returns the formats the installed Preview pipeline says it reads that config.php's model input list names too, & none
+// / without it or without Blender.
+// / A format an administrator takes out of --Supported Model Input Formats-- is neither converted nor drawn, so a reader can be turned off
+// / in one place.
+function previewOperationFormats() {
+  // / Set variables.
+  global $ModelInputArray;
+  $PreviewFormats = array();
+  $PreviewFormats = array_values(array_intersect(operationFamilyFormats('Preview', 'Input', TRUE), array_values(array_unique(array_map('strtolower', (array)$ModelInputArray)))));
+  return $PreviewFormats; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to declare the operations a workflow may run, & the kinds of file a step may name.
 // / Accepts nothing. Returns an array holding Operations & FileTypes. It is $EngineOperationProvider.
 // / Each operation names the function that runs it, the budget it takes, whether this server allows it, what it reads, its modes & its options.
@@ -1461,6 +1480,8 @@ function metadataOperationFormats() {
 // / Rename's Pattern makes each new name from {name}, {n} & {date}, & never changes an extension.
 // / StripMetadata is the Metadata pipeline's, & reads the formats metadataOperationFormats() lists. It makes a clean copy beside each file, named as OCR names what it makes.
 // / Merge & Split are the PDF pipeline's. Merge puts every PDF it is given into one, named by Filename, & Split makes a PDF of each page of every PDF it is given.
+// / Preview is the Preview pipeline's, from v4.4.8, & reads the formats previewOperationFormats() lists. It draws a picture of each model
+// / beside it, as a jpg or a webp by Extension, with Workbench or Cycles by Renderer, named by Filename or by its model.
 // / Convert's Extension sorts its formats into groups by the kind of file each is, which convertOperationGroups() lists, so a page can show them a group at a time.
 // / SessionFiles names getFiles(), which lists a session's files as a page lists them, so the Workflow Core's Select step finds only what a user could see & select.
 // / See Documentation/ABOUT_WORKFLOWS.txt.
@@ -1468,7 +1489,7 @@ function applicationOperations() {
   // / Set variables.
   global $SupportedConversionTypes, $AllowUserIdentify, $AllowUserVirusScan, $DocumentOutputArray, $PDFWorkArr, $ArchiveArray, $EnableMemoryProtection;
   $OperationRegistry = array();
-  $convertOutputs = $convertChoices = $archiveFormats = $archiveChoices = $extractFormats = $ocrFormats = $metadataFormats = $familyFormats = $scanners = array();
+  $convertOutputs = $convertChoices = $archiveFormats = $archiveChoices = $extractFormats = $ocrFormats = $metadataFormats = $previewFormats = $familyFormats = $scanners = array();
   $familyName = '';
   foreach (offeredConversionFamilies() as $familyName => $familyFormats) if (is_array($familyFormats[1])) redeclare($convertOutputs, array_merge($convertOutputs, $familyFormats[1]));
   redeclare($convertOutputs, array_values(array_unique(array_map('strtolower', $convertOutputs))));
@@ -1479,6 +1500,7 @@ function applicationOperations() {
   $archiveChoices = array_values(array_intersect(array_values(array_unique(array_map('strtolower', array_merge(array('zip'), (array)$ArchiveArray)))), operationFamilyFormats('Archive', 'Output', FALSE)));
   $extractFormats = extractOperationFormats();
   $metadataFormats = metadataOperationFormats();
+  $previewFormats = previewOperationFormats();
   $ocrFormats = array_values(array_unique(array_merge(array('pdf'), (array)$DocumentOutputArray)));
   $OperationRegistry = array(
     'Operations' => array(
@@ -1502,11 +1524,14 @@ function applicationOperations() {
         'Options' => array('Filename' => array('Type' => 'name', 'Default' => ''))),
       'Merge' => array('Invoke' => 'invokeMergeOperation', 'Budget' => 'merge', 'Enabled' => operationPipelineIsOffered('PDF'), 'Inputs' => array('pdf'), 'Modes' => array('together'),
         'Options' => array('Filename' => array('Type' => 'name', 'Default' => 'Merged'))),
-      'Split' => array('Invoke' => 'invokeSplitOperation', 'Budget' => 'split', 'Enabled' => operationPipelineIsOffered('PDF'), 'Inputs' => array('pdf'), 'Modes' => array('each'), 'Options' => array())),
+      'Split' => array('Invoke' => 'invokeSplitOperation', 'Budget' => 'split', 'Enabled' => operationPipelineIsOffered('PDF'), 'Inputs' => array('pdf'), 'Modes' => array('each'), 'Options' => array()),
+      'Preview' => array('Invoke' => 'invokePreviewOperation', 'Budget' => 'preview', 'Enabled' => (count($previewFormats) > 0), 'Inputs' => $previewFormats, 'Modes' => array('each'),
+        'Options' => array('Extension' => array('Type' => 'choice', 'Default' => 'jpg', 'Choices' => array('jpg', 'webp')), 'Renderer' => array('Type' => 'choice', 'Default' => 'workbench', 'Choices' => array('workbench', 'cycles')),
+          'Filename' => array('Type' => 'name', 'Default' => '')))),
     'FileTypes' => applicationFileTypes(),
     'SessionFiles' => 'getFiles');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $convertOutputs, $convertChoices, $archiveFormats, $archiveChoices, $extractFormats, $ocrFormats, $metadataFormats, $familyFormats, $scanners, $familyName);
+  purgeSensitiveMemory($EnableMemoryProtection, $convertOutputs, $convertChoices, $archiveFormats, $archiveChoices, $extractFormats, $ocrFormats, $metadataFormats, $previewFormats, $familyFormats, $scanners, $familyName);
   return $OperationRegistry; }
 // / -----------------------------------------------------------------------------------
 
@@ -1806,6 +1831,24 @@ function invokeStripMetadataOperation($selectedFiles, $operationOptions) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to run Preview, as a button & a workflow both run it, from v4.4.8.
+// / Accepts the models & the options, which are Extension, Renderer & Filename.
+// / Returns whether any picture was drawn, whether anything went wrong, the pictures it drew & what it found, which is nothing, in that order.
+// / Drawing a picture is the Preview pipeline's. It draws one beside each model, under the Filename given or the model's own, & the next
+// / free name when that is taken. The format reaches it as the extension & the renderer as the method, as the PDF pipeline is told merge
+// / or split.
+function invokePreviewOperation($selectedFiles, $operationOptions) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $OperationSucceeded = $OperationErrors = FALSE;
+  $ProducedFiles = $OperationFindings = array();
+  list ($OperationSucceeded, $OperationErrors, $ProducedFiles) = dispatchOperationPipeline('Preview', 'Preview', $selectedFiles, (string)($operationOptions['Filename'] ?? ''), (string)($operationOptions['Extension'] ?? 'jpg'), (string)($operationOptions['Renderer'] ?? 'workbench'));
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $selectedFiles, $operationOptions);
+  return array($OperationSucceeded, $OperationErrors, $ProducedFiles, $OperationFindings); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to run Merge, as a button & a workflow both run it.
 // / Accepts the PDFs, in the order their pages are to follow one another, & the options, which are Filename.
 // / Returns whether a PDF was made, whether anything went wrong, the PDF it made & what it found, which is nothing, in that order.
@@ -1997,6 +2040,22 @@ function getSandboxProfiles() {
       'AddressSpaceLimit' => TRUE,
       'Reason' => 'A model read by trimesh, with no display & as no root, its address space held to the memory a model is allowed.'),
 
+    // / Blender reads a scene an upload holds, from v4.4.8, & writes a scene, a model or a picture into a folder of the conversion's own,
+    // / for the ModelBlender & Preview pipelines. It runs in the background from its factory settings, with no audio & with auto-execution
+    // / off, & draws with Workbench through Mesa's EGL with no display & no GPU, or with Cycles on the processor. A render runs a blend's
+    // / Freestyle style modules whatever auto-execution says, which is one reason blend input is refused. Every path & every library it
+    // / needs is in the base sandbox, so it is given nothing more. Its readers of obj & ply are its own, in C++, & its others are Python,
+    // / & it never runs without a sandbox, because a scene names other files by a path.
+    // / Its Python is given an empty PYTHONPATH & PYTHONNOUSERSITE, so it takes no module from the caller's environment or an account's
+    // / own folder.
+    // / Its address space is not held, because Blender reserves far more than it uses, which limitCommand() says such a tool must not be.
+    // / The data limit holds its memory, to the Model figure, & Blender needs more than 256 MiB of it to start.
+    'blender' => array(
+      'OperationType' => 'Model',
+      'RequireSandbox' => TRUE,
+      'Environment' => array('PYTHONPATH' => '', 'PYTHONNOUSERSITE' => '1'),
+      'Reason' => 'A scene read by Blender, in the background & from its factory settings, with no module from the caller\'s environment.'),
+
     // / Assimp reads a model an upload holds, from v4.3.2 with HRConvert2's own build & its three importers, & writes into a folder of the
     // / conversion's own. It needs no display, no Mesa & nothing of MeshLab's, so it is shown none of them, & runs as the Engine's own
     // / account rather than as root. Its glTF importer reads a buffer from a path the glTF names, so it never runs without a sandbox.
@@ -2181,9 +2240,9 @@ function applicationConfigModel() {
       'UserDrawingOutputArray' => array('Type' => 'array', 'Default' => 'array(\'dxf\', \'vdx\', \'fig\', \'dia\', \'wpg\', \'shape\', \'png\', \'svg\', \'pdf\', \'eps\', \'emf\', \'plt\', \'tex\')', 'Depends' => '', 'Description' => 'Supported Drawing Output Formats'),
       'UserSVGInputArray' => array('Type' => 'array', 'Default' => 'array(\'svg\', \'plain-svg\', \'svgz\', \'ai\', \'pdf\', \'emf\', \'wmf\', \'cdr\', \'vsd\')', 'Depends' => '', 'Description' => 'Supported SVG Input Formats'),
       'UserSVGOutputArray' => array('Type' => 'array', 'Default' => 'array(\'png\', \'pdf\', \'ps\', \'eps\', \'emf\', \'wmf\', \'svg\', \'svgz\', \'dxf\', \'hpgl\', \'tex\')', 'Depends' => '', 'Description' => 'Supported SVG Output Formats'),
-      'UserModelArray' => array('Type' => 'array', 'Default' => 'array(\'stl\', \'ply\', \'off\', \'fbx\', \'gltf\', \'glb\', \'obj\')', 'Depends' => '', 'Description' => 'Supported Model Formats'),
-      'UserModelInputArray' => array('Type' => 'array', 'Default' => 'array(\'stl\', \'ply\', \'off\', \'fbx\', \'gltf\', \'glb\', \'obj\')', 'Depends' => '', 'Description' => 'Supported Model Input Formats'),
-      'UserModelOutputArray' => array('Type' => 'array', 'Default' => 'array(\'stl\', \'ply\', \'off\', \'3ds\', \'fbx\', \'dae\', \'gltf\', \'glb\', \'obj\', \'3mf\', \'x3d\', \'x\', \'assbin\', \'json\')', 'Depends' => '', 'Description' => 'Supported Model Output Formats'),
+      'UserModelArray' => array('Type' => 'array', 'Default' => 'array(\'stl\', \'ply\', \'off\', \'fbx\', \'gltf\', \'glb\', \'obj\', \'x3d\', \'wrl\', \'3ds\', \'dxf\')', 'Depends' => '', 'Description' => 'Supported Model Formats'),
+      'UserModelInputArray' => array('Type' => 'array', 'Default' => 'array(\'stl\', \'ply\', \'off\', \'fbx\', \'gltf\', \'glb\', \'obj\', \'x3d\', \'wrl\', \'3ds\', \'dxf\')', 'Depends' => '', 'Description' => 'Supported Model Input Formats'),
+      'UserModelOutputArray' => array('Type' => 'array', 'Default' => 'array(\'stl\', \'ply\', \'off\', \'3ds\', \'fbx\', \'dae\', \'gltf\', \'glb\', \'obj\', \'3mf\', \'x3d\', \'x\', \'assbin\', \'json\', \'blend\', \'dxf\')', 'Depends' => '', 'Description' => 'Supported Model Output Formats'),
       'UserSCADInputArray' => array('Type' => 'array', 'Default' => 'array(\'scad\')', 'Depends' => '', 'Description' => 'Supported SCAD Input Formats'),
       'UserSCADOutputArray' => array('Type' => 'array', 'Default' => 'array(\'stl\', \'off\', \'amf\', \'3mf\', \'csg\')', 'Depends' => '', 'Description' => 'Supported SCAD Output Formats'),
       'UserSubtitleInputArray' => array('Type' => 'array', 'Default' => 'array(\'sub\', \'sbv\', \'srt\', \'sup\', \'webvtt\', \'wtv\', \'oma\', \'rso\', \'scc\', \'jacosub\', \'kvag\', \'microdvd\', \'ffmetadata\', \'fits\', \'dvbsub\', \'dvbtxt\', \'gsm\', \'ass\', \'vobsub\', \'mpl2\', \'mpsub\', \'pjs\', \'realtext\', \'sami\', \'stl\', \'subviewer\', \'subviewer1\', \'tedcaptions\', \'txd\', \'vtt\', \'ssa\', \'dvb\', \'vplayer\', \'smi\')', 'Depends' => '', 'Description' => 'Supported Subtitle Input Formats'),
@@ -2466,7 +2525,7 @@ function buildGUI($guiType, $ShowGUI, $ButtonCode) {
   global $ApplicationName, $ApplicationTitle, $GuiFiles, $LanguageFiles, $LanguageStringsFile, $LanguageBaselineFile, $GuiHeaderFile, $GuiFooterFile, $GuiUI1File, $GuiUI2File, $CoreLoaded, $ConvertDir, $ConvertTempDir, $Token1, $Token2, $SesHash, $SesHash2, $SesHash3, $SesHash4, $Date, $Time, $TOSURL, $PPURL, $ShowFinePrint, $PDFWorkArr, $ArchiveArray, $DearchiveArray, $DocumentInputArray, $DocumentOutputArray, $SpreadsheetInputArray, $SpreadsheetOutputArray, $ImageInputArray, $ImageOutputArray, $ModelArray, $ModelInputArray, $ModelOutputArray, $DrawingInputArray, $DrawingOutputArray, $VideoInputArray, $VideoOutputArray, $SubtitleInputArray, $SubtitleOutputArray, $StreamArray, $MediaInputArray, $MediaOutputArray, $PresentationInputArray, $PresentationOutputArray, $XPSInputArray, $XPSOutputArray, $ConvertGuiCounter1, $ConsolidatedLogFileName, $Alert, $Alert1, $Alert2, $Alert3, $FCPlural, $FCPlural1, $FCPlural2, $FCPlural3, $File, $Files, $FileCount, $SpinnerStyle, $SpinnerColor, $PacmanLoc, $Allowed, $AllowUserVirusScan, $AllowUserShare, $SupportedConversionTypes, $FullURL, $LanguageDir, $FaviconPath, $DropzonePath, $DropzoneStylesheetPath, $StylesheetPath, $JsLibraryPath, $WorkflowsJsPath, $JqueryPath, $GUIDirection, $SupportedFormatCount, $GUIAlignment, $HeaderDisplayed, $UIDisplayed, $FooterDisplayed, $LanguageStringsLoaded, $GUIDisplayed, $GuiResourcesDir, $GuiImageDir, $GuiCSSDir, $GuiJSDir, $StreamOutputArray, $SCADInputArray, $SCADOutputArray, $AllowUserSelectableColor, $AllowUserSelectableGui, $AllowUserSelectableLanguage, $SupportedColors, $SupportedGuis, $SupportedLanguages, $ColorToUse, $GuiToUse, $LanguageToUse, $GuiDir, $SVGInputArray, $SVGOutputArray, $LanguageFlagFile, $LanguageVersion, $RequiredLanguageVersion, $DefaultLanguage, $BootableIsoArray, $AllowBootableIsoImage, $EbookInputArray, $EbookOutputArray, $DataInputArray, $DataOutputArray, $LaTeXInputArray, $LaTeXOutputArray, $TraceInputArray, $TraceOutputArray, $EmailInputArray, $EmailOutputArray, $MarkupInputArray, $MarkupOutputArray, $GraphInputArray, $GraphOutputArray, $EnableMemoryProtection, $NoGui, $ShowFiles, $FileListOnly, $Verbose, $AllowUserURLDownload, $GuiMaxWidth, $GuiWidth, $LogoURL, $ResolvedLogoURL, $AllowUserIdentify, $SortToUse, $FileDetails, $EnableWorkflows, $EnableWorkflowBuilder, $EnableWorkflowImportExport, $GuiEngineFile, $GuiTaskbarFile, $EngineAnswer, $EnginePageState;
   $GUIDisplayed = FALSE;
   $guiUIFile = $GuiUI1File;
-  $Files = $FileDetails = $ArchiveOperationArray = $ExtractOperationArray = $MetadataOperationArray = $OfferedOperations = $OfferedConversionTypes = $OfferedScanners = array();
+  $Files = $FileDetails = $ArchiveOperationArray = $ExtractOperationArray = $MetadataOperationArray = $PreviewOperationArray = $OfferedOperations = $OfferedConversionTypes = $OfferedScanners = array();
   $FileCount = 0;
   // / Make sure the $guiType is valid.
   // / A non numeric type cannot be compared against a range, so it is replaced outright.
@@ -2497,6 +2556,8 @@ function buildGUI($guiType, $ShowGUI, $ButtonCode) {
   $ExtractOperationArray = extractOperationFormats();
   // / The formats metadata may be stripped from, which an interface draws a file's Strip Metadata button for.
   $MetadataOperationArray = metadataOperationFormats();
+  // / The models a picture may be drawn of, which an interface draws a file's Preview button for, from v4.4.8.
+  $PreviewOperationArray = previewOperationFormats();
   // / The conversion types an interface offers, which are --Supported Conversion Types-- less any this server cannot run, from v4.2.1.
   // / An interface draws a conversion from these, never from $SupportedConversionTypes, which still decides what may be uploaded.
   $OfferedConversionTypes = offeredConversionTypes();
@@ -2509,7 +2570,8 @@ function buildGUI($guiType, $ShowGUI, $ButtonCode) {
   $OfferedOperations = array('Scan' => ($AllowUserVirusScan === TRUE && operationPipelineIsOffered('Scan') && count($OfferedScanners) > 0), 'Identify' => ($AllowUserIdentify === TRUE && operationPipelineIsOffered('Identify')),
     'OCR' => (in_array('OCR', $OfferedConversionTypes, TRUE) && operationPipelineIsOffered('OCR')), 'Archive' => (count($ArchiveOperationArray) > 0),
     'Extract' => (in_array('Archive', (array)$SupportedConversionTypes, TRUE) && count($ExtractOperationArray) > 0),
-    'Rename' => filesPipelineIsInstalled(), 'StripMetadata' => (count($MetadataOperationArray) > 0), 'Merge' => operationPipelineIsOffered('PDF'), 'Split' => operationPipelineIsOffered('PDF'));
+    'Rename' => filesPipelineIsInstalled(), 'StripMetadata' => (count($MetadataOperationArray) > 0), 'Merge' => operationPipelineIsOffered('PDF'), 'Split' => operationPipelineIsOffered('PDF'),
+    'Preview' => (count($PreviewOperationArray) > 0));
   // / An interface that renders an empty list has either been handed the wrong directory
   // / or a directory with nothing in it, & those are different faults with different
   // / fixes. Saying which directory was read, & whether this was the framed request, is
@@ -3159,7 +3221,7 @@ list ($InstallationIsVerified, $ConfigFile, $Version, $CoreLoaded) = verifyInsta
 if (!$InstallationIsVerified) quickDie('Could not verify installation!', 5);
 
 // / The following code verifies that string inputs to the core are properly sanitized.
-list ($InputsAreVerified, $ShowGUI, $GUI, $Color, $Language, $Token1, $Token2, $Height, $Width, $Rotate, $Bitrate, $Method, $Download, $UserFilename, $UserExtension, $FilesToArchive, $PDFWorkSelected, $ConvertSelected, $FilesToScan, $FilesToDelete, $UserScanType, $UserURLDownload, $FilesToIdentify, $IdentifyReport, $IdentifyFilename, $Sort, $WorkflowName, $WorkflowFiles, $WorkflowDocument, $WorkflowCheck, $WorkflowExport, $FilesToExtract, $FilesToRename, $RenamePattern, $FilesToStrip, $FilesToMerge, $FilesToSplit, $WorkflowPreview, $WorkflowPreviewDocument, $WorkflowStage, $WorkflowStageDescriptions, $ConversionFamily) = verifyInputs();
+list ($InputsAreVerified, $ShowGUI, $GUI, $Color, $Language, $Token1, $Token2, $Height, $Width, $Rotate, $Bitrate, $Method, $Download, $UserFilename, $UserExtension, $FilesToArchive, $PDFWorkSelected, $ConvertSelected, $FilesToScan, $FilesToDelete, $UserScanType, $UserURLDownload, $FilesToIdentify, $IdentifyReport, $IdentifyFilename, $Sort, $WorkflowName, $WorkflowFiles, $WorkflowDocument, $WorkflowCheck, $WorkflowExport, $FilesToExtract, $FilesToRename, $RenamePattern, $FilesToStrip, $FilesToMerge, $FilesToSplit, $WorkflowPreview, $WorkflowPreviewDocument, $WorkflowStage, $WorkflowStageDescriptions, $ConversionFamily, $FilesToPreview) = verifyInputs();
 if (!$InputsAreVerified) quickDie('Could not verify inputs!', 6);
 
 // / The following code verifies enough user information to generate a unique session identifier.
@@ -3219,7 +3281,7 @@ if (!$CommandLineHandled && $UserType === 'web' && admitWebRequest(basename(__FI
   // / A file operation returns a filename or an error, & never a page.
   // / An upload is known by its files, because Dropzone sends the file & the two tokens & no upload field.
   // / A request the Engine wrote the whole answer to draws nothing here.
-  if ($EngineAnswer !== 'answered' && !isset($_POST['filesToArchive']) && !isset($_POST['filesToExtract']) && !isset($_POST['filesToRename']) && !isset($_POST['filesToStrip']) && !isset($_POST['filesToMerge']) && !isset($_POST['filesToSplit']) && !isset($_POST['convertSelected']) && !isset($_POST['pdfworkSelected']) && !isset($_POST['download']) && !isset($_POST['upload']) && empty($_FILES) && !isset($_POST['filesToScan']) && !isset($_POST['filesToDelete']) && !isset($_POST['filesToIdentify']) && !isset($_POST['workflowLibrary']) && !isset($_POST['workflowRun']) && !isset($_POST['workflowDocument']) && !isset($_POST['workflowStatus']) && !isset($_POST['workflowStop']) && !isset($_POST['workflowOperations']) && !isset($_POST['workflowCheck']) && !isset($_POST['workflowExport']) && !isset($_POST['workflowPreview']) && !isset($_POST['workflowPreviewDocument']) && !isset($_POST['workflowStage'])) {
+  if ($EngineAnswer !== 'answered' && !isset($_POST['filesToArchive']) && !isset($_POST['filesToExtract']) && !isset($_POST['filesToRename']) && !isset($_POST['filesToStrip']) && !isset($_POST['filesToPreview']) && !isset($_POST['filesToMerge']) && !isset($_POST['filesToSplit']) && !isset($_POST['convertSelected']) && !isset($_POST['pdfworkSelected']) && !isset($_POST['download']) && !isset($_POST['upload']) && empty($_FILES) && !isset($_POST['filesToScan']) && !isset($_POST['filesToDelete']) && !isset($_POST['filesToIdentify']) && !isset($_POST['workflowLibrary']) && !isset($_POST['workflowRun']) && !isset($_POST['workflowDocument']) && !isset($_POST['workflowStatus']) && !isset($_POST['workflowStop']) && !isset($_POST['workflowOperations']) && !isset($_POST['workflowCheck']) && !isset($_POST['workflowExport']) && !isset($_POST['workflowPreview']) && !isset($_POST['workflowPreviewDocument']) && !isset($_POST['workflowStage'])) {
 
     // / The following code sets the GUI for the session.
     list ($GuiIsSet, $GuiToUse, $GuiDir, $GuiFiles) = verifyGui();
@@ -3350,6 +3412,21 @@ if (!$CommandLineHandled && $UserType === 'web' && admitWebRequest(basename(__FI
         if ($StripErrors) logEntry('Strip Metadata finished with errors.');
         if ($Verbose) logEntry('Strip Metadata Complete.'); }
       $BudgetWasReleased = giveBackOperationBudget('metadata'); }
+
+    // / The following code is performed when a user asks for a picture of a selection of models, from v4.4.8.
+    // / The picture drawn of each model is printed one per line, & an interface draws its file list again.
+    // / A refusal prints the alert a refused archive request prints, for the same reason.
+    if (isset($_POST['filesToPreview'])) {
+      if (!takeOperationBudget('preview')) print($Alert3.$Lol);
+      else {
+        logEntry('Initiating Model Preview.');
+        list ($PreviewComplete, $PreviewErrors, $PreviewedFiles, $PreviewFindings) = invokePreviewOperation($FilesToPreview, array('Filename' => $UserFilename, 'Extension' => $UserExtension, 'Renderer' => $Method));
+        // / The core prints, & the operation returned, as contract 6 says. The interface reads one line per file.
+        foreach ($PreviewedFiles as $PreviewedFile) print($PreviewedFile.$Lol);
+        if (!$PreviewComplete) errorEntry('Preview Failed!', 37, TRUE);
+        if ($PreviewErrors) logEntry('Preview finished with errors.');
+        if ($Verbose) logEntry('Preview Complete.'); }
+      $BudgetWasReleased = giveBackOperationBudget('preview'); }
 
     // / The following code is performed when a user merges a selection of PDFs into one.
     // / The PDF it made is printed on a line of its own, & an interface draws its file list again.

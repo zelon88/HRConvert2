@@ -159,6 +159,10 @@ A pipeline that declares nothing has every input open. One whose declaration is 
 input open too, with a warning, as a requirement that cannot be read requires nothing.
 
 The Model pipeline names a program for every input but fbx.
+HRConvert2's ModelBlender & Preview pipelines, from its v4.4.8, name obj.php, gltf.php, stl.php, ply.php & 3ds.php,
+& leave x3d, wrl, dxf & fbx open, so Blender reads each of those as it arrives, inside the sandbox. Preview
+is an operation, which convert() never dispatches, so it asks the gate itself, through judgeInputAtGate(), before
+Blender reads each model, & draws nothing of a model the gate refused or could not judge.
 
   $PipelineGates = array(
     'obj' => 'obj.php', 'gltf' => 'gltf.php', 'glb' => 'gltf.php',
@@ -216,25 +220,29 @@ block that holds what a file holds weighs it first.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --HRConvert2's Gate Programs--
 
-Seven programs, each v4.3.9, which the Model pipeline named until v4.4.6. Each reads its format as the
-reader behind the Model pipeline read it then, MeshLab's for stl, ply, off, 3ds & dae, & Assimp's for
-obj, gltf & glb, & passes only a file whose structure is what it says it is. DEVELOPMENT_NOTES.txt says
-why. From v4.4.6 trimesh reads stl, ply & off in MeshLab's place, & the three programs still judge each
-file as MeshLab's readers would, so they may refuse a file trimesh would read, & pass three kinds of
-file it refuses, which DEVELOPMENT_NOTES.txt names. Nothing reads 3ds or dae from v4.4.6, so the Model
-pipeline names five programs, & 3ds.php & dae.php judge nothing until a reader of either comes back.
+Seven programs, each v4.3.9 but obj.php & gltf.php, which are v4.4.8, & which the Model pipeline named
+until v4.4.6. Each reads its format as the reader behind the Model pipeline read it then, MeshLab's for
+stl, ply, off, 3ds & dae, & Assimp's for obj, gltf & glb, & passes only a file whose structure is what
+it says it is. DEVELOPMENT_NOTES.txt says why. From v4.4.6 trimesh reads stl, ply & off in MeshLab's
+place, & the three programs still judge each file as MeshLab's readers would, so they may refuse a file
+trimesh would read, & pass three kinds of file it refuses, which DEVELOPMENT_NOTES.txt names. The
+Model pipeline reads neither 3ds nor dae from v4.4.6, so it names five programs. From v4.4.8 Blender
+reads 3ds for the ModelBlender & Preview pipelines, judged by 3ds.php, & dae.php judges nothing until
+a reader of dae comes back.
 
   obj.php    An OBJ names its material libraries on mtllib lines, & a reader opens each from beside
-             the OBJ. A plain file name finds nothing, because the OBJ is alone in its folder, so it
-             is kept. A line naming a path, a drive, a scheme or the folder above is left out of a
-             copy the pipeline reads instead. Lines are read as Assimp reads them, so a backslash joins
-             the next line on, & a carriage return, a NUL & a form feed each end a line. A line longer
-             than 8 MiB is refused, & so is a backslash joining lines in a way no program writes. It is
-             the one program that rewrites.
+             the OBJ. A plain file name is kept where it can find nothing, because the OBJ is alone in
+             its folder. A line naming a library it may not read, as one named by a path, a drive, a
+             scheme or the folder above, is left out of a copy the pipeline reads instead. Lines are
+             read as Assimp reads them, so a backslash joins the next line on, & a carriage return, a
+             NUL & a form feed each end a line. From v4.4.8 every byte up to 0x20 that ends no line is
+             white space before mtllib & after it, & a line's library is judged as Blender reads it as
+             well. A line longer than 8 MiB is refused, & so is a backslash joining lines in a way no
+             program writes. It is the one program that rewrites.
   gltf.php   Judges gltf & glb. A buffer must be held in the glTF itself, as a data URI, & an image
-             must be one or a plain file name. A data URI's header must end within 128 bytes. A glb's
-             header & chunk lengths must each end inside the file. The JSON is read by gateReadJson(),
-             so a key named twice in one object is refused.
+             must be one or a plain file name. A data URI's header must end within 128 bytes, & from
+             v4.4.8 it must end ;base64. A glb's header & chunk lengths must each end inside the file.
+             The JSON is read by gateReadJson(), so a key named twice in one object is refused.
   off.php    Passes only the plainest OFF. A header of ST, C & N before OFF, in any order, & three counts,
              a line for each vertex & a line for each face, naming 3 or 4 different vertices the file
              holds, & any colour 3 or 4 numbers. It was the Model pipeline's own check from v4.3.3, which
@@ -258,8 +266,9 @@ pipeline names five programs, & 3ds.php & dae.php judge nothing until a reader o
              no element may nest more than 256 deep. Without PHP's XML extension it says it could not
              judge a dae.
 
-fbx is named by none. It is read by HRConvert2's own build of Assimp, whose FBX importer the Assimp
-review of v4.3.2 covered.
+fbx is named by none. The Model pipeline reads it with HRConvert2's own build of Assimp, whose FBX
+importer the Assimp review of v4.3.2 covered. From v4.4.8 Blender reads it too, with x3d, wrl & dxf,
+which none names either, each as it arrives, inside the sandbox.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

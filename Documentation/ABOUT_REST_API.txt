@@ -328,6 +328,15 @@ The following is a list of supported POST inputs, organized into sections based 
           & the next free name when that is taken. The reply names every copy made, one per line.
           A format the Metadata pipeline does not list is refused & named in a warning. A request that made
           nothing ends with error 34.
+      filesToPreview
+          String or JSON Array.
+          This input is used during Preview Operations & is what triggers one, from v4.4.8.
+          Set this input to the name or list of names of models in the session.
+          Blender draws a picture of each beside it, named by userfilename or the model's own name, & the
+          next free name when that is taken. extension is jpg or webp, jpg by default, & method is the
+          renderer, workbench or cycles, workbench by default. The reply names every picture, one per line.
+          A format the Preview pipeline does not list is refused & named in a warning. A request that drew
+          nothing ends with error 37.
       filesToMerge
           String or JSON Array.
           This input is used during Merge Operations & is what triggers one.

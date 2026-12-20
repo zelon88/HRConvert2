@@ -31,7 +31,7 @@
 $LanguageStringsLoaded = TRUE;
 // / The version of this language pack for compatibility checking.
 // / Compatibility check takes place in convertCore.php, buildGui() function.
-$LanguageVersion = 'v4.3.0';
+$LanguageVersion = 'v4.4.8';
 $LanguageVersion = ltrim($LanguageVersion, 'vV');
 // / Set the reading direction for text on the page.
 $GUIDirection = 'rtl';
@@ -675,6 +675,16 @@ $Gui2Text253 = 'המר גרף זה';
 $Gui2Text254 = 'המר גרף';
 // / 'Graphs'
 $Gui2Text255 = 'גרפים';
+// / 'Preview'
+$Gui2Text256 = 'תצוגה מקדימה';
+// / 'Close Preview Options'
+$Gui2Text257 = 'סגור אפשרויות תצוגה מקדימה';
+// / 'Draw A Picture Of This Model'
+$Gui2Text258 = 'צייר תמונה של מודל זה';
+// / 'A picture of it is drawn beside it, from above & to one side. Workbench is quick & plain, & Cycles is lit & shaded, & slower.'
+$Gui2Text259 = 'לצדו מצוירת תמונה שלו, מלמעלה ומהצד. Workbench מהיר ופשוט, ו־Cycles מואר ומוצלל, אך איטי יותר.';
+// / 'Renderer'
+$Gui2Text260 = 'מנוע עיבוד';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

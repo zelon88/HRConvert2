@@ -34,7 +34,7 @@ may work on what an earlier step made. Convert every document to PDF, then put t
 one zip, is a workflow of two steps.
 
 An OPERATION is something a user can already do with a button. Convert, Archive, Extract, OCR,
-Identify, Virus Scan, Delete, Rename, Strip Metadata, Merge & Split are HRConvert2's. A workflow
+Identify, Virus Scan, Delete, Rename, Strip Metadata, Merge, Split & Preview are HRConvert2's. A workflow
 does nothing a user could not do by hand, because every step runs the same code that button
 runs, under the same budget & the same limits. A workflow only saves the clicking.
 
@@ -203,6 +203,12 @@ every budget, as it does once a disk is within --Storage Reserve--.
   Split      Modes: each. Budget: split. Reads PDFs. Options: none. Makes a PDF of each page,
              report-1.pdf, report-2.pdf & so on, held to --Maximum Extracted Files-- &
              --Maximum Extracted Size-- as an extraction is.
+  Preview    Modes: each. Budget: preview. Reads the models the Preview pipeline lists that
+             --Supported Model Input Formats-- names too, from v4.4.8. Options: Extension, jpg by
+             default or webp, Renderer, workbench by default or cycles, & Filename, empty for each
+             model's own. Blender draws a picture of each model beside it, & the model is kept, so a
+             picture of chair.glb is chair.jpg unless the step names it. Workbench is quick & plain,
+             Cycles lit & shaded & slower, & a picture Workbench cannot draw is drawn with Cycles.
 
 A STEP THAT TAKES FILES AN EARLIER STEP CONSUMED IS REFUSED. Delete & Rename each say they
 consume what they take, because once either has run those files are gone by the names it was
@@ -586,8 +592,8 @@ Where --Enable Workflow Builder-- is on, the Workflows panel builds workflows as
 them. An AVAILABLE PIPELINES section sits above the boxes, with a tab for the library, named
 Library, & one for each operation the server has on, & each tab lists its choices. Convert's
 lists every format it writes, Archive's every archive it makes, OCR's every format it writes,
-Scan's each scanner, & Extract's, Identify's, Delete's, Rename's, Strip Metadata's, Merge's &
-Split's themselves.
+Scan's each scanner, & Extract's, Identify's, Delete's, Rename's, Strip Metadata's, Merge's,
+Split's & Preview's themselves.
 Select's lists every file, & every file of one kind. The library's lists its workflows, &
 choosing one opens it in the builder from the document the server gives for it.
 Convert's formats are GROUPED by the kind of file each is, so a row of smaller tabs under

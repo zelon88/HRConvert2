@@ -12,12 +12,14 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.9.
+// / v4.4.8.
 // / The OBJ gate program, which the Gate Core runs on an obj before a pipeline that names it opens the file. It converts nothing.
 // / An OBJ names its material libraries on mtllib lines, & a reader opens each from beside the OBJ & writes what it reads into the
-// / model it makes. A plain file name finds nothing, because the OBJ is alone in its folder, so it is kept. A line naming a path, a
-// / drive, a scheme or the folder above is left out of a copy the pipeline reads instead, & the gate says how many were.
-// / It was the Model pipeline's copyObjForAssimp() & judgeObjText() from v4.3.2 until v4.3.9, & reads an OBJ as Assimp does.
+// / model it makes. A plain file name finds nothing there but the OBJ, which is alone in its folder, so it is kept unless it is the
+// / OBJ's own. A line naming a path, a drive, a scheme, the folder above or the OBJ itself is left out of a copy the pipeline reads
+// / instead, & the gate says how many were.
+// / It was the Model pipeline's copyObjForAssimp() & judgeObjText() from v4.3.2 until v4.3.9, & reads an OBJ as Assimp does, & each
+// / line's library as Blender reads it too, from v4.4.8.
 // / It is version pinned exactly by the table in Resources/Contract/app-engine-config.php, & loaded once per request, when it is first named.
 // / See Documentation/ABOUT_THE_GATE.txt for the contract every gate program obeys.
 // /
@@ -34,7 +36,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / -----------------------------------------------------------------------------------
 // / What this gate program is. Each is read without executing this file, & the version is matched exactly against the pin in
 // / getAcceptedGatePrograms(). It judges obj, by gateObjModel(), & may hand a pipeline a copy it rewrote.
-$GateProgramVersion = 'v4.3.9';
+$GateProgramVersion = 'v4.4.8';
 $GateProgramFormats = array('obj');
 $GateProgramEntryPoint = 'gateObjModel';
 $GateProgramRewrites = TRUE;
@@ -42,33 +44,62 @@ $GateProgramRewrites = TRUE;
 
 
 // / -----------------------------------------------------------------------------------
+// / A function to say whether the library one mtllib line names may be kept, from v4.4.8.
+// / Accepts the name as Assimp reads it, the rest of the line after mtllib as far as its newline, & the OBJ's own file name, in that order.
+// / Returns TRUE where every reading of the name is a plain file name & none is the OBJ's own, & FALSE otherwise.
+// / The name is read as Assimp reads it, & as Blender reads it, which is to the newline, past a carriage return, a NUL or a form feed,
+// / & without the quotes around it. Each reading loses every byte up to 0x20 at either end.
+// / A reading must be a plain file name as written, & again without its quotes. It is the OBJ's own name where the two match with no
+// / quotes in either, in any case, as written or as a URL would decode it.
+function gateObjLibraryIsSafe($assimpName, $lineRest, $objName) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $LibraryIsSafe = TRUE;
+  $readName = $nameForm = $bareName = $ownName = '';
+  $readNames = array();
+  $ownName = strtolower(trim(str_replace('"', '', (string)$objName), "\x00..\x20"));
+  $readNames = array(trim((string)$assimpName, "\x00..\x20"), trim((string)$lineRest, "\x00..\x20"));
+  foreach ($readNames as $readName) {
+    foreach (array($readName, rawurldecode($readName)) as $nameForm) {
+      $bareName = trim(str_replace('"', '', $nameForm), "\x00..\x20");
+      if (!gatePlainName($nameForm) or !gatePlainName($bareName)) $LibraryIsSafe = FALSE;
+      if ($ownName !== '' && strtolower($bareName) === $ownName) $LibraryIsSafe = FALSE; } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $readName, $nameForm, $bareName, $ownName, $readNames, $assimpName, $lineRest, $objName);
+  return $LibraryIsSafe; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to judge the material libraries one piece of an OBJ names, from v4.3.2.
-// / Accepts a piece of the OBJ that ends with the newline that ends a line or at the end of the file, & whether the piece is wanted
-// / without the unsafe ones.
-// / Returns whether the piece was judged, how many libraries it names by anything but a plain file name, the piece as Assimp reads
-// / it with those lines left out, which is empty unless it was wanted, & why it was not judged, in that order.
+// / Accepts a piece of the OBJ that ends with the newline that ends a line or at the end of the file, whether the piece is wanted
+// / without the unsafe ones, & the OBJ's own file name, in that order. The last is from v4.4.8.
+// / Returns whether the piece was judged, how many libraries it names that may not be kept, the piece as Assimp reads it with those
+// / lines left out, which is empty unless it was wanted, & why it was not judged, in that order.
 // / The piece is read as Assimp reads it. A backslash before the end of a line joins the next line on, from the end of the line to
 // / the next newline, & a carriage return, a NUL & a form feed each end a line as a newline does. So the joins are made first, & any
 // / of the four begins a line. Assimp reads the byte just after a join as it is, so a backslash there before the end of a line is
 // / one no program writes. So is a backslash before the end of a line with no newline after it, which only the end of the OBJ can
 // / hold, & a backslash that ends the OBJ. Each is refused, & a join is made only where a newline follows it.
-// / An mtllib line is found in any case, after spaces, tabs & a byte order mark, where Assimp needs it in lower case at the start of
-// / its line, so a line Assimp would not have read may be left out, & none it would have read is kept. Its name is the rest of the line.
+// / An mtllib line is found in any case, after white space & a byte order mark, where Assimp needs it in lower case at the start of its
+// / line, so a line Assimp would not have read may be left out, & none it would have read is kept. White space is every byte up to
+// / 0x20 that ends no line, from v4.4.8, before mtllib & after it, where it was a space or a tab, because Blender reads any of them as
+// / one. Its name is the rest of the line, & gateObjLibraryIsSafe() judges it as each reader reads it.
 // / The piece Assimp is given has its joins made & every line ended with a newline, so Assimp reads its lines exactly as they were judged.
 // / Each mtllib line found is held with its place, at less than 1 KiB, so the lines are counted before any is held, & a piece naming
 // / more than gateReadBudget() has room to hold is refused. A piece is cut only at a newline, so one piece can hold many lines.
 // / It was the Model pipeline's judgeObjText() until v4.3.9.
-function gateObjJudgeText($objText, $copyIsWanted) {
+function gateObjJudgeText($objText, $copyIsWanted, $objName) {
   // / Set variables.
   global $EnableMemoryProtection;
   $TextIsJudged = FALSE;
   $UnsafeCount = 0;
   $CopyText = $JudgeProblem = '';
-  $libraryName = '';
+  $libraryName = $lineRest = '';
   $lineMatches = $lineMatch = array();
   $keptFrom = $lineStart = $libraryCount = $tailStart = 0;
   $joinIsUsed = $joinIsOpen = FALSE;
-  $libraryPattern = '/(?:^|[\r\n\x00\x0c])(?:\xEF\xBB\xBF)?[ \t]*mtllib(?:[ \t]([^\r\n\x00\x0c]*))?(?=[\r\n\x00\x0c]|$)/i';
+  // / The lookahead holds the rest of the line as Blender reads it, & the group after it the name as Assimp reads it.
+  $libraryPattern = '/(?:^|[\r\n\x00\x0c])(?:\xEF\xBB\xBF)?[\x01-\x09\x0b\x0e-\x20]*mtllib(?=([^\n]*))(?:[\x01-\x09\x0b\x0e-\x20]([^\r\n\x00\x0c]*))?(?=[\r\n\x00\x0c]|$)/i';
   $objText = (string)$objText;
   // / Only the last line of the OBJ can be without a newline, so only it can hold a join that no newline ends.
   $tailStart = (strrpos($objText, "\n") === FALSE ? 0 : strrpos($objText, "\n") + 1);
@@ -85,8 +116,9 @@ function gateObjJudgeText($objText, $copyIsWanted) {
   else {
     $TextIsJudged = TRUE;
     foreach ($lineMatches as $lineMatch) {
-      $libraryName = (isset($lineMatch[1][0]) ? trim((string)$lineMatch[1][0], " \t") : '');
-      if (gatePlainName($libraryName)) continue;
+      $lineRest = (isset($lineMatch[1][0]) ? (string)$lineMatch[1][0] : '');
+      $libraryName = (isset($lineMatch[2][0]) ? (string)$lineMatch[2][0] : '');
+      if (gateObjLibraryIsSafe($libraryName, $lineRest, $objName)) continue;
       $UnsafeCount++;
       // / The line is left out & the end of the line before it is kept, so the lines either side of it stay apart.
       $lineStart = $lineMatch[0][1] + (strpos("\r\n\x00\x0c", substr((string)$lineMatch[0][0], 0, 1)) !== FALSE ? 1 : 0);
@@ -97,16 +129,17 @@ function gateObjJudgeText($objText, $copyIsWanted) {
       $CopyText .= substr($objText, $keptFrom);
       $CopyText = strtr($CopyText, "\r\x00\x0c", "\n\n\n"); } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $libraryName, $lineMatches, $lineMatch, $keptFrom, $lineStart, $libraryCount, $tailStart, $joinIsUsed, $joinIsOpen, $libraryPattern, $objText, $copyIsWanted);
+  purgeSensitiveMemory($EnableMemoryProtection, $libraryName, $lineRest, $lineMatches, $lineMatch, $keptFrom, $lineStart, $libraryCount, $tailStart, $joinIsUsed, $joinIsOpen, $libraryPattern, $objText, $copyIsWanted, $objName);
   return array($TextIsJudged, $UnsafeCount, $CopyText, $JudgeProblem); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / The OBJ gate program's entry point. A function to judge an OBJ's material libraries, & leave out of a copy any named by a path.
+// / The OBJ gate program's entry point. A function to judge an OBJ's material libraries, & leave out of a copy any it may not read.
 // / Accepts the staged OBJ & the path the copy is to be written to, in that order.
-// / Returns the verdict & its reason, in that order. The verdict is pass where every library is named by a plain file name, rewrite
-// / where the copy was written without the lines that are not, refuse where the OBJ could not be judged, & unable where it could not
-// / be read or the copy could not be written.
+// / Returns the verdict & its reason, in that order. The verdict is pass where every library may be kept, rewrite where the copy was
+// / written without the lines of those that may not, refuse where the OBJ could not be judged, & unable where it could not be read or
+// / the copy could not be written.
+// / A library is judged against the staged OBJ's own name, which a pipeline reads it by, & which the copy keeps, from v4.4.8.
 // / The OBJ is read a megabyte at a time & cut after the last newline that ends a line, so every line is judged whole, as Assimp
 // / joins it, & one longer than 8 MiB is refused. A backslash just before a newline, or just before a carriage return, a NUL or a
 // / form feed with the newline later on its line, joins the next line on, so the newline that ends a line joined so ends no line.
@@ -157,7 +190,7 @@ function gateObjModel($stagedPath, $copyPath) {
       $joinedTo = ($lastLineEnd === FALSE ? 0 : $lastLineEnd + 1 - $cutAt);
       if ($cutAt === 0 && strlen($pendingText) > 8388608) $refusalReason = 'a line in it is longer than 8 MiB';
       else if ($cutAt > 0) {
-        list ($textIsJudged, $unsafeCount, $copyText, $judgeProblem) = gateObjJudgeText(substr($pendingText, 0, $cutAt), $copyIsWanted);
+        list ($textIsJudged, $unsafeCount, $copyText, $judgeProblem) = gateObjJudgeText(substr($pendingText, 0, $cutAt), $copyIsWanted, basename((string)$stagedPath));
         if (!$textIsJudged) $refusalReason = $judgeProblem;
         else {
           $linesLeftOut = $linesLeftOut + $unsafeCount;
@@ -173,13 +206,13 @@ function gateObjModel($stagedPath, $copyPath) {
       $passIsDone = TRUE; }
     else if ($passNumber === 2 && !$readFailed && !$writeFailed && $refusalReason === '') {
       $GateVerdict = 'rewrite';
-      $GateReason = 'names '.$linesLeftOut.' material librar'.($linesLeftOut === 1 ? 'y' : 'ies').' by a path rather than a plain file name, & the copy leaves '.($linesLeftOut === 1 ? 'that line' : 'those lines').' out';
+      $GateReason = 'names '.$linesLeftOut.' material librar'.($linesLeftOut === 1 ? 'y' : 'ies').' it may not read, & the copy leaves '.($linesLeftOut === 1 ? 'that line' : 'those lines').' out';
       $passIsDone = TRUE; } }
   if ($refusalReason !== '') {
     $GateVerdict = 'refuse';
     $GateReason = $refusalReason; }
   else if ($readFailed) $GateReason = 'it could not be read';
-  else if ($writeFailed) $GateReason = 'the copy without the lines it names a material library by a path on could not be written';
+  else if ($writeFailed) $GateReason = 'the copy without the lines naming a material library it may not read could not be written';
   // / A copy that was begun & not finished is never read. Only a copy this program began is taken away, so a file it found at the
   // / copy's path, which it refused to write through, is left as it was.
   if ($GateVerdict !== 'rewrite' && $copyIsBegun && is_file((string)$copyPath) && !is_link((string)$copyPath)) @unlink((string)$copyPath);

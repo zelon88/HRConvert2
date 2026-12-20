@@ -31,7 +31,7 @@
 $LanguageStringsLoaded = TRUE;
 // / The version of this language pack for compatibility checking.
 // / Compatibility check takes place in convertCore.php, buildGui() function.
-$LanguageVersion = 'v4.3.0';
+$LanguageVersion = 'v4.4.8';
 $LanguageVersion = ltrim($LanguageVersion, 'vV');
 // / Set the reading direction for text on the page.
 $GUIDirection = 'ltr';
@@ -670,6 +670,16 @@ $Gui2Text253 = '이 그래프 변환';
 $Gui2Text254 = '그래프 변환';
 // / 'Graphs'
 $Gui2Text255 = '그래프';
+// / 'Preview'
+$Gui2Text256 = '미리 보기';
+// / 'Close Preview Options'
+$Gui2Text257 = '미리 보기 옵션 닫기';
+// / 'Draw A Picture Of This Model'
+$Gui2Text258 = '이 모델의 그림 그리기';
+// / 'A picture of it is drawn beside it, from above & to one side. Workbench is quick & plain, & Cycles is lit & shaded, & slower.'
+$Gui2Text259 = '위쪽 비스듬한 방향에서 본 그림을 옆에 그립니다. Workbench는 빠르고 단순하며, Cycles는 조명과 음영이 있지만 더 느립니다.';
+// / 'Renderer'
+$Gui2Text260 = '렌더러';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

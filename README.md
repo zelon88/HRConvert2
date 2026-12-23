@@ -201,7 +201,7 @@ sudo php convertCore.php -fp    # Repair permissions & the web server setup
 | **Markup** | md, rst, adoc, jira, textile, org, mediawiki, typst, docx, epub, ipynb, and more, into one another |
 | **Email** | Outlook msg into eml or mbox |
 | **Graphs** | Draw a Graphviz gv graph as svg, png, pdf, jpg, gif, webp, eps or ps |
-| **Bootable Disk Images** | x86, ARM, UEFI and MBR/GPT hybrid ISOs |
+| **Bootable Disk Images** | ISOs that boot by BIOS from a CD, and hybrids that also boot from a USB disk |
 | **OCR** | Extract text from images and PDFs |
 | **Identify** | Size, type, character set & hashes of any file, and whether its name matches what it holds |
 | **Strip Metadata** | A copy of a photo, PDF, office document, ebook, song or video without its authors, places, dates or the software that made it |
@@ -220,7 +220,7 @@ HRConvert2 assumes every tool that parses a hostile file can be exploited. So th
 
 - **🧱 Sandboxed converters.** HRConvert2 runs its file converters inside a bubblewrap sandbox. A server that cannot build the sandbox refuses those conversions by default. In Docker, start the container with `--cap-add SYS_ADMIN` so it can build the sandbox. Without it, most converters are refused and the rest run unprotected, with a warning.
 - **🧼 Hostile inputs disarmed.** OpenSCAD sources are rewritten before they render. Archives are listed before they are opened & measured while they are extracted, & their links are pruned before they reach anything. Stream URLs are inspected before FFmpeg sees them. Every model but an fbx, an x3d, a wrl or a dxf is judged by a gate program for its format before the reader that converts it opens it. From v4.4.8 Blender reads those four with no gate program, inside the sandbox. A model is converted in a folder of its own. Fetched files are checked before they are placed.
-- **📋 An audited supply chain.** Every dependency is declared in one manifest, many with a minimum version and some with a maximum. Every pipeline carries an approval record for the dependencies it uses, and approvals expire every year. Where a distribution's package is too old, or carries more than HRConvert2 should run, HRConvert2 builds its own, pinned by commit or checksum: Assimp with three reviewed importers, 7-Zip, ImageMagick and FFmpeg.
+- **📋 A supply chain you can check.** Every dependency is declared in one manifest, many with a minimum version and some with a maximum. Every pipeline carries a record for each dependency it uses, which says whether it has been audited and approved yet, and an approval expires every year. Where a distribution's package is too old, or carries more than HRConvert2 should run, HRConvert2 builds its own, pinned by commit or checksum: Assimp with three reviewed importers, 7-Zip, ImageMagick and FFmpeg.
 - **🏆 Reports are welcome and credited.** Every advisory is accepted, and every reporter is credited publicly once the fix ships. Two were credited in v4.0.0. See the [Security Policy](Documentation/SECURITY.md).
 - **🔍 Checked by machine as well as by hand.** Two independent linters, in Python and Bash, check every change, and each check is proven against faults planted on purpose. Every error the application can raise is documented with its cause and its fix.
 - **🔑 No guessable secrets.** Sessions derive from a per-install secret, and updates need shell access.

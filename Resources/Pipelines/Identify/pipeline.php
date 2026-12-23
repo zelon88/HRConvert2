@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.5.
+// / v4.4.9.
 // / The Identify pipeline. pipelineCore.php loads it only to dispatch an Identify operation.
 // / Error block 37000 through 37004 belongs to this pipeline.
 // / Identify is an operation pipeline. It takes a selection of files & changes none of them.
@@ -301,6 +301,7 @@ function identifyAskFile($fileBinary, $filePath, $scratchFolder) {
 // / Returns whether the sandbox allowed it, the image facts & any note to make about it, in that order.
 // / The facts are Format, Width, Height, Colorspace, Depth & Frames, & are empty when it could not say.
 // / One line is printed for every frame, so an animation is counted by its lines.
+// / They are taken only where ImageMagick ended with 0, or was stopped because it said enough, from v4.4.9, so a count is never short unsaid.
 // / The policy this pipeline carries refuses every delegate & every coder that reaches Ghostscript.
 function identifyAskImageMagick($imageBinary, $filePath, $scratchFolder) {
   // / Set variables.
@@ -325,7 +326,7 @@ function identifyAskImageMagick($imageBinary, $filePath, $scratchFolder) {
   else {
     list ($SandboxAllowed, $toolRan, $toolOutput, $outputWasCut, $exitStatus) = identifyRunTool(escapeshellarg($imageBinary).' identify -ping -format '.escapeshellarg('%m|%w|%h|%[colorspace]|%z\n').' '.escapeshellarg($filePath), $filePath, $scratchFolder, 'imagemagick', $policyFolder, $policyVariables, 262144);
     $frameLines = array_values(array_filter(preg_split('/\r?\n/', (string)$toolOutput), 'identifyIsFrameLine'));
-    if ($toolRan && count($frameLines) > 0) {
+    if ($toolRan && count($frameLines) > 0 && ((int)$exitStatus === 0 or $outputWasCut)) {
       $frameFields = explode('|', $frameLines[0]);
       $ImageFacts = array('Format' => identifyCleanText($frameFields[0], 40), 'Width' => (int)$frameFields[1], 'Height' => (int)$frameFields[2], 'Colorspace' => identifyCleanText($frameFields[3], 40), 'Depth' => (int)$frameFields[4], 'Frames' => count($frameLines));
       if ($outputWasCut) $ImageNote = 'The image has more frames than Identify counts, so the frame count is a minimum.'; }
@@ -653,14 +654,15 @@ function identifyRenderReport($fileRecords, $reportTime) {
 // / Accepts the report & the name asked for without its extension, in that order.
 // / Returns whether it was written & the name it was given, in that order.
 // / A taken name is given the next free one, as every conversion output is, so nothing a user already has is replaced.
-// / The file is created exclusively, so a name taken between choosing it & writing it fails rather than being followed or replaced.
+// / The report is written whole under a name nothing could know, from v4.4.9, & then given its own by a link, so a name taken between choosing it
+// / & writing it fails rather than being followed or replaced. A filesystem that cannot link has it renamed, where the name is still free.
 function identifyWriteReport($reportText, $requestedName) {
   // / Set variables.
   global $ConvertDir, $EnableMemoryProtection;
   $ReportWasWritten = FALSE;
   $ReportName = '';
-  $baseName = $reportPath = $freePath = $freeName = '';
-  $nameIsSanitized = $freeNameWasFound = FALSE;
+  $baseName = $reportPath = $freePath = $freeName = $partPath = '';
+  $nameIsSanitized = $freeNameWasFound = $nameWasTaken = FALSE;
   $reportHandle = FALSE;
   $bytesWritten = 0;
   list ($baseName, $nameIsSanitized) = sanitize((string)$requestedName, TRUE);
@@ -672,20 +674,24 @@ function identifyWriteReport($reportText, $requestedName) {
   else list ($freeNameWasFound, $freePath, $freeName) = array(TRUE, $reportPath, $baseName.'.txt');
   if (!$freeNameWasFound) errorEntry('No free name was found for the Identify report, so it was not written!', 37001, FALSE);
   else {
-    $reportHandle = @fopen($freePath, 'xb');
+    $partPath = (string)$ConvertDir.'.report-'.bin2hex(random_bytes(8));
+    $reportHandle = @fopen($partPath, 'xb');
     if ($reportHandle === FALSE) errorEntry('The Identify report could not be created!', 37002, FALSE);
     else {
       $bytesWritten = (int)@fwrite($reportHandle, $reportText);
       fclose($reportHandle);
-      @chmod($freePath, 0600);
-      if ($bytesWritten === strlen($reportText)) {
-        $ReportWasWritten = TRUE;
-        $ReportName = $freeName; }
+      @chmod($partPath, 0600);
+      if ($bytesWritten !== strlen($reportText)) errorEntry('The Identify report could not be written in full, so it was removed!', 37003, FALSE);
       else {
-        @unlink($freePath);
-        errorEntry('The Identify report could not be written in full, so it was removed!', 37003, FALSE); } } }
+        $ReportWasWritten = @link($partPath, $freePath);
+        clearstatcache(TRUE, $freePath);
+        $nameWasTaken = (!$ReportWasWritten && (file_exists($freePath) or is_link($freePath)));
+        if (!$ReportWasWritten && !$nameWasTaken) $ReportWasWritten = @rename($partPath, $freePath);
+        if ($ReportWasWritten) $ReportName = $freeName;
+        else errorEntry('The Identify report could not be created!', 37002, FALSE); }
+      @unlink($partPath); } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $baseName, $reportPath, $freePath, $freeName, $nameIsSanitized, $freeNameWasFound, $reportHandle, $bytesWritten, $reportText, $requestedName);
+  purgeSensitiveMemory($EnableMemoryProtection, $baseName, $reportPath, $freePath, $freeName, $partPath, $nameIsSanitized, $freeNameWasFound, $nameWasTaken, $reportHandle, $bytesWritten, $reportText, $requestedName);
   return array($ReportWasWritten, $ReportName); }
 // / -----------------------------------------------------------------------------------
 
@@ -700,18 +706,18 @@ function identifyWriteReport($reportText, $requestedName) {
 // / Every tool is located once & verified once, so the version verified is the version that runs on every file.
 function identifyFiles($FilesToIdentify, $UserFilename, $UserExtension, $WriteReport) {
   // / Set variables.
-  global $Verbose, $ConvertDir, $DirSep, $EnableMemoryProtection;
+  global $Verbose, $EnableMemoryProtection;
   $OperationSuccessful = $OperationErrors = FALSE;
   $IdentifyResult = array('Records' => array(), 'Report' => '');
   $file = $pathname = $oldPathname = $oldExtension = $newPathname = $verifiedFilename = $scratchFolder = $reportName = '';
-  $fileIsVerified = $fileWasRead = $sandboxAllowed = $reportWasWritten = $reportIsWanted = $sandboxWasRefused = $detailsAloneRefused = $everyToolWasRefused = FALSE;
+  $fileIsVerified = $fileWasRead = $sandboxAllowed = $reportWasWritten = $reportIsWanted = $sandboxWasRefused = $detailsAloneRefused = $everyToolWasRefused = $folderWasMade = FALSE;
   $fileRecord = $identifyTools = array();
   $reportIsWanted = ($WriteReport === TRUE or $WriteReport === 1 or $WriteReport === '1');
   // / Locate & verify every tool before anything is read. Each one is optional.
   $identifyTools = array('File' => verifiedToolPath('File'), 'Image' => verifiedToolPath('ImageMagick'), 'Media' => verifiedToolPath('FFprobe'), 'Pdf' => verifiedToolPath('PDFInfo'), 'Archive' => verifiedToolPath('7-Zip'));
-  // / Every tool writes only into this folder, inside the session, & it is removed when the files have been identified.
-  $scratchFolder = rtrim((string)$ConvertDir, $DirSep).$DirSep.'identify-'.bin2hex(random_bytes(6));
-  if (!@mkdir($scratchFolder, 0700)) {
+  // / Every tool writes only into this folder, which is beside the session's from v4.4.9, & it is removed when the files have been identified.
+  list ($folderWasMade, $scratchFolder) = makeSessionWorkFolder('identify');
+  if (!$folderWasMade) {
     $OperationErrors = TRUE;
     errorEntry('The Identify pipeline could not create a folder to work in, so no file was identified!', 37000, FALSE); }
   else {
@@ -745,10 +751,9 @@ function identifyFiles($FilesToIdentify, $UserFilename, $UserExtension, $WriteRe
       else $OperationErrors = TRUE; }
     $OperationSuccessful = (count($IdentifyResult['Records']) > 0 && (!$reportIsWanted or $reportWasWritten));
     // / Nothing is meant to be in the folder, & anything a tool left there goes with it.
-    if (function_exists('cleanFiles')) cleanFiles($scratchFolder, array($scratchFolder));
-    @rmdir($scratchFolder); }
+    removeWorkFolder($scratchFolder); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $file, $pathname, $oldPathname, $oldExtension, $newPathname, $verifiedFilename, $scratchFolder, $reportName, $fileIsVerified, $fileWasRead, $sandboxAllowed, $reportWasWritten, $reportIsWanted, $sandboxWasRefused, $detailsAloneRefused, $everyToolWasRefused, $fileRecord, $identifyTools, $FilesToIdentify, $UserFilename, $UserExtension, $WriteReport);
+  purgeSensitiveMemory($EnableMemoryProtection, $file, $pathname, $oldPathname, $oldExtension, $newPathname, $verifiedFilename, $scratchFolder, $reportName, $fileIsVerified, $fileWasRead, $sandboxAllowed, $reportWasWritten, $reportIsWanted, $sandboxWasRefused, $detailsAloneRefused, $everyToolWasRefused, $folderWasMade, $fileRecord, $identifyTools, $FilesToIdentify, $UserFilename, $UserExtension, $WriteReport);
   return array($OperationSuccessful, $OperationErrors, $IdentifyResult); }
 // / -----------------------------------------------------------------------------------
 ?>

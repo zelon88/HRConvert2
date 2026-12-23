@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / Fileinformation ...
-// / v5.1.2.
+// / v5.1.2ur.
 // / HRConvert2 Setup Core.
 // / A detachable installation & configuration component. convertCore.php runs without it.
 // / This file defines functions only. convertCore.php dispatches into them.
@@ -39,7 +39,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A c
 
 // / -----------------------------------------------------------------------------------
 // / The component version. convertCore.php reads this without executing the file.
-$SetupCoreVersion = 'v5.1.2';
+$SetupCoreVersion = 'v5.1.2ur';
 // / -----------------------------------------------------------------------------------
 
 
@@ -3697,13 +3697,10 @@ function verifyApacheConfiguration($mayRepair) {
       .'  AllowOverride None'.PHP_EOL
       .'  Require all granted'.PHP_EOL
       .'  # / No listing, & nothing here is ever a program.'.PHP_EOL
-      .'  # / SymLinksIfOwnerMatch rather than FollowSymLinks. A link is followed only when'.PHP_EOL
-      .'  # / the link & its target have the same owner, so a link written by an uploader'.PHP_EOL
-      .'  # / cannot reach a file owned by somebody else.'.PHP_EOL
-      .'  # / Nothing here creates a link into a session today. This is set now because the'.PHP_EOL
-      .'  # / default is FollowSymLinks on most builds, & the first time somebody serves a'.PHP_EOL
-      .'  # / stored file through a link is not the moment to discover that.'.PHP_EOL
-      .'  Options -Indexes -ExecCGI -FollowSymLinks +SymLinksIfOwnerMatch'.PHP_EOL
+      .'  # / No link here is followed, whoever owns it & whatever it names. Every file served'.PHP_EOL
+      .'  # / from this tree is a plain file written into it, so a request for a link is'.PHP_EOL
+      .'  # / answered 403. FollowSymLinks is the default on most builds, so both are named.'.PHP_EOL
+      .'  Options -Indexes -ExecCGI -FollowSymLinks -SymLinksIfOwnerMatch'.PHP_EOL
       .'  # / index.html is the ONLY index. Without this, a request for the directory'.PHP_EOL
       .'  # / falls to whatever the server was configured to prefer, which on a default'.PHP_EOL
       .'  # / installation is index.php first. That name is refused by this application'.PHP_EOL
@@ -3954,64 +3951,142 @@ function downloadUpdatePackage($targetURL, $downloadPath) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to find every setting a configuration file assigns, from v5.1.2ur.
+// / Accepts the file's contents. Returns whether the file could be read & the settings it assigns, in that order.
+// / Each setting is a record of its name, where its value starts, the value's length in bytes, the value as it is written, the
+// / value without its comments & spaces, & whether it is an array. They are listed in the order the file assigns them.
+// /
+// / The file is read with PHP's tokenizer & never run, so a value written on several lines is found whole, & a semicolon, a
+// / dollar sign or a brace inside a string or a comment is never taken for code.
+// / A setting is an assignment that begins a statement outside every brace, which is how config.php writes each one.
+// / The value without its comments & spaces is what two files are compared by, so a comment or an alignment that differs
+// / is never taken for a different value.
+function readConfigSettings($configContents) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $SettingsWereRead = FALSE;
+  $Settings = array();
+  $configTokens = $settingRecord = array();
+  $configToken = NULL;
+  $tokenType = $tokenText = $settingName = $plainValue = $readingState = '';
+  $byteOffset = $braceDepth = $valueDepth = $valueStart = $valueEnd = 0;
+  $valueIsArray = $tokenIsQuiet = FALSE;
+  if (function_exists('token_get_all')) {
+    $configTokens = token_get_all((string)$configContents);
+    $SettingsWereRead = TRUE;
+    // / A statement begins the file, & each begins again after a semicolon, a brace, a closing tag or text outside PHP.
+    $readingState = 'statement';
+    foreach ($configTokens as $configToken) {
+      $tokenType = is_array($configToken) ? $configToken[0] : $configToken;
+      $tokenText = is_array($configToken) ? $configToken[1] : $configToken;
+      $tokenIsQuiet = (is_array($configToken) && in_array($configToken[0], array(T_WHITESPACE, T_COMMENT, T_DOC_COMMENT, T_OPEN_TAG), TRUE));
+      // / A value is read to the semicolon that closes it, whatever it holds & however many lines it takes.
+      if ($readingState === 'value') {
+        // / An assignment with nothing before its semicolon assigns nothing, & is not a setting.
+        if (!$tokenIsQuiet && $tokenType === ';' && $valueDepth === 0 && $valueStart === -1) $readingState = 'statement';
+        else if (!$tokenIsQuiet && $tokenType === ';' && $valueDepth === 0) {
+          $settingRecord = array('Name' => $settingName, 'Start' => $valueStart, 'Length' => $valueEnd - $valueStart, 'Text' => (string)substr((string)$configContents, $valueStart, $valueEnd - $valueStart), 'Plain' => $plainValue, 'IsArray' => $valueIsArray);
+          array_push($Settings, $settingRecord);
+          $readingState = 'statement'; }
+        else if (!$tokenIsQuiet) {
+          if ($valueStart === -1) {
+            $valueStart = $byteOffset;
+            $valueIsArray = ($tokenType === T_ARRAY or $tokenType === '['); }
+          if (in_array($tokenType, array('(', '[', '{', T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES), TRUE)) $valueDepth++;
+          else if (in_array($tokenType, array(')', ']', '}'), TRUE)) $valueDepth--;
+          $plainValue = $plainValue.$tokenText;
+          $valueEnd = $byteOffset + strlen($tokenText); } }
+      else if (!$tokenIsQuiet) {
+        // / Only a statement outside every brace can be a setting.
+        if ($readingState === 'statement' && $braceDepth === 0 && $tokenType === T_VARIABLE) {
+          $settingName = (string)substr($tokenText, 1);
+          $readingState = 'name'; }
+        else if ($readingState === 'name' && $tokenType === '=') {
+          $readingState = 'value';
+          $valueStart = -1;
+          $valueEnd = $valueDepth = 0;
+          $plainValue = '';
+          $valueIsArray = FALSE; }
+        else {
+          if (in_array($tokenType, array('{', T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES), TRUE)) $braceDepth++;
+          else if ($tokenType === '}') $braceDepth = max(0, $braceDepth - 1);
+          if (in_array($tokenType, array(';', '{', '}', T_CLOSE_TAG, T_INLINE_HTML), TRUE)) $readingState = 'statement';
+          else $readingState = 'other'; } }
+      $byteOffset = $byteOffset + strlen($tokenText); }
+    // / A value with no semicolon after it is not a setting, & says the file is not what config.php is.
+    if ($readingState === 'value') $SettingsWereRead = FALSE; }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $Settings is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $configTokens, $settingRecord, $configToken, $tokenType, $tokenText, $settingName, $plainValue, $readingState, $byteOffset, $braceDepth, $valueDepth, $valueStart, $valueEnd, $valueIsArray, $tokenIsQuiet, $configContents);
+  return array($SettingsWereRead, $Settings); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to merge the live configuration into a freshly downloaded one.
 // / The NEW file provides the structure, the comments & the set of settings that exist.
 // / The OLD file provides the values, for every setting that exists in both.
 // / A setting that is new in this release keeps the new default.
-// / A setting that was removed in this release is discarded with the old file.
+// / A setting that was removed in this release is discarded with the old file, & is named, from v5.1.2ur.
 // / A setting whose name was corrected is treated as a removal & an addition. No attempt
 // / is made to guess that two differently spelled names mean the same thing.
 // /
 // / Arrays are not merged, so the new default is kept & the difference is reported.
 // / An array cannot be rewritten without reformatting it, which would destroy the alignment & comments in the new file.
 // / The administrator is told which arrays differed, so an intentional change can be reapplied by hand.
+// / Each file is read by readConfigSettings(), from v5.1.2ur, so a setting written on several lines is found as one on a line is.
+// / Until v5.1.2ur a pattern needing the whole setting on one line was used, & an array on several lines was reset unnamed.
+// / A value is replaced where it is written, & nothing else in the new file is touched, so every comment & alignment survives.
+// / Returns whether it worked, the values carried over, the arrays reset & the settings dropped, in that order.
 function mergeConfigFile($oldConfigPath, $newConfigPath) {
   // / Set variables.
   global $Verbose, $EnableMemoryProtection;
   $ConfigMerged = FALSE;
-  $ChangedArrays = $PreservedSettings = array();
-  $oldValues = $matches = $match = array();
-  $oldContents = $newContents = $mergedContents = $settingName = $settingValue = $exportedValue = $newValue = $oldValue = '';
+  $ChangedArrays = $PreservedSettings = $RetiredSettings = array();
+  $oldSettings = $newSettings = $oldValues = $newNames = $replacements = $oldSetting = $newSetting = $replacement = array();
+  $oldContents = $newContents = $mergedContents = $settingName = '';
+  $oldWasRead = $newWasRead = FALSE;
   $bytesWritten = 0;
-  // / Read every scalar assignment out of the OLD file without executing it.
-  // / The old file is trusted PHP, but reading it by pattern avoids any side effect &
+  // / Read every setting out of both files without executing either.
+  // / The old file is trusted PHP, but reading it as tokens avoids any side effect &
   // / avoids polluting this scope with seventy variables.
   $oldContents = @file_get_contents($oldConfigPath);
   $newContents = @file_get_contents($newConfigPath);
   if ($oldContents === FALSE or $newContents === FALSE) errorEntry('Could not read a configuration file during the merge!', 29006, FALSE);
   else {
-    // / Collect every assignment in the old file. Arrays are captured but not substituted.
-    if (preg_match_all('/^\$([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+?);\s*$/m', $oldContents, $matches, PREG_SET_ORDER)) {
-      foreach ($matches as $match) $oldValues[$match[1]] = trim($match[2]); }
-    // / Walk the NEW file & substitute the old value wherever both files define a setting.
-    $mergedContents = preg_replace_callback(
-      '/^\$([A-Za-z_][A-Za-z0-9_]*)(\s*=\s*)(.+?);\s*$/m',
-      function ($match) use ($oldValues, &$ChangedArrays, &$PreservedSettings) {
-        $settingName = $match[1];
-        $newValue = trim($match[3]);
-        // / The stamp is the new file's, because it names the release whose settings the new file holds.
-        if ($settingName === 'ConfigVersion') return $match[0];
-        // / A setting that does not exist in the old file keeps the new default.
-        if (!isset($oldValues[$settingName])) return $match[0];
-        $oldValue = $oldValues[$settingName];
-        // / An array keeps the new default. Report it only if the old value differed.
-        if (stripos($newValue, 'array(') === 0 or stripos($oldValue, 'array(') === 0 or strpos($newValue, '[') === 0) {
-          if ($oldValue !== $newValue) array_push($ChangedArrays, $settingName);
-          return $match[0]; }
-        // / A scalar takes the old value. Nothing else on the line is touched, so every
-        // / comment & every alignment in the new file survives.
-        if ($oldValue !== $newValue) array_push($PreservedSettings, $settingName);
-        return '$'.$settingName.$match[2].$oldValue.';'; },
-      $newContents);
-    if (!is_string($mergedContents)) errorEntry('Could not merge the configuration file!', 29007, FALSE);
+    list ($oldWasRead, $oldSettings) = readConfigSettings($oldContents);
+    list ($newWasRead, $newSettings) = readConfigSettings($newContents);
+    if (!$oldWasRead or !$newWasRead or count($newSettings) === 0) errorEntry('Could not merge the configuration file!', 29007, FALSE);
     else {
+      // / A setting assigned twice takes its last value, as PHP would.
+      foreach ($oldSettings as $oldSetting) $oldValues[$oldSetting['Name']] = $oldSetting;
+      foreach ($newSettings as $newSetting) $newNames[$newSetting['Name']] = TRUE;
+      // / A setting the old file has & the new one does not is retired. Its value is dropped, so it is named.
+      foreach ($oldValues as $settingName => $oldSetting) if (!isset($newNames[$settingName])) array_push($RetiredSettings, $settingName);
+      foreach ($newSettings as $newSetting) {
+        $settingName = $newSetting['Name'];
+        // / The stamp is the new file's, because it names the release whose settings the new file holds.
+        // / A setting that does not exist in the old file keeps the new default.
+        if ($settingName === 'ConfigVersion' or !isset($oldValues[$settingName])) continue;
+        $oldSetting = $oldValues[$settingName];
+        // / An array keeps the new default. Report it only if the old value differed.
+        if ($newSetting['IsArray'] or $oldSetting['IsArray']) {
+          if ($oldSetting['Plain'] !== $newSetting['Plain']) array_push($ChangedArrays, $settingName); }
+        // / A value takes the old one, as it was written.
+        else if ($oldSetting['Plain'] !== $newSetting['Plain']) {
+          array_push($PreservedSettings, $settingName);
+          array_push($replacements, array($newSetting['Start'], $newSetting['Length'], $oldSetting['Text'])); } }
+      // / Values are replaced from the end of the file backwards, so each start still points where it did.
+      $mergedContents = $newContents;
+      foreach (array_reverse($replacements) as $replacement) $mergedContents = substr_replace($mergedContents, $replacement[2], $replacement[0], $replacement[1]);
+      $ChangedArrays = array_values(array_unique($ChangedArrays));
+      $PreservedSettings = array_values(array_unique($PreservedSettings));
       $bytesWritten = @file_put_contents($newConfigPath, $mergedContents, LOCK_EX);
       if ($bytesWritten === strlen($mergedContents)) $ConfigMerged = TRUE;
       else errorEntry('Could not write the merged configuration file!', 29008, FALSE); } }
-  if ($Verbose && $ConfigMerged) logEntry('Configuration merged. '.count($PreservedSettings).' setting(s) carried over. '.count($ChangedArrays).' array(s) reset to the new default.');
+  if ($Verbose && $ConfigMerged) logEntry('Configuration merged. '.count($PreservedSettings).' setting(s) carried over. '.count($ChangedArrays).' array(s) reset to the new default. '.count($RetiredSettings).' retired setting(s) dropped.');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $match, $newValue, $oldValue, $oldContents, $newContents, $mergedContents, $matches, $oldValues, $settingName, $settingValue, $exportedValue, $bytesWritten, $oldConfigPath, $newConfigPath);
-  return array($ConfigMerged, $PreservedSettings, $ChangedArrays); }
+  purgeSensitiveMemory($EnableMemoryProtection, $oldSettings, $newSettings, $oldValues, $newNames, $replacements, $oldSetting, $newSetting, $replacement, $oldContents, $newContents, $mergedContents, $settingName, $oldWasRead, $newWasRead, $bytesWritten, $oldConfigPath, $newConfigPath);
+  return array($ConfigMerged, $PreservedSettings, $ChangedArrays, $RetiredSettings); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -4037,7 +4112,8 @@ function updateApplication($requestedVersion) {
   $updateRepairExitCode = 1;
   $swapCompleted = $rolledBack = FALSE;
   $targetVersion = $targetURL = $workDir = $downloadPath = $extractedDir = $stagedDir = $oldDir = $backupOutput = '';
-  $preservedSettings = $changedArrays = $extractOutput = $extractedRoots = array();
+  $preservedSettings = $changedArrays = $retiredSettings = $extractOutput = $extractedRoots = array();
+  $retiredSetting = '';
   $extractExitCode = $backupExitCode = 1;
   $parentIsTrusted = $backupIsHeld = FALSE;
   $resolvedParent = $trustNotice = $resolvedBackupParent = $backupNotice = '';
@@ -4102,7 +4178,7 @@ function updateApplication($requestedVersion) {
         if (!file_exists($extractedDir.$DirSep.engineApplicationEntryPoint())) errorEntry('The update package does not contain '.engineApplicationEntryPoint().'!', 29013, FALSE);
         else {
           print('Merging configuration ...'.$Lol);
-          list ($configMerged, $preservedSettings, $changedArrays) = mergeConfigFile(
+          list ($configMerged, $preservedSettings, $changedArrays, $retiredSettings) = mergeConfigFile(
             $InstLoc.$DirSep.'Resources'.$DirSep.'config.php',
             $extractedDir.$DirSep.'Resources'.$DirSep.'config.php'); } } } }
   // / Carry the live data directory across & perform the swap.
@@ -4224,12 +4300,17 @@ function updateApplication($requestedVersion) {
       print($Lol.'The following array settings were RESET to the new defaults.'.$Lol);
       print('Reapply any intentional changes by hand.'.$Lol);
       foreach ($changedArrays as $changedArray) print('  $'.$changedArray.$Lol); }
+    // / A setting this release no longer has is named as well, from v5.1.2ur, because its value was dropped.
+    if (count($retiredSettings) > 0) {
+      print($Lol.'The following settings are not in this release, so they were dropped.'.$Lol);
+      print('The previous installation at '.$BackupLoc.' still holds them.'.$Lol);
+      foreach ($retiredSettings as $retiredSetting) print('  $'.$retiredSetting.$Lol); }
     print($Lol.'Run  php '.engineApplicationEntryPoint().' -v  to confirm the new installation.'.$Lol.$Lol); }
   else if ($rolledBack) print($Lol.'The update failed validation & was rolled back. The previous version is running.'.$Lol.$Lol);
   // / Remove the temporary working directory whatever the outcome.
   if ($workDir !== '' && is_dir($workDir)) exec('rm -rf '.escapeshellarg($workDir).' 2>&1');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $backupExitCode, $backupOutput, $changedArray, $targetResolved, $packageDownloaded, $configMerged, $installationIsValid, $swapCompleted, $rolledBack, $targetVersion, $targetURL, $workDir, $downloadPath, $extractedDir, $stagedDir, $oldDir, $preservedSettings, $changedArrays, $extractOutput, $extractedRoots, $extractExitCode, $requestedVersion, $updatePermissionsFixed, $updateRepairExitCode, $alreadyInstalled, $binaryIsReady, $binaryStatus, $binaryDetail, $parentIsTrusted, $resolvedParent, $trustNotice, $backupIsHeld, $resolvedBackupParent, $backupNotice, $backupStatus);
+  purgeSensitiveMemory($EnableMemoryProtection, $backupExitCode, $backupOutput, $changedArray, $retiredSettings, $retiredSetting, $targetResolved, $packageDownloaded, $configMerged, $installationIsValid, $swapCompleted, $rolledBack, $targetVersion, $targetURL, $workDir, $downloadPath, $extractedDir, $stagedDir, $oldDir, $preservedSettings, $changedArrays, $extractOutput, $extractedRoots, $extractExitCode, $requestedVersion, $updatePermissionsFixed, $updateRepairExitCode, $alreadyInstalled, $binaryIsReady, $binaryStatus, $binaryDetail, $parentIsTrusted, $resolvedParent, $trustNotice, $backupIsHeld, $resolvedBackupParent, $backupNotice, $backupStatus);
   return $UpdateSucceeded; }
 // / -----------------------------------------------------------------------------------
 

@@ -8,7 +8,7 @@ so it cannot drift from either. Do not edit it by hand.
 
 ## What it declares
 
-- **Version** v4.3.1
+- **Version** v4.4.9
 - **Kind** conversion
 - **Family** Image
 - **Entry point** convertImages
@@ -25,7 +25,9 @@ so it cannot drift from either. Do not edit it by hand.
 ## Dependencies
 
 - **Bubblewrap** (required, 0.4 or newer, LGPL-2.0). Isolates every conversion from the host & the network.
+- **Ghostscript** (optional, 10.0 or newer, AGPL-3.0). Reads a PDF's pages for ImageMagick, which reads no PDF itself.
 - **ImageMagick** (optional, 7.1 or newer, ImageMagick). Converts raster images & splits pages for OCR.
+- **PDFInfo** (optional, 20.09 or newer, GPL-2.0). Reads the page count, the version & the encryption of a PDF for Identify, & counts the pages Image & OCR read.
 
 ## Approval
 

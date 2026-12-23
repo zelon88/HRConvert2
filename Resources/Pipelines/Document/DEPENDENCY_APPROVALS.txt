@@ -38,17 +38,18 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Approval record
     Status                                        ADOPTED
-    Approved on                                   12/10/2026
+    Approved on                                   12/22/2026
     Expires on                                    01/01/2028
-    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
+    Audited by                                    Claude Opus 5.6 for Justin Grimes (@zelon88)
     Audit outcome                                 PASSED WITH CONDITIONS
-    Notes or Conditions                           Approved as the Engine builds its sandboxes at v5.1.1. The folder an upload is in is bound last, & nothing
-                                                  is mounted beneath /in, /out or /work. That order keeps CVE-2026-87766 out of reach while the distributions'
-                                                  packages carry it, so a change to it, or a profile that mounts beneath those folders, needs a fresh audit
-                                                  first. Holds at 0.8 or later, where every sandbox carries --disable-userns. On 0.4 to 0.7, which the
-                                                  manifest's floor still admits & Ubuntu 22.04 carries, a sandbox cannot stop a tool making user namespaces.
-                                                  Never installed or run setuid. A fresh audit is due when a distribution ships the fix for CVE-2026-87766,
-                                                  when the manifest's floor moves, or when the Engine changes the flags every sandbox carries.
+    Notes or Conditions                           Approved as the Engine builds its sandboxes in canon v5.1.7 & HRConvert2 v4.4.9. The folder an upload is in
+                                                  is bound last, & nothing is mounted beneath /in, /out or /work. That order keeps CVE-2026-87766 out of reach
+                                                  where a distribution's package still carries it, as Ubuntu's do, so a change to it, or a profile that mounts
+                                                  beneath those folders, needs a fresh audit first. The sandbox's own root & /dev are read only. Holds at 0.8
+                                                  or later, where every sandbox carries --disable-userns. On 0.4 to 0.7, which the manifest's floor still
+                                                  admits & Ubuntu 22.04 carries, a sandbox cannot stop a tool making user namespaces. Never installed or run
+                                                  setuid. A fresh audit is due when Ubuntu ships its fix for CVE-2026-87766, when the manifest's floor moves,
+                                                  or when the Engine changes the flags every sandbox carries.
 
   Manifest facts, read from Resources/Engine/depends.php
     Binary                                        bwrap
@@ -67,32 +68,33 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     1a Security design is amenable to ours        Yes. A small C program that builds a sandbox from unprivileged namespaces, then runs the tool in it & holds
                                                   no privilege of its own, because nothing here installs it setuid. It is the one boundary between a parser &
                                                   the host, so every other approval in these records leans on this one.
-    1b Recent CVEs, issues or exploits            One is open on every platform the products install from. CVE-2026-87766, GHSA-pxhw-h44j-8pfx: during setup,
-                                                  a file or folder bubblewrap creates beneath content it has already mounted can follow a symlink in that
-                                                  content onto the host. It is fixed in 0.12.0. On 12/09/2026 Debian 12 lists it ignored for 0.8.0-2+deb12u1,
-                                                  & Ubuntu withdrew its fix from 22.04, 24.04 & 26.04 in USN-8779-2 after the fix broke Flatpak. The Engine is
-                                                  not exposed as it builds sandboxes at v5.1.1: every mount point is made before the folder an upload is in is
-                                                  bound, which is always last, & nothing is mounted beneath that folder. CVE-2026-41163 & CVE-2020-5291 affect
-                                                  a setuid bubblewrap alone, which nothing here installs.
-    1c Development activity & breakage risk       Active. 0.11.1 was released in March 2026, 0.11.2 in April, 0.12.0 in August, 0.13.0 in September & 0.13.1
-                                                  in October. 0.11.2 deprecated setuid mode. Every flag the Engine passes has been there since 0.8. The risk
-                                                  is the distributions' own: Ubuntu's fix for CVE-2026-87766 broke Flatpak & was withdrawn, & a fix shipped
-                                                  again may resolve links differently. verifySandboxLauncher() proves a sandbox can be built before any tool
-                                                  runs in one, so a launcher that can no longer build one is reported by -v, & the settings decide whether a
-                                                  tool runs without it.
+    1b Recent CVEs, issues or exploits            CVE-2026-87766, GHSA-pxhw-h44j-8pfx: during setup, a file or folder bubblewrap creates beneath content it
+                                                  has already mounted can follow a symlink in that content onto the host. It is fixed in 0.12.0, which Debian
+                                                  12 took whole on 12/21/2026, as 0.12.0-1~deb12u1. Ubuntu still lists 22.04, 24.04 & 26.04 vulnerable, after
+                                                  USN-8779-2 withdrew its fix. The Engine is not exposed on either: every mount point is made before the
+                                                  folder an upload is in is bound, which is always last, & nothing is mounted beneath that folder.
+                                                  CVE-2026-41163 & CVE-2020-5291 affect a setuid bubblewrap alone, which nothing here installs.
+    1c Development activity & breakage risk       Active, with 0.13.1 of October 2026 the newest. 0.12.0 reworked how a sandbox is set up & dropped setuid
+                                                  mode, & Debian 12 went to it from 0.8.0 in one update, so a server or an image that takes its updates has it
+                                                  already. The Engine's flags built the same sandbox on 0.9.0, 0.12.0 & 0.13.1. verifySandboxLauncher() proves
+                                                  a sandbox can be built before any tool runs in one, so a launcher that can no longer build one is reported
+                                                  by -v, & the settings decide whether a tool runs without it.
     1d What it needs to function                  Unprivileged user namespaces, which a kernel may restrict. Ubuntu 23.10 & later grant one only to a program
                                                   under an AppArmor profile that allows it, so on such a host every sandbox runs the Engine's own copy of
-                                                  bwrap, under the profile attached to that copy. A container needs the options the Dockerfile names. It needs
-                                                  no network, no service & no state of its own.
+                                                  bwrap, under the profile attached to that copy. A container needs the options the Dockerfile names. Below
+                                                  0.7.0 it also needs util-linux's mount & unshare, which Prlimit's approval covers. No network, no service &
+                                                  no state of its own. It runs the tool it is handed & nothing else.
     1e Can it be sandboxed or isolated            It is the sandbox. limitCommand() holds it & everything beneath it to the resource ceiling of the tool it
                                                   runs. Where no sandbox can be built, a tool whose profile sets RequireSandbox is refused, & any other is
                                                   refused or run unprotected as --Require Sandbox-- decides, or --Require Sandbox On Docker-- in a container,
                                                   which runs it unprotected by default.
-    1f Security options & hardened configuration  Every sandbox carries --unshare-all, --die-with-parent & --new-session, the system's folders read only, an
-                                                  empty /tmp & /run, & the Engine's own passwd, group & machine-id where it can make them. --unshare-user &
+    1f Security options & hardened configuration  Every sandbox carries --unshare-all, --die-with-parent & --new-session, the system's folders read only, &
+                                                  the Engine's own passwd, group & machine-id where it can make them. Its own root & /dev are read only, so a
+                                                  tool writes in /tmp, /run, /dev/shm & the folder it was handed, & nowhere else. --unshare-user &
                                                   --disable-userns are added where the launcher builds them, which is 0.8 & later. The network is shared only
-                                                  with a call that asks for it, & then with no resolver. No seccomp filter is passed, though this record said
-                                                  one was until this audit.
+                                                  with a call that asks for it, & then with no resolver. Seen from inside each of the 26 profiles' sandboxes:
+                                                  no capability, no network, no way to make a user namespace from 0.9.0, & of the host's folders the system's
+                                                  alone, read only. No seccomp filter is passed.
     1g Could another dependency do this better    No. It is the sandbox Flatpak relies on, & it needs no service & no privilege. A seccomp filter passed to it
                                                   would narrow what a tool may ask of the kernel, & is worth a work order of its own.
     1h Origin & supply chain risk                 The containers project on GitHub, maintained by Simon McVittie & others, & installed from each
@@ -104,12 +106,14 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
                                                   container builds no sandbox unless it was started with the options the Dockerfile names. Below 0.8 a sandbox
                                                   cannot stop a tool making user namespaces.
     2a System package versus a source build       The system package, because each distribution's archive carries its fixes & the AppArmor profile attaches to
-                                                  a copy of it. A source build of 0.13.1 would close CVE-2026-87766 on every platform at the cost of owning
-                                                  every update after it, & is not needed while the Engine's mount order keeps that flaw out of reach.
+                                                  a copy of it: 0.9.0-1ubuntu0.3 on Ubuntu 24.04 & 0.12.0-1~deb12u1 on Debian 12. A source build is not needed
+                                                  while the Engine's mount order keeps CVE-2026-87766 out of reach.
     2b Build flags, libraries & features          The distributions' builds. Ubuntu 24.04 installs it without the setuid bit, & nothing here adds one.
-    2c Minimum version & version edge cases       The manifest says 0.4. --disable-userns needs 0.8, & CVE-2026-87766 is fixed in 0.12.0. Raising the floor to
-                                                  0.8 is proposed to the Owner, & would leave Ubuntu 22.04's 0.6.1 short of it.
-    2d Licensing implications of the build        LGPL-2.0 or later. It is run as a program & never linked, & the products do not redistribute it.
+    2c Minimum version & version edge cases       The manifest says 0.4. Below 0.7.0 the Engine builds its sandbox inside util-linux's mount & unshare, which
+                                                  was run on Ubuntu 22.04 with its own 0.6.1. --disable-userns needs 0.8, & CVE-2026-87766 is fixed in 0.12.0.
+                                                  Raising the floor to 0.8 is proposed to the Owner, & would leave Ubuntu 22.04's 0.6.1 short of it.
+    2d Licensing implications of the build        LGPL-2.0 or later, & from 0.12.0, which Debian 12 has, LGPL-2.1 or later. It is run as a program & never
+                                                  linked, & the products do not redistribute it.
     3a Distribution method                        The distribution's package, from the manifest's entry.
     3b Download source used                       Each distribution's own archive.
     3c How an installer obtains this version      The application's --setup --install-depends installs it, & on a host that restricts user namespaces copies
@@ -237,15 +241,19 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Approval record
     Status                                        ADOPTED
-    Approved on                                   12/10/2026
+    Approved on                                   12/21/2026
     Expires on                                    01/01/2028
-    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
+    Audited by                                    Claude Opus 5.6 for Justin Grimes (@zelon88)
     Audit outcome                                 PASSED WITH CONDITIONS
-    Notes or Conditions                           Approved for headless conversion under the libreoffice sandbox profile alone, which never runs without a
-                                                  sandbox. The distribution packages carry flaws that LibreOffice 26.2.7 & 26.8.2 fixed in November 2026, some
-                                                  of them reached by converting a document, so the sandbox is what bounds them, & taking The Document
-                                                  Foundation's own 26.8 release as HRConvert2's own copy, as Calibre's is taken, is proposed. A fresh audit is
-                                                  due when the packages take those fixes or the source changes.
+    Notes or Conditions                           Approved for headless conversion with --convert-to, under the libreoffice sandbox profile alone, & never
+                                                  without a sandbox: the profile sets RequireSandbox, & from HRProprietary v5.1.7 the shared module refuses a
+                                                  conversion no sandbox was built for, whatever the profile or the settings say. Run for this audit at
+                                                  4:24.2.7-0ubuntu0.24.04.7 on Ubuntu 24.04, & judged from Debian's tracker at 4:7.4.7-1+deb12u14 on Debian
+                                                  12. Approved at those or a later version from the distribution's own signed archive. Neither carries the
+                                                  fixes upstream has announced since 10/05/2026, & some of those flaws need only that a document is loaded or
+                                                  written, so the sandbox is all that stands between them & the host, & taking a release that has the fixes is
+                                                  proposed. A fresh audit is due when the source, the package list, the profile or the module's command
+                                                  changes, or when anything but Document & OCR runs it.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        soffice
@@ -261,33 +269,55 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     Purpose                                       Converts documents, spreadsheets & presentations.
 
   Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        Yes, with care. It parses every office format it is handed, & macros & embedded objects are code a document
-                                                  carries.
-    1b Recent CVEs, issues or exploits            Upstream's November 2026 advisories, fixed in 26.2.7 & 26.8.2, include code execution reached by conversion
-                                                  or export, among them CVE-2026-87932, a file write during DOCX export. Debian 12's 7.4.7 lists 41 2026 CVEs
-                                                  open, & Ubuntu 24.04's 24.2.7 lists several as needing evaluation. HRConvert2 offers no Base document, which
-                                                  narrows CVE-2026-84443.
-    1c Development activity & breakage risk       Very active. 26.8.3 is current, & 26.2 reached its end on 11/30/2026. Ubuntu 24.04 carries 24.2.7 & Debian
-                                                  12 carries 7.4.7, with fixes backported by each.
+    1a Security design is amenable to ours        Yes, with care. It parses every office format it is handed in C++, & a document can carry macros, embedded
+                                                  objects & links. On Ubuntu's 24.2.7 a conversion ran no macro of the document's: a spreadsheet whose cell
+                                                  calls one was converted three ways & it never ran, where it ran when the same file was opened with macros
+                                                  allowed.
+    1b Recent CVEs, issues or exploits            Many, & neither platform is current. Upstream has published 52 advisories in 2026, 31 of them since 11/01,
+                                                  the newest, CVE-2026-101931 & 101932, on 12/18. Ubuntu's package is of 09/28/2026 & carries the fixes
+                                                  upstream announced on 09/21, & its tracker lists the later ones as needing evaluation. Debian 12's lists 43
+                                                  of 2026 open. A conversion does what several of them need: it loads a document, which is where
+                                                  CVE-2026-101892, code execution through an ODF form control, & CVE-2026-101929, 101932 & 101933, in reading
+                                                  a protected Basic library, are, & it writes one, which is where CVE-2026-87932, an arbitrary file write
+                                                  during DOCX export, is. At least five more, CVE-2026-63277, 101353, 104007, 104692 & 104920, go through Java
+                                                  or an embedded database.
+    1c Development activity & breakage risk       Very active. 26.8.3, of 11/12/2026, is the newest release found, & 26.8 is maintained until 06/13/2027. 26.2
+                                                  ended on 11/30/2026. Ubuntu 24.04 carries 24.2.7 & Debian 12 7.4.7, neither of them maintained upstream,
+                                                  with fixes backported by each.
     1d What it needs to function                  The file it reads, a folder to write in, & its configuration in /etc/libreoffice & /etc/java. No network &
-                                                  no display.
-    1e Can it be sandboxed or isolated            Yes, & it is never run without one: the libreoffice profile sets RequireSandbox. bisect.sh ran against it in
-                                                  canon on 12/09/2026, & its stages are not in order of width, so it shows which stages convert rather than
-                                                  proving the profile minimal.
-    1f Security options & hardened configuration  Run with --convert-to, which implies headless, & the output format named, in a sandbox with no network.
+                                                  no display. No Java, Base or database driver either: 35 conversions, to each of the 21 formats it writes &
+                                                  from 14 of those it reads, succeeded with none of them there.
+    1e Can it be sandboxed or isolated            Yes, & it is never run without one. The libreoffice profile sets RequireSandbox & adds two folders of /etc &
+                                                  two variables to the base sandbox. Seen from inside, as canon's module builds it: an account of the Engine's
+                                                  own with no capability, no network & no way to make a user namespace; a copy of the one document, read only;
+                                                  & the user's own session folder, which it can write & whose other files it can read & replace. No other
+                                                  folder of the application's is shown. Where none could be built the module refused, with error 2004, on a
+                                                  host & in a container, with the profile as it is & with RequireSandbox taken out of it. Giving it an empty
+                                                  folder to write in, as the Model pipeline gives its tools, would keep that user's other files from it, & is
+                                                  proposed.
+    1f Security options & hardened configuration  Run with --headless, --convert-to & the output format named, from a new profile folder in the sandbox's own
+                                                  /tmp each time. PHP Zip blanks the outside links in a packaged document before it is handed over. A document
+                                                  that is not a package is handed over as it is. Each conversion is held to 512 MiB & 600 seconds by default.
     1g Could another dependency do this better    No. Nothing else converts as many office formats.
-    1h Origin & supply chain risk                 The Document Foundation, installed from each distribution's archive.
-    1i Dependency traps for existing installs     A distribution's package runs months behind upstream's security releases. A host that leaves the sandbox off
-                                                  has nothing between those flaws & the host.
-    2a System package versus a source build       The system package today. The Document Foundation publishes its own packages of 26.8, & taking them would
-                                                  close the November flaws at the cost of owning every update after them.
+    1h Origin & supply chain risk                 The Document Foundation, installed from each distribution's signed archive.
+    1i Dependency traps for existing installs     A distribution's package runs months behind upstream's security releases. A host that can build no sandbox
+                                                  converts no document with it at all, a container started without the options the Dockerfile names among
+                                                  them. The two packages the manifest names bring Base, its database drivers &, as a recommendation, a Java
+                                                  runtime, which no conversion tried here needed, & asking for Writer, Calc, Impress, Draw & Math alone is
+                                                  proposed.
+    2a System package versus a source build       The system package today. Three ways would bring the fixes: The Document Foundation's own packages of 26.8,
+                                                  pinned by SHA-256 as a copy of ours, at the cost of owning every update after them; for the Docker image,
+                                                  Debian 13, whose security archive carries 26.8.3.1; & on Ubuntu 24.04 noble-backports, which carries
+                                                  26.2.7.3, without the fixes made only in 26.8 & from a series upstream has ended.
     2b Build flags, libraries & features          The distributions'.
-    2c Minimum version & version edge cases       7.0, the manifest's floor.
+    2c Minimum version & version edge cases       The manifest's floor of 7.0 is older than either platform's package & than anything upstream maintains. This
+                                                  approval covers the versions its conditions name.
     2d Licensing implications of the build        MPL-2.0. It is run as a program & never linked.
     3a Distribution method                        The distribution's packages, from the manifest's entry.
     3b Download source used                       Each distribution's own archive.
     3c How an installer obtains this version      The application's --setup --install-depends.
-    3d Inspection of any bundled binary or code   Nothing is bundled.
+    3d Inspection of any bundled binary or code   Nothing is bundled. Ubuntu's packages were fetched from its archive & matched its signed index, & the
+                                                  readings here ran on their files.
     3e Sanity check of the build system           The distribution's.
     3f Build script provided                      No. Nothing is built.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

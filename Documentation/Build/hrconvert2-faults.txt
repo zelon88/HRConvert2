@@ -7,7 +7,7 @@
 # https://www.gnu.org/licenses/gpl-3.0.html
 #
 # File Information ...
-# v4.4.8.
+# v4.4.9.
 # The faults HRConvert2's own tools are calibrated with, declared so that anybody plants the same faults & sees the same
 # failures. Documentation/Build/hrconvert2-plant-faults.py plants them, one at a time, & says whether each was caught.
 # Purple_Team NCR-0010 asked for this list, because a fault planter is the reference every calibration rests on.
@@ -360,7 +360,7 @@ Expect: FAIL  3.13 a glb is drawn by workbench as a webp, & what it drew is a we
 
 FAULT F33
 Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
-Measures: the gltf gate program passes a data uri that is not base64, as it did until v4.4.8
+Measures: the gltf gate program passes a data uri that is not base64
 Where: installed
 Needs: blender
 File: Resources/Pipelines/Gates/gltf.php
@@ -371,7 +371,7 @@ Expect: FAIL  3.19 a gltf whose picture is a data uri that is not base64 convert
 
 FAULT F34
 Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
-Measures: the obj gate program keeps a material library named as the obj itself, as it did until v4.4.8
+Measures: the obj gate program keeps a material library named as the obj itself
 Where: installed
 Needs: blender
 File: Resources/Pipelines/Gates/obj.php
@@ -382,7 +382,7 @@ Expect: FAIL  3.20 an obj that names itself as its material library converts to 
 
 FAULT F35
 Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
-Measures: the obj gate program takes only a space or a tab for the space after mtllib, as it did until v4.4.8, where Blender takes any byte up to 0x20
+Measures: the obj gate program takes only a space or a tab for the space after mtllib, where Blender takes any byte up to 0x20
 Where: installed
 Needs: blender
 File: Resources/Pipelines/Gates/obj.php
@@ -401,3 +401,967 @@ Find:         x3d_reader.imageConvertCompat = lambda image_path: image_path\n
 Replace:
 Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=3
 Expect: FAIL  3.17 Blender's own program reads an x3d whose picture is a gif beside it, & runs no shell for it
+
+FAULT F37
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a gate's refusal no longer ends the conversion, so the next pipeline is handed the file
+File: Resources/Engine/Cores/pipelineCore.php
+Find:       if ($gateOutcome === 'refuse') {\n        $ConversionErrors = TRUE;\n        break; }
+Replace:       if ($gateOutcome === 'refuse') {\n        $ConversionErrors = TRUE;\n        continue; }
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_fallback
+Expect: FAIL  test_fallback
+
+FAULT F38
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a pair's own place in the order is ignored, so a pipeline goes first on a pair it should go after another on
+File: Resources/Engine/Cores/pipelineCore.php
+Find:       redeclare($candidatePriority, ((isset($pipelineRecord['PairPriority']) && is_array($pipelineRecord['PairPriority']) && isset($pipelineRecord['PairPriority'][$pairName])) ? (int)$pipelineRecord['PairPriority'][$pairName] : (int)$pipelineRecord['Priority']));
+Replace:       redeclare($candidatePriority, (int)$pipelineRecord['Priority']);
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_fallback
+Expect: FAIL  test_fallback
+
+FAULT F39
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: the window every attempt at a conversion shares never opens, so each pipeline adds its whole limit to the wait
+File: Resources/Engine/Cores/pipelineCore.php
+Find:     if ($windowMultiple > 0) {\n      $ConversionWindow = array('Opened'
+Replace:     if (FALSE) {\n      $ConversionWindow = array('Opened'
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_fallback
+Expect: FAIL  test_fallback
+
+FAULT F40
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a turn in the window is not held to its share, so a pipeline that hangs leaves the next none
+File: Resources/Engine/Cores/pipelineCore.php
+Find:     if ($secondsLeft < $RuntimeSeconds) {\n      $RuntimeSeconds = $secondsLeft;
+Replace:     if (FALSE) {\n      $RuntimeSeconds = $secondsLeft;
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_fallback
+Expect: FAIL  test_fallback
+
+FAULT F41
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a failed gltf's buffers are left beside the user's files
+File: Resources/Engine/Cores/pipelineCore.php
+Find:     if (strtolower(pathinfo($attemptPath, PATHINFO_EXTENSION)) === 'gltf') foreach (gltfBufferNames($attemptPath) as $bufferName) {
+Replace:     if (FALSE) foreach (gltfBufferNames($attemptPath) as $bufferName) {
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_fallback
+Expect: FAIL  test_fallback
+
+FAULT F42
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: nothing a failed attempt wrote is removed, so the next pipeline is handed a path that holds it
+File: Resources/Engine/Cores/pipelineCore.php
+Find:       list ($attemptLeftNothing, $nameLeft) = removeFailedAttempt($newPathname, $NewPathname, $namesBefore);
+Replace:       list ($attemptLeftNothing, $nameLeft) = array(TRUE, '');
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_fallback
+Expect: FAIL  test_fallback
+
+FAULT F43
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: an answer after a pipeline that failed is never recorded, so the user is not told a second choice made the file
+File: Resources/Engine/Cores/pipelineCore.php
+Find:         if ($earlierAttemptFailed) {\n          $ConversionFallback = array(
+Replace:         if (FALSE) {\n          $ConversionFallback = array(
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_fallback
+Expect: FAIL  test_fallback
+
+FAULT F44
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: Blender loses its place after the Model pipeline on stl to glb, so it goes first & no second choice is told
+Where: installed
+Needs: blender
+File: Resources/Pipelines/ModelBlender/pipelineConfig.php
+Find: 'stl>gltf' => 460, 'stl>glb' => 460, 
+Replace: 'stl>gltf' => 460, 
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=3
+Expect: FAIL  3.26 an stl the Model pipeline reads no face from converts to glb by Blender, its second choice, & the reply tells the page so
+
+FAULT F45
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: the core prints no line for a file a second choice made, so the page is not told
+Where: installed
+Needs: blender
+File: convertCore.php
+Find:         if (isset($ConversionFindings['SecondChoice']) && is_array($ConversionFindings['SecondChoice'])) foreach ($ConversionFindings['SecondChoice'] as $SecondChoiceFile) print(secondChoiceNoticeLine($SecondChoiceFile['File'] ?? '', $SecondChoiceFile['Lacks'] ?? '').$Lol);\n
+Replace:
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=3
+Expect: FAIL  3.26 an stl the Model pipeline reads no face from converts to glb by Blender, its second choice, & the reply tells the page so
+
+FAULT F46
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: the Preview program leaves Freestyle as a scene has it, so a render would run its style modules
+Where: installed
+Needs: blender
+File: Resources/Pipelines/Preview/pipeline.php
+Find: for each_scene in bpy.data.scenes:\n    each_scene.render.use_freestyle = False\n    for view_layer in each_scene.view_layers:\n        view_layer.use_freestyle = False\n
+Replace:
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=3
+Expect: FAIL  3.24 the Preview program turns Freestyle off on every scene & view layer of a scene that has it on, before it draws
+
+FAULT F47
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: the blender profile hands Blender the caller's Python paths
+Where: installed
+Needs: blender
+File: convertCore.php
+Find:       'Environment' => array('PYTHONPATH' => '', 'PYTHONNOUSERSITE' => '1'),\n
+Replace:
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=3
+Expect: FAIL  3.25 the installation's blender sandbox profile hands Blender an empty PYTHONPATH & PYTHONNOUSERSITE 1
+
+FAULT F48
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: NumPy's version command exits 0 where its import fails, so a missing NumPy reads present & is never installed
+Where: installed
+Needs: blender
+File: Resources/Contract/depends.php
+Find: os._exit(1)
+Replace: os._exit(0)
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=3
+Expect: FAIL  3.28 NumPy's version command, as the manifest holds it, exits 1 where Blender cannot import it, & says why
+
+FAULT F49
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: verifyFile() copies a session's file without copyFileWithoutFollowing(), so it copies what that function refuses
+File: convertCore.php
+Find:       list ($fileWasCopied, $copyNotice) = copyFileWithoutFollowing($OldPathname, $Pathname, 0666 & ~umask());
+Replace:       $fileWasCopied = @copy($OldPathname, $Pathname);
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_kernel
+Expect: FAIL  test_kernel
+
+FAULT F50
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: OCR puts a scan's pages together in the opposite order to their numbers
+File: Resources/Pipelines/OCR/pipeline.php
+Find:           $combinedText .= $pageText.$Lol;
+Replace:           $combinedText = $pageText.$Lol.$combinedText;
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F51
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: OCR hands over the text of the page it read last, in the place of every page's
+File: Resources/Pipelines/OCR/pipeline.php
+Find:           $combinedText .= $pageText.$Lol;
+Replace:           $combinedText = $pageText.$Lol;
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F52
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: The automatic method keeps what the simple one read from a scan, nothing but white space, & never reads its pages
+File: Resources/Pipelines/OCR/pipeline.php
+Find:                   if (!$textWasRead or !$textHasWords) {
+Replace:                   if (!$textWasRead) {
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F53
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: OCR moves its text to the user's folder, or hands it to LibreOffice, without holding it to a plain file
+File: Resources/Pipelines/OCR/pipeline.php
+Find:             list ($textIsUsable, $textNotice) = pipelineOutputIsUsable($workText);\n            if (!$textIsUsable) {\n              $OperationErrors = TRUE;
+Replace:             $textIsUsable = TRUE;\n            if (!$textIsUsable) {\n              $OperationErrors = TRUE;
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F54
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: OCR reads a page's text by its name
+File: Resources/Pipelines/OCR/pipeline.php
+Find:           if ($pageIsUsable) list ($pageWasRead, $pageText, $pageNotice) = readFileWithoutFollowing($pageTextPath, $ocrTextLimit - strlen($combinedText) + 1);
+Replace:           $pageText = (string)@file_get_contents($pageTextPath); $pageWasRead = TRUE;
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F55
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: OCR writes the text of every page by its name
+File: Resources/Pipelines/OCR/pipeline.php
+Find:           list ($textWasWritten, $textNotice) = writeFileWithoutFollowing($textPath, $combinedText, 0666 & ~umask());
+Replace:           $textWasWritten = (file_put_contents($textPath, $combinedText) !== FALSE);
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F56
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: LaTeX places its PDF without holding it to a plain file with something in it
+File: Resources/Pipelines/LaTeX/pipeline.php
+Find:         list ($pdfIsUsable, $outputNotice) = pipelineOutputIsUsable($pdfPath);
+Replace:         $pdfIsUsable = TRUE;
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F57
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: LaTeX reads its log by its name
+File: Resources/Pipelines/LaTeX/pipeline.php
+Find:   list ($logWasRead, $logText, $readNotice) = readFileWithoutFollowing((string)$logPath, 1048576);
+Replace:   $logText = (string)@file_get_contents((string)$logPath); $logWasRead = TRUE;
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F58
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: OCR leaves a page's picture where the next is drawn, so a page ImageMagick does not draw is read as the one before it
+File: Resources/Pipelines/OCR/pipeline.php
+Find:           @unlink($pagePath);\n
+Replace:
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F59
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: The Image pipeline hands over a picture ImageMagick made of fewer pages than the PDF has
+File: Resources/Pipelines/Image/pipeline.php
+Find:         if (!file_exists($newPathname) or $pagesHeld !== $pageCount or (int)$exitStatus !== 0) {
+Replace:         if (!file_exists($newPathname) or (int)$exitStatus !== 0) {
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F60
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: OCR draws the pages of a scan however many it has
+File: Resources/Pipelines/OCR/pipeline.php
+Find:   $pageLimit = 1000;
+Replace:   $pageLimit = 1000000;
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F61
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: A scan's pages together have no time limit
+File: Resources/Pipelines/OCR/pipeline.php
+Find:           if ($scanIsTimed && microtime(TRUE) - $scanOpened >= (int)$scanSeconds) {
+Replace:           if (FALSE) {
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F62
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: OCR hands ImageMagick a scan where Ghostscript is missing
+File: Resources/Pipelines/OCR/pipeline.php
+Find:   else if ($ghostscriptBinary === FALSE) errorEntry(
+Replace:   else if (FALSE) errorEntry(
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F63
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: The Image pipeline hands over a picture ImageMagick held every page of & could not write whole
+File: Resources/Pipelines/Image/pipeline.php
+Find:         if (!file_exists($newPathname) or $pagesHeld !== $pageCount or (int)$exitStatus !== 0) {
+Replace:         if (!file_exists($newPathname) or $pagesHeld !== $pageCount) {
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F64
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: OCR reads a page ImageMagick could not write whole
+File: Resources/Pipelines/OCR/pipeline.php
+Find:           if ($pageIsUsable && (int)$exitStatus !== 0) {\n            $pageIsUsable = FALSE;\n            $pageNotice = 'ImageMagick ended with
+Replace:           if (FALSE) {\n            $pageIsUsable = FALSE;\n            $pageNotice = 'ImageMagick ended with
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F65
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: OCR's own ImageMagick policy stops at 128 pages again, so ImageMagick draws no page after the 128th
+Where: installed
+File: Resources/Pipelines/OCR/Policy/policy.xml
+Find: name="list-length" value="1000"
+Replace: name="list-length" value="128"
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=4
+Expect: FAIL  4.17 a PDF of 130 pages gives every page by OCR, each once & in order
+Timeout: 1800
+
+FAULT F66
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a file placed in a session's folder need not be a plain file
+File: Resources/Pipelines/Files/pipeline.php
+Find:   $sourceIsPlain = (is_array($sourceStatus) && ((int)$sourceStatus['mode'] & 0170000) === 0100000);
+Replace:   $sourceIsPlain = is_file((string)$sourcePath);
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F67
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a file is placed by copy(), under whatever has its name
+File: Resources/Pipelines/Files/pipeline.php
+Find:         list ($FileWasPlaced, $copyNotice) = copyFileWithoutFollowing((string)$sourcePath, $destinationPath, (int)$permissionLevel);
+Replace:         if (file_exists($destinationPath)) @unlink($destinationPath);\n        $FileWasPlaced = @copy((string)$sourcePath, $destinationPath);
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F68
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a line of a scan's log is written by its name
+File: Resources/Pipelines/Scan/pipeline.php
+Find:   list ($logHandle, $logWasCreated, $openNotice) = openFileWithoutFollowing((string)$logPath, 0666 & ~umask());
+Replace:   $logHandle = @fopen((string)$logPath, 'a');
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F69
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a scanner's log is read by its name
+File: Resources/Pipelines/Scan/pipeline.php
+Find:   list ($logWasRead, $LogText, $readNotice) = readFileWithoutFollowing((string)$logPath, PHP_INT_MAX);
+Replace:   $LogText = (string)@file_get_contents((string)$logPath);\n  $logWasRead = TRUE;
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F70
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: an OpenSCAD source is read by its name
+File: Resources/Pipelines/Scad/pipeline.php
+Find:     list ($sourceWasRead, $scadContents, $sourceNotice) = readFileWithoutFollowing($ConvertDir.$sessionFile, PHP_INT_MAX);
+Replace:     $scadContents = @file_get_contents($ConvertDir.$sessionFile);\n    $sourceWasRead = ($scadContents !== FALSE);
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F71
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a render's folder is made in the session's own
+File: Resources/Pipelines/Scad/pipeline.php
+Find: makeSessionWorkFolder('scad')
+Replace: makeWorkFolder((string)$newPathname, 'scad')
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F72
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a render's /tmp has no size
+File: Resources/Pipelines/Scad/pipeline.php
+Find:       .$scratchFlags.' /tmp'
+Replace:       .' --tmpfs /tmp'
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F73
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: what a data tool is to read is opened whatever it is
+File: Resources/Pipelines/Data/pipeline.php
+Find:   $pathStatus = @lstat((string)$inputPath);
+Replace:   $pathStatus = @stat((string)$inputPath);
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F74
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: OCR's work folder is made in the session's own
+File: Resources/Pipelines/OCR/pipeline.php
+Find: makeSessionWorkFolder('ocr')
+Replace: makeWorkFolder($oldPathname, 'ocr')
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F75
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a picture ImageMagick could not finish is handed over
+File: Resources/Pipelines/Image/pipeline.php
+Find:       else if ((int)$exitStatus !== 0) {\n        $ConversionErrors = TRUE;\n        @unlink($newPathname);\n        errorEntry('ImageMagick ended with
+Replace:       else if (FALSE) {\n        $ConversionErrors = TRUE;\n        @unlink($newPathname);\n        errorEntry('ImageMagick ended with
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F76
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a bitmap ImageMagick could not finish is traced
+File: Resources/Pipelines/Trace/pipeline.php
+Find: @filesize($bitmapPath) === 0 or (int)$exitStatus !== 0)
+Replace: @filesize($bitmapPath) === 0)
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F77
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: an image's frames are counted where ImageMagick did not read them all
+File: Resources/Pipelines/Identify/pipeline.php
+Find:  && ((int)$exitStatus === 0 or $outputWasCut)) {
+Replace: ) {
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F78
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: a picture ImageMagick could not finish is handed over by the installation, as F75 has it in the tree
+Where: installed
+File: Resources/Pipelines/Image/pipeline.php
+Find:       else if ((int)$exitStatus !== 0) {\n        $ConversionErrors = TRUE;\n        @unlink($newPathname);\n        errorEntry('ImageMagick ended with
+Replace:       else if (FALSE) {\n        $ConversionErrors = TRUE;\n        @unlink($newPathname);\n        errorEntry('ImageMagick ended with
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=4
+Expect: FAIL  4.28 a picture of 48 megapixels gives a png whole, or none & the user is told
+Timeout: 1800
+
+FAULT F79
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: the web server's rules for the served folder turn an option on
+File: Resources/Engine/Cores/setupCore.php
+Find: Options -Indexes -ExecCGI -FollowSymLinks -SymLinksIfOwnerMatch
+Replace: Options -Indexes -ExecCGI -FollowSymLinks +SymLinksIfOwnerMatch
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_folders
+Expect: FAIL  test_folders
+
+FAULT F80
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a sandbox's scratch folders have no size
+File: Resources/Engine/engine.php
+Find:     if ($scratchMode === 'size') $ScratchFlags = ' --size '.$scratchBytes.' --tmpfs';
+Replace:     if ($scratchMode === 'size') $ScratchFlags = ' --tmpfs';
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_folders
+Expect: FAIL  test_folders
+
+FAULT F81
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: an update does not name an array it put back to its default. Purple_Team NCR-0043
+File: Resources/Engine/Cores/setupCore.php
+Find:           if ($oldSetting['Plain'] !== $newSetting['Plain']) array_push($ChangedArrays, $settingName); }
+Replace:           if (FALSE) array_push($ChangedArrays, $settingName); }
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_update
+Expect: FAIL  test_update
+
+FAULT F82
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: what a data tool is to write is opened by its name
+File: Resources/Pipelines/Data/pipeline.php
+Find:     list ($outputHandle, $outputNotice) = openDataOutput($outputPath);
+Replace:     $outputHandle = @fopen((string)$outputPath, 'w');
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F83
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: the Model pipeline's model is renamed, or copied by copy(), into its place
+File: Resources/Pipelines/Model/pipeline.php
+Find:       list ($OutputIsPlaced, $copyNotice) = copyFileWithoutFollowing((string)$workOutput, (string)$newPathname, 0666 & ~umask());
+Replace:       $OutputIsPlaced = (@rename((string)$workOutput, (string)$newPathname) or (@copy((string)$workOutput, (string)$newPathname) && @unlink((string)$workOutput)));
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F84
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: the ModelBlender pipeline's model is, as F83 has it in the Model pipeline
+File: Resources/Pipelines/ModelBlender/pipeline.php
+Find:       list ($OutputIsPlaced, $copyNotice) = copyFileWithoutFollowing((string)$workOutput, (string)$newPathname, 0666 & ~umask());
+Replace:       $OutputIsPlaced = (@rename((string)$workOutput, (string)$newPathname) or (@copy((string)$workOutput, (string)$newPathname) && @unlink((string)$workOutput)));
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F85
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a gltf's buffer is copied by copy() between two filesystems
+File: Resources/Pipelines/Model/pipeline.php
+Find:  list ($bufferIsPlaced, $copyNotice) = copyFileWithoutFollowing($workBuffer, $placedBuffer, 0666 & ~umask());
+Replace:  $bufferIsPlaced = @copy($workBuffer, $placedBuffer);
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F86
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a typeset PDF is renamed, or copied by copy(), into its place
+File: Resources/Pipelines/LaTeX/pipeline.php
+Find:           list ($pdfWasPlaced, $copyNotice) = copyFileWithoutFollowing($pdfPath, (string)$newPathname, 0666 & ~umask());
+Replace:           $pdfWasPlaced = (@rename($pdfPath, (string)$newPathname) or @copy($pdfPath, (string)$newPathname));
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F87
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a workflow's scan report is copied by copy()
+File: convertCore.php
+Find:     if ($nameWasFound) list ($reportWasKept, $keepNotice) = copyFileWithoutFollowing((string)$reportPath, $keptPath, 0666 & ~umask());
+Replace:     if ($nameWasFound) $reportWasKept = @copy((string)$reportPath, $keptPath);
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F88
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: what was fetched for a stream is read by its name
+File: Resources/Pipelines/Stream/pipeline.php
+Find:         list ($fileWasRead, $downloadedContents, $readNotice) = readFileWithoutFollowing($streamURIs[$index]['LocalPath'], (int)networkPolicy()['MaxInspectionBytes']);
+Replace:         $downloadedContents = (string)@file_get_contents($streamURIs[$index]['LocalPath']);\n        $fileWasRead = TRUE;
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F89
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: the whole of a playlist is read by its name
+File: Resources/Pipelines/Stream/pipeline.php
+Find:     if ($looksLikePlaylist) list ($fileWasRead, $streamFileContents, $readNotice) = readFileWithoutFollowing($StreamFile, PHP_INT_MAX);
+Replace:     if ($looksLikePlaylist) $streamFileContents = (string)@file_get_contents($StreamFile);
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F90
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a PDF to merge is copied by copy() into the folder it is merged in
+File: Resources/Pipelines/PDF/pipeline.php
+Find: !copyFileWithoutFollowing($stagedCopy, $folderPath.DIRECTORY_SEPARATOR.'part-'.(count($partNames) + 1).'.pdf', 0666 & ~umask())[0]
+Replace: !@copy($stagedCopy, $folderPath.DIRECTORY_SEPARATOR.'part-'.(count($partNames) + 1).'.pdf')
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F91
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a file to strip is copied by copy() into the folder it is stripped in
+File: Resources/Pipelines/Metadata/pipeline.php
+Find: !copyFileWithoutFollowing((string)$verifiedCopy, $stagedInput, 0666 & ~umask())[0]
+Replace: !@copy((string)$verifiedCopy, $stagedInput)
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F92
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a model to draw is copied by copy() into the folder it is drawn in
+File: Resources/Pipelines/Preview/pipeline.php
+Find: !copyFileWithoutFollowing((string)$verifiedCopy, $stagedInput, 0666 & ~umask())[0]
+Replace: !@copy((string)$verifiedCopy, $stagedInput)
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F93
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a boot file is copied by copy() into the folder an image is made of
+File: Resources/Pipelines/Archive/pipeline.php
+Find: writeFileWithoutFollowing($targetEfiPath, (string)@file_get_contents($bundledImg), 0666 & ~umask());
+Replace: @copy($bundledImg, $targetEfiPath);
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F94
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a page of a gif or a webp of a PDF is left where it is as the next is shown
+File: Resources/Pipelines/Image/pipeline.php
+Find:       $pagesDispose = '-set dispose Background -layers trim-bounds '; }
+Replace:       $pagesDispose = ''; }
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F95
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a PDF's pages are counted from the first of two answers, for Image & OCR
+File: Resources/Pipelines/Shared/imageMagickDecoders.php
+Find:  && preg_match_all('/^Pages:/m', (string)$infoOutput) === 1
+Replace: 
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F96
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a PDF's pages are counted from the first of two answers, for a split
+File: Resources/Pipelines/PDF/pipeline.php
+Find:  && preg_match_all('/^Pages:/m', $toolOutput) === 1
+Replace: 
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F97
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: a gif of a PDF made by the installation shows its pages over each other, as F94 has it in the tree
+Where: installed
+File: Resources/Pipelines/Image/pipeline.php
+Find:       $pagesDispose = '-set dispose Background -layers trim-bounds '; }
+Replace:       $pagesDispose = ''; }
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=4
+Expect: FAIL  4.29 a gif of a PDF of 3 pages of text shows each page alone
+Timeout: 1800
+
+FAULT F98
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: the folder an archive is converted in is made in the session's own
+File: Resources/Pipelines/Archive/pipeline.php
+Find: makeSessionWorkFolder('archive')
+Replace: makeWorkFolder($GLOBALS['ConvertDir'].'x', 'archive')
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F99
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: the folder an archive is extracted into is made in the session's own
+File: Resources/Pipelines/Extractor/pipeline.php
+Find: makeSessionWorkFolder('extract')
+Replace: makeWorkFolder($GLOBALS['ConvertDir'].'x', 'extract')
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F100
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: the folder Identify's tools write in is made in the session's own
+File: Resources/Pipelines/Identify/pipeline.php
+Find: makeSessionWorkFolder('identify')
+Replace: makeWorkFolder($GLOBALS['ConvertDir'].'x', 'identify')
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F101
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: the folder a file is stripped in is made in the session's own
+File: Resources/Pipelines/Metadata/pipeline.php
+Find: makeSessionWorkFolder('metadata')
+Replace: makeWorkFolder($GLOBALS['ConvertDir'].'x', 'metadata')
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F102
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: the folder PDFs are merged & split in is made in the session's own
+File: Resources/Pipelines/PDF/pipeline.php
+Find: makeSessionWorkFolder('pages')
+Replace: makeWorkFolder($GLOBALS['ConvertDir'].'x', 'pages')
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F103
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: the folder a model is drawn in is made in the session's own
+File: Resources/Pipelines/Preview/pipeline.php
+Find: makeSessionWorkFolder('preview')
+Replace: makeWorkFolder($GLOBALS['ConvertDir'].'x', 'preview')
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F104
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: no work folder is made where the sweep took the one it goes in
+File: Resources/Pipelines/Shared/workFolder.php
+Find:     if (!is_dir($dayFolder)) @mkdir($dayFolder, $PermissionLevels);
+Replace: 
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F105
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a gif & a webp cut a later page to the size of the first
+File: Resources/Pipelines/Image/pipeline.php
+Find: '-set dispose Background -layers trim-bounds '
+Replace: '-set dispose Background '
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F106
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: a gif made by the installation cuts a later page to the size of the first, as F105 has it in the tree
+Where: installed
+File: Resources/Pipelines/Image/pipeline.php
+Find: '-set dispose Background -layers trim-bounds '
+Replace: '-set dispose Background '
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=4
+Expect: FAIL  4.30 a gif of a PDF whose second page is larger than its first shows each page whole
+Timeout: 1800
+
+FAULT F107
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a file an archive holds under two names is extracted as one with two
+File: Resources/Pipelines/Extractor/pipeline.php
+Find:         if ((int)$entryStatus['nlink'] > 1 && (
+Replace:         if (FALSE && (
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F108
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: a file an archive holds under two names is extracted by the installation as one with two, as F107 has it in the tree
+Where: installed
+File: Resources/Pipelines/Extractor/pipeline.php
+Find:         if ((int)$entryStatus['nlink'] > 1 && (
+Replace:         if (FALSE && (
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=5
+Expect: FAIL  5.6 & each of the two converts
+Timeout: 1800
+
+FAULT F109
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: the core places whatever it is handed
+File: convertCore.php
+Find:   else if (is_file((string)$sourcePath) && !is_link((string)$sourcePath)) {
+Replace:   else if (is_file((string)$sourcePath)) {
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F110
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: the core renames a file into a session on another filesystem
+File: convertCore.php
+Find:         if ($fileWasCopied) $FileWasPlaced = @rename($heldPath, $candidatePath);
+Replace:         if (TRUE) $FileWasPlaced = @rename($heldPath, $candidatePath);
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F111
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: what a data tool writes is made under its own name
+File: Resources/Pipelines/Data/pipeline.php
+Find:   if ($nameIsFree) $OutputHandle = @fopen($newPath, 'xe');\n  if ($OutputHandle !== FALSE && !@rename($newPath, (string)$outputPath)) {
+Replace:   if ($nameIsFree) $OutputHandle = @fopen((string)$outputPath, 'xe');\n  if (FALSE) {
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F112
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: Identify's report is copied into its place by copy()
+File: Resources/Pipelines/Identify/pipeline.php
+Find:         $ReportWasWritten = @link($partPath, $freePath);
+Replace:         $ReportWasWritten = @copy($partPath, $freePath);
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F113
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a rendered model is renamed, or copied by copy(), into its place
+File: Resources/Pipelines/Scad/pipeline.php
+Find:       list ($modelWasPlaced, $placeNotice) = copyFileWithoutFollowing($sandboxOutputPath, $newPathname, 0666 & ~umask());
+Replace:       $modelWasPlaced = (@rename($sandboxOutputPath, $newPathname) or @copy($sandboxOutputPath, $newPathname));
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F114
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a scan's text is renamed, or copied by copy(), into its place
+File: Resources/Pipelines/OCR/pipeline.php
+Find:             list ($textWasPlaced, $textNotice) = copyFileWithoutFollowing($workText, $newPathname, 0666 & ~umask());
+Replace:             $textWasPlaced = (@rename($workText, $newPathname) or @copy($workText, $newPathname));
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F115
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: part of an image mkisofs failed on is handed over
+File: Resources/Pipelines/Archive/pipeline.php
+Find:           if (in_array($archiveError, array(13002, 13100), TRUE) && $exitStatus !== 0) @unlink($archivePath);
+Replace: 
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F116
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: an image isohybrid failed on is handed over
+File: Resources/Pipelines/Archive/pipeline.php
+Find:               if ($exitStatus !== 0) @unlink($archivePath);
+Replace: 
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F117
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a bootable image is not made beside what it is made of
+File: Resources/Pipelines/Archive/pipeline.php
+Find:         $archivePath = ($archiveError === 13100 ? $stagingRoot.$DirSep.'.image.iso' : $newPathname);
+Replace:         $archivePath = $newPathname;
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F118
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a boot file an archive holds as read only stays so
+File: Resources/Pipelines/Archive/pipeline.php
+Find:         @chmod($safedir2.$DirSep.$userBin, 0644);
+Replace: 
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F119
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: a hybrid image's boot file is not told where the image begins
+Where: installed
+File: Resources/Pipelines/Archive/pipeline.php
+Find:  -boot-info-table -eltorito-alt-boot -e '
+Replace:  -eltorito-alt-boot -e '
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=5
+Expect: FAIL  5.2 a zip gives an iso_gpt-boot image whose boot file says where it begins, & that begins as a disk does
+Timeout: 1800
+
+FAULT F120
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a UEFI image is made of an archive that brings no loader for it
+File: Resources/Pipelines/Archive/pipeline.php
+Find:   $BootFileIsBrought = (is_array($bootStatus) && ((int)$bootStatus['mode'] & 0170000) === 0100000 && (int)$bootStatus['size'] > 0);
+Replace:   $BootFileIsBrought = TRUE;
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F121
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: an empty file is taken for the boot file an archive brings
+File: Resources/Pipelines/Archive/pipeline.php
+Find:  && (int)$bootStatus['size'] > 0);
+Replace: );
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F122
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a link or a folder is taken for the boot file an archive brings
+File: Resources/Pipelines/Archive/pipeline.php
+Find: ((int)$bootStatus['mode'] & 0170000) === 0100000
+Replace: file_exists($bootPath)
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F123
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a UEFI image is refused & the reason is not said
+File: Resources/Pipelines/Archive/pipeline.php
+Find: strpos($extension, 'iso_gpt-boot-') === 0 && !archiveBringsBootFile($safedir2, 'boot/grub/efi.img')
+Replace: FALSE
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F124
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: the UEFI half of a hybrid is never the archive's own loader
+File: Resources/Pipelines/Archive/pipeline.php
+Find: $targetEfiName = ($loaderIsBrought ? 'boot/grub/efi.img' : 'efi.img');
+Replace: $targetEfiName = 'efi.img';
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F125
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a hybrid's own boot file is not held to its pin where the archive brings a loader
+File: Resources/Pipelines/Archive/pipeline.php
+Find: (archiveBringsBootFile($safedir2, 'boot/grub/efi.img') ? array('isolinux') : array('isolinux', 'blank_efi'))
+Replace: (archiveBringsBootFile($safedir2, 'boot/grub/efi.img') ? array() : array('isolinux', 'blank_efi'))
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F126
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: the installation makes a UEFI image of an archive that brings no loader for it, as F120 has it in the tree
+Where: installed
+File: Resources/Pipelines/Archive/pipeline.php
+Find:   $BootFileIsBrought = (is_array($bootStatus) && ((int)$bootStatus['mode'] & 0170000) === 0100000 && (int)$bootStatus['size'] > 0);
+Replace:   $BootFileIsBrought = TRUE;
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=5
+Expect: FAIL  5.7 a zip that brings no loader gives no iso_gpt-boot-x86 image, the user is told & 13110 says why
+Timeout: 1800
+
+FAULT F127
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a webp is made under the policy every other picture is
+File: Resources/Pipelines/Image/pipeline.php
+Find: ? 'PolicyWebp' : 'Policy')
+Replace: ? 'Policy' : 'Policy')
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F128
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a webp of an xpm is made under the policy of every other webp
+File: Resources/Pipelines/Image/pipeline.php
+Find: ($outputExt === 'webp' && $inputDecoder !== 'XPM') ?
+Replace: ($outputExt === 'webp') ?
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F129
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: the two policies the Image pipeline carries say the same of the most one request may take
+File: Resources/Pipelines/Image/PolicyWebp/policy.xml
+Find: name="max-memory-request" value="4MiB"
+Replace: name="max-memory-request" value="256MiB"
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F130
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a PDF of more pages than are read by their numbers is begun as a webp
+File: Resources/Pipelines/Image/pipeline.php
+Find: $pagesAreTooMany = ($pagesWereCounted && $outputExt === 'webp' && $pageCount > $pageLimit);
+Replace: $pagesAreTooMany = FALSE;
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F131
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: ImageMagick is not asked whether it can hold the pictures of a webp
+File: Resources/Pipelines/Image/pipeline.php
+Find: .$pagesPrint.$picturesAsked.$outputFormat
+Replace: .$pagesPrint.$outputFormat
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F132
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: it is asked by the figure of another type of conversion
+File: Resources/Pipelines/Image/pipeline.php
+Find: resolveConversionLimit('imagemagick', TRUE)
+Replace: resolveConversionLimit('tesseract', TRUE)
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F133
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a policy the Image pipeline is missing is not said to be
+File: convertCore.php
+Find: 'Image' => array('Policy', 'PolicyWebp')
+Replace: 'Image' => array('Policy')
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F134
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: what OpenSCAD renders is shown the host's own accounts
+File: Resources/Pipelines/Scad/pipeline.php
+Find:       .$identityFlags
+Replace:       .' --ro-bind-try /etc/passwd /etc/passwd --ro-bind-try /etc/group /etc/group --ro-bind-try /etc/machine-id /etc/machine-id'
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F135
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: the installation does not ask ImageMagick whether it can hold the pictures of a webp, as F131 has it in the tree
+Where: installed
+File: Resources/Pipelines/Image/pipeline.php
+Find: .$pagesPrint.$picturesAsked.$outputFormat
+Replace: .$pagesPrint.$outputFormat
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=4
+Expect: FAIL  4.33 a gif of 100 pictures that hold only what changes on a canvas of 2000 by 2000 gives a webp of every picture, or none & the user is told, & takes no more than half again what an image is allowed
+Timeout: 1800
+
+FAULT F136
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: the installation shows what OpenSCAD renders the host's own accounts, as F134 has it in the tree
+Where: installed
+File: Resources/Pipelines/Scad/pipeline.php
+Find:       .$identityFlags
+Replace:       .' --ro-bind-try /etc/passwd /etc/passwd --ro-bind-try /etc/group /etc/group --ro-bind-try /etc/machine-id /etc/machine-id'
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=6
+Expect: FAIL  6.2 its render is shown the Engine's own passwd, & not this machine's
+Timeout: 1800
+
+FAULT F137
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: what is kept about a workflow is inside the session's folder
+File: Resources/Engine/engine.php
+Find: $WorkflowFolder = dirname($ownFolder).DIRECTORY_SEPARATOR.'.workflow-'.basename($ownFolder);
+Replace: $WorkflowFolder = $ownFolder.DIRECTORY_SEPARATOR.'Workflow';
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_folders
+Expect: FAIL  test_folders
+
+FAULT F138
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a file that must be new takes the place of one that is there
+File: Resources/Kernel/kernel.php
+Find:       $fileWasNamed = @link($temporaryPath, (string)$targetPath);\n
+Replace:       $fileWasNamed = @rename($temporaryPath, (string)$targetPath);\n
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_kernel
+Expect: FAIL  test_kernel
+
+FAULT F139
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a session's workflow is swept by its own age while the session is there
+File: Resources/Engine/engine.php
+Find:         if (in_array($sessionPath, $workflowDirs, TRUE)) continue;\n
+Replace:
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_folders
+Expect: FAIL  test_folders
+
+FAULT F140
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: the name a new file is made under holds the file's own, so a long one cannot be made
+File: Resources/Kernel/kernel.php
+Find: DIRECTORY_SEPARATOR.'.'.$randomPart.'.tmp';
+Replace: DIRECTORY_SEPARATOR.'.'.basename((string)$targetPath).'.'.$randomPart.'.tmp';
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_kernel
+Expect: FAIL  test_kernel

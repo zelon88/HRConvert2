@@ -14,7 +14,7 @@
 # / File Information ...
 # / v4.3.0.
 # / This file is the ImageMagick 7 source build for HRConvert2.
-# / It fetches ImageMagick 7.1.2-36, & only the commit its release tag names, then removes the
+# / It fetches ImageMagick 7.1.2-38, & only the commit its release tag names, then removes the
 # / packaged ImageMagick & any earlier source build, & builds & installs it under /usr/local,
 # / hardened, under ImageMagick's secure policy & with HEIC, AVIF, JPEG XL, OpenEXR & camera raw
 # / support, which the packaged build lacks. Run as root. Resources/Contract/depends.php names
@@ -43,8 +43,8 @@ set -e
 # / & checks every object it fetches against its name, so the source is ImageMagick's own
 # / repository, which the approval record lists, & is built only where the tag still names the
 # / commit pinned here. A later release is taken by changing both, to the tag & its own commit.
-IM_VERSION="7.1.2-36"
-IM_COMMIT="dcec873ede2912a1b045a50fd54cd138ee5f3fa4"
+IM_VERSION="7.1.2-38"
+IM_COMMIT="66f4398441a0cdc08324962a98b0c472f7df0cee"
 IM_REPOSITORY="https://github.com/ImageMagick/ImageMagick.git"
 
 echo "=== Installing the tools that fetch & build ImageMagick ==="

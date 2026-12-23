@@ -350,6 +350,9 @@ check('5.10 judgeInputAtGate() still opens what is not named where no Gate Core 
 setHooks(array());
 // The real runConversion(), with the candidates a stand-in names, each of whose entry points records what it is handed.
 liftFunctionsInto('Dispatch', $tree.'/Resources/Engine/Cores/pipelineCore.php', array('runConversion'), array('unlink'));
+// The dispatcher asks these of its own Pipeline Core from v5.1.0ur, & each is lifted exactly as the tree has it. Nothing here claims a pair
+// by its declaration, so no window opens, & every candidate here succeeds or is never handed the file, so nothing is ever removed.
+liftFunctionsInto('Dispatch', $tree.'/Resources/Engine/Cores/pipelineCore.php', array('readDeclaredPair', 'openConversionWindow', 'beginWindowTurn', 'listFolderNames', 'removeFailedAttempt', 'removeAttemptPath', 'gltfBufferNames'), array('unlink', 'rmdir'));
 liftFunctionsInto('Dispatch', $tree.'/Resources/Kernel/kernel.php', array('getExtension'), array());
 eval('namespace Dispatch;
   function resolvePipelineCandidates($family, $inputExtension, $outputExtension) { global $DispatchCandidates; return array(TRUE, $DispatchCandidates); }

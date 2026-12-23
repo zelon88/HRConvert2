@@ -31,7 +31,7 @@
 $LanguageStringsLoaded = TRUE;
 // / The version of this language pack for compatibility checking.
 // / Compatibility check takes place in convertCore.php, buildGui() function.
-$LanguageVersion = 'v4.4.8';
+$LanguageVersion = 'v4.4.9';
 $LanguageVersion = ltrim($LanguageVersion, 'vV');
 // / Set the reading direction for text on the page.
 $GUIDirection = 'ltr';
@@ -685,6 +685,13 @@ $Gui2Text258 = 'ဤမော်ဒယ်၏ ရုပ်ပုံကို ဆ�
 $Gui2Text259 = 'အပေါ်နှင့် ဘေးတစ်ဖက်မှ မြင်ရသော ရုပ်ပုံကို ၎င်း၏ဘေးတွင် ဆွဲပေးသည်။ Workbench သည် မြန်ပြီး ရိုးရှင်းသည်၊ Cycles သည် အလင်းနှင့် အရိပ်ပါသော်လည်း ပိုနှေးသည်။';
 // / 'Renderer'
 $Gui2Text260 = 'ပုံဖော်စနစ်';
+// / {lack} is filled in with $Gui2Text263, the words for what a file may lack, from v4.4.9.
+// / '{file} was converted a second way, because the first failed. It may lack {lack}.'
+$Gui2Text261 = 'ပထမနည်းလမ်း မအောင်မြင်သောကြောင့် {file} ကို ဒုတိယနည်းလမ်းဖြင့် ပြောင်းလဲခဲ့သည်။ ၎င်းတွင် {lack} ပျောက်ဆုံးနိုင်သည်။';
+// / '{file} was converted a second way, because the first failed. It may differ from what the first way makes.'
+$Gui2Text262 = 'ပထမနည်းလမ်း မအောင်မြင်သောကြောင့် {file} ကို ဒုတိယနည်းလမ်းဖြင့် ပြောင်းလဲခဲ့သည်။ ၎င်းသည် ပထမနည်းလမ်းဖြင့် ပြုလုပ်သည့်အရာနှင့် ကွဲပြားနိုင်သည်။';
+// / 'the model's animation'
+$Gui2Text263 = 'မော်ဒယ်၏ အန်နီမေးရှင်း';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

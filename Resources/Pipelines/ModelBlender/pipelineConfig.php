@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.8.
+// / v4.4.9.
 // / This file declares what the ModelBlender conversion pipeline is & what it can do, from v4.4.8.
 // / It is read by pipelineCore.php on every request & it must stay cheap.
 // / It assigns variables & does nothing else, with no functions, no logic & no output.
@@ -33,7 +33,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / The version of this pipeline folder. Read without executing this file, then matched
 // / exactly against the pin in getAcceptedPipelines(). This version covers the whole
 // / folder, so pipeline.php beside it ships & moves with this file.
-$PipelineVersion = 'v4.4.8';
+$PipelineVersion = 'v4.4.9';
 
 // / What this pipeline is dispatched as. A conversion pipeline takes one file & returns
 // / the six value contract.
@@ -47,7 +47,8 @@ $PipelineFamily = 'Model';
 $PipelineDisplayName = '3D Model';
 
 // / Lower runs first when two implementations both claim a conversion. The Model pipeline is 450, so Blender is asked first for every
-// / pair it declares, & Assimp & trimesh after it, where they convert that pair too.
+// / pair it declares, & Assimp & trimesh after it, where they convert that pair too. $PipelinePairPriority below puts it after them on
+// / the pairs that are theirs first, from v4.4.9.
 $PipelinePriority = 440;
 
 // / The function dispatch calls, whose name must be unique across every installed pipeline.
@@ -82,19 +83,32 @@ $Capabilities = array(
     'obj', 'ply', 'stl', 'fbx', 'gltf', 'glb', 'x3d', '3ds'));
 
 // / Pairs removed from the cross product above, written as 'input>output'.
-// / This pipeline keeps the pairs nothing else converts, which are those that read x3d, wrl, 3ds or dxf & those that write blend or dxf,
-// / & four the Model pipeline converts too, gltf & glb to fbx & fbx to gltf & glb, because Blender keeps a model's animation
-// / across them. Every other pair is the Model pipeline's, where Assimp & trimesh go first, so it is removed here.
+// / This pipeline goes first on the pairs nothing else converts, which are those that read x3d, wrl, 3ds or dxf & those that write blend
+// / or dxf, & on four the Model pipeline converts too, gltf & glb to fbx & fbx to gltf & glb, because Blender keeps a model's animation
+// / across them. On 22 of the Model pipeline's own it goes second, as $PipelinePairPriority below says, from v4.4.9.
+// / The 14 it would read an obj or a ply for are the Model pipeline's alone, so they are removed here, because Blender's approval does not
+// / let it read those two second. Nor does it let it convert a gltf to a glb or a glb to a gltf second, because between those two Blender
+// / decodes the pictures a glTF carries with its image readers, which it does today only where a person asks for a preview, so those two
+// / are removed too, as Purple_Team #95 says.
 // / A conversion that produces the format it was handed is not a conversion.
 $PipelineExclude = array(
     'x3d>x3d', '3ds>3ds', 'dxf>dxf', 'obj>obj', 'ply>ply', 'stl>stl', 'fbx>fbx',
     'gltf>gltf', 'glb>glb',
-    // / The pairs the Model pipeline converts, & this one leaves to it.
-    'obj>ply', 'obj>stl', 'obj>fbx', 'obj>gltf', 'obj>glb', 'obj>x3d', 'obj>3ds', 'ply>obj',
-    'ply>stl', 'ply>fbx', 'ply>gltf', 'ply>glb', 'ply>x3d', 'ply>3ds', 'stl>obj', 'stl>ply',
-    'stl>fbx', 'stl>gltf', 'stl>glb', 'stl>x3d', 'stl>3ds', 'fbx>obj', 'fbx>ply', 'fbx>stl',
-    'fbx>x3d', 'fbx>3ds', 'gltf>obj', 'gltf>ply', 'gltf>stl', 'gltf>glb', 'gltf>x3d', 'gltf>3ds',
-    'glb>obj', 'glb>ply', 'glb>stl', 'glb>gltf', 'glb>x3d', 'glb>3ds');
+    // / The pairs the Model pipeline converts alone.
+    'obj>ply', 'obj>stl', 'obj>fbx', 'obj>gltf', 'obj>glb', 'obj>x3d', 'obj>3ds',
+    'ply>obj', 'ply>stl', 'ply>fbx', 'ply>gltf', 'ply>glb', 'ply>x3d', 'ply>3ds',
+    'gltf>glb', 'glb>gltf');
+
+// / The place this pipeline takes in the order for a pair of its own, from v4.4.9. Lower runs first, as it does for $PipelinePriority.
+// / These are the Model pipeline's, which is 450, so Assimp & trimesh go first, & Blender converts the file only where they fail on it.
+// / Until v4.4.9 a pipeline had one place for every pair, so Blender had to give these up, & a user whose file the Model pipeline failed
+// / on was given an error, even where Blender was installed & could have converted it.
+// / An entry the Pipeline Core cannot read removes its pair from this pipeline, so a mistake here never puts Blender first on one.
+$PipelinePairPriority = array(
+    'stl>obj' => 460, 'stl>ply' => 460, 'stl>fbx' => 460, 'stl>gltf' => 460, 'stl>glb' => 460, 'stl>x3d' => 460, 'stl>3ds' => 460,
+    'fbx>obj' => 460, 'fbx>ply' => 460, 'fbx>stl' => 460, 'fbx>x3d' => 460, 'fbx>3ds' => 460,
+    'gltf>obj' => 460, 'gltf>ply' => 460, 'gltf>stl' => 460, 'gltf>x3d' => 460, 'gltf>3ds' => 460,
+    'glb>obj' => 460, 'glb>ply' => 460, 'glb>stl' => 460, 'glb>x3d' => 460, 'glb>3ds' => 460);
 
 // / The tools this pipeline asks for, by their names in depends.php.
 // / Blender converts every pair, NumPy is imported by its FBX & glTF importers & exporters, & Bubblewrap is named because Blender never

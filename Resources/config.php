@@ -1255,6 +1255,7 @@ $MinimumPerConversionResources = '10,128';
 // /   A converter can loop for ever over a crafted file, so this bounds what one upload can cost.
 // /   It applies whether or not --Enable Per Conversion Limits-- is TRUE, & it is never scaled by load.
 // /   It bounds each command, so a conversion of several steps may take several times as long.
+// /   Where two or more pipelines can convert a pair, --Maximum Fallback Runtime-- bounds every attempt at it together.
 // /   A command it stops is not attempted again, & whatever it had written is removed.
 // /   Set a type to 0 to give it no time limit.
 // /   With resource awareness on, the listener also reaps a worker that outlives --Default Expected
@@ -1289,6 +1290,16 @@ $MaximumPerConversionRuntime = array(
 // /   Valid options are whole numbers of seconds, 0 & larger.
 // /   Default is 600.
 $DefaultPerConversionRuntime = 600;
+// /  --Maximum Fallback Runtime--
+// /   How many times its type's time limit every attempt at one conversion may take together, where two or more pipelines can
+// /   convert the pair. When one pipeline fails the next is tried, & each would add its own commands' time to the wait.
+// /   Each pipeline's turn is an even share of what is left, so the last always has a fair try, & each command still stops at
+// /   its own type's limit. The type is the type of the first command the conversion runs.
+// /   A conversion only one pipeline can convert is not affected, & a type with no time limit has none here either.
+// /   Set to 0 to give the attempts no shared limit, so that each command keeps its own.
+// /   Valid options are whole numbers, 0 & larger.
+// /   Default is 2.
+$MaximumFallbackRuntime = 2;
 // /  --Enable Resource Awareness--
 // /   Allows the application to check a resource budget before starting a conversion.
 // /   Requires the coreManager.php component & a running listener.

@@ -12,12 +12,13 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.2.5.
+// / v4.4.9.
 // / The work folder shared module, which is not a pipeline & converts nothing on its own.
-// / It gives one conversion a folder of its own beside the staged input, runs a command in it, & takes it away again.
-// / The Data, LaTeX & Trace pipelines each need one, for what a tool writes on the way to the output.
+// / It gives one conversion a folder of its own, runs a command in it, & takes it away again.
+// / The Data, LaTeX, Model, ModelBlender & Trace pipelines each need one beside the staged input, for what a tool writes on the way to the output.
+// / The Archive, Extractor, Identify, Metadata, OCR, PDF, Preview & Scad pipelines each need one beside the session's own folder, from v4.4.9.
 // / A command run in it finds its files by name alone, which LaTeX needs, because paranoid TeX opens a file named by its name & nothing else.
-// / A user's own folder never sees those files, & two conversions never share one.
+// / A user's own folder never holds one, & two conversions never share one.
 // / It is version pinned exactly as a pipeline is, by the table in Resources/Contract/app-engine-config.php.
 // / It is loaded once per request, before the first pipeline that declared it.
 // / It raises no error of its own. A pipeline that cannot have a folder raises its own, because it knows what it was for.
@@ -36,7 +37,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / -----------------------------------------------------------------------------------
 // / The version of this shared module. Read without executing this file, then matched
 // / exactly against the pin in getAcceptedSharedModules().
-$SharedModuleVersion = 'v4.2.5';
+$SharedModuleVersion = 'v4.4.9';
 // / -----------------------------------------------------------------------------------
 
 
@@ -61,6 +62,33 @@ function makeWorkFolder($stagedPath, $workPurpose) {
     $WorkFolder = $candidateFolder; }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $candidateFolder, $cleanPurpose, $stagedPath, $workPurpose);
+  return array($FolderWasMade, $WorkFolder); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to make a folder for one operation beside the session's own, from v4.4.9.
+// / Accepts a short word naming what the folder is for. Returns whether the folder was made & its path, as makeWorkFolder() does, which makes it.
+// / A session's folder holds the user's files & is where a converter writes, so what an operation is still working on is kept out of it. The
+// / folder is in the day's folder, which holds every session of that day & is given to no converter. It is on the disk the sessions are on, so a
+// / file made there takes its name in a session without being copied.
+// / A signed in user's files are kept elsewhere, & may be on another disk. Theirs is made here too, & the day's folder with it where that is not
+// / there, because the sweep may take a day's folder no session is in. One the sweep takes in between is made again.
+// / The sweep takes what is old in the day's folder, so a folder an operation could not remove goes as a session does.
+function makeSessionWorkFolder($workPurpose) {
+  // / Set variables.
+  global $ConvertLoc, $SesHash, $SesHash2, $DirSep, $PermissionLevels, $EnableMemoryProtection;
+  $FolderWasMade = FALSE;
+  $WorkFolder = '';
+  $dayFolder = '';
+  $attemptNumber = 0;
+  $dayFolder = rtrim((string)$ConvertLoc, $DirSep).$DirSep.(string)$SesHash;
+  for ($attemptNumber = 0; $attemptNumber < 3 && !$FolderWasMade; $attemptNumber++) {
+    clearstatcache(TRUE, $dayFolder);
+    if (!is_dir($dayFolder)) @mkdir($dayFolder, $PermissionLevels);
+    // / What an attempt before this one gave is an empty path, so there is nothing to shred before it is replaced.
+    list ($FolderWasMade, $WorkFolder) = makeWorkFolder($dayFolder.$DirSep.(string)$SesHash2, $workPurpose); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $dayFolder, $attemptNumber, $workPurpose);
   return array($FolderWasMade, $WorkFolder); }
 // / -----------------------------------------------------------------------------------
 
@@ -94,7 +122,7 @@ function runInWorkFolder($commandToRun, $workFolder) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to take away a folder makeWorkFolder() made, & everything in it.
+// / A function to take away a folder makeWorkFolder() or makeSessionWorkFolder() made, & everything in it.
 // / Accepts the folder's path. Returns whether nothing is left at that path.
 // / The Engine's cleanFiles() does the removal, & is held to the folder that holds this one, so a path it is handed cannot reach anything else.
 // / A folder that is already gone counts as removed. One that could not be removed is warned about, & the sweep takes it later.

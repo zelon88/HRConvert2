@@ -12,12 +12,12 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.5.
+// / v4.4.9.
 // / The Archive pipeline's converter. pipelineCore.php loads it only to dispatch an Archive conversion.
-// / Error block 13000, 13006 through 13011, 13013, 13014, 13105 through 13108 belongs to this pipeline.
+// / Error block 13000, 13006 through 13011, 13013, 13014, 13105 through 13110 belongs to this pipeline.
 // / The Archiver pipeline raises 13012, & shares 13006, 13008, 13009 & 13010 with this one.
 // / It also raises 39000 through 39003, which belong to the archiveExtraction.php shared module it extracts with, from v4.1.7.
-// / verifyIsoBootloaders() & generateBootableIsoCommand() live here, because only this converter calls them.
+// / archiveBringsBootFile(), verifyIsoBootloaders() & generateBootableIsoCommand() live here, because only this converter calls them.
 // / Its tools come from verifiedToolPath(), as the Archiver pipeline's do & as -v asks for them.
 // / This is the only pipeline that renames its own output.
 // / An extraction is named differently from what was asked for, which the fifth value of the contract carries.
@@ -34,13 +34,37 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 
 
 // / -----------------------------------------------------------------------------------
+// / A function to say whether an archive brings a boot file of its own, from v4.4.9.
+// / Accepts the staging folder the archive was extracted into & the path of the boot file in it, with slashes, in that order.
+// / Returns TRUE where that is a plain file with something in it.
+// / For BIOS that is isolinux/isolinux.bin. For UEFI it is boot/grub/efi.img, the image of a FAT file system that holds the loader. Neither is looked
+// / for anywhere else.
+// / Mkisofs makes an image of an empty file as well, & says nothing, so one is not taken for a boot file. What the file holds is not read.
+function archiveBringsBootFile($safedir2, $bootFile) {
+  // / Set variables.
+  global $DirSep, $EnableMemoryProtection;
+  $BootFileIsBrought = FALSE;
+  $bootPath = '';
+  $bootStatus = array();
+  $bootPath = (string)$safedir2.$DirSep.str_replace('/', $DirSep, (string)$bootFile);
+  clearstatcache(TRUE, $bootPath);
+  $bootStatus = @lstat($bootPath);
+  $BootFileIsBrought = (is_array($bootStatus) && ((int)$bootStatus['mode'] & 0170000) === 0100000 && (int)$bootStatus['size'] > 0);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $bootPath, $bootStatus, $safedir2, $bootFile);
+  return $BootFileIsBrought; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to cryptographically validate the integrity of the bundled boot assets.
 // / Accepts the requested bootable extension & the staging folder the image is built from.
-// / Returns TRUE when every asset this image needs is present & matches its pinned hash.
-// / Returns TRUE without checking when the user supplied their own boot files, which are not ours to pin.
+// / Returns TRUE when every asset of ours this image is given is present & matches its pinned hash.
+// / A boot file the archive brings is not ours to pin, so the image that is given it needs none of ours in its place.
 // / Returns FALSE when a bundled asset is missing or corrupt, or the extension is not one this validates.
-// / Every bootable format is validated, the legacy MBR image included.
-// / A hybrid image carries an isolinux record & an EFI record, so both assets must pass.
+// / A hybrid image carries an isolinux record & an EFI record, so both assets must pass. The first is always ours, & the second is where the
+// / archive brings no UEFI loader. Until v4.4.9 an archive that brought one had neither asset of ours checked, & was given both.
+// / A UEFI image is given nothing of ours, from v4.4.9. The loader in each of our four is an empty file, so an image made of one starts nothing,
+// / as none has since v3.7.3. Purple_Team NCR-0062. An archive that brings no loader is refused here too, though the caller has done so before.
 // / ldlinux.c32 is not pinned, because it is optional & the builder handles its absence.
 // / A hash of all zeroes means the asset is not pinned yet, & the image is refused.
 // / An unpinned bootloader is worse than none.
@@ -48,11 +72,11 @@ function verifyIsoBootloaders($extension, $safedir2) {
   // / Set variables.
   global $DirSep, $BootloadersDir, $EnableMemoryProtection;
   $BootloadersOK = FALSE;
-  $userPathIsPresent = $allAssetsValid = FALSE;
-  $userEfiPath = $bundledPath = $computedHash = $requiredAsset = '';
+  $bundledPath = $computedHash = $requiredAsset = '';
   $assetMap = $requiredAssets = array();
   // / Every bundled asset & the hash it must carry.
   // / isolinux.bin lives in its own subdirectory alongside the extra folder it ships with.
+  // / No image is made of the four that begin with uefi, from v4.4.9. Each is shipped & pinned as it was, until it has a loader to hold.
   $assetMap = array(
     'isolinux'   => array('asset' => 'isolinux'.$DirSep.'isolinux.bin', 'hash' => 'f0f645e52bbe18bf7a4ac07be9afa985e21d8eb8c9c57938bdaf5b868a0e0e7f'),
     'blank_efi'  => array('asset' => 'blank_efi_2880.img',              'hash' => 'fd2b9e5cd6323786193088344e4d02754431c5fdcda6e396145e42686d1f10a2'),
@@ -60,39 +84,24 @@ function verifyIsoBootloaders($extension, $safedir2) {
     'uefi_x64'   => array('asset' => 'uefi_x64.img',                    'hash' => 'b74ab9b632ca5d33694befc2646eaba202c0a5a8b268784bad20f1e8e1952cd2'),
     'uefi_arm'   => array('asset' => 'uefi_arm.img',                    'hash' => 'f2b5fcfac8f1bff9f58228fc449c4d795ed8c213e02346620873acc8a21abd94'),
     'uefi_arm64' => array('asset' => 'uefi_arm64.img',                  'hash' => '925ebcf62a396f6c737269fe1c5f74d03e528a5ff7ecedb1be51699a5f71581c'));
-  // / Which assets each bootable format actually requires.
-  // / A hybrid image needs both halves. Everything else needs exactly one.
-  if ($extension === 'iso_mbr-boot') $requiredAssets = array('isolinux');
-  else if ($extension === 'iso_gpt-boot') $requiredAssets = array('isolinux', 'blank_efi');
-  else if ($extension === 'iso_gpt-boot-x86') $requiredAssets = array('uefi_ia32');
-  else if ($extension === 'iso_gpt-boot-x86-64') $requiredAssets = array('uefi_x64');
-  else if ($extension === 'iso_gpt-boot-arm32') $requiredAssets = array('uefi_arm');
-  else if ($extension === 'iso_gpt-boot-arm64') $requiredAssets = array('uefi_arm64');
-  // / An extension this function does not recognize is refused rather than assumed safe.
-  if (empty($requiredAssets)) $BootloadersOK = FALSE;
-  else {
-    // / A user who supplied their own boot files is using theirs rather than ours, so there
-    // / is nothing of ours to validate. The builder makes the same decision from the same
-    // / path, so both functions agree on which set is in play.
-    $userEfiPath = $safedir2.$DirSep.'boot'.$DirSep.'grub'.$DirSep.'efi.img';
-    if ($extension !== 'iso_mbr-boot' && file_exists($userEfiPath)) $userPathIsPresent = TRUE;
-    if ($extension === 'iso_mbr-boot' && file_exists($safedir2.$DirSep.'isolinux'.$DirSep.'isolinux.bin')) $userPathIsPresent = TRUE;
-    if ($userPathIsPresent) $BootloadersOK = TRUE;
-    else {
-      // / Validate every bundled asset this format needs. All of them must pass.
-      $allAssetsValid = TRUE;
-      foreach ($requiredAssets as $requiredAsset) {
-        $bundledPath = $BootloadersDir.$DirSep.$assetMap[$requiredAsset]['asset'];
-        if (!file_exists($bundledPath)) {
-          $allAssetsValid = FALSE;
-          continue; }
-        $computedHash = hash_file('sha256', $bundledPath);
-        // / An empty or unpinned hash fails. An asset nobody has pinned is not validated.
-        if (empty($assetMap[$requiredAsset]['hash'])) $allAssetsValid = FALSE;
-        else if ($computedHash !== $assetMap[$requiredAsset]['hash']) $allAssetsValid = FALSE; }
-      $BootloadersOK = $allAssetsValid; } }
+  // / Which assets of ours each bootable format is given. An extension this function does not recognize is refused rather than assumed safe.
+  // / The builder makes the same decisions from the same paths, so both functions agree on which set is in play.
+  $BootloadersOK = TRUE;
+  if ($extension === 'iso_mbr-boot') $requiredAssets = (archiveBringsBootFile($safedir2, 'isolinux/isolinux.bin') ? array() : array('isolinux'));
+  else if ($extension === 'iso_gpt-boot') $requiredAssets = (archiveBringsBootFile($safedir2, 'boot/grub/efi.img') ? array('isolinux') : array('isolinux', 'blank_efi'));
+  else if (in_array($extension, array('iso_gpt-boot-x86', 'iso_gpt-boot-x86-64', 'iso_gpt-boot-arm32', 'iso_gpt-boot-arm64'), TRUE)) $BootloadersOK = archiveBringsBootFile($safedir2, 'boot/grub/efi.img');
+  else $BootloadersOK = FALSE;
+  // / Validate every bundled asset this image is given. All of them must pass.
+  foreach ($requiredAssets as $requiredAsset) {
+    redeclare($bundledPath, $BootloadersDir.$DirSep.$assetMap[$requiredAsset]['asset']);
+    if (!file_exists($bundledPath)) {
+      $BootloadersOK = FALSE;
+      continue; }
+    redeclare($computedHash, hash_file('sha256', $bundledPath));
+    // / An empty or unpinned hash fails. An asset nobody has pinned is not validated.
+    if (empty($assetMap[$requiredAsset]['hash']) or $computedHash !== $assetMap[$requiredAsset]['hash']) $BootloadersOK = FALSE; }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $extension, $safedir2, $userEfiPath, $bundledPath, $computedHash, $requiredAsset, $assetMap, $requiredAssets, $userPathIsPresent, $allAssetsValid);
+  purgeSensitiveMemory($EnableMemoryProtection, $extension, $safedir2, $bundledPath, $computedHash, $requiredAsset, $assetMap, $requiredAssets);
   return $BootloadersOK; }
 // / -----------------------------------------------------------------------------------
 
@@ -104,7 +113,13 @@ function verifyIsoBootloaders($extension, $safedir2) {
 // / Returns FALSE as the first value when no usable boot configuration could be assembled.
 // / The two commands must not be joined with &&, because bwrap execs one command without a shell.
 // / The outer shell would run isohybrid outside the namespace, so the caller sandboxes each command alone.
-// / The required boot files are injected into the staging folder, & boot files the user supplied are kept.
+// / The boot files an image needs of ours are injected into the staging folder. Each is written whole by the kernel's writeFileWithoutFollowing(),
+// / from v4.4.9, before it takes its name. An iso_mbr-boot image keeps the isolinux.bin an archive brings, & a hybrid is always given ours.
+// / A UEFI loader an archive brings starts a UEFI image, which has no other, & is the UEFI half of a hybrid, from v4.4.9. A hybrid of an archive
+// / that brings none has a blank image there, so it starts a computer by BIOS alone.
+// / Both commands write .image.iso beside the staging folder, from v4.4.9, & the caller gives the finished image the returned path. Mkisofs writes
+// / where the image begins into isolinux.bin as it makes one, so the staging folder & the image are in one folder it may write in. Until then
+// / the staging folder was read only to it, so it failed part way, & an image that boots nothing was handed over. Purple_Team NCR-0062.
 // / The intent suffix is stripped from the returned path, so everything downstream sees an ordinary iso.
 // / That is a different name from the one verifyFile() found free, so a taken one is given the next free name too.
 function generateBootableIsoCommand($extension, $newPathname, $safedir2, $mkisofsBinary, $isoHybridBinary) {
@@ -112,9 +127,9 @@ function generateBootableIsoCommand($extension, $newPathname, $safedir2, $mkisof
   global $DirSep, $BootloadersDir, $EnableMemoryProtection;
   $bootData = $isoCanBeBuilt = $isoNameWasFound = FALSE;
   $CleanNewPathname = $HybridCommand = $baseFlags = $bootFlags = $command = $userBin = $targetIsoLinuxDir = '';
-  $bundledBin = $bundledC32 = $isoRelativeEfi = $bundledImg = $targetEfiName = $targetEfiPath = '';
+  $bundledBin = $bundledC32 = $bundledImg = $targetEfiName = $targetEfiPath = $imagePath = '';
   $normalizedPathname = $freeIsoPathname = $freeIsoName = '';
-  $selectedGpt = $gptMap = array();
+  $loaderIsBrought = FALSE;
   // / Basic validation checks to ensure filesystems and binaries exist.
   $isoCanBeBuilt = ($mkisofsBinary !== FALSE && file_exists($mkisofsBinary) && is_dir($safedir2) && !empty($BootloadersDir) && is_dir($BootloadersDir));
   if ($isoCanBeBuilt) {
@@ -132,12 +147,16 @@ function generateBootableIsoCommand($extension, $newPathname, $safedir2, $mkisof
     else if ($isoCanBeBuilt) $CleanNewPathname = $normalizedPathname;
     else $CleanNewPathname = $newPathname; }
   if ($isoCanBeBuilt) {
+    $imagePath = dirname($safedir2).$DirSep.'.image.iso';
+    $loaderIsBrought = archiveBringsBootFile($safedir2, 'boot/grub/efi.img');
     // / Base compatibility flags for modern cross platform systems.
     $baseFlags = '-R -J -joliet-long';
     // / Handle the Legacy MBR Bootstrap implementation.
     if ($extension === 'iso_mbr-boot') {
       $userBin = 'isolinux'.$DirSep.'isolinux.bin';
-      if (file_exists($safedir2.$DirSep.$userBin)) {
+      if (archiveBringsBootFile($safedir2, 'isolinux/isolinux.bin')) {
+        // / An archive may hold its boot file as read only, as one made of a disc does.
+        @chmod($safedir2.$DirSep.$userBin, 0644);
         $bootFlags = '-b '.escapeshellarg('isolinux/isolinux.bin').' -c '.escapeshellarg('isolinux/boot.cat').' -no-emul-boot -boot-load-size 4 -boot-info-table'; }
       else {
         $targetIsoLinuxDir = $safedir2.$DirSep.'isolinux';
@@ -145,8 +164,8 @@ function generateBootableIsoCommand($extension, $newPathname, $safedir2, $mkisof
         $bundledBin = $BootloadersDir.$DirSep.'isolinux'.$DirSep.'isolinux.bin';
         $bundledC32 = $BootloadersDir.$DirSep.'isolinux'.$DirSep.'extra'.$DirSep.'ldlinux.c32';
         if (file_exists($bundledBin)) {
-          @copy($bundledBin, $targetIsoLinuxDir.$DirSep.'isolinux.bin');
-          if (file_exists($bundledC32)) @copy($bundledC32, $targetIsoLinuxDir.$DirSep.'ldlinux.c32');
+          writeFileWithoutFollowing($targetIsoLinuxDir.$DirSep.'isolinux.bin', (string)@file_get_contents($bundledBin), 0666 & ~umask());
+          if (file_exists($bundledC32)) writeFileWithoutFollowing($targetIsoLinuxDir.$DirSep.'ldlinux.c32', (string)@file_get_contents($bundledC32), 0666 & ~umask());
           $bootFlags = '-b '.escapeshellarg('isolinux/isolinux.bin').' -c '.escapeshellarg('isolinux/boot.cat').' -no-emul-boot -boot-load-size 4 -boot-info-table'; } } }
     // / Handle the Universal Multi-Boot Hybrid ISO implementation.
     // / The bundled assets live in the isolinux subdirectory, as the MBR branch expects them.
@@ -156,47 +175,31 @@ function generateBootableIsoCommand($extension, $newPathname, $safedir2, $mkisof
       $bundledBin = $BootloadersDir.$DirSep.'isolinux'.$DirSep.'isolinux.bin';
       $bundledC32 = $BootloadersDir.$DirSep.'isolinux'.$DirSep.'extra'.$DirSep.'ldlinux.c32';
       $bundledImg = $BootloadersDir.$DirSep.'blank_efi_2880.img';
-      $targetEfiName = 'efi.img';
-      $targetEfiPath = $safedir2.$DirSep.$targetEfiName;
-      if (file_exists($bundledBin) && file_exists($bundledImg)) {
-        @copy($bundledBin, $targetIsoLinuxDir.$DirSep.'isolinux.bin');
-        if (file_exists($bundledC32)) @copy($bundledC32, $targetIsoLinuxDir.$DirSep.'ldlinux.c32');
-        @copy($bundledImg, $targetEfiPath);
+      $targetEfiName = ($loaderIsBrought ? 'boot/grub/efi.img' : 'efi.img');
+      $targetEfiPath = $safedir2.$DirSep.'efi.img';
+      if (file_exists($bundledBin) && ($loaderIsBrought or file_exists($bundledImg))) {
+        writeFileWithoutFollowing($targetIsoLinuxDir.$DirSep.'isolinux.bin', (string)@file_get_contents($bundledBin), 0666 & ~umask());
+        if (file_exists($bundledC32)) writeFileWithoutFollowing($targetIsoLinuxDir.$DirSep.'ldlinux.c32', (string)@file_get_contents($bundledC32), 0666 & ~umask());
+        if (!$loaderIsBrought) writeFileWithoutFollowing($targetEfiPath, (string)@file_get_contents($bundledImg), 0666 & ~umask());
         // / Map BOTH el torito records simultaneously so the image presents a valid hybrid topology.
         $bootFlags = '-b '.escapeshellarg('isolinux/isolinux.bin').' -c '.escapeshellarg('isolinux/boot.cat').' -no-emul-boot -boot-load-size 4 -boot-info-table -eltorito-alt-boot -e '.escapeshellarg($targetEfiName).' -no-emul-boot'; } }
     // / Handle the Explicit Target Architecture UEFI Bootstrap implementations.
-    else {
-      $gptMap = array(
-        'iso_gpt-boot-x86'    => array('asset' => 'uefi_ia32.img',  'user_path' => 'boot'.$DirSep.'grub'.$DirSep.'efi.img'),
-        'iso_gpt-boot-x86-64' => array('asset' => 'uefi_x64.img',   'user_path' => 'boot'.$DirSep.'grub'.$DirSep.'efi.img'),
-        'iso_gpt-boot-arm32'  => array('asset' => 'uefi_arm.img',   'user_path' => 'boot'.$DirSep.'grub'.$DirSep.'efi.img'),
-        'iso_gpt-boot-arm64'  => array('asset' => 'uefi_arm64.img', 'user_path' => 'boot'.$DirSep.'grub'.$DirSep.'efi.img') );
-      if (isset($gptMap[$extension])) {
-        $selectedGpt = $gptMap[$extension];
-        if (file_exists($safedir2.$DirSep.$selectedGpt['user_path'])) {
-          $isoRelativeEfi = str_replace($DirSep, '/', $selectedGpt['user_path']);
-          $bootFlags = '-eltorito-alt-boot -e '.escapeshellarg($isoRelativeEfi).' -no-emul-boot'; }
-        else {
-          $bundledImg = $BootloadersDir.$DirSep.$selectedGpt['asset'];
-          $targetEfiName = 'efi.img';
-          $targetEfiPath = $safedir2.$DirSep.$targetEfiName;
-          if (file_exists($bundledImg)) {
-            @copy($bundledImg, $targetEfiPath);
-            $bootFlags = '-eltorito-alt-boot -e '.escapeshellarg($targetEfiName).' -no-emul-boot'; } } } }
+    // / Each is started by the loader the archive brings, & by nothing else.
+    else if ($loaderIsBrought) $bootFlags = '-eltorito-alt-boot -e '.escapeshellarg('boot/grub/efi.img').' -no-emul-boot';
     // / Build the resulting instruction string only when valid parameters were injected.
     if ($bootFlags !== '') {
-      $command = escapeshellarg($mkisofsBinary).' '.$baseFlags.' '.$bootFlags.' -o '.escapeshellarg($CleanNewPathname).' '.escapeshellarg($safedir2);
+      $command = escapeshellarg($mkisofsBinary).' '.$baseFlags.' '.$bootFlags.' -o '.escapeshellarg($imagePath).' '.escapeshellarg($safedir2);
       $bootData = $command;
       // / Only the generic hybrid image is post processed.
       // / It carries both an isolinux record & an EFI record, & isohybrid writes the MBR that points at the first.
       // / An architecture specific UEFI image has no isolinux record, so it never passes through isohybrid.
       // / This is tested before the extension is normalized below, which leaves every extension as iso.
-      if ($extension === 'iso_gpt-boot' && $isoHybridBinary !== FALSE) $HybridCommand = escapeshellarg($isoHybridBinary).' --uefi '.escapeshellarg($CleanNewPathname); } }
+      if ($extension === 'iso_gpt-boot' && $isoHybridBinary !== FALSE) $HybridCommand = escapeshellarg($isoHybridBinary).' --uefi '.escapeshellarg($imagePath); } }
   // / Reset the extension to iso without the bootable architecture flag so the rest of the
   // / core will use the correct filename.
   $extension = 'iso';
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $newPathname, $safedir2, $mkisofsBinary, $isoHybridBinary, $baseFlags, $bootFlags, $command, $userBin, $targetIsoLinuxDir, $bundledBin, $bundledC32, $gptMap, $selectedGpt, $isoRelativeEfi, $bundledImg, $targetEfiName, $targetEfiPath, $isoCanBeBuilt, $isoNameWasFound, $normalizedPathname, $freeIsoPathname, $freeIsoName);
+  purgeSensitiveMemory($EnableMemoryProtection, $newPathname, $safedir2, $mkisofsBinary, $isoHybridBinary, $baseFlags, $bootFlags, $command, $userBin, $targetIsoLinuxDir, $bundledBin, $bundledC32, $loaderIsBrought, $bundledImg, $targetEfiName, $targetEfiPath, $imagePath, $isoCanBeBuilt, $isoNameWasFound, $normalizedPathname, $freeIsoPathname, $freeIsoName);
   return array($bootData, $extension, $CleanNewPathname, $HybridCommand); }
 // / -----------------------------------------------------------------------------------
 
@@ -255,13 +258,17 @@ function pruneEscapingLinks($stagingPath, $approvedRoot) {
 // / 7-Zip is the only extractor, so every input format depends on it.
 // / The extraction is extractArchiveContained(), in the archiveExtraction.php shared module, which the Extractor pipeline uses too, from v4.1.7.
 // / It lists the archive first, holds it to --Maximum Extracted Size-- & --Maximum Extracted Files-- as it is written, & gives up the files a .tar.gz holds rather than the tar.
-// / The staging folder is the archive's own name, inside a folder of its own whose name begins with a dot & holds a random part.
+// / The staging folder is the archive's own name, inside a folder makeSessionWorkFolder() makes beside the session's & removeWorkFolder() takes away,
+// / from v4.4.9.
 // / Each output format gates on its own creator alone, so a missing mkisofs does not stop a zip conversion.
 // / An extraction that produces nothing is refused, because an empty folder would re-archive & pass.
 // / A bootable ISO carries its architecture in the extension, such as iso_gpt-boot-x86-64.
 // / generateBootableIsoCommand() normalizes it to iso & corrects the output path.
 // / A generic hybrid image takes two sandboxed steps.
 // / Mkisofs writes the image & isohybrid then rewrites its MBR in place.
+// / A bootable image is made beside the staging folder, from v4.4.9, as generateBootableIsoCommand() says, & the core's placeSessionFile() places it.
+// / Mkisofs & isohybrid each say they failed in their exit status alone, & leave what they had written, so what a run that failed left is not kept,
+// / from v4.4.9.
 function convertArchives($pathname, $newPathname, $extension) {
   // / Set variables.
   global $Verbose, $ConvertDir, $DirSep, $Lol, $Lolol, $StopCounter, $SleepTimer, $PermissionLevels, $AllowBootableIsoImage, $BootableIsoArray, $EnableMemoryProtection;
@@ -270,9 +277,10 @@ function convertArchives($pathname, $newPathname, $extension) {
   $WorkerPID = 0;
   $ConversionSuccess = $ConversionErrors = $commandMayRun = FALSE;
   $archiveToolsAreValid = $bootloadersAreValid = FALSE;
-  $limitsAreConfigured = $extractionSucceeded = $stagingIsRemoved = FALSE;
+  $limitsAreConfigured = $extractionSucceeded = $folderWasMade = $imageWasPlaced = $nameWasRefused = FALSE;
   $sevenZipBinary = $rarBinary = $tarBinary = $mkisofsBinary = $isoHybridBinary = FALSE;
   $returnData = $archiveCommand = $hybridCommand = $extractionRefusal = $UserFilename = '';
+  $stagingRoot = $safedir2 = $unwrapFolder = $archivePath = $placedName = '';
   $stopper = $exitStatus = $byteLimit = $entryLimit = $extractedBytes = $extractedEntries = 0;
   $linkWalkCompleted = TRUE;
   $linksRemoved = 0;
@@ -282,11 +290,6 @@ function convertArchives($pathname, $newPathname, $extension) {
   $archiveError = 0;
   $filename = (string)pathinfo($pathname, PATHINFO_FILENAME);
   if ($filename === '') $filename = 'archive';
-  // / The folder a name of the archive's is made in, & the folder a compressed tar is unwrapped in.
-  // / No sanitized name begins with a dot, so .unwrap is never the archive's own name.
-  $stagingRoot = $ConvertDir.'.archive-'.bin2hex(random_bytes(8));
-  $safedir2 = $stagingRoot.$DirSep.$filename;
-  $unwrapFolder = $stagingRoot.$DirSep.'.unwrap';
   $array7zo = array('7z', 'cbz', 'cbr', 'wim');
   $arrayzipo = array('zip');
   $array7zo2 = array('vhd', 'vdi', 'iso');
@@ -308,9 +311,14 @@ function convertArchives($pathname, $newPathname, $extension) {
     $ConversionErrors = TRUE;
     errorEntry('The installed 7-Zip version is missing, unidentifiable, or too old!', 13008, FALSE); }
   else {
-    // / Create a folder to contain extracted files.
+    // / Create a folder to contain extracted files, beside the one a compressed tar is unwrapped in.
+    // / No sanitized name begins with a dot, so neither .unwrap nor .image.iso is ever the archive's own name.
     // / A folder that could not be made is reported by the extraction, which refuses anything but an empty folder of its own.
-    if (!@mkdir($safedir2, $PermissionLevels, TRUE)) $ConversionErrors = TRUE;
+    list ($folderWasMade, $stagingRoot) = makeSessionWorkFolder('archive');
+    if ($folderWasMade) {
+      $safedir2 = $stagingRoot.$DirSep.$filename;
+      $unwrapFolder = $stagingRoot.$DirSep.'.unwrap'; }
+    if (!$folderWasMade or !@mkdir($safedir2, $PermissionLevels)) $ConversionErrors = TRUE;
     // / Extract the source archive into the staging folder, within the limits config.php sets.
     // / The extraction mounts the staging folder writable & nothing else, & the folder holding the archive read only,
     // / so everything 7-Zip can write is inside the folder pruneEscapingLinks() walks next.
@@ -352,6 +360,9 @@ function convertArchives($pathname, $newPathname, $extension) {
         $isoHybridBinary = verifiedToolPath('Syslinux Utils');
         if ($mkisofsBinary === FALSE) errorEntry('Mkisofs is missing, unidentifiable, or too old!', 13009, FALSE);
         else if ($extension === 'iso_gpt-boot' && $isoHybridBinary === FALSE) errorEntry('A hybrid bootable image requires the isohybrid utility from syslinux-utils, which is missing or too old!', 13107, FALSE);
+        // / A UEFI image is refused where the archive brings no loader for it, from v4.4.9, because this application has none to give. Until then
+        // / it was given one that is an empty file, & an image that starts nothing was handed over. Purple_Team NCR-0062.
+        else if (strpos($extension, 'iso_gpt-boot-') === 0 && !archiveBringsBootFile($safedir2, 'boot/grub/efi.img')) errorEntry('The archive '.basename($pathname).' brings no boot/grub/efi.img for an '.$extension.' image to start from, so none was made!', 13110, FALSE);
         else {
           // / Confirm the bundled boot assets are intact before any of them are copied.
           $bootloadersAreValid = verifyIsoBootloaders($extension, $safedir2);
@@ -362,8 +373,7 @@ function convertArchives($pathname, $newPathname, $extension) {
             list ($archiveCommand, $extension, $newPathname, $hybridCommand) = generateBootableIsoCommand($extension, $newPathname, $safedir2, $mkisofsBinary, $isoHybridBinary);
             if ($archiveCommand === FALSE) {
               $archiveCommand = '';
-              errorEntry('Could not generate required bootloader assets!', 13106, FALSE); }
-            else $UserFilename = str_replace($ConvertDir, '', $newPathname); } } }
+              errorEntry('Could not generate required bootloader assets!', 13106, FALSE); } } } }
       else if (in_array($extension, $array7zo2)) {
         if ($mkisofsBinary === FALSE) errorEntry('Mkisofs is missing, unidentifiable, or too old!', 13009, FALSE);
         else $archiveCommand = escapeshellarg($mkisofsBinary).' -o '.escapeshellarg($newPathname).' '.escapeshellarg($safedir2);
@@ -386,14 +396,16 @@ function convertArchives($pathname, $newPathname, $extension) {
       // / The loop exits as soon as the output exists. Without that test it always ran the
       // / full count & always reported a timeout, even on a conversion that succeeded.
       if ($archiveCommand !== '') {
-        list ($commandMayRun, $archiveCommand) = sandboxCommand($archiveCommand, $safedir2, $newPathname, FALSE, 'archive');
+        // / An archive is written under its own name, & a bootable image beside the staging folder.
+        $archivePath = ($archiveError === 13100 ? $stagingRoot.$DirSep.'.image.iso' : $newPathname);
+        list ($commandMayRun, $archiveCommand) = sandboxCommand($archiveCommand, $safedir2, $archivePath, FALSE, 'archive');
         if (!$commandMayRun) {
           $ConversionErrors = TRUE;
           errorEntry('Bubblewrap is missing or non functional, so this archive operation cannot be isolated!', 13006, FALSE); }
         else {
           // / Attempt the operation, & stop at the first attempt that leaves an archive. From v4.3.1 a converter that ran to its end
           // / & left none is not asked again, because it would leave none again, & one a signal stopped is, as pipelineRetryIsDue() decides.
-          while (pipelineRetryIsDue($newPathname, $stopper, $exitStatus)) {
+          while (pipelineRetryIsDue($archivePath, $stopper, $exitStatus)) {
             // / If the last attempt failed, wait a moment before trying again.
             if ($stopper !== 0) sleep($sleepTime++);
             list ($returnData, $exitStatus) = runPipelineCommand($archiveCommand);
@@ -401,11 +413,9 @@ function convertArchives($pathname, $newPathname, $extension) {
             if ($Verbose && trim($returnData) !== '') logEntry('The archiver returned the following: '.$Lol.'  '.str_replace($Lol, $Lol.'  ', str_replace($Lolol, $Lol, str_replace($Lolol, $Lol, trim($returnData)))));
             // / Count the number of attempts to avoid infinite loops.
             $stopper++; }
-          // / Every attempt was made & none left an archive.
-          // / What the archiver printed is logged above, with --Enhanced Logging Verbosity-- on.
-          if (!file_exists($newPathname)) {
-            $ConversionErrors = TRUE;
-            errorEntry('The archiver produced no archive after '.$stopper.' attempt(s)!', $archiveError, FALSE); }
+          // / What mkisofs left where it failed is part of an image & never one.
+          if (in_array($archiveError, array(13002, 13100), TRUE) && $exitStatus !== 0) @unlink($archivePath);
+          clearstatcache(TRUE, $archivePath);
           // / Post process a hybrid image so it also boots from a USB stick presenting an MBR.
           // / This is a SEPARATE sandboxed invocation rather than a compound statement joined
           // / to the mkisofs command with &&. Bwrap execs one command & does not run a shell,
@@ -413,9 +423,9 @@ function convertArchives($pathname, $newPathname, $extension) {
           // / namespace against a path that only exists inside it.
           // / isohybrid modifies the image IN PLACE, so the input & the output are the same
           // / file & sandboxCommand() mounts their shared directory once at /work.
-          if ($hybridCommand !== '' && file_exists($newPathname)) {
+          if ($hybridCommand !== '' && file_exists($archivePath)) {
             if ($Verbose) logEntry('Post processing the hybrid image with isohybrid.');
-            list ($commandMayRun, $hybridCommand) = sandboxCommand($hybridCommand, $newPathname, $newPathname, FALSE, 'archive');
+            list ($commandMayRun, $hybridCommand) = sandboxCommand($hybridCommand, $archivePath, $archivePath, FALSE, 'archive');
             if (!$commandMayRun) {
               $ConversionErrors = TRUE;
               errorEntry('Bubblewrap is missing or non functional, so this archive operation cannot be isolated!', 13006, FALSE); }
@@ -423,9 +433,24 @@ function convertArchives($pathname, $newPathname, $extension) {
               // / isohybrid runs through runPipelineCommand(), from v4.3.5, because an image it was changing when the time limit stopped it or a
               // / signal ended it is neither the image mkisofs wrote nor the one asked for, so discardInterruptedOutput() removes it.
               list ($returnData, $exitStatus) = runPipelineCommand($hybridCommand);
-              discardInterruptedOutput($newPathname, $exitStatus);
+              discardInterruptedOutput($archivePath, $exitStatus);
+              // / An image it failed on is not the hybrid that was asked for.
+              if ($exitStatus !== 0) @unlink($archivePath);
               // / Log the output of the operation to the logfile, if it is not blank.
-              if ($Verbose && trim($returnData) !== '') logEntry('Isohybrid returned the following: '.$Lol.'  '.str_replace($Lol, $Lol.'  ', str_replace($Lolol, $Lol, str_replace($Lolol, $Lol, trim($returnData))))); } } } } } }
+              if ($Verbose && trim($returnData) !== '') logEntry('Isohybrid returned the following: '.$Lol.'  '.str_replace($Lol, $Lol.'  ', str_replace($Lolol, $Lol, str_replace($Lolol, $Lol, trim($returnData))))); } }
+          clearstatcache(TRUE, $archivePath);
+          // / Every attempt was made & none left an archive.
+          // / What the archiver printed is logged above, with --Enhanced Logging Verbosity-- on.
+          if (!file_exists($archivePath)) {
+            $ConversionErrors = TRUE;
+            errorEntry('The archiver produced no archive after '.$stopper.' attempt(s)!', $archiveError, FALSE); }
+          // / A finished bootable image is given its name in the session.
+          else if ($archiveError === 13100) {
+            list ($imageWasPlaced, $placedName, $nameWasRefused) = placeSessionFile($archivePath, basename($newPathname));
+            if ($imageWasPlaced) $newPathname = $ConvertDir.$placedName;
+            else {
+              $ConversionErrors = TRUE;
+              errorEntry('Could not place the bootable image '.basename($newPathname).' in the session!', 13109, FALSE); } } } } } }
   // / The output file is the only verdict on whether the conversion produced anything.
   // / An archiver that ran & left nothing has said so above, under its format's own number.
   // / This names only a failure nothing has named yet.
@@ -434,17 +459,12 @@ function convertArchives($pathname, $newPathname, $extension) {
     if ($stopper === 0) errorEntry('The archiver failed to produce an archive!', 13000, FALSE); }
   else $ConversionSuccess = TRUE;
   // / An ordinary archive keeps whatever filename the caller already worked out.
-  // / Only a bootable image rewrites it, because only a bootable image renames the output.
-  if ($UserFilename === '') $UserFilename = basename($newPathname);
-  // / Code to clean up temporary files & directories.
-  // / The second argument is the list of roots this call may clean under & is required.
-  // / The session is the root, so the staging folder goes as well as everything in it.
-  // / A folder that was never made has nothing to remove.
-  clearstatcache(TRUE, $stagingRoot);
-  $stagingIsRemoved = (!file_exists($stagingRoot) or cleanFiles($stagingRoot, array($ConvertDir)));
-  if (!$stagingIsRemoved) warningEntry('The folder '.basename($pathname).' was extracted into could not be removed. It is removed with the session.');
+  // / Only a bootable image is given another, because only a bootable image renames the output.
+  $UserFilename = basename($newPathname);
+  // / Code to clean up temporary files & directories. A folder that was never made has nothing to remove.
+  if ($folderWasMade) removeWorkFolder($stagingRoot);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $linkWalkCompleted, $linksRemoved, $filename, $stagingRoot, $safedir2, $unwrapFolder, $oldExtension, $returnData, $pathname, $array7zo, $arrayzipo, $array7zo2, $array7zo3, $arraytaro, $arrayraro, $sleepTime, $stopper, $exitStatus, $archiveCommand, $hybridCommand, $archiveError, $commandMayRun, $archiveToolsAreValid, $bootloadersAreValid, $limitsAreConfigured, $extractionSucceeded, $extractionRefusal, $stagingIsRemoved, $byteLimit, $entryLimit, $extractedBytes, $extractedEntries, $sevenZipBinary, $rarBinary, $tarBinary, $mkisofsBinary, $isoHybridBinary);
+  purgeSensitiveMemory($EnableMemoryProtection, $linkWalkCompleted, $linksRemoved, $filename, $stagingRoot, $safedir2, $unwrapFolder, $archivePath, $placedName, $oldExtension, $returnData, $pathname, $array7zo, $arrayzipo, $array7zo2, $array7zo3, $arraytaro, $arrayraro, $sleepTime, $stopper, $exitStatus, $archiveCommand, $hybridCommand, $archiveError, $commandMayRun, $archiveToolsAreValid, $bootloadersAreValid, $limitsAreConfigured, $extractionSucceeded, $extractionRefusal, $folderWasMade, $imageWasPlaced, $nameWasRefused, $byteLimit, $entryLimit, $extractedBytes, $extractedEntries, $sevenZipBinary, $rarBinary, $tarBinary, $mkisofsBinary, $isoHybridBinary);
   return array($ConversionSuccess, $ConversionErrors, $newPathname, $extension, $UserFilename, $WorkerPID); }
 // / -----------------------------------------------------------------------------------
 

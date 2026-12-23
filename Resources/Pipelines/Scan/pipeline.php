@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.2.3.
+// / v4.4.9.
 // / The Scan pipeline. pipelineCore.php loads it only to dispatch a Scan operation.
 // / Error blocks 16000 through 16003, 17000 & 17001, 19000 & 19001, & 20000 & 20001 belong to this pipeline.
 // / Scan is an operation pipeline. It takes the files a user asked to have scanned & changes none of them.
@@ -38,44 +38,86 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 
 
 // / -----------------------------------------------------------------------------------
+// / A function to add text to a log or a report of a scan, from v4.4.9.
+// / Accepts the path & the text, in that order. Returns TRUE when all of it was written.
+// / It is opened as the kernel's openFileWithoutFollowing() opens a file, so a new one is made new & only a plain file is added to.
+function addToScanLog($logPath, $logText) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $TextWasAdded = FALSE;
+  $logHandle = $logWasCreated = FALSE;
+  $openNotice = '';
+  list ($logHandle, $logWasCreated, $openNotice) = openFileWithoutFollowing((string)$logPath, 0666 & ~umask());
+  if ($logHandle === FALSE) warningEntry('A scan could not write its log or its report. '.$openNotice);
+  else {
+    $TextWasAdded = (@fwrite($logHandle, (string)$logText) === strlen((string)$logText));
+    @fclose($logHandle); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $logHandle, $logWasCreated, $openNotice, $logPath, $logText);
+  return $TextWasAdded; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to begin a log or a report of a scan, from v4.4.9, in the place of any that has its name.
+// / Accepts the path & the text it begins with, in that order.
+// / Returns whether whatever had the name is gone & whether the file was begun, in that order. The caller raises its own error for either.
+// / Whatever has the name is removed as a name, & the new file is made new.
+function beginScanLog($logPath, $firstText) {
+  // / Set variables.
+  global $Verbose, $EnableMemoryProtection;
+  $StaleIsGone = $LogWasBegun = FALSE;
+  $removalNotice = '';
+  clearstatcache(TRUE, (string)$logPath);
+  if ($Verbose && is_array(@lstat((string)$logPath))) logEntry('Deleting stale file '.$logPath.'.');
+  list ($StaleIsGone, $removalNotice) = removeFileWithoutFollowing((string)$logPath);
+  if ($StaleIsGone) $LogWasBegun = addToScanLog($logPath, $firstText);
+  if ($Verbose && $LogWasBegun) logEntry('Created a file at '.$logPath.'.');
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $removalNotice, $logPath, $firstText);
+  return array($StaleIsGone, $LogWasBegun); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to read a scanner's log for the report, from v4.4.9. Accepts its path. Returns what it holds, or nothing where it is not a
+// / plain file.
+function readScanLog($logPath) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $LogText = $readNotice = '';
+  $logWasRead = FALSE;
+  list ($logWasRead, $LogText, $readNotice) = readFileWithoutFollowing((string)$logPath, PHP_INT_MAX);
+  if (!$logWasRead) warningEntry('A scan could not read a scanner\'s log for its report. '.$readNotice);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $LogText is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $logWasRead, $readNotice, $logPath);
+  return $LogText; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to start a fresh log for each scanner a scan will run.
 // / Accepts the scan type, which is clamav, scancore or all, & the paths of the ClamAV & ScanCore logs, in that order.
 // / Returns TRUE when every log the scan needs was started.
 // / A scan with every scanner resets both logs, so its report carries no earlier scan's lines.
 function verifyUserVirusLogs($type, $clamLogPath, $scanCoreLogPath) {
   // / Set variables.
-  global $Verbose, $Time, $SesHash3, $Lol, $Append, $EnableMemoryProtection;
-  $LogsExist = FALSE;
-  // / Verify the User Clam Log File if needed.
+  global $Time, $SesHash3, $Lol, $EnableMemoryProtection;
+  $LogsExist = $staleIsGone = $logWasBegun = FALSE;
+  // / Begin the User ClamAV Virus Log file if needed.
   if ($type === 'clamav' or $type === 'all') {
-    // / Remove the old User ClamAV Virus Log file if one already exists.
-    if (file_exists($clamLogPath)) {
-      if ($Verbose) logEntry('Deleting stale file '.$clamLogPath.'.');
-      @unlink($clamLogPath); }
-    // / Make sure that the stale file was deleted if required or creating a new one will cause problems.
-    if (file_exists($clamLogPath)) errorEntry('Could not delete stale file '.$clamLogPath.'!', 16000, TRUE);
-    else file_put_contents($clamLogPath, 'Op-Act, '.$Time.', '.$SesHash3.': Created a User Clam Log File.'.$Lol, $Append);
-    // / Make sure that the file was successfully replaced.
-    if (!file_exists($clamLogPath)) errorEntry('Could not create a file at '.$clamLogPath.'!', 16001, TRUE);
-    else {
-      $LogsExist = TRUE;
-      if ($Verbose) logEntry('Created a file at '.$clamLogPath.'.'); } }
-  // / Verify the User ScanCore Log File if needed.
+    list ($staleIsGone, $logWasBegun) = beginScanLog($clamLogPath, 'Op-Act, '.$Time.', '.$SesHash3.': Created a User Clam Log File.'.$Lol);
+    // / Make sure that a stale file was deleted if required or creating a new one will cause problems.
+    if (!$staleIsGone) errorEntry('Could not delete stale file '.$clamLogPath.'!', 16000, TRUE);
+    else if (!$logWasBegun) errorEntry('Could not create a file at '.$clamLogPath.'!', 16001, TRUE);
+    else $LogsExist = TRUE; }
+  // / Begin the User ScanCore Virus Log file if needed.
   if ($type === 'scancore' or $type === 'all') {
-    // / Remove the old User ScanCore Virus Log file if one already exists.
-    if (file_exists($scanCoreLogPath)) {
-      if ($Verbose) logEntry('Deleting stale file '.$scanCoreLogPath.'.');
-      @unlink($scanCoreLogPath); }
-    // / Make sure that the stale file was deleted if required or creating a new one will cause problems.
-    if (file_exists($scanCoreLogPath)) errorEntry('Could not delete stale file '.$scanCoreLogPath.'!', 16002, TRUE);
-    else file_put_contents($scanCoreLogPath, 'Op-Act, '.$Time.', '.$SesHash3.': Created a User ScanCore Log File.'.$Lol, $Append);
-    // / Make sure that the file was successfully replaced.
-    if (!file_exists($scanCoreLogPath)) errorEntry('Could not create a file at '.$scanCoreLogPath.'!', 16003, TRUE);
-    else {
-      $LogsExist = TRUE;
-      if ($Verbose) logEntry('Created a file at '.$scanCoreLogPath.'.'); } }
+    list ($staleIsGone, $logWasBegun) = beginScanLog($scanCoreLogPath, 'Op-Act, '.$Time.', '.$SesHash3.': Created a User ScanCore Log File.'.$Lol);
+    // / Make sure that a stale file was deleted if required or creating a new one will cause problems.
+    if (!$staleIsGone) errorEntry('Could not delete stale file '.$scanCoreLogPath.'!', 16002, TRUE);
+    else if (!$logWasBegun) errorEntry('Could not create a file at '.$scanCoreLogPath.'!', 16003, TRUE);
+    else $LogsExist = TRUE; }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $type, $clamLogPath, $scanCoreLogPath);
+  purgeSensitiveMemory($EnableMemoryProtection, $staleIsGone, $logWasBegun, $type, $clamLogPath, $scanCoreLogPath);
   return $LogsExist; }
 // / -----------------------------------------------------------------------------------
 
@@ -85,15 +127,12 @@ function verifyUserVirusLogs($type, $clamLogPath, $scanCoreLogPath) {
 // / Returns TRUE when the entry was written.
 function userVirusLogEntry($Entry, $logPath) {
   // / Set variables.
-  global $Time, $SesHash3, $Lol, $Append, $EnableMemoryProtection;
+  global $Time, $SesHash3, $Lol, $EnableMemoryProtection;
   $LogWritten = FALSE;
-  $bytesWritten = FALSE;
   // / Format the input string into a log entry & write it to the scanner's log.
-  $bytesWritten = file_put_contents($logPath, 'Op-Act, '.$Time.', '.$SesHash3.': '.$Entry.$Lol, $Append);
-  // / Check that a log entry was written.
-  if ($bytesWritten !== FALSE) $LogWritten = TRUE;
+  $LogWritten = addToScanLog($logPath, 'Op-Act, '.$Time.', '.$SesHash3.': '.$Entry.$Lol);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $bytesWritten, $logPath);
+  purgeSensitiveMemory($EnableMemoryProtection, $logPath);
   return $LogWritten; }
 // / -----------------------------------------------------------------------------------
 
@@ -221,23 +260,15 @@ function checkUserVirusScanResults($type, $scan1Complete, $scan1Errors, $scan2Co
 // / Accepts the path the report is written to. Returns TRUE when an empty report is in place.
 function verifyConsolidatedLogFile($reportPath) {
   // / Set variables.
-  global $Verbose, $Append, $EnableMemoryProtection;
-  $ConsolidatedLogsExist = FALSE;
-  // / Remove the old Consolidated Virus Log file if one already exists.
-  if (file_exists($reportPath)) {
-    if ($Verbose) logEntry('Deleting stale consolidated log file.');
-    @unlink($reportPath); }
-  // / Make sure that the stale file was deleted if required or creating a new one will cause problems.
-  if (file_exists($reportPath)) errorEntry('Could not delete stale file '.$reportPath.'!', 20000, TRUE);
-  // / Attempt to create a new consolidated log if the previous one was successfully removed.
-  else file_put_contents($reportPath, '', $Append);
-  // / Make sure that the file was successfully replaced.
-  if (!file_exists($reportPath)) errorEntry('Could not create a file at '.$reportPath.'!', 20001, TRUE);
-  else {
-    $ConsolidatedLogsExist = TRUE;
-    if ($Verbose) logEntry('Created a file at '.$reportPath.'.'); }
+  global $EnableMemoryProtection;
+  $ConsolidatedLogsExist = $staleIsGone = FALSE;
+  // / Remove the old Consolidated Virus Log file if one already exists, & begin an empty one.
+  list ($staleIsGone, $ConsolidatedLogsExist) = beginScanLog($reportPath, '');
+  // / Make sure that a stale file was deleted if required or creating a new one will cause problems.
+  if (!$staleIsGone) errorEntry('Could not delete stale file '.$reportPath.'!', 20000, TRUE);
+  else if (!$ConsolidatedLogsExist) errorEntry('Could not create a file at '.$reportPath.'!', 20001, TRUE);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $reportPath);
+  purgeSensitiveMemory($EnableMemoryProtection, $staleIsGone, $reportPath);
   return $ConsolidatedLogsExist; }
 // / -----------------------------------------------------------------------------------
 
@@ -247,27 +278,27 @@ function verifyConsolidatedLogFile($reportPath) {
 // / Returns whether the report exists & whether anything went wrong writing it, in that order.
 function consolidateLogs($type, $clamLogPath, $scanCoreLogPath, $reportPath) {
   // / Set variables.
-  global $Lol, $Append, $EnableMemoryProtection;
+  global $Lol, $EnableMemoryProtection;
   $ConsolidatedLogsExist = $ConsolidatedLogErrors = $logWrittenA = $logWrittenB = $logWrittenC = $logWrittenD = $logWrittenE = FALSE;
   $userClamLogData = $userScanCoreLogData = $txt = '';
   $spacer = '----------';
   $ConsolidatedLogsExist = verifyConsolidatedLogFile($reportPath);
   if ($type === 'clamav') {
     // / Load the User Clam Log File into memory.
-    $userClamLogData = (string)@file_get_contents($clamLogPath);
-    $logWrittenA = file_put_contents($reportPath, $userClamLogData.$Lol.$spacer.$Lol, $Append); }
+    $userClamLogData = readScanLog($clamLogPath);
+    $logWrittenA = addToScanLog($reportPath, $userClamLogData.$Lol.$spacer.$Lol); }
   if ($type === 'scancore') {
     // / Load the User Scan Core Log File into memory.
-    $userScanCoreLogData = (string)@file_get_contents($scanCoreLogPath);
-    $logWrittenB = file_put_contents($reportPath, $userScanCoreLogData.$Lol.$spacer.$Lol, $Append); }
+    $userScanCoreLogData = readScanLog($scanCoreLogPath);
+    $logWrittenB = addToScanLog($reportPath, $userScanCoreLogData.$Lol.$spacer.$Lol); }
   if ($type === 'all') {
     // / Head the report, then append both scanners' logs beneath it.
     $txt = 'User selected to scan files with all available scanners.';
-    $logWrittenC = file_put_contents($reportPath, $txt.$Lol.$spacer.$Lol, $Append);
-    $userClamLogData = (string)@file_get_contents($clamLogPath);
-    $logWrittenD = file_put_contents($reportPath, $userClamLogData.$Lol.$spacer.$Lol, $Append);
-    $userScanCoreLogData = (string)@file_get_contents($scanCoreLogPath);
-    $logWrittenE = file_put_contents($reportPath, $userScanCoreLogData.$Lol.$spacer.$Lol, $Append); }
+    $logWrittenC = addToScanLog($reportPath, $txt.$Lol.$spacer.$Lol);
+    $userClamLogData = readScanLog($clamLogPath);
+    $logWrittenD = addToScanLog($reportPath, $userClamLogData.$Lol.$spacer.$Lol);
+    $userScanCoreLogData = readScanLog($scanCoreLogPath);
+    $logWrittenE = addToScanLog($reportPath, $userScanCoreLogData.$Lol.$spacer.$Lol); }
   // / Check to be sure that the report was written.
   if ($type === 'clamav' && $logWrittenA === FALSE) $ConsolidatedLogErrors = TRUE;
   if ($type === 'scancore' && $logWrittenB === FALSE) $ConsolidatedLogErrors = TRUE;

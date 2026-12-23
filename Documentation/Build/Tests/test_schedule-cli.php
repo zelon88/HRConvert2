@@ -62,7 +62,7 @@ function hookedExec($command, &$output, &$resultCode) {
   testStop('The code under test ran "'.$command.'", & this suite runs no such command.'); }
 eval('namespace hooked; function exec($command, &$output = NULL, &$resultCode = NULL) { return \hookedExec($command, $output, $resultCode); }');
 
-liftFunctions($tree.'/Resources/Kernel/kernel.php', array('getChildFunction', 'purgeSensitiveMemory', 'redeclare', 'printableText', 'sanitizePath', 'pathIsTrustedByRoot', 'findAccountDatabaseEntry', 'identifyRunningAccount', 'folderIsHeldForRoot', 'writeFileWithoutFollowing', 'readFileWithoutFollowing'), array('rename', 'unlink'));
+liftFunctions($tree.'/Resources/Kernel/kernel.php', array('getChildFunction', 'purgeSensitiveMemory', 'redeclare', 'printableText', 'sanitizePath', 'pathIsTrustedByRoot', 'findAccountDatabaseEntry', 'identifyRunningAccount', 'folderIsHeldForRoot', 'temporaryPathBeside', 'writeFileWithoutFollowing', 'readFileWithoutFollowing'), array('rename', 'unlink'));
 liftFunctions($tree.'/Resources/Engine/engine.php', array('systemdUnitFolder', 'applicationTimerNameIsValid', 'systemctlProperty'), array());
 liftFunctionsInto('hooked', $tree.'/Resources/Engine/engine.php', array('applicationTimerState'), array('exec'));
 liftFunctionsInto('hooked', $tree.'/Resources/Engine/Cores/setupCore.php', array('applicationCalendarIsReadable', 'examineApplicationTimer', 'readApplicationTimers', 'generateApplicationTimer', 'writeApplicationTimer', 'installApplicationTimers'), array('exec'));

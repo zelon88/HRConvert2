@@ -253,6 +253,13 @@ Every administrator facing setting lives in config.php & is owned by Setup Core.
                          its name in Resources/Pipelines/Gates. The pipeline is never handed an input
                          named here unjudged. Undeclared, every input is open. ABOUT_THE_GATE.txt
                          says how an entry is read.
+  $PipelinePairPriority  Array of 'input>output' pair => integer. Optional, from v4.4.9. A pair's own
+                         place in the order, in place of $PipelinePriority for that pair alone. An
+                         entry that cannot be read takes the pair from the pipeline, & a value that
+                         is not an array refuses it. CREATING_CONVERSION_PIPELINES says how.
+  $PipelineMayLack       Array of 'input>output' pair => one lowercase word. Optional, from v4.4.9.
+                         What the pipeline's result may lack where it converts a file after another
+                         failed on it, such as animation, which the user is told.
   $PipelineSharedModules Array of shared module file names to load first. Optional.
 
 $PipelineEntryPoint MUST BE UNIQUE ACROSS EVERY INSTALLED PIPELINE.
@@ -381,6 +388,11 @@ because it opens a document named by its name & nothing else. removeWorkFolder()
 folder away through the Engine's cleanFiles(), held to the folder that holds it. The module
 raises no error. A pipeline that cannot have a folder raises its own, because it knows what the
 folder was for.
+makeSessionWorkFolder() makes one beside the session's own folder, from v4.4.9, for a pipeline that
+works on a session's files where they are: Archive, Extractor, Identify, Metadata, OCR, PDF, Preview &
+Scad. OCR takes one for each file it reads, so no scan reads another's pages, & Scad one for each
+render. The folder both are in holds the sessions of one day. It is on the disk they are on, so a
+result is given its name in the session without being copied, & the sweep takes what is old in it.
 
 ffmpegDemuxers.php is the fourth module, from v4.3.0. The Video, Audio, Subtitle, Stream & Identify
 pipelines each run FFMPEG or FFprobe on a file a stranger gave. ffmpegDemuxerWhitelist() names the
@@ -391,7 +403,9 @@ segment needs. The module raises no error. FFMPEG refuses a file no named demuxe
 imageMagickDecoders.php is the fifth module, from v4.3.0. The Image & OCR pipelines hand ImageMagick
 a file a stranger gave. imageMagickDecoder() names the decoder it reads with, by what the file holds
 & by its extension where that says nothing, & refuses a file named pdf that holds no PDF, which the
-pipeline reports, as 8003 or 15015.
+pipeline reports, as 8003 or 15015. readPdfPageCount(), from v4.4.9, counts a PDF's pages with PDFInfo,
+in a sandbox alone. ImageMagick ends with 0 where it gave fewer pages than a PDF holds, so a pipeline
+that hands it a PDF holds what came to that count, as Image does with 8005 & OCR page by page.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -419,7 +433,10 @@ Contracts 1 through 3 are unchanged & still live in CREATING_CONVERSION_PIPELINE
         file is removed, anything that is not a file is left for the sweep, & a success that
         left nothing is named too. Each is a warning while another pipeline can still try the
         pair, & error 34010 once none can. Until v4.0.6 anything at the path was offered, an
-        empty icon & a folder included.
+        empty icon & a folder included. A file that opens may still not be the whole result, as
+        where a tool ran out of memory or room, so a pipeline takes its tool's exit status as well
+        where that says so. Image, Trace, OCR & Identify take what ImageMagick made only where it
+        ended with 0, from v4.4.9, because it may leave a black picture & end with 1.
     4k. Every pipeline that retries asks pipelineAttemptIsDue(), from v4.0.6, so every one
         makes --File Operation Retry Count-- attempts at most, & always one. Until v4.0.6 most
         made one attempt more than that & raised their error after the attempt that used it up,
@@ -549,7 +566,8 @@ profile that confines OpenSCAD, because that profile is what governs a render.
 A policy a tool reads belongs to the pipeline that runs the tool, & travels with it. The Image,
 OCR, Identify & Trace pipelines each carry an ImageMagick policy in a Policy folder beside their
 converter. Trace's is from v4.2.5, & it also names the decoder ImageMagick reads an image with,
-so a file named as a PNG is read as a PNG or not at all.
+so a file named as a PNG is read as a PNG or not at all. Image carries a second, in PolicyWebp,
+from v4.4.9, for every webp but one made of an xpm, & hands a conversion the one that is its own.
 ImageMagick reads what a file holds before what it is called, so a policy decides what an upload
 named as an image may reach. From v4.2.7 the Image, Trace & OCR policies refuse to read SVG, which
 draws any image it names, & PostScript, which is a program Ghostscript runs. Image still writes PS

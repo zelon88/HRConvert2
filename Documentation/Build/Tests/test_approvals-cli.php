@@ -69,6 +69,9 @@ liftFunctionsInto('pipe', $pipelineFile, array('pipelineApprovalsAreCurrent', 'p
 standInFor('conv', array('getExtension', 'resolvePipelineCandidates', 'loadPipelineCore', 'judgeInputAtGate', 'removeGateFolder', 'pipelineOutputIsUsable'));
 // runConversion() unlinks what an earlier candidate left at the output path, & nothing is ever there here.
 liftFunctionsInto('conv', $pipelineFile, array('runConversion'), array('unlink'));
+// The dispatcher asks these of its own Pipeline Core from v5.1.0ur, & each is lifted exactly as the tree has it. No candidate here claims a
+// pair by its declaration, so no window opens, & no candidate that is handed the file fails, so nothing is ever removed.
+liftFunctionsInto('conv', $pipelineFile, array('readDeclaredPair', 'openConversionWindow', 'beginWindowTurn', 'listFolderNames', 'removeFailedAttempt', 'removeAttemptPath', 'gltfBufferNames'), array('unlink', 'rmdir'));
 
 // The entry point a pipeline this suite makes declares, & one that converts, for runConversion().
 function approvalsEntryPoint(...$arguments) { return TRUE; }

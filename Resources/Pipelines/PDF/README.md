@@ -8,7 +8,7 @@ so it cannot drift from either. Do not edit it by hand.
 
 ## What it declares
 
-- **Version** v4.3.5
+- **Version** v4.4.9
 - **Kind** operation
 - **Family** PDF
 - **Entry point** operateOnPages
@@ -25,7 +25,7 @@ so it cannot drift from either. Do not edit it by hand.
 ## Dependencies
 
 - **Bubblewrap** (required, 0.4 or newer, LGPL-2.0). Isolates every conversion from the host & the network.
-- **PDFInfo** (optional, 20.09 or newer, GPL-2.0). Reads the page count, the version & the encryption of a PDF for Identify.
+- **PDFInfo** (optional, 20.09 or newer, GPL-2.0). Reads the page count, the version & the encryption of a PDF for Identify, & counts the pages Image & OCR read.
 - **PDFSeparate** (optional, 20.09 or newer, GPL-2.0). Makes a PDF of each page of a PDF for Split.
 - **PDFUnite** (optional, 20.09 or newer, GPL-2.0). Puts several PDFs into one for Merge.
 - **Poppler Utils** (optional, 20.09 or newer, GPL-2.0). Extracts the text of a PDF.

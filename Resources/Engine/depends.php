@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.1.0.
+// / v5.1.0ur.
 // / THIS IS THE ENGINE'S HALF OF THE DEPENDENCY MANIFEST, & it lists what the Engine needs whatever application bundles it.
 // / This file is data. It defines nothing & does nothing.
 // / The Engine's verifyDependsManifest() reads it, & nothing else may.
@@ -50,7 +50,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, The
 
 // / -----------------------------------------------------------------------------------
 // / The version of this half. The Engine reads it without executing the file, & pins it exactly.
-$EngineDependsVersion = 'v5.1.0';
+$EngineDependsVersion = 'v5.1.0ur';
 // / -----------------------------------------------------------------------------------
 
 
@@ -78,11 +78,12 @@ $EngineDependsManifest = array(
     'Required' => TRUE, 'Subsystem' => 'Core', 'Requires' => array(),
     'License' => 'GPL-2.0-or-later', 'Source' => 'https://github.com/util-linux/util-linux', 'Purpose' => 'Starts a worker in a session of its own, so it outlives the request that started it.'),
   // / prlimit is apart from Util-linux, because a host can have setsid without it, & limitCommand() warns & runs a conversion
-  // / without the limit where it is missing, so it is not required.
-  array('Name' => 'Prlimit', 'Binary' => 'prlimit', 'Type' => 'system', 'Package' => 'util-linux',
+  // / without the limit where it is missing, so it is not required. mount & unshare are util-linux's too, & sandboxMountLauncher()
+  // / runs them, from v5.1.0ur, only where bubblewrap is older than 0.7.0. Debian & Ubuntu package mount apart, & always install it.
+  array('Name' => 'Prlimit', 'Binary' => 'prlimit', 'Programs' => array('mount', 'unshare'), 'Type' => 'system', 'Package' => 'util-linux',
     'MinimumVersion' => '', 'VersionCommand' => 'prlimit --version', 'VersionPattern' => '/util-linux (\d+\.\d+)/',
     'Required' => FALSE, 'Subsystem' => 'Core', 'Requires' => array(),
-    'License' => 'GPL-2.0-or-later', 'Source' => 'https://github.com/util-linux/util-linux', 'Purpose' => 'Holds a conversion to the address space its sandbox profile asks for, & to a data limit where no resource scope can be made.'),
+    'License' => 'GPL-2.0-or-later', 'Source' => 'https://github.com/util-linux/util-linux', 'Purpose' => 'Holds a conversion to the address space its sandbox profile asks for, & to a data limit where no resource scope can be made, & its scratch folders to a size where bubblewrap cannot.'),
   // / procps is apt rather than system, because a slim container image has none & installing it is harmless.
   // / It is in Core, so --uninstall-depends never removes it.
   array('Name' => 'Procps', 'Binary' => 'ps', 'Programs' => array('pgrep'), 'Type' => 'apt', 'Package' => 'procps',

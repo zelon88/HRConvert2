@@ -14,7 +14,7 @@
 // / install secret & derives a visitor's session from it.
 // /
 // / File Information ...
-// / v5.1.0.
+// / v5.1.0ur.
 // / The kernel. An application's entry point requires it first & pins it exactly via $RequiredKernelVersion.
 // / Error 35000 is the direct load guard every component shares.
 // / It is a file of its own, so every application runs identical kernel code & compares it by version.
@@ -87,7 +87,7 @@ if (count(get_included_files()) < 2) die('ERROR!!! Kernel-35000, The kernel cann
 // / The version of this kernel.
 // / The application reads it with a pattern BEFORE requiring this file, so a mismatched
 // / kernel is never executed. It cannot use readComponentVersion for that, which is below.
-$KernelVersion = 'v5.1.0';
+$KernelVersion = 'v5.1.0ur';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -2216,29 +2216,44 @@ function enterFolderWithoutFollowing($folderPath) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to name the file a new one is made as, before it is given its own name, from v5.1.0ur.
+// / Accepts the path the file is to have. Returns a path beside it, which is a dot, twelve random hex digits & .tmp.
+// / The name is random, so it cannot be predicted & occupied first. It is short, & holds none of the file's own, so a file whose name is
+// / as long as a filesystem allows is made as any other is.
+function temporaryPathBeside($targetPath) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $TemporaryPath = $randomPart = '';
+  $error = FALSE;
+  try { $randomPart = bin2hex(random_bytes(6)); }
+  catch (Throwable $error) { $randomPart = str_replace('.', '', uniqid('', TRUE)); }
+  $TemporaryPath = dirname((string)$targetPath).DIRECTORY_SEPARATOR.'.'.$randomPart.'.tmp';
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $randomPart, $error, $targetPath);
+  return $TemporaryPath; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to write a file without following anything another account planted.
 // / Accepts the destination path, the contents & the mode the file is created with.
 // / Returns a success boolean & the reason for a failure, in that order.
 // /
 // / A plain write follows a link, & so does a chmod by path.
-// / So the contents go into a new file opened with x, which fails on any name that already exists, a link included.
+// / So the contents go into a new file under a name temporaryPathBeside() makes, which nothing can have taken.
 // / The mode is set by the umask as the file is created, so nothing is changed by path afterwards.
 // / The new file is then renamed over the destination, which replaces a link rather than writing through it.
 // / A reader sees the whole old file or the whole new one.
-// / The temporary name is random, so it cannot be predicted & occupied first.
 // / Root writes only in a folder folderIsHeldForRoot holds, because all of this guards the name & not the folder.
 function writeFileWithoutFollowing($targetPath, $fileContents, $fileMode) {
   // / Set variables.
   global $EnableMemoryProtection;
   $FileWasWritten = $folderIsHeld = FALSE;
   $WriteNotice = $holdNotice = '';
-  $temporaryPath = $randomPart = '';
-  $fileHandle = $error = FALSE;
+  $temporaryPath = '';
+  $fileHandle = FALSE;
   $previousMask = $bytesWritten = 0;
   list ($folderIsHeld, $holdNotice) = folderIsHeldForRoot(dirname((string)$targetPath));
-  try { $randomPart = bin2hex(random_bytes(6)); }
-  catch (Throwable $error) { $randomPart = str_replace('.', '', uniqid('', TRUE)); }
-  $temporaryPath = dirname((string)$targetPath).DIRECTORY_SEPARATOR.'.'.basename((string)$targetPath).'.'.$randomPart.'.tmp';
+  $temporaryPath = temporaryPathBeside($targetPath);
   if ($folderIsHeld) {
     $previousMask = umask(0777 & ~((int)$fileMode));
     $fileHandle = @fopen($temporaryPath, 'x');
@@ -2255,8 +2270,61 @@ function writeFileWithoutFollowing($targetPath, $fileContents, $fileMode) {
     // / A copy that was not moved into place is removed. Removing a name never follows it.
     if (!$FileWasWritten) @unlink($temporaryPath); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $folderIsHeld, $holdNotice, $temporaryPath, $randomPart, $fileHandle, $previousMask, $bytesWritten, $error, $targetPath, $fileContents, $fileMode);
+  purgeSensitiveMemory($EnableMemoryProtection, $folderIsHeld, $holdNotice, $temporaryPath, $fileHandle, $previousMask, $bytesWritten, $targetPath, $fileContents, $fileMode);
   return array($FileWasWritten, $WriteNotice); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to make a file only where nothing has its name, without following anything another account planted, from v5.1.0ur.
+// / Accepts the destination path, the contents & the mode the file is created with.
+// / Returns the open handle, which may be written to & not read, or FALSE, & the reason for a failure, in that order.
+// /
+// / The contents go into a new file under a name temporaryPathBeside() makes, as writeFileWithoutFollowing() writes them.
+// / That file is then given the destination's name as well, which fails where anything has the name already, a link included. So nothing is
+// / replaced, two callers making one file at once cannot both succeed, & a reader finds the whole file or none.
+// / A filesystem that cannot link is given a rename, once the name is found to be free.
+// / What has the name afterwards is compared with the open handle, by device & inode, so a caller is only ever handed the file it made.
+// / The random name is removed whatever happens. Until it is, the file has two names, which openFileWithoutFollowing() allows for.
+// / Root makes one only in a folder folderIsHeldForRoot holds, for the reason given above writeFileWithoutFollowing().
+// / It is opened with e, for the reason given above openFileWithoutFollowing().
+function createFileWithoutFollowing($targetPath, $fileContents, $fileMode) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $FileHandle = FALSE;
+  $CreateNotice = '';
+  $folderIsHeld = $fileWasNamed = FALSE;
+  $holdNotice = $temporaryPath = '';
+  $madeStatus = $targetStatus = array();
+  $previousMask = $bytesWritten = 0;
+  list ($folderIsHeld, $holdNotice) = folderIsHeldForRoot(dirname((string)$targetPath));
+  $temporaryPath = temporaryPathBeside($targetPath);
+  if ($folderIsHeld) {
+    $previousMask = umask(0777 & ~((int)$fileMode));
+    $FileHandle = @fopen($temporaryPath, 'xe');
+    umask($previousMask); }
+  if (!$folderIsHeld) $CreateNotice = (string)$targetPath.' was not created. '.$holdNotice;
+  else if ($FileHandle === FALSE) $CreateNotice = (string)$targetPath.' could not be created.';
+  else {
+    $bytesWritten = @fwrite($FileHandle, (string)$fileContents);
+    @fflush($FileHandle);
+    if ($bytesWritten !== strlen((string)$fileContents)) $CreateNotice = 'Only part of '.$targetPath.' could be written.';
+    else {
+      $fileWasNamed = @link($temporaryPath, (string)$targetPath);
+      clearstatcache(TRUE, (string)$targetPath);
+      if (!$fileWasNamed && !is_array(@lstat((string)$targetPath))) $fileWasNamed = @rename($temporaryPath, (string)$targetPath);
+      clearstatcache(TRUE, (string)$targetPath);
+      $targetStatus = @lstat((string)$targetPath);
+      $madeStatus = @fstat($FileHandle);
+      if (!$fileWasNamed or !is_array($targetStatus) or !is_array($madeStatus) or $targetStatus['dev'] !== $madeStatus['dev'] or $targetStatus['ino'] !== $madeStatus['ino']) $CreateNotice = (string)$targetPath.' could not be created.'; }
+    // / Removing a name never follows it, & a name a rename took is not there to remove.
+    @unlink($temporaryPath);
+    if ($CreateNotice !== '') {
+      @fclose($FileHandle);
+      $FileHandle = FALSE; } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $FileHandle is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $folderIsHeld, $fileWasNamed, $holdNotice, $temporaryPath, $madeStatus, $targetStatus, $previousMask, $bytesWritten, $targetPath, $fileContents, $fileMode);
+  return array($FileHandle, $CreateNotice); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -2265,8 +2333,10 @@ function writeFileWithoutFollowing($targetPath, $fileContents, $fileMode) {
 // / Returns the open handle or FALSE, whether the file was created, & the reason for a
 // / failure, in that order.
 // /
-// / A new file is created with x, which refuses every name that already exists, a link included.
-// / An existing file is opened only when it is a plain file with exactly one name.
+// / A file that is not there is made by createFileWithoutFollowing(), which makes one only where nothing has its name. Where another
+// / process makes it first, theirs is opened as any file that is there is, from v5.1.0ur, so neither of the two is refused.
+// / An existing file is opened only when it is a plain file with exactly one name. One that is being made has two for a moment, so a
+// / file with more than one is looked at again for up to ten milliseconds before it is refused.
 // / It is opened with r+ rather than a, because a creates a file wherever a link points & r+ creates nothing.
 // / The open handle is compared with what was examined, by device & inode, so a link swapped in between is caught.
 // / The caller writes through the handle for as long as it runs, so the name is never resolved again.
@@ -2279,19 +2349,26 @@ function openFileWithoutFollowing($filePath, $fileMode) {
   global $EnableMemoryProtection;
   $FileHandle = FALSE;
   $FileWasCreated = $folderIsHeld = FALSE;
-  $OpenNotice = $holdNotice = '';
+  $OpenNotice = $holdNotice = $createNotice = '';
   $pathStatus = $handleStatus = array();
-  $previousMask = 0;
+  $lookCount = 0;
   list ($folderIsHeld, $holdNotice) = folderIsHeldForRoot(dirname((string)$filePath));
   clearstatcache(TRUE, (string)$filePath);
   $pathStatus = @lstat((string)$filePath);
+  if ($folderIsHeld && !is_array($pathStatus)) {
+    list ($FileHandle, $createNotice) = createFileWithoutFollowing((string)$filePath, '', $fileMode);
+    $FileWasCreated = ($FileHandle !== FALSE);
+    // / What has the name by now is looked at, & is another process's where this one made nothing.
+    if (!$FileWasCreated) {
+      clearstatcache(TRUE, (string)$filePath);
+      $pathStatus = @lstat((string)$filePath); } }
+  for ($lookCount = 0; $lookCount < 10 && !$FileWasCreated && is_array($pathStatus) && ((int)$pathStatus['mode'] & 0170000) === 0100000 && (int)$pathStatus['nlink'] > 1; $lookCount++) {
+    usleep(1000);
+    clearstatcache(TRUE, (string)$filePath);
+    $pathStatus = @lstat((string)$filePath); }
   if (!$folderIsHeld) $OpenNotice = (string)$filePath.' was not opened. '.$holdNotice;
-  else if (!is_array($pathStatus)) {
-    $previousMask = umask(0777 & ~((int)$fileMode));
-    $FileHandle = @fopen((string)$filePath, 'xe');
-    umask($previousMask);
-    if ($FileHandle === FALSE) $OpenNotice = (string)$filePath.' could not be created.';
-    else $FileWasCreated = TRUE; }
+  else if ($FileWasCreated) $OpenNotice = '';
+  else if (!is_array($pathStatus)) $OpenNotice = ($createNotice !== '') ? $createNotice : (string)$filePath.' is no longer there.';
   else if (((int)$pathStatus['mode'] & 0170000) !== 0100000) $OpenNotice = (string)$filePath.' is not a plain file & was not opened.';
   else if ((int)$pathStatus['nlink'] !== 1) $OpenNotice = (string)$filePath.' has more than one name & was not opened.';
   else {
@@ -2305,7 +2382,7 @@ function openFileWithoutFollowing($filePath, $fileMode) {
         $OpenNotice = (string)$filePath.' changed while it was being opened & was not written.'; }
       else @fseek($FileHandle, 0, SEEK_END); } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $folderIsHeld, $holdNotice, $pathStatus, $handleStatus, $previousMask, $filePath, $fileMode);
+  purgeSensitiveMemory($EnableMemoryProtection, $folderIsHeld, $holdNotice, $createNotice, $pathStatus, $handleStatus, $lookCount, $filePath, $fileMode);
   return array($FileHandle, $FileWasCreated, $OpenNotice); }
 // / -----------------------------------------------------------------------------------
 
@@ -2349,6 +2426,62 @@ function readFileWithoutFollowing($filePath, $maximumBytes) {
   // / $FileContents is not purged, because it is the return value.
   purgeSensitiveMemory($EnableMemoryProtection, $folderIsHeld, $holdNotice, $pathStatus, $handleStatus, $fileHandle, $filePath, $maximumBytes);
   return array($FileWasRead, $FileContents, $ReadNotice); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to copy a file without following anything another account planted, from v5.1.0ur.
+// / Accepts the path to copy from, the path to copy to & the mode the copy is created with.
+// / Returns a copy boolean & the reason for a failure, in that order.
+// /
+// / A copy by name follows a link, & opening a FIFO waits forever.
+// / An account may copy out of a folder something else can write in, such as a program run in a sandbox, which reaches
+// / only what the sandbox shows it, while the account that copies reaches everything that account can.
+// / So the source must be a plain file with one name, as readFileWithoutFollowing() asks, & it is opened without blocking.
+// / The open handle is compared with what was examined, by device & inode, so a name swapped in between is refused uncopied.
+// / The copy is written from that handle into a new file under a name temporaryPathBeside() makes, & is renamed over the destination
+// / once it holds every byte the source held, as writeFileWithoutFollowing() does.
+// / Root copies only between folders folderIsHeldForRoot holds, for the reason given there.
+function copyFileWithoutFollowing($sourcePath, $targetPath, $fileMode) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $FileWasCopied = $sourceIsHeld = $targetIsHeld = FALSE;
+  $CopyNotice = $sourceNotice = $targetNotice = $temporaryPath = '';
+  $pathStatus = $handleStatus = array();
+  $sourceHandle = $copyHandle = $bytesCopied = FALSE;
+  $previousMask = 0;
+  list ($sourceIsHeld, $sourceNotice) = folderIsHeldForRoot(dirname((string)$sourcePath));
+  list ($targetIsHeld, $targetNotice) = folderIsHeldForRoot(dirname((string)$targetPath));
+  clearstatcache(TRUE, (string)$sourcePath);
+  $pathStatus = @lstat((string)$sourcePath);
+  if (!$sourceIsHeld) $CopyNotice = (string)$sourcePath.' was not copied. '.$sourceNotice;
+  else if (!$targetIsHeld) $CopyNotice = (string)$targetPath.' was not written. '.$targetNotice;
+  else if (!is_array($pathStatus)) $CopyNotice = (string)$sourcePath.' does not exist.';
+  else if (((int)$pathStatus['mode'] & 0170000) !== 0100000) $CopyNotice = (string)$sourcePath.' is not a plain file & was not copied.';
+  else if ((int)$pathStatus['nlink'] !== 1) $CopyNotice = (string)$sourcePath.' has more than one name & was not copied.';
+  else {
+    $sourceHandle = @fopen((string)$sourcePath, 'rne');
+    if ($sourceHandle !== FALSE) $handleStatus = @fstat($sourceHandle);
+    if ($sourceHandle === FALSE) $CopyNotice = (string)$sourcePath.' could not be opened.';
+    else if (!is_array($handleStatus) or ((int)$handleStatus['mode'] & 0170000) !== 0100000 or $handleStatus['dev'] !== $pathStatus['dev'] or $handleStatus['ino'] !== $pathStatus['ino']) $CopyNotice = (string)$sourcePath.' changed while it was being opened & was not copied.';
+    else {
+      $temporaryPath = temporaryPathBeside($targetPath);
+      $previousMask = umask(0777 & ~((int)$fileMode));
+      $copyHandle = @fopen($temporaryPath, 'xe');
+      umask($previousMask);
+      if ($copyHandle === FALSE) $CopyNotice = 'A new file could not be created beside '.$targetPath.'.';
+      else {
+        $bytesCopied = @stream_copy_to_stream($sourceHandle, $copyHandle);
+        @fflush($copyHandle);
+        @fclose($copyHandle);
+        if ($bytesCopied !== (int)$handleStatus['size']) $CopyNotice = 'Only part of '.$sourcePath.' could be copied.';
+        else if (!@rename($temporaryPath, (string)$targetPath)) $CopyNotice = 'The copy of '.$sourcePath.' could not be moved into place.';
+        else $FileWasCopied = TRUE;
+        // / A copy that was not moved into place is removed. Removing a name never follows it.
+        if (!$FileWasCopied) @unlink($temporaryPath); } }
+    if ($sourceHandle !== FALSE) @fclose($sourceHandle); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $sourceIsHeld, $targetIsHeld, $sourceNotice, $targetNotice, $temporaryPath, $pathStatus, $handleStatus, $sourceHandle, $copyHandle, $bytesCopied, $previousMask, $sourcePath, $targetPath, $fileMode);
+  return array($FileWasCopied, $CopyNotice); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

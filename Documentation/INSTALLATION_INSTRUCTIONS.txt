@@ -314,9 +314,9 @@ which reach an existing installation only where config.php's own lists name them
 from Resources/Contract/config-template.php, or add the formats you want by hand. ImageMagick
 reads exr & camera raw, & writes heic & heif, only once it is built again with v4.3.0's script,
 which installs LibRaw, OpenEXR & libheif's codecs. An installed ImageMagick is present, so no
-dependency command builds it again. Run the script as root from the release, as the guide clones it:
-  sudo bash /opt/HRConvert2/Documentation/Build/build-imagemagick-v7.sh
-The script builds ImageMagick 7.1.2-36 & no other, checked against the commit its tag names before
+dependency command builds it again. Run the installation's own copy of the script, as root:
+  sudo bash /DATA/HRConvert2/Application/Documentation/Build/build-imagemagick-v7.sh
+The script builds ImageMagick 7.1.2-38 & no other, checked against the commit its tag names before
 anything is removed, hardened, & with ImageMagick's secure policy, & its last lines say whether each
 took. Each pipeline's own policy covers that one in a sandbox, & from v4.3.1 ImageMagick never runs
 without one.
@@ -332,9 +332,9 @@ run without a sandbox now, so where -v says FAILED beside Sandbox, images, OCR, 
 Metadata are refused too, whatever --Require Sandbox-- says. Repair the sandbox, as Conversions
 refuse & the log names bubblewrap says below. ffmpeg-build2.sh builds FFMPEG from one pinned commit
 & needs git, which --setup --install-depends installs with the Engine's dependencies. An installed
-FFMPEG is present, so no dependency command builds it again. Run the script as root from the
-release to build the pinned commit:
-  sudo bash /opt/HRConvert2/Documentation/Build/ffmpeg-build.sh
+FFMPEG is present, so no dependency command builds it again. Run the installation's own copy of
+the script, as root, to build the pinned commit:
+  sudo bash /DATA/HRConvert2/Application/Documentation/Build/ffmpeg-build.sh
 
 RUN  'sudo php convertCore.php --setup --install-depends --subsystem="3D Models"'  ONCE AFTER
 UNPACKING THE v4.3.2 DROP IN. From v4.3.2 Assimp is HRConvert2's own build alone, 6.0.6 with the OBJ,
@@ -402,6 +402,43 @@ v4.3.8 it removes libgl1, & the package manager removes every package that needs
 on a desktop is most of the desktop, & on a server running HRConvert2 includes Calibre & OpenSCAD.
 Tar is the Engine's now & part of the operating system, so --install-depends never installs it &
 --uninstall-depends never removes it.
+
+RUN  'sudo php convertCore.php --config --repair'  ONCE AFTER UNPACKING THE v4.4.9 DROP IN, &
+BEFORE -fp. v4.4.9 adds the Engine's --Maximum Fallback Runtime--, 2 as shipped, & every other
+command refuses with error 28000 until it has run. -u adds it by itself. config.php stays v4.2.8.
+Where two pipelines can convert a pair & the first fails on a file, the second now gets a fair try,
+& every attempt at the conversion shares twice its type's --Maximum Per Conversion Runtime--. Blender
+goes after the Model pipeline on 22 of its pairs, those that read stl, fbx, gltf or glb, & the page
+tells a user when a file was converted a second way. Both interfaces are v4.4.9, & the core requires
+that version exactly, so move a GUI of your own to v4.4.9, as CREATING_GUIS says, which names the new
+line a conversion's reply may carry. Every language pack is v4.4.9, & a pack of your own still runs,
+with a warning, on the baseline pack's words for the three it lacks.
+THEN RUN  'sudo php convertCore.php --setup --install-depends --subsystem="3D Scenes"'  ONCE, where
+this host converts or draws models with Blender. Until v4.4.9 a NumPy Blender could not import read
+as present, so that command installed none, & Blender read, wrote & drew no glb, no gltf & no fbx,
+with 9102 & 9208. From v4.4.9 --setup --check-depends names NumPy absent there, & the command installs
+python3-numpy. Where NumPy is installed it changes nothing.
+THEN BUILD IMAGEMAGICK AGAIN, ONCE, where  'magick -version'  says 7.1.2-36, which this application's
+script built from v4.3.0 to v4.4.8. That version reads one page of a PDF it is handed whole, &
+7.1.2-37 & 7.1.2-38 close 13 published advisories. It is present, so no dependency command builds it
+again. Run the installation's own copy of the script, as root, which is the one this upgrade brought.
+When it is done,  'magick -version'  says 7.1.2-38:
+  sudo bash /DATA/HRConvert2/Application/Documentation/Build/build-imagemagick-v7.sh
+Until it has run, v4.4.9 still reads every page of a scan, & makes a picture of every page of a PDF, or
+says it could not. Until v4.4.9 both handed over the first page alone.
+AND RUN  'sudo php convertCore.php --setup --install-depends --subsystem=Images'  ONCE, where -v says
+FAILED beside Ghostscript or PDFInfo. ImageMagick reads a PDF through Ghostscript, which nothing named
+until v4.4.9, & without it every scan & every picture of a PDF is refused, with errors 15017 & 8006.
+Ghostscript has to be 10.0 or later, which Debian 12 & Ubuntu 24.04 have. Debian 11's & Ubuntu 22.04's is
+older, so there -v goes on saying FAILED & a PDF is refused, until the server itself is upgraded.
+RAISE THE Image ENTRY OF --Maximum Per Conversion Resources--  where users convert very large pictures &
+this server has the memory to give. From v4.4.9 a picture that takes more than the entry allows is
+refused, with 8000, 8005 or 8007, & its user is told. As shipped, '75,1024' allows 1024 MB, under which a
+photo of 48 megapixels becomes a jpg, a webp or a tif, & not a png or a gif, & a PDF of Letter pages a
+tif or a webp of up to about 120 pages & a gif of up to about 60. '75,2048' allows 2048 MB.
+RESTART A LISTENER THAT IS RUNNING once -fp has run, as the drop in steps below say, because v4.4.9
+changes two of its managers. Until it is restarted, a manager that does not answer in time still
+refuses the job, where from v4.4.9 the job's own rule decides.
 
 THE v4.4.8 DROP IN NEEDS NO REPAIR. It adds no setting & removes none, & config.php stays v4.2.8.
 Run -fp, as after any drop in. Both interfaces are v4.4.8, & the core requires that version exactly,

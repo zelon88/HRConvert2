@@ -88,6 +88,25 @@ function line_is_filename(line) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to read text the core escaped as markup back into text, from v4.4.9.
+// / The ampersand goes last, so an entity the text itself spelled out is never read twice.
+function markup_to_text(text) {
+  return String(text || '').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&#33;/g, '!').replace(/&amp;/g, '&'); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to read a line of a core reply that tells the user something, from v4.4.9.
+// / Returns what it tells, as kind, file & lacks, or null for any other line.
+// / The core tells an interface that a second choice made a file in a line of markup, so an interface that does not know
+// / the line passes it by, as line_is_filename() passes by every line that holds a tag. lacks is a word, or empty.
+function read_notice_line(line) {
+  var found = String(line || '').trim().match(/^<hrc2-notice data-kind="(second-choice)" data-file="([^"<>]*)" data-lacks="([a-z-]*)"><\/hrc2-notice>$/);
+  if (!found) return null;
+  return { kind: found[1], file: markup_to_text(found[2]), lacks: found[3] }; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to decide whether a core reply reports a failure.
 // / A core error arrives with an HTTP 200 & a body, so the request itself succeeds & the
 // / success handler is the one that runs. The body is the only thing that separates a
@@ -182,6 +201,11 @@ window.HRC2 = {
   // / What Identify writes into a panel in words, & what it says when it fails. The page supplies
   // / them from the language pack. The English defaults are a last resort.
   identifyText: { yes: 'Yes', no: 'No', unknown: 'Unknown', failure: 'Operation Failed!' },
+  // / What the page tells a user where a second choice made a file, from v4.4.9, & the words for what a file may lack, by the word a
+  // / pipeline gives. The page supplies them from the language pack. The English defaults are a last resort.
+  secondChoiceText: { lacks: '{file} was converted a second way, because the first failed. It may lack {lack}.',
+    differs: '{file} was converted a second way, because the first failed. It may differ from what the first way makes.',
+    words: { animation: 'the model\'s animation' } },
   // / What Identify returned for each file, keyed by its name, so a list drawn again shows it again.
   // / It has no prototype, so a file named after a property every object has is still just a file.
   identifyRecords: Object.create(null),
@@ -234,6 +258,15 @@ window.HRC2 = {
 
   // / Whether a core reply reports a failure, tested against this page's alert strings.
   isError: function (replyText) { return reply_is_error(replyText, this.failureStrings); },
+
+  // / The words a notice the core sent is told in, from v4.4.9. A word the page has no words for is told as the file
+  // / differing, which is still true, so a pipeline never needs the page to know its words.
+  noticeText: function (notice) {
+    var texts = this.secondChoiceText || {};
+    var words = texts.words || {};
+    var lack = (notice && notice.lacks && Object.prototype.hasOwnProperty.call(words, notice.lacks)) ? String(words[notice.lacks]) : '';
+    var sentence = (lack !== '') ? String(texts.lacks || '') : String(texts.differs || '');
+    return sentence.split('{file}').join(String((notice && notice.file) || '')).split('{lack}').join(lack); },
 
   // / Point the hidden anchor at a file & report whether it did.
   download: function (basePath, fileName) { return download_file(basePath, fileName); },
@@ -289,12 +322,16 @@ window.HRC2 = {
   parseReply: function (replyText) {
     var self = this;
     var lines = String(replyText || '').split(/\r?\n/);
-    var result = { files: [], errors: [] };
+    var result = { files: [], errors: [], notices: [] };
     lines.forEach(function (line) {
+      var notice = null;
       line = line.trim();
       if (line === '') return;
       // / A tagged error, or an untagged refusal. Both are failures.
       if (self.isError(line)) { result.errors.push(line); return; }
+      // / A line that tells the user something, from v4.4.9. It holds a tag, so it is read before markup is passed by.
+      notice = read_notice_line(line);
+      if (notice) { result.notices.push(notice); return; }
       // / Anything left that cannot be a filename is markup around the answer.
       if (!self.isFilename(line)) return;
       // / A name reported twice is one file. An archive is named once for every file added to it.
@@ -384,6 +421,7 @@ window.HRC2 = {
     var isFinished = false;
     var madeFiles = [];
     var problems = [];
+    var notices = [];
     var chain = $.Deferred().resolve().promise();
 
     // / THE SPINNER IS STOPPED HERE & NOWHERE ELSE.
@@ -397,9 +435,9 @@ window.HRC2 = {
       isFinished = true;
       self.spinner(loadingId, false);
       problemList = (problemList || []).filter(function (problem, index, list) { return list.indexOf(problem) === index; });
-      if (problemList.length > 0) {
-        self.flash(failureId);
-        window.alert(problemList.join('\n')); }
+      if (problemList.length > 0) self.flash(failureId);
+      // / What a second choice made is told with the problems, in one alert, from v4.4.9, so a user is stopped once.
+      if (problemList.length > 0 || notices.length > 0) window.alert(problemList.concat(notices).join('\n'));
       if (anySucceeded) self.flash(victoryId);
       try { self.refreshFileList(); }
       catch (thrown) { self.warn('The file list could not be refreshed. ' + thrown); }
@@ -413,6 +451,9 @@ window.HRC2 = {
       if (parsed.files.length === 0 && parsed.errors.length === 0) problems.push(self.failureText);
       parsed.errors.forEach(function (line) { problems.push(line); });
       parsed.files.forEach(function (fileName) { if (madeFiles.indexOf(fileName) === -1) madeFiles.push(fileName); });
+      parsed.notices.forEach(function (notice) {
+        var noticeText = self.noticeText(notice);
+        if (noticeText !== '' && notices.indexOf(noticeText) === -1) notices.push(noticeText); });
     };
 
     self.spinner(loadingId, true);

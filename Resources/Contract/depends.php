@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / File information ...
-// / v4.4.8.
+// / v4.4.9.
 // / HRConvert2 Dependency Manifest, the application's half.
 // / This file is data. It defines nothing & does nothing.
 // / The Engine's verifyDependsManifest() reads it. Nothing else may.
@@ -129,7 +129,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-2: Thi
 
 // / -----------------------------------------------------------------------------------
 // / The component version. convertCore.php reads this without executing the file.
-$DependsVersion = 'v4.4.8';
+$DependsVersion = 'v4.4.9';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -255,7 +255,7 @@ $DependsManifest = array(
   array('Name' => 'PDFInfo', 'Binary' => 'pdfinfo', 'Type' => 'apt', 'Package' => 'poppler-utils',
     'MinimumVersion' => '20.09', 'VersionCommand' => 'pdfinfo -v', 'VersionPattern' => '/pdfinfo version (\d+\.\d+)/',
     'Required' => FALSE, 'Subsystem' => 'Documents & OCR', 'Requires' => array(),
-    'License' => 'GPL-2.0', 'Source' => 'https://poppler.freedesktop.org', 'Purpose' => 'Reads the page count, the version & the encryption of a PDF for Identify.'),
+    'License' => 'GPL-2.0', 'Source' => 'https://poppler.freedesktop.org', 'Purpose' => 'Reads the page count, the version & the encryption of a PDF for Identify, & counts the pages Image & OCR read.'),
   // / PDFUnite & PDFSeparate come in the same package as well, & are entries of their own so that the PDF pipeline asks for each by name.
   // / They share Poppler Utils' subsystem & requirements, for the reason PDFInfo does.
   array('Name' => 'PDFUnite', 'Binary' => 'pdfunite', 'Type' => 'apt', 'Package' => 'poppler-utils',
@@ -286,6 +286,18 @@ $DependsManifest = array(
     'CapabilityAliases' => array('tiff' => 'tif', 'jpeg' => 'jpg', 'jpe' => 'jpg', 'bmp' => 'dib'),
     'Required' => FALSE, 'Subsystem' => 'Images', 'Requires' => array('Bubblewrap'),
     'License' => 'ImageMagick', 'Source' => 'https://imagemagick.org', 'Purpose' => 'Converts raster images & splits pages for OCR.'),
+  // / ImageMagick reads no PDF itself. It runs Ghostscript's gs to read one, for the Image & OCR pipelines, inside their sandbox. Nothing
+  // / declared it until v4.4.9, so an installation without it refused every PDF while -v said both pipelines were ready, & only
+  // / ImageMagick's own line in the log said why. Purple_Team NCR-0047. It is the distribution's, as Poppler Utils is. ImageMagick has it
+  // / draw a page with its png16malpha device, which its ordinary build has from 10.0.0, of September 2022, & not before, so that is its
+  // / floor. Debian 12 & Ubuntu 24.04 have a later one, & Debian 11 & Ubuntu 22.04 an older one, which can end every PDF with an unknown
+  // / device. Its subsystem names both pipelines, so installing either installs it. The pages it draws are held to the pages PDFInfo
+  // / counts, so it requires PDFInfo, & installing Images alone brings both. Removing Images leaves PDFInfo's package, because a subsystem
+  // / removes only what it declares itself.
+  array('Name' => 'Ghostscript', 'Binary' => 'gs', 'Type' => 'apt', 'Package' => 'ghostscript',
+    'MinimumVersion' => '10.0', 'VersionCommand' => 'gs --version', 'VersionPattern' => '/^(\d+\.\d+)/m',
+    'Required' => FALSE, 'Subsystem' => 'Images & OCR', 'Requires' => array('Bubblewrap', 'PDFInfo'),
+    'License' => 'AGPL-3.0', 'Source' => 'https://www.ghostscript.com', 'Purpose' => 'Reads a PDF\'s pages for ImageMagick, which reads no PDF itself.'),
   array('Name' => 'Inkscape', 'Binary' => 'inkscape', 'Type' => 'apt', 'Package' => 'inkscape',
     'MinimumVersion' => '1.2', 'VersionCommand' => 'inkscape --version', 'VersionPattern' => '/Inkscape (\d+\.\d+)/',
     'Required' => FALSE, 'Subsystem' => 'SVG', 'Requires' => array('Bubblewrap'),
@@ -464,8 +476,12 @@ $DependsManifest = array(
   // / NumPy for the Python Blender carries, which is the distribution's own, from v4.4.8. Blender's glTF & FBX importers & exporters
   // / import it before they read or write anything, so Blender reads & writes no glb, no gltf & no fbx without it. It is asked of Blender
   // / itself, so the NumPy found is the one Blender loads, whatever python3 names on the host.
+  // / Blender exits 0 after a program that fails unless it is told otherwise, so an import that failed read as NumPy present, with no
+  // / version, & --install-depends installed none. From v4.4.9 a failed import prints why as the last line & exits 1, so a missing
+  // / NumPy is absent, the reason --setup --check-depends, 9102 & 9208 give is Python's own, & --install-depends installs it.
+  // / --python-exit-code 1 is given too, as buildBlenderCommand() gives it to every program a pipeline hands Blender.
   array('Name' => 'NumPy', 'Binary' => '', 'Type' => 'apt', 'Package' => 'python3-numpy',
-    'MinimumVersion' => '1.24', 'VersionCommand' => 'blender --background --factory-startup --disable-autoexec -noaudio --python-expr '.escapeshellarg('import numpy; print("numpy " + numpy.__version__)'),
+    'MinimumVersion' => '1.24', 'VersionCommand' => 'blender --background --factory-startup --disable-autoexec -noaudio --python-exit-code 1 --python-expr '.escapeshellarg("import os\ntry:\n    import numpy\nexcept Exception as error:\n    print('numpy is not importable: ' + str(error), flush=True)\n    os._exit(1)\nprint('numpy ' + numpy.__version__)"),
     'VersionPattern' => '/numpy (\d+\.\d+)/',
     'Required' => FALSE, 'Subsystem' => '3D Scenes', 'Requires' => array('Blender'),
     'License' => 'BSD-3-Clause', 'Source' => 'https://numpy.org', 'Purpose' => 'Imported by Blender\'s FBX & glTF importers & exporters. Without it Blender reads & writes no fbx, no glb & no gltf.'),
@@ -473,8 +489,9 @@ $DependsManifest = array(
   // / libpython3.12 on Ubuntu 24.04, & its package requires it, so it is installed with Blender. It runs every reader here but Blender's
   // / own of obj & ply, & each program a pipeline hands Blender. It is asked of Blender itself, as NumPy is, so the Python found is the
   // / one Blender loads, whatever python3 names on the host. 3.13 is the first version refused, because it would be another Blender.
+  // / Its command is told --python-exit-code 1 as NumPy's is, from v4.4.9, so a program that fails is never read as one that answered.
   array('Name' => 'Python 3.12', 'Binary' => '', 'Type' => 'apt', 'Package' => 'libpython3.12t64',
-    'MinimumVersion' => '3.12', 'MaximumVersion' => '3.13', 'VersionCommand' => 'blender --background --factory-startup --disable-autoexec -noaudio --python-expr '.escapeshellarg('import sys; print("python " + sys.version.split()[0])'),
+    'MinimumVersion' => '3.12', 'MaximumVersion' => '3.13', 'VersionCommand' => 'blender --background --factory-startup --disable-autoexec -noaudio --python-exit-code 1 --python-expr '.escapeshellarg('import sys; print("python " + sys.version.split()[0])'),
     'VersionPattern' => '/python (\d+\.\d+\.\d+)/',
     'Required' => FALSE, 'Subsystem' => '3D Scenes', 'Requires' => array('Blender'),
     'License' => 'PSF-2.0', 'Source' => 'https://www.python.org', 'Purpose' => 'Runs Blender\'s programs & the add-ons that read & write every format here but obj, ply & blend.'),

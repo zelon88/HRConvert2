@@ -38,7 +38,7 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Approval record
     Status                                        ADOPTED
-    Approved on                                   12/19/2026
+    Approved on                                   12/21/2026
     Expires on                                    01/01/2028
     Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
     Audit outcome                                 PASSED WITH CONDITIONS
@@ -49,14 +49,18 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
                                                   format blenderFormats() lists, & to draw with Workbench or Cycles. It is not approved to read blend.
                                                   Blender's reader of a blend carries published flaws that 4.0.2 is given no fix for, CVE-2026-119722 among
                                                   them, & Blender's developers ask that a blend be trusted as a script is, so a blend upload is outside this
-                                                  approval, though a blend Blender writes is not. A gltf or glb is read only behind the gltf gate program from
-                                                  v4.4.8 on, & an obj, ply, stl or 3ds only behind the gate program its pipeline names for it. An x3d or wrl
-                                                  is read only by a program that keeps the X3D add-on from handing a texture to ImageMagick through a shell.
-                                                  Holds while --Enable Per Conversion Limits-- is TRUE, the default, so a scope or a data limit holds Blender
-                                                  to the Model memory: with it FALSE nothing does. Blender's Python is the distribution's Python 3.12, which
-                                                  has a section of its own in this record. A fresh audit is due when the package's version, either pipeline's
-                                                  program, the blender profile or the formats Blender is handed change, or when a flaw is published against a
-                                                  reader it approves.
+                                                  approval, though a blend Blender writes is not. From HRConvert2 v4.4.9 it is also the second reader of pairs
+                                                  the Model pipeline converts first, & reads a file there only where the Model pipeline failed on it, gated &
+                                                  sandboxed as a first reader is. It is approved as the second reader of an stl, an fbx, a gltf & a glb, but
+                                                  not to write a glb from a gltf or a gltf from a glb, where its image readers would decode the pictures a
+                                                  glTF carries, & never of an obj or a ply, which it reads with its own readers, in C++. A gltf or glb is read
+                                                  only behind the gltf gate program from v4.4.8 on, & an obj, ply, stl or 3ds only behind the gate program its
+                                                  pipeline names for it. An x3d or wrl is read only by a program that keeps the X3D add-on from handing a
+                                                  texture to ImageMagick through a shell. Holds while --Enable Per Conversion Limits-- is TRUE, the default,
+                                                  so a scope or a data limit holds Blender to the Model memory: with it FALSE nothing does. Blender's Python
+                                                  is the distribution's Python 3.12, which has a section of its own in this record. A fresh audit is due when
+                                                  the package's version, either pipeline's program, the blender profile, the formats Blender is handed or the
+                                                  pairs it reads second change, or when a flaw is published against a reader it approves.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        blender
@@ -79,16 +83,25 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
                                                   for fbx & glTF. Several follow a path a model names, to a texture, an Inline, a material library or a
                                                   buffer, so what they reach is what the sandbox shows, which is the system's own files & nothing of the
                                                   application's. An image a model carries is decoded by Blender's image readers, chosen by its first bytes
-                                                  whatever the model calls it, where the fbx reader asks for one, where a glb is written, & wherever Cycles
+                                                  whatever the model calls it, where the fbx reader asks for one, where a glTF is written, & wherever Cycles
                                                   draws one. A blend is Blender's own memory written out, & reading one reaches every structure Blender has.
+                                                  As the second reader it is handed whatever file the Model pipeline failed on, & whoever made the file can
+                                                  arrange that, so it reads such a file as it reads any other.
     1b Recent CVEs, issues or exploits            Several, & none is fixed in 4.0.2. CVE-2026-119722, a heap out-of-bounds access in the blend reader's
                                                   read_struct() that can run code, & CVE-2026-119720 & 119721, out-of-bounds reads in the same reader, are
-                                                  fixed in 4.5.15 & 5.2.3, & CVE-2026-60103, in its SDNA parsing, on 5.3's branch. CVE-2026-119719 is in the
+                                                  fixed in 4.5.15 & 5.2.3, & CVE-2026-60103, in its SDNA parsing, on 5.3's branch. CVE-2026-119718, an
+                                                  overflow in reading the point cache a blend names, is fixed in 4.5.15 & 5.2.3 too. CVE-2026-119719 is in the
                                                   thumbnailer, which nothing here runs. On 12/18/2026 Ubuntu's tracker shows 24.04's 4.0.2 affected by
                                                   CVE-2026-60103 & 119722 with no fix, & Debian shows bookworm's & trixie's vulnerable. Each is in the reader
-                                                  of a blend, which this approval leaves out. None is published against its readers of obj, ply, stl, fbx,
-                                                  gltf, x3d, 3ds or dxf. Its images are read through OpenImageIO 2.4.17 & OpenEXR 3.1.5, from 24.04's
-                                                  universe, where OpenEXR's 2026 fixes reach 24.04 only through Ubuntu Pro.
+                                                  of a blend, which this approval leaves out. CVE-2026-144472, published on 12/03/2026 & fixed in 5.2.1, is a
+                                                  heap out-of-bounds read in Blender's own JPEG 2000 reader, imb_load_jp2_stream(), which reads each of a
+                                                  picture's components at the size of its first. A picture a model carries reaches it wherever Blender decodes
+                                                  one, as 1a says, so an upload can. It reads past a buffer & writes nothing, inside the sandbox. Debian shows
+                                                  bookworm's & trixie's vulnerable to it as well, & on 12/21/2026 24.04 still carries 4.0.2+dfsg-1ubuntu8,
+                                                  with no update. None is published against its readers of obj, ply, stl, fbx, gltf, x3d, 3ds or dxf. Its
+                                                  images are read through OpenImageIO 2.4.17 & OpenEXR 3.1.5, from 24.04's universe, where OpenEXR's 2026
+                                                  fixes reach 24.04 only through Ubuntu Pro, & a JPEG 2000 picture through 24.04's OpenJPEG, 2.5.0-2ubuntu0.6,
+                                                  in main.
     1c Development activity & breakage risk       Upstream is very active: 5.3 is current, since 11/10/2026, & 4.5 & 5.2 are its long term releases, supported
                                                   to 07/2027 & 07/2028. 4.0 was never one, & has had no release since 4.0.2 in December 2023. Ubuntu last
                                                   rebuilt 24.04's package on 04/08/2024, with no change, & it sits in universe's release pocket with no update
@@ -111,7 +124,9 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
                                                   seconds by default. A 101 KB blend whose nodes build a grid took 1270 MiB & wrote an 899 MB stl in 51
                                                   seconds here, so what Blender writes is bounded by the time limit alone. A gzipped x3d or wrl & an fbx's
                                                   compressed arrays are inflated whole, with no ceiling of their own. Workbench died under a data limit of 512
-                                                  MiB here, where Cycles drew.
+                                                  MiB here, where Cycles drew. Where it reads second, every attempt at the conversion shares one window of
+                                                  time, --Maximum Fallback Runtime-- times the Model type's limit, 2 by default, & each command still stops at
+                                                  its own.
     1f Security options & hardened configuration  --background, --factory-startup, --disable-autoexec & -noaudio, a blend refused before anything opens it,
                                                   Freestyle turned off before a picture is drawn, & each program handed as --python-expr, with its paths after
                                                   --, each escaped. Only a driver Blender's check calls safe runs, & a registered script never does. Its
@@ -124,8 +139,9 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
                                                   it so.
     1g Could another dependency do this better    For x3d, wrl, 3ds & dxf, & for carrying a model's animation across fbx & glTF, nothing here does it at all:
                                                   Assimp's build leaves those readers out & trimesh has none. For obj, ply, stl, fbx & glTF, Assimp & trimesh
-                                                  already do, & the pipeline leaves those pairs to them. A Blender of Blender's own build, at 4.5 or 5.2,
-                                                  would carry the blend reader's fixes, at the cost of owning every update after it.
+                                                  already do, & the pipeline leaves those pairs to them first, & to Blender second only for stl, fbx & glTF,
+                                                  where they failed. A Blender of Blender's own build, at 4.5 or 5.2, would carry the blend reader's fixes, &
+                                                  5.2 the JPEG 2000 reader's, at the cost of owning every update after it.
     1h Origin & supply chain risk                 Ubuntu's universe, from Debian's package, kept by the Debian Multimedia team, & installed from the
                                                   distribution's signed archive. Universe has no security support from Canonical but Ubuntu Pro's, & Ubuntu
                                                   has shipped no update to 4.0.2 since 24.04 was released, nor a fix for any of its 2026 flaws. The
@@ -137,7 +153,8 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
                                                   installation upgraded to v4.4.8 offers no format only Blender reads until its config.php's model lists name
                                                   it, by hand. Installing it brings dozens of libraries, FFmpeg's & OpenVDB's among them. Its Python is the
                                                   system's, so an upgrade of python3.12, or a package installed into the system's Python, changes what its
-                                                  add-ons run with.
+                                                  add-ons run with. Where 3D Scenes is installed, Blender is the second reader of the pairs this approval
+                                                  names with no setting changed, because the default model lists name stl, fbx, gltf & glb.
     2a System package versus a source build       The system package, because Blender is a large build of many libraries, & Ubuntu 24.04 carries 4.0.2. A
                                                   build of 4.5 or 5.2 from Blender's own releases would carry the blend reader's fixes, at the cost of owning
                                                   its updates.
@@ -166,18 +183,18 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Approval record
     Status                                        ADOPTED
-    Approved on                                   12/19/2026
+    Approved on                                   12/22/2026
     Expires on                                    01/01/2028
-    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
+    Audited by                                    Claude Opus 5.6 for Justin Grimes (@zelon88)
     Audit outcome                                 PASSED WITH CONDITIONS
-    Notes or Conditions                           Approved as the Engine builds its sandboxes at v5.1.1, which engine.php at v5.1.2ur keeps unchanged, for
-                                                  Blender under the blender profile. The folder an upload is in is bound last, & nothing is mounted beneath
-                                                  /in, /out or /work, & the blender profile adds no path, no tmpfs & no mapping to root, & sets two variables
-                                                  alone, PYTHONPATH empty & PYTHONNOUSERSITE 1. That order keeps CVE-2026-87766 out of reach while the
-                                                  distributions' packages carry it, so a change to it, or a profile that mounts beneath those folders, needs a
+    Notes or Conditions                           Approved as the Engine builds its sandboxes in canon v5.1.7 & HRConvert2 v4.4.9, for Blender under the
+                                                  blender profile. The folder an upload is in is bound last, & nothing is mounted beneath /in, /out or /work,
+                                                  & the blender profile adds no path, no tmpfs & no mapping to root, & sets two variables alone, PYTHONPATH
+                                                  empty & PYTHONNOUSERSITE 1. That order keeps CVE-2026-87766 out of reach where a distribution's package
+                                                  still carries it, as Ubuntu's do, so a change to it, or a profile that mounts beneath those folders, needs a
                                                   fresh audit first. Holds at 0.8 or later, where every sandbox carries --disable-userns. Never installed or
-                                                  run setuid. A fresh audit is due when a distribution ships the fix for CVE-2026-87766, when the manifest's
-                                                  floor moves, or when the Engine changes the flags every sandbox carries.
+                                                  run setuid. A fresh audit is due when Ubuntu ships its fix for CVE-2026-87766, when the manifest's floor
+                                                  moves, or when the Engine changes the flags every sandbox carries.
 
   Manifest facts, read from Resources/Engine/depends.php
     Binary                                        bwrap
@@ -198,29 +215,31 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
                                                   between Blender's readers & the host, & a reader that follows a path a model names reaches only what it
                                                   shows: the system's folders, the Engine's own passwd, group & machine-id, the sandbox's own /proc, & the
                                                   conversion's own two folders.
-    1b Recent CVEs, issues or exploits            One is open on every platform the products install from, as 12/10's audit found. CVE-2026-87766,
-                                                  GHSA-pxhw-h44j-8pfx, is fixed in 0.12.0, & on 12/18/2026 Ubuntu's tracker still lists 24.04's bubblewrap
-                                                  vulnerable, after USN-8779-2 withdrew its fix, at 0.9.0-1ubuntu0.3. The Engine is not exposed as it builds
-                                                  sandboxes at v5.1.1, because the folder an upload is in is bound last & the blender profile mounts nothing
-                                                  beneath it. CVE-2026-41163 & CVE-2020-5291 affect a setuid bubblewrap alone, which nothing here installs.
-    1c Development activity & breakage risk       Active. 0.11.1 was released in March 2026, 0.11.2 in April, 0.12.0 in August, 0.13.0 in September & 0.13.1
-                                                  in October. 0.11.2 deprecated setuid mode. Every flag the Engine passes has been there since 0.8. The risk
-                                                  is the distributions' own: Ubuntu's fix for CVE-2026-87766 broke Flatpak & was withdrawn, & a fix shipped
-                                                  again may resolve links differently. verifySandboxLauncher() proves a sandbox can be built before any tool
-                                                  runs in one, so a launcher that can no longer build one is reported by -v, & the settings decide whether a
-                                                  tool runs without it.
+    1b Recent CVEs, issues or exploits            CVE-2026-87766, GHSA-pxhw-h44j-8pfx: during setup, a file or folder bubblewrap creates beneath content it
+                                                  has already mounted can follow a symlink in that content onto the host. It is fixed in 0.12.0, which Debian
+                                                  12 took whole on 12/21/2026, as 0.12.0-1~deb12u1. Ubuntu still lists 22.04, 24.04 & 26.04 vulnerable, after
+                                                  USN-8779-2 withdrew its fix. The Engine is not exposed on either: every mount point is made before the
+                                                  folder an upload is in is bound, which is always last, & nothing is mounted beneath that folder.
+                                                  CVE-2026-41163 & CVE-2020-5291 affect a setuid bubblewrap alone, which nothing here installs.
+    1c Development activity & breakage risk       Active, with 0.13.1 of October 2026 the newest. 0.12.0 reworked how a sandbox is set up & dropped setuid
+                                                  mode, & Debian 12 went to it from 0.8.0 in one update, so a server or an image that takes its updates has it
+                                                  already. The Engine's flags built the same sandbox on 0.9.0, 0.12.0 & 0.13.1. verifySandboxLauncher() proves
+                                                  a sandbox can be built before any tool runs in one, so a launcher that can no longer build one is reported
+                                                  by -v, & the settings decide whether a tool runs without it.
     1d What it needs to function                  Unprivileged user namespaces, which a kernel may restrict. Ubuntu 23.10 & later grant one only to a program
                                                   under an AppArmor profile that allows it, so on such a host every sandbox runs the Engine's own copy of
-                                                  bwrap, under the profile attached to that copy. A container needs the options the Dockerfile names. It needs
-                                                  no network, no service & no state of its own.
-    1e Can it be sandboxed or isolated            It is the sandbox. limitCommand() holds it & Blender beneath it to the time limit, & to the Model memory
-                                                  while per conversion limits are on. The blender profile sets RequireSandbox, so Blender is refused where no
-                                                  sandbox can be built, whatever --Require Sandbox or --Require Sandbox On Docker says.
-    1f Security options & hardened configuration  Every sandbox carries --unshare-all, --die-with-parent & --new-session, the system's folders read only, an
-                                                  empty /tmp & /run, & the Engine's own passwd, group & machine-id where it can make them, with --unshare-user
-                                                  & --disable-userns from 0.8. It passes the caller's environment on, but for what a profile sets, & the
-                                                  blender profile sets an empty PYTHONPATH & PYTHONNOUSERSITE 1 for Blender's Python, which reads both. No
-                                                  seccomp filter is passed, so a flaw in any reader Blender runs meets the whole of the kernel's interface.
+                                                  bwrap, under the profile attached to that copy. A container needs the options the Dockerfile names. Below
+                                                  0.7.0 it also needs util-linux's mount & unshare, which Prlimit's approval covers. No network, no service &
+                                                  no state of its own. It runs the tool it is handed & nothing else.
+    1e Can it be sandboxed or isolated            It is the sandbox. limitCommand() holds it & Blender beneath it to their limits. The blender profile sets
+                                                  RequireSandbox, so Blender is refused where no sandbox can be built, whatever --Require Sandbox or --Require
+                                                  Sandbox On Docker says.
+    1f Security options & hardened configuration  Every sandbox carries --unshare-all, --die-with-parent & --new-session, the system's folders read only, &
+                                                  the Engine's own passwd, group & machine-id where it can make them, with --unshare-user & --disable-userns
+                                                  from 0.8. Its own root & /dev are read only, so Blender writes in /tmp, /run, /dev/shm & the folder it was
+                                                  handed, & nowhere else. It passes the caller's environment on, but for what a profile sets, & the blender
+                                                  profile sets an empty PYTHONPATH & PYTHONNOUSERSITE 1 for Blender's Python, which reads both. No seccomp
+                                                  filter is passed, so a flaw in any reader Blender runs meets the whole of the kernel's interface.
     1g Could another dependency do this better    No. The seccomp filter 12/10's audit asked a work order for matters more for Blender than for most tools
                                                   here.
     1h Origin & supply chain risk                 The containers project on GitHub, maintained by Simon McVittie & others, & installed from each
@@ -232,12 +251,14 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
                                                   container builds no sandbox unless it was started with the options the Dockerfile names. Below 0.8 a sandbox
                                                   cannot stop a tool making user namespaces.
     2a System package versus a source build       The system package, because each distribution's archive carries its fixes & the AppArmor profile attaches to
-                                                  a copy of it. A source build of 0.13.1 would close CVE-2026-87766 on every platform at the cost of owning
-                                                  every update after it, & is not needed while the Engine's mount order keeps that flaw out of reach.
+                                                  a copy of it: 0.9.0-1ubuntu0.3 on Ubuntu 24.04 & 0.12.0-1~deb12u1 on Debian 12. A source build is not needed
+                                                  while the Engine's mount order keeps CVE-2026-87766 out of reach.
     2b Build flags, libraries & features          The distributions' builds. Ubuntu 24.04 installs it without the setuid bit, & nothing here adds one.
-    2c Minimum version & version edge cases       The manifest says 0.4. --disable-userns needs 0.8, & CVE-2026-87766 is fixed in 0.12.0. Raising the floor to
-                                                  0.8 is proposed to the Owner, & would leave Ubuntu 22.04's 0.6.1 short of it.
-    2d Licensing implications of the build        LGPL-2.0 or later. It is run as a program & never linked, & the products do not redistribute it.
+    2c Minimum version & version edge cases       The manifest says 0.4. Below 0.7.0 the Engine builds its sandbox inside util-linux's mount & unshare, which
+                                                  was run on Ubuntu 22.04 with its own 0.6.1. --disable-userns needs 0.8, & CVE-2026-87766 is fixed in 0.12.0.
+                                                  Raising the floor to 0.8 is proposed to the Owner, & would leave Ubuntu 22.04's 0.6.1 short of it.
+    2d Licensing implications of the build        LGPL-2.0 or later, & from 0.12.0, which Debian 12 has, LGPL-2.1 or later. It is run as a program & never
+                                                  linked, & the products do not redistribute it.
     3a Distribution method                        The distribution's package, from the manifest's entry.
     3b Download source used                       Each distribution's own archive.
     3c How an installer obtains this version      The application's --setup --install-depends installs it, & on a host that restricts user namespaces copies
@@ -320,15 +341,17 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Approval record
     Status                                        ADOPTED
-    Approved on                                   12/19/2026
+    Approved on                                   12/21/2026
     Expires on                                    01/01/2028
     Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
     Audit outcome                                 PASSED WITH CONDITIONS
     Notes or Conditions                           Approved as the distribution's python3-numpy, 1:1.26.4+ds-6ubuntu1 on Ubuntu 24.04, imported by Blender's
                                                   FBX & glTF add-ons inside the blender sandbox profile, for the ModelBlender & Preview pipelines, & by
                                                   nothing else of these pipelines'. Its version is asked of Blender's own Python, so the NumPy found is the
-                                                  one Blender loads. It parses the arrays an fbx or a glTF holds. A fresh audit is due if anything else in
-                                                  Blender's Python imports it here, or when the manifest's floor or the distribution's release changes.
+                                                  one Blender loads, & one Blender cannot import is absent. It parses the arrays an fbx or a glTF holds, &
+                                                  from HRConvert2 v4.4.9 those of an fbx, a gltf or a glb the Model pipeline failed on, which Blender reads
+                                                  second. A fresh audit is due if anything else in Blender's Python imports it here, or when the manifest's
+                                                  floor, its version command or the distribution's release changes.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        -
@@ -346,9 +369,10 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
   Audit answers. Every one is a judgement a person records here.
     1a Security design is amenable to ours        Yes, with care. Blender's FBX & glTF add-ons import it as they load, & hand it what an upload holds: a
                                                   glTF's accessors, read with frombuffer as the types the format allows, & an fbx's arrays, after zlib has
-                                                  inflated them. This NumPy is the system's, & nothing here used it before v4.4.8.
-    1b Recent CVEs, issues or exploits            None published against NumPy since 2022, & each before it is fixed in releases older than 1.26. OSS-Fuzz
-                                                  carries a project for it.
+                                                  inflated them. This NumPy is the system's, & nothing here used it before v4.4.8. As the second reader
+                                                  Blender hands it the arrays of a file the Model pipeline failed on, as it hands it any other's.
+    1b Recent CVEs, issues or exploits            None published against NumPy since 2022, & each before it is fixed in releases older than 1.26, as read on
+                                                  12/21/2026. OSS-Fuzz carries a project for it.
     1c Development activity & breakage risk       Upstream is active, at 2.5 on PyPI, & 1.26.4, of February 2024, was 1.26's last release. Ubuntu keeps
                                                   24.04's 1.26.4 in main, with Canonical's security support, so the package manager keeps it fixed, & its
                                                   version does not move within 24.04.
@@ -360,9 +384,9 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     1g Could another dependency do this better    No. Blender's FBX & glTF add-ons require it.
     1h Origin & supply chain risk                 Low. It comes from the distribution's signed archive, in main, & is updated with the host.
     1i Dependency traps for existing installs     The blender package does not require it, so a host can hold Blender without it. Then the pipelines refuse
-                                                  every pair that reads or writes an fbx, a glb or a gltf, with 9102 or 9208, before Blender runs. -v reports
-                                                  it unknown-version there, not absent, because Blender's probe ends with status 0 when its import fails. Its
-                                                  version is read as major & minor alone.
+                                                  every pair that reads or writes an fbx, a glb or a gltf, with 9102 or 9208, before Blender runs, & --setup
+                                                  --check-depends reports it absent, with the reason Blender's Python gave, such as No module named 'numpy'.
+                                                  --setup --update-depends passes it by where it is not installed. Its version is read as major & minor alone.
     2a System package versus a source build       The system package, because Blender's Python is the system's.
     2b Build flags, libraries & features          As the distribution builds it.
     2c Minimum version & version edge cases       The manifest says 1.24, read as major & minor from Blender's own Python. 24.04 carries 1.26.4.
@@ -370,10 +394,12 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     3a Distribution method                        The distribution's package, & never bundled.
     3b Download source used                       The host's package archive, main on Ubuntu.
     3c How an installer obtains this version      The application's --setup --install-depends --subsystem="3D Scenes" installs python3-numpy with the package
-                                                  manager, after Blender, which it requires.
+                                                  manager where Blender's Python cannot import it, after Blender, which it requires, & believes the install
+                                                  only once Blender's Python imports it.
     3d Inspection of any bundled binary or code   Nothing is bundled.
-    3e Sanity check of the build system           The version command asks Blender's Python to import it & print its version, & prints no version where it
-                                                  cannot.
+    3e Sanity check of the build system           The version command asks Blender's Python, with --python-exit-code 1, to import it & print its version.
+                                                  Where the import fails it prints Python's reason & exits 1, so a missing NumPy reads absent, & a present one
+                                                  reads its version.
     3f Build script provided                      No, & none is needed.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 

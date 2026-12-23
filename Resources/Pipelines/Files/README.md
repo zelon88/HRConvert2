@@ -8,7 +8,7 @@ so it cannot drift from either. Do not edit it by hand.
 
 ## What it declares
 
-- **Version** v4.1.8
+- **Version** v4.4.9
 - **Kind** file
 - **Family** Files
 - **Entry point** operateOnFiles

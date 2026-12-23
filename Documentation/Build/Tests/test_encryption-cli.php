@@ -46,9 +46,9 @@ $SecretLoc = $DataRootLoc.'/Secrets';
 $keyPath = $SecretLoc.'/testapp-data-key.php';
 
 liftFunctions($tree.'/Resources/Kernel/kernel.php', array('getChildFunction', 'purgeSensitiveMemory', 'redeclare', 'findAccountDatabaseEntry', 'identifyRunningAccount', 'pathIsTrustedByRoot',
-  'folderIsHeldForRoot', 'webServerAccountNumbers', 'secretFolderStatus', 'readFileWithoutFollowing', 'openFileWithoutFollowing', 'changeOwnerWithoutFollowing'), array());
+  'folderIsHeldForRoot', 'webServerAccountNumbers', 'secretFolderStatus', 'readFileWithoutFollowing', 'openFileWithoutFollowing', 'changeOwnerWithoutFollowing', 'temporaryPathBeside'), array());
 // The scanner reads the name a function is defined with as a call to it, so removeFileWithoutFollowing() is named among the calls expected.
-liftFunctions($tree.'/Resources/Kernel/kernel.php', array('writeFileWithoutFollowing', 'removeFileWithoutFollowing'), array('rename', 'unlink', 'removeFileWithoutFollowing'));
+liftFunctions($tree.'/Resources/Kernel/kernel.php', array('writeFileWithoutFollowing', 'createFileWithoutFollowing', 'removeFileWithoutFollowing'), array('rename', 'unlink', 'removeFileWithoutFollowing'));
 liftFunctions($tree.'/Resources/Engine/Cores/environmentCore.php', array('engineApplicationName', 'engineApplicationSlug'), array());
 liftFunctions($encryptionCoreFile, array('encryptionFormat', 'encryptionIsAvailable', 'encryptionLevelIsUsable', 'shredEncryptionBytes', 'encryptionCountBytes', 'encryptionBytesCount',
   'encryptedFileBytes', 'readEncryptionBytes', 'dataKeyId', 'describeEncryptionHeader', 'makeEncryptionHeader', 'readEncryptionHeader', 'classifyEncryptedFile', 'openFileKey', 'cryptEncryptionChunk',

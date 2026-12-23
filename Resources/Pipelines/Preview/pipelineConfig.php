@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.8.
+// / v4.4.9.
 // / This file declares what the Preview operation pipeline is & what it can do, from v4.4.8.
 // / It is read by pipelineCore.php on every request & it must stay cheap.
 // / It assigns variables & does nothing else, with no functions, no logic & no output.
@@ -33,7 +33,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / The version of this pipeline folder. Read without executing this file, then matched
 // / exactly against the pin in getAcceptedPipelines(). This version covers the whole
 // / folder, so pipeline.php beside it ships & moves with this file.
-$PipelineVersion = 'v4.4.8';
+$PipelineVersion = 'v4.4.9';
 
 // / This is an operation pipeline, as the Metadata pipeline is.
 // / It takes a selection of models & draws a picture of each one, with Blender, beside it in the session.
@@ -63,7 +63,8 @@ $PipelineSubsystem = '3D Scenes';
 
 // / Shared modules this pipeline needs, loaded before its converter is loaded.
 // / blender.php builds the command Blender runs, & holds the part of its program that reads a scene, which ModelBlender uses too.
-$PipelineSharedModules = array('blender.php');
+// / workFolder.php gives an operation a folder of its own beside the session's, from v4.4.9.
+$PipelineSharedModules = array('blender.php', 'workFolder.php');
 
 // / The request fields this pipeline actually reads.
 // / Filename names each picture, Extension is jpg or webp, & Method is the renderer, workbench or cycles.

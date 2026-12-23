@@ -8,7 +8,7 @@ so it cannot drift from either. Do not edit it by hand.
 
 ## What it declares
 
-- **Version** v4.3.8
+- **Version** v4.4.9
 - **Kind** conversion
 - **Family** Stream
 - **Entry point** convertStreams

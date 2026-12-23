@@ -714,14 +714,17 @@ WHAT HAPPENS TO THE CONFIGURATION.
   The new release provides the file structure, the comments & the set of settings that exist.
   The live installation provides the value of every setting that exists in both.
   A setting that is new in the release keeps its new default.
-  A setting that was removed in the release is discarded.
+  A setting that was removed in the release is discarded, & is NAMED at the end of the update,
+  from v4.4.9. The previous installation, which the update keeps, still holds its value.
   A setting whose name was corrected is treated as a removal & an addition. No attempt is
   made to guess that two differently spelled names mean the same thing.
 
   ARRAY SETTINGS ARE NOT MERGED. They are reset to the new defaults.
   An array cannot be rewritten without reformatting it, & a partial merge of a two hundred
   element format list is worse than either version. Any array whose value differed from the
-  new default is NAMED at the end of the update so the change can be reapplied by hand.
+  new default is NAMED at the end of the update so the change can be reapplied by hand,
+  whether it is written on one line or on several. Until v4.4.9 one on several was reset & not
+  named, & so was any setting with a comment after it on its line.
 
 HOW THE REPLACEMENT IS PERFORMED.
   The release is downloaded & unpacked in a private working folder beside the installation.

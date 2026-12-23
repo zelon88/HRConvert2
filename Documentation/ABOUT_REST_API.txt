@@ -252,6 +252,13 @@ The following is a list of supported POST inputs, organized into sections based 
           From v4.3.0 the Document family converts a pair only where documents, spreadsheets, presentations or
           XPS list both, so docx to pptx is the Markup family's alone, & Pandoc makes it whatever is named. The
           Stream family reads only the stream formats, m3u8 & ts, & writes the audio & video formats.
+      The reply to a conversion names each file written, one per line, among lines of markup, as every reply does.
+          From v4.4.9, where two pipelines convert a pair & the first failed on a file, the second may convert it.
+          The reply then names that file again in one more line of markup, after the names:
+            <hrc2-notice data-kind="second-choice" data-file="NAME" data-lacks="WORD"></hrc2-notice>
+          NAME is the file's name, with &, quotes, <, > & ! written as entities. WORD is what the file may lack, such
+          as animation, & is empty where the pipeline names nothing. A caller that reads only the lines that name a
+          file, as every line holding a tag is passed by, sees no change.
 
   Image Conversions
       height
@@ -367,11 +374,14 @@ The following is a list of supported POST inputs, organized into sections based 
           This input is used during OCR Operations.
           Set this input to an extension to use for the output file.
       method
-          Integer, 0 or 1.
+          Integer, 0, 1 or 2.
           This input is used during OCR Operations.
-          This input determines the internal method to use for performing the conversion.
-          Set this input to 0 to use a simple approach to OCR.
-          Set this input to 1 to use a more advanced approach to OCR.
+          This input determines the internal method to use for performing the conversion, as the page names them.
+          Set this input to 1 for the simple method, which reads a PDF that holds its text, & cannot read a scan.
+          Set this input to 2 for the advanced method, which reads each page of a scan as a picture, & is slower.
+          Set this input to 0, or leave it out, for the automatic choice, which is the simple method, & the advanced one where the
+          simple one finds nothing but white space, from v4.4.9. Until then this said 0 was simple & 1 advanced, which the code
+          never did.
 
   Virus Scanning Operations
       scantype

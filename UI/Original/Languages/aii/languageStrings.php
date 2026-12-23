@@ -31,7 +31,7 @@
 $LanguageStringsLoaded = TRUE;
 // / The version of this language pack for compatibility checking.
 // / Compatibility check takes place in convertCore.php, buildGui() function.
-$LanguageVersion = 'v4.4.8';
+$LanguageVersion = 'v4.4.9';
 $LanguageVersion = ltrim($LanguageVersion, 'vV');
 // / Set the reading direction for text on the page.
 $GUIDirection = 'rtl';
@@ -685,6 +685,13 @@ $Gui2Text258 = 'ܨܘܼܪ ܨܘܼܪܬܵܐ ܕܗܵܢܵܐ ܛܘܼܦܣܵܐ';
 $Gui2Text259 = 'ܨܘܼܪܬܹܗ ܡܸܬܨܵܝܪܵܐ ܥܲܠ ܓܸܢܒܹܗ، ܡܸܢ ܠܥܸܠ ܘܡܸܢ ܓܸܢܒܵܐ. Workbench ܩܲܠܝܼܠܵܐ ܘܦܫܝܼܛܵܐ ܝܠܹܗ، ܘCycles ܢܘܼܗܪܵܐ ܘܛܸܠܵܠܵܐ ܐܝܼܬܠܹܗ، ܐܸܠܵܐ ܝܲܩܝܼܪܵܐ ܝܠܹܗ.';
 // / 'Renderer'
 $Gui2Text260 = 'ܡܲܥܒܕܵܢܵܐ ܕܨܘܼܪܬܵܐ';
+// / {lack} is filled in with $Gui2Text263, the words for what a file may lack, from v4.4.9.
+// / '{file} was converted a second way, because the first failed. It may lack {lack}.'
+$Gui2Text261 = '{file} ܐܸܫܬܲܚܠܲܦ ܒܐܘܼܪܚܵܐ ܬܪܲܝܵܢܬܵܐ، ܣܵܒܵܒ ܐܘܼܪܚܵܐ ܩܲܕܡܵܝܬܵܐ ܠܵܐ ܡܨܹܐܠܵܗ̇. ܡܨܹܐ ܕܚܲܣܝܼܪܵܐ ܝܠܵܗ̇ ܡܸܢ {lack}.';
+// / '{file} was converted a second way, because the first failed. It may differ from what the first way makes.'
+$Gui2Text262 = '{file} ܐܸܫܬܲܚܠܲܦ ܒܐܘܼܪܚܵܐ ܬܪܲܝܵܢܬܵܐ، ܣܵܒܵܒ ܐܘܼܪܚܵܐ ܩܲܕܡܵܝܬܵܐ ܠܵܐ ܡܨܹܐܠܵܗ̇. ܡܨܹܐ ܕܦܪܝܼܫܵܐ ܝܠܵܗ̇ ܡܸܢ ܡܵܐ ܕܐܘܼܪܚܵܐ ܩܲܕܡܵܝܬܵܐ ܥܵܒ݂ܕܵܐ.';
+// / 'the model's animation'
+$Gui2Text263 = 'ܙܘܼܥܵܐ ܕܛܘܼܦܸܣܵܐ';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

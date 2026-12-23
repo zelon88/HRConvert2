@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v4.1.3.
+// / v4.1.3ur.
 // / This file is the Core Manager. It is a manager subcomponent of the Engine.
 // / The Core Manager is the listener. It starts the other three, restarts one that dies & is
 // / the only role an operator starts directly.
@@ -32,7 +32,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A m
 
 // / -----------------------------------------------------------------------------------
 // / The version of this manager. Read by the Engine WITHOUT executing this file.
-$ManagerVersion = 'v4.1.3';
+$ManagerVersion = 'v4.1.3ur';
 // / -----------------------------------------------------------------------------------
 
 
@@ -103,7 +103,9 @@ function runCoreManager() {
           if ($Verbose) logEntry('Core Manager routed a '.$managerMessages[$messageIndex]['RequestType'].' request to '.basename($targetSocket).'.');
           list ($replyWasDelivered, $routedReply) = sendManagerMessage($targetSocket, $managerMessages[$messageIndex], 'internal', (int)$ManagerSocketTimeout);
           if ($replyWasDelivered && !empty($routedReply)) $replyPayload = $routedReply;
-          else $replyPayload = array('Approved' => FALSE, 'Reason' => 'The responsible manager did not answer.'); }
+          // / A manager that did not answer is no budget that declined, so the reply says so & leaves Approved out, from v4.1.3ur, & the
+          // / job's own rule decides, as it does where no listener answers at all. Until then it said FALSE. Purple_Team NCR-0037.
+          else $replyPayload = array('Reason' => 'The responsible manager did not answer.'); }
         replyToManagerMessage($managerConnections[$messageIndex], $replyPayload, 'core');
         $messageIndex++; }
       // / Supervise. A subordinate that has died is replaced rather than mourned.

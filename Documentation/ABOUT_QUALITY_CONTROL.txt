@@ -495,7 +495,11 @@ Purple_Team's TR-HRConvert2 registers each, & says how it was seen to fail.
                                  Blender: each new reader & writer, animation, a blend refused, the
                                  X3D reader's pictures, the gate's rules for gltf & obj, NumPy's own
                                  errors where it is missing, & a picture by each renderer in each format.
-                                   sudo python3 Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.8
+                                 From v4.4.9 it tests the fallback: an stl Blender converts as the second
+                                 choice, the reply's notice, & one the Model pipeline converts, with none.
+                                 It holds the Preview program to turning Freestyle off, & the blender profile
+                                 to its environment.
+                                   sudo python3 Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.9
   hrconvert2-test-dropin.py      Tests a drop in against the release it was cut for, & the upgrade it makes.
   hrconvert2-test-signin.py      Tests signing in, in a real browser, with accounts on: the trade, a page
                                  left as its key is traded, & frames, & from v4.4.7 a sign out & a save
@@ -508,6 +512,8 @@ Purple_Team's TR-HRConvert2 registers each, & says how it was seen to fail.
   hrconvert2-plant-faults.py     Plants each fault hrconvert2-faults.txt declares, one at a time, & says
                                  whether the tool it names caught it & passed again once it was taken out.
                                  From v4.4.8 it fills {version} in a fault's command in from the tree.
+                                 From v4.4.9 it copies the tree to /var/tmp, which the contained runner
+                                 sees, so a fault an Engine suite must catch can be planted.
 
 The runner changes nothing an installation keeps. The end to end test leaves what a visitor's
 conversions leave: a session of its own, which the installation's sweep takes away, & its log
@@ -515,6 +521,10 @@ lines. From v4.4.8 it reads the model lists from the installation's config.php, 
 & what its log gained, & runs the host's blender as root & outside any sandbox: on fixed programs of
 its own, to make a blend & to ask whether NumPy imports, & on the installation's own program, to read
 that blend & an x3d of its own, with Python's shell calls replaced by a recorder that runs nothing.
+From v4.4.9 it reads the Preview program from its Preview pipeline as well, & runs it on an obj of
+its own with Freestyle turned on & with what it draws printed in its place, & reads the blender
+profile from its convertCore.php. It runs NumPy's version command as the installation's manifest
+holds it, with an import that cannot succeed in NumPy's place.
 The sign in test changes no setting, & leaves what any sign in leaves: the account's sign in
 records & last sign in time, the sessions its pages opened & their log lines. From v4.4.7 it leaves
 two small files it uploads in the account's folder as well, & two warnings, for an upload it sends

@@ -138,6 +138,10 @@ Where the administrator has turned accounts on, a caller may sign in and present
   * *Value*: The conversion family to convert with, such as `Document`, `Markup`, `Ebook`, `Image`, `SVG`, `Audio` or `Video`, as each menu of the interface sends its own.
   * Several families convert some pairs, & not equally well. docx to pptx is the Document family's & the Markup family's, & only Pandoc makes it.
   * A request that names none, or names a family that does not convert the pair, is converted by the first family whose pipeline does, & the second is warned of in the log.
+* *The reply to a conversion* names each file written, one per line, among lines of markup, as every reply does.
+  * From v4.4.9, where two pipelines convert a pair & the first failed on a file, the second may convert it, & the reply then names that file again in one more line of markup, after the names: `<hrc2-notice data-kind="second-choice" data-file="NAME" data-lacks="WORD"></hrc2-notice>`.
+  * `NAME` is the file's name, with `&`, quotes, `<`, `>` & `!` written as entities. `WORD` is what the file may lack, such as `animation`, & is empty where the pipeline names nothing.
+  * A caller that reads only the lines that name a file, as every line holding a tag is passed by, sees no change.
 
 ### 🖼️ D. Image Conversions
 * `height` *(Integer)*
@@ -201,10 +205,11 @@ Where the administrator has turned accounts on, a caller may sign in and present
 * `pdfextension` *(String)*
   * Controls text envelope generation formats.
   * *Value*: An explicit extension string to use for the final output document.
-* `method` *(Integer: 0 or 1)*
-  * Determines the underlying algorithmic processing method to use for performing character extraction.
-  * *Value = 0*: Employs a fast, basic, simple approach to OCR.
-  * *Value = 1*: Employs an advanced, deeper parsing approach to OCR.
+* `method` *(Integer: 0, 1 or 2)*
+  * Determines the method used for character extraction, as the page names them.
+  * *Value = 1*: The simple method, which reads a PDF that holds its text, & cannot read a scan.
+  * *Value = 2*: The advanced method, which reads each page of a scan as a picture, & is slower.
+  * *Value = 0*, or none: The automatic choice, which is the simple method, & the advanced one where the simple one finds nothing but white space, from v4.4.9. Until then this said 0 was simple & 1 advanced, which the code never did.
 
 ### 🛡️ H. Virus Scanning Operations
 * `scantype` *(String: 'clamav' | 'scancore' | 'all')*

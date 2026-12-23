@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.8.
+// / v4.4.9.
 // / The Preview pipeline, from v4.4.8. pipelineCore.php loads it only to dispatch a Preview operation.
 // / Error block 9200 through 9219 belongs to this pipeline.
 // / It declares the Blender shared module, which Pipeline Core loads before it.
@@ -133,29 +133,30 @@ PYTHON;
 // / the renderer, in that order.
 // / Returns whether a picture was placed, the name it was placed under & whether anything went wrong, in that order.
 // / The model is copied into the folder's in folder as input & its extension, so Blender reads no name a user chose, & the picture is
-// / written to its out folder. Blender is shown the one, read only, & the other.
+// / written to its out folder. Blender is shown the one, read only, & the other. The kernel's copyFileWithoutFollowing() copies it, from
+// / v4.4.9, as verifyFile() copies one.
 // / The gate judges the copy first, where the pipeline names a program for its format, & Blender reads what the gate passed or the copy
 // / it wrote. A model the gate refused, or could not judge, is not drawn, & the Gate Core has said why.
 // / Where Workbench draws nothing, as where Mesa is missing, Cycles draws the picture instead, with a warning, because a subsystem that
 // / can fall back falls back before it errors.
 // / Blender runs through runPipelineCommand(), so a picture a run the time limit stopped or a signal ended left is removed by
 // / discardInterruptedOutput() before it can be placed.
-// / The folder goes whatever happened, & the session is the root it may be removed from.
+// / The folder is one makeSessionWorkFolder() makes beside the session's & removeWorkFolder() takes away, from v4.4.9, whatever happened in it.
 function previewOneModel($blenderBinary, $verifiedCopy, $fileExtension, $pictureName, $pictureFormat, $rendererName) {
   // / Set variables.
-  global $Verbose, $ConvertDir, $DirSep, $Lol, $Lolol, $EnableMemoryProtection;
+  global $Verbose, $DirSep, $Lol, $Lolol, $EnableMemoryProtection;
   $PictureWasPlaced = $PreviewErrors = FALSE;
   $PlacedName = '';
   $stagingFolder = $inFolder = $outFolder = $stagedInput = $readPath = $pictureOutput = $previewCommand = $returnData = $toolSaid = $gateOutcome = $gateFolder = $usedRenderer = '';
-  $foldersAreMade = $sandboxIsAvailable = $nameWasRefused = $stagingIsRemoved = $inputIsReady = FALSE;
+  $folderWasMade = $foldersAreMade = $sandboxIsAvailable = $nameWasRefused = $inputIsReady = FALSE;
   $exitStatus = 0;
-  $stagingFolder = $ConvertDir.'.preview-'.bin2hex(random_bytes(8));
+  list ($folderWasMade, $stagingFolder) = makeSessionWorkFolder('preview');
   $inFolder = $stagingFolder.$DirSep.'in';
   $outFolder = $stagingFolder.$DirSep.'out';
   $stagedInput = $inFolder.$DirSep.'input.'.$fileExtension;
   $pictureOutput = $outFolder.$DirSep.'picture.'.$pictureFormat;
-  $foldersAreMade = (@mkdir($stagingFolder, 0700) && @mkdir($inFolder, 0700) && @mkdir($outFolder, 0700));
-  if (!$foldersAreMade or !@copy((string)$verifiedCopy, $stagedInput)) {
+  $foldersAreMade = ($folderWasMade && @mkdir($inFolder, 0700) && @mkdir($outFolder, 0700));
+  if (!$foldersAreMade or !copyFileWithoutFollowing((string)$verifiedCopy, $stagedInput, 0666 & ~umask())[0]) {
     $PreviewErrors = TRUE;
     errorEntry('A folder to draw '.$pictureName.' in could not be made, so no picture was drawn!', 9204, FALSE); }
   else {
@@ -191,11 +192,9 @@ function previewOneModel($blenderBinary, $verifiedCopy, $fileExtension, $picture
         $PreviewErrors = TRUE;
         errorEntry('Could not place the picture '.$pictureName.' in the session!', 9207, FALSE); } } }
   if ($gateFolder !== '') removeGateFolder($gateFolder);
-  clearstatcache(TRUE, $stagingFolder);
-  $stagingIsRemoved = (!file_exists($stagingFolder) or cleanFiles($stagingFolder, array($ConvertDir)));
-  if (!$stagingIsRemoved) warningEntry('The folder the picture '.$pictureName.' was drawn in could not be removed. It is removed with the session.');
+  if ($folderWasMade) removeWorkFolder($stagingFolder);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $stagingFolder, $inFolder, $outFolder, $stagedInput, $readPath, $pictureOutput, $previewCommand, $returnData, $toolSaid, $gateOutcome, $gateFolder, $usedRenderer, $foldersAreMade, $sandboxIsAvailable, $nameWasRefused, $stagingIsRemoved, $inputIsReady, $exitStatus, $blenderBinary, $verifiedCopy, $fileExtension, $pictureName, $pictureFormat, $rendererName);
+  purgeSensitiveMemory($EnableMemoryProtection, $stagingFolder, $inFolder, $outFolder, $stagedInput, $readPath, $pictureOutput, $previewCommand, $returnData, $toolSaid, $gateOutcome, $gateFolder, $usedRenderer, $folderWasMade, $foldersAreMade, $sandboxIsAvailable, $nameWasRefused, $inputIsReady, $exitStatus, $blenderBinary, $verifiedCopy, $fileExtension, $pictureName, $pictureFormat, $rendererName);
   return array($PictureWasPlaced, $PlacedName, $PreviewErrors); }
 // / -----------------------------------------------------------------------------------
 

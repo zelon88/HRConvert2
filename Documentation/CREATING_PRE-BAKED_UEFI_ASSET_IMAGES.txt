@@ -26,7 +26,10 @@ The authoritative list of dependencies is Resources/Contract/depends.php & nothi
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --Building Pre-Baked UEFI Asset Images--
 
-This guide describes how to generate the four architecture-specific *.img files required by the HRConvert2 bootable ISO pipeline.
+This guide describes how to generate the four architecture-specific *.img files HRConvert2 ships for UEFI, & the blank one a hybrid image is given.
+
+The script puts an empty file where the loader in each of the four belongs, so a computer finds nothing in one to start. From v4.4.9 no bootable image is
+made of them, & an archive brings a loader of its own. ABOUT_CREATING_BOOTABLE_ISO_IMAGES.txt says which. Purple_Team NCR-0062.
 
 Because the target production server lacks dosfstools, we compile these static filesystem images once on a development machine and bundle them directly
 into the $BootloadersDir folder.

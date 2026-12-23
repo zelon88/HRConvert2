@@ -12,11 +12,11 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.1.
+// / v4.4.9.
 // / This file declares what the Image conversion pipeline is & what it can do.
 // / It is read by pipelineCore.php on every request & it must stay cheap.
 // / It assigns variables & does nothing else, with no functions, no logic & no output.
-// / Error block 8000 through 8002 belongs to this pipeline.
+// / Error block 8000 through 8008 belongs to this pipeline.
 // / See Documentation/ABOUT_PIPELINE_COMPONENTS.txt for what each declaration means.
 // /
 // / <3 Open-Source
@@ -33,7 +33,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / The version of this pipeline folder. Read without executing this file, then matched
 // / exactly against the pin in getAcceptedPipelines(). This version covers the whole
 // / folder, so pipeline.php beside it ships & moves with this file.
-$PipelineVersion = 'v4.3.1';
+$PipelineVersion = 'v4.4.9';
 
 // / What this pipeline is dispatched as. A conversion pipeline takes one file & returns
 // / the six value contract. An operation pipeline takes a selection & returns its own
@@ -95,7 +95,9 @@ $Capabilities = array(
     'pbm', 'pnm', 'xpm', 'dds', 'pdf', 'eps', 'avif', 'heic', 'heif', 'jp2', 'j2k', 'jxl', 'cin', 'hdr', 'exr'));
 
 // / What this pipeline shells out to. Names must match the manifest exactly.
-$PipelineDependencies = array('ImageMagick', 'Bubblewrap');
+// / ImageMagick reads a PDF through Ghostscript, & PDFInfo counts a PDF's pages, from v4.4.9, so a picture of several is held to every
+// / page. Neither is required, because neither is needed for anything but a PDF. Purple_Team NCR-0046 & NCR-0047.
+$PipelineDependencies = array('ImageMagick', 'Ghostscript', 'PDFInfo', 'Bubblewrap');
 
 // / Pairs removed from the cross product above, written as 'input>output'.
 // / A conversion that produces the format it was handed is not a conversion. It re-encodes

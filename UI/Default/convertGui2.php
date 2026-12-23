@@ -149,7 +149,9 @@ $refreshURL = 'convertCore.php?showFiles=1&'.$sessionParams.$sortParams;
               // / What Identify writes into a panel in words, & what it says when it fails.
               'identifyText' => array('yes' => $Gui2Text100, 'no' => $Gui2Text101, 'unknown' => $Gui2Text102, 'failure' => $Gui2Text103),
               // / What the selection bar says, & what a control says when it acts on the selected files.
-              'selectionText' => array('selected' => $Gui2Text113, 'usable' => $Gui2Text137, 'deleteCount' => $Gui2Text218, 'renameCount' => $Gui2Text219, 'mergeNeeds' => $Gui2Text216))); ?>);
+              'selectionText' => array('selected' => $Gui2Text113, 'usable' => $Gui2Text137, 'deleteCount' => $Gui2Text218, 'renameCount' => $Gui2Text219, 'mergeNeeds' => $Gui2Text216),
+              // / What the page tells a user where a second choice made a file, & the words for what it may lack, from v4.4.9.
+              'secondChoiceText' => array('lacks' => $Gui2Text261, 'differs' => $Gui2Text262, 'words' => array('animation' => $Gui2Text263)))); ?>);
             $(document).ready(function () { HRC2.init(); });
           }
         </script>

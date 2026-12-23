@@ -11,13 +11,13 @@
 # / on a server for users of any web browser without authentication.
 # /
 # / File Information ...
-# / v4.4.8.
+# / v4.4.9.
 # / This file tests an installed HRConvert2 end to end: its command line as an operator types it, & its page & conversions over
 # / HTTP as a browser sends them. It was the HRConvert2 chat's end to end runner, one per release, until v4.4.4, when Purple_Team
 # / NCR-0010 asked for it here, & it holds what every release is checked for.
 # /
 # / Usage, as root, on the machine the installation is on:
-# /   sudo python3 Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.8 [--url=URL] [--hosted=FOLDER] [--data=FOLDER] [--parts=1,2,3]
+# /   sudo python3 Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.9 [--url=URL] [--hosted=FOLDER] [--data=FOLDER] [--parts=1,2,3,4,5,6]
 # /
 # /   --expect-version=V  The version -v must name. Required, so a run is never held to whatever happens to be installed.
 # /   --url=URL           The installation's page. http://localhost/HRProprietary/HRConvert2/convertCore.php by default.
@@ -30,7 +30,8 @@
 # / Part 2  Over HTTP. The page gives a session & the headers accounts call for, & a file of each kind this installation can
 # /         convert is uploaded & converted as the page does it: a subtitle, a sound, a picture, a document & a model by each of the
 # /         Model pipeline's routes through trimesh, from v4.4.6: an obj to stl, Assimp then trimesh, an stl to ply, trimesh alone, &
-# /         an off to glb, trimesh then Assimp. A kind whose tools -v does not report ready is said to be skipped, & counts as no check.
+# /         an off to glb, trimesh then Assimp. From v4.4.9 each model is held to the Model pipeline's own route, & a reply that tells
+# /         the page of a second choice fails it. A kind whose tools -v does not report ready is said to be skipped, & counts as no check.
 # / Part 3  Blender, from v4.4.8, over HTTP as Part 2. The ModelBlender pipeline reads an x3d, a wrl, a 3ds & a dxf, writes a blend
 # /         & a dxf, & keeps a moving glb's animation in the fbx it writes & that fbx's in the gltf it writes, with the gltf's buffer
 # /         beside it. A blend is refused as an input, the one Blender wrote & one whose own script would mark the scene, & Blender's
@@ -39,14 +40,47 @@
 # /         out of an obj a material library named as the obj itself, after a space or after another byte Blender takes for one.
 # /         Blender's own program reads an x3d whose picture is a gif & runs no shell for it. Where NumPy is not usable, an fbx is
 # /         refused with NumPy's own errors, 9102 & 9208, & the checks that need NumPy are said to be skipped, as those are where it is.
+# /         From v4.4.9, the Preview program turns Freestyle off on a scene that has it on, & the blender profile hands Blender an empty
+# /         PYTHONPATH & PYTHONNOUSERSITE 1. An stl the Model pipeline reads no face from converts to glb by Blender, its second choice,
+# /         & the reply tells the page so, & an stl the Model pipeline converts is converted by it, & the reply tells the page nothing.
+# /         NumPy's version command, as the manifest holds it, exits 1 where Blender cannot import it, & says why.
 # /         A check whose formats the installation's config.php does not offer, or whose pipeline -v says is not offered, is said to
 # /         be skipped. Blender is skipped where -v does not report it ready, & each check that needs this machine's blender where
 # /         there is none.
+# / Part 4  A PDF's pages, from v4.4.9, over HTTP as Part 2, with the installation's own ImageMagick, which it names. OCR gives a
+# /         scan of 3 pages & one of 11 every page, each once & in order, by the automatic & the advanced method, & a PDF of 3 pages
+# /         gives 3 pictures as a tif, a tiff, a gif, a webp & an ico. Two scans in one request each give their own pages, as long
+# /         as each other, the shorter first & the longer first, & a second scan of a name the session read before gives its own,
+# /         with fewer pages than the first & with more. PDFs of 127, 128 & 130 pages give every page by OCR. One of 60 gives every
+# /         page as a gif & one of 100 as a tif, & the three longer ones every page as either, or none & error 8005, by the memory an
+# /         image is allowed & the ImageMagick there is, & a line says which. One of 1001 is refused by OCR before a page is drawn.
+# /         A picture of 48 megapixels gives a jpg, & a png that is whole, or none & error 8000 or 8007, never one left black. A gif of
+# /         pages of text shows each page alone, drawn as a viewer draws it, & held to the PDF's own tif. A gif & a webp of a PDF whose
+# /         second page is larger than its first have room for it, & the gif shows the words in its far corner. A gif of 100 pictures
+# /         that hold only what changes on a canvas of 2000 by 2000, & a PDF of 101 pages whose first, or last, is far larger than
+# /         the rest, each give a webp of every picture, or none & the user is told, & take no more memory than half again what an
+# /         image is allowed. A PDF of 201 pages is not begun as a webp, & 8008 says so, & gives a tif of every page, or none & 8005.
+# /         Every page of every PDF it writes says its document & its number, & no two are alike, but one blank page, which costs a
+# /         scan nothing. The pictures in a gif & a tif are read & held to their own pages, & those in a webp & an ico are counted.
+# /         Purple_Team HOLD-0008. It is skipped where -v does not report ImageMagick, Tesseract, Ghostscript & PDFInfo ready, or OCR
+# /         & Image are not offered. Each PDF & picture is written here, & nothing is fetched.
+# / Part 5  Archives, from v4.4.9, over HTTP as Part 2. A zip gives an iso_mbr-boot & an iso_gpt-boot image whose boot file says where the
+# /         image begins, which mkisofs writes in it as it makes the image & without which it does not boot, & the second begins as a
+# /         disk does too. Purple_Team NCR-0062. So does a zip that brings its own boot file, held read only. No image is booted. A tar
+# /         that holds one file under two names is extracted, & each of the two converts. Each of the four UEFI kinds is refused of a zip
+# /         that brings no loader, & the user is told, & is made of the loader a zip brings, as is the UEFI half of an iso_gpt-boot. The
+# /         loader is made up, so that shows what the image starts from & not that it starts. It is skipped where -v does not report 7-Zip
+# /         ready, & an image is where -v does not report bootable images ready, or Isohybrid for the second kind.
+# /
+# / Part 6  OpenSCAD, from v4.4.9, over HTTP as Part 2. While a model is rendered, what its sandbox shows as the accounts, the groups &
+# /         the machine-id is read from /proc, & is the Engine's own & none of this machine's, & the render runs as the account they
+# /         name. Purple_Team NCR-0063. It is skipped where -v does not report OpenSCAD ready or says a sandbox shows the machine's.
 # /
 # / It writes only the files it uploads, in a new folder of its own in /tmp, & what the installation makes of them in a session of
 # / its own, which the installation's sweep takes away. It changes no setting & no file of the installation. It reads the model
-# / lists from the installation's config.php, the part of Blender's program that reads a scene from its Shared/blender.php, & what
-# / its log gained while Part 3 ran. It runs this machine's blender, as root & outside any sandbox: on a fixed program of its own,
+# / lists & what an image is allowed from the installation's config.php, the accounts a sandbox shows from its Engine, the part of Blender's program that reads a scene from its Shared/blender.php & the
+# / part that draws one from its Preview pipeline, the blender sandbox profile from its convertCore.php, NumPy's version command from its
+# / manifest, which it runs with a module no host has in NumPy's place, & what its log gained while Part 3 ran. It runs this machine's blender, as root & outside any sandbox: on a fixed program of its own,
 # / to write the blend with a script into that folder & to ask whether NumPy imports, & on the installation's own program, to read
 # / that blend & an x3d of its own, with the shell calls of Python's os module replaced by a recorder that runs nothing.
 # / It exits 0 when every check passed, 1 when any failed, & 2 when it could not start. The last line is the count.
@@ -60,7 +94,7 @@
 # /
 # / <3 Open-Source
 # / -----------------------------------------------------------------------------------
-import base64, glob, json, math, os, re, shutil, struct, subprocess, sys, tempfile, time, wave, zlib
+import base64, glob, io, json, math, os, random, re, shutil, struct, subprocess, sys, tarfile, tempfile, threading, time, wave, zipfile, zlib
 
 # / -----------------------------------------------------------------------------------
 # / Prints how this file is used, which is its header from Usage to its hardware requirements, so the two never differ.
@@ -79,7 +113,7 @@ URL = 'http://localhost/HRProprietary/HRConvert2/convertCore.php'
 HOSTED = '/var/www/html/HRProprietary/HRConvert2'
 DATA = '/DATA/HRConvert2'
 EXPECTED_VERSION = ''
-PARTS = ['1', '2', '3']
+PARTS = ['1', '2', '3', '4', '5', '6']
 for argument in sys.argv[1:]:
   if argument in ('--help', '-h'):
     print_usage()
@@ -167,6 +201,25 @@ def convert_held(tokens, name, family, extension, output_base):
   curl(['--data-urlencode', 'Token1=' + tokens[0], '--data-urlencode', 'Token2=' + tokens[1], '--data-urlencode', 'convertSelected=' + name,
     '--data-urlencode', 'conversionFamily=' + family, '--data-urlencode', 'extension=' + extension, '--data-urlencode', 'userconvertfilename=' + output_base, URL])
   return sorted(outputs_named(output_base + '.' + extension), key=os.path.getmtime, reverse=True)
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Converts a file the session holds as convert_held() does, from v4.4.9, & gives what the core replied as well as what was written.
+def convert_reply(tokens, name, family, extension, output_base):
+  reply = curl(['--data-urlencode', 'Token1=' + tokens[0], '--data-urlencode', 'Token2=' + tokens[1], '--data-urlencode', 'convertSelected=' + name,
+    '--data-urlencode', 'conversionFamily=' + family, '--data-urlencode', 'extension=' + extension, '--data-urlencode', 'userconvertfilename=' + output_base, URL])
+  return reply, sorted(outputs_named(output_base + '.' + extension), key=os.path.getmtime, reverse=True)
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Gives the generator a glb's JSON names, from v4.4.9, or an empty string where it names none or is no glb.
+def glb_generator(path):
+  try:
+    data = open(path, 'rb').read()
+    if data[:4] != b'glTF' or data[16:20] != b'JSON': return ''
+    length = struct.unpack('<I', data[12:16])[0]
+    return str(json.loads(data[20:20 + length].decode('utf-8')).get('asset', {}).get('generator', ''))
+  except (OSError, ValueError, struct.error): return ''
 # / -----------------------------------------------------------------------------------
 
 # / -----------------------------------------------------------------------------------
@@ -291,6 +344,17 @@ def write_scenes():
     scenes[key] = os.path.join(WORK, name + '.obj')
     open(scenes[key], 'wb').write(opening + b'\nnewmtl e2eself\nKd 0.9 0.1 0.1\nmap_Kd ' + name.encode('ascii') + b'-picture.png\nusemtl e2eself\n'
       + b''.join(b'v %d %d %d\n' % corner for corner in corners) + b'vt 0 0\nvt 1 0\nvt 0 1\n' + b''.join(b'f %d/1 %d/2 %d/3\n' % (face[0] + 1, face[1] + 1, face[2] + 1) for face in faces))
+  # / From v4.4.9. The solid as an stl in text, whole, & the same without the line that closes it, which the Model pipeline reads no
+  # / face from & Blender reads, so its second choice converts it.
+  def stl_text(closed):
+    lines = ['solid e2e']
+    for face in faces:
+      lines += ['  facet normal 0 0 0', '    outer loop'] + ['      vertex %d %d %d' % corners[index] for index in face] + ['    endloop', '  endfacet']
+    return '\n'.join(lines + (['endsolid e2e'] if closed else [])) + '\n'
+  scenes['whole stl'] = os.path.join(WORK, 'e2e-whole.stl')
+  open(scenes['whole stl'], 'w').write(stl_text(True))
+  scenes['open stl'] = os.path.join(WORK, 'e2e-open.stl')
+  open(scenes['open stl'], 'w').write(stl_text(False))
   # / The opening of a binary fbx & nothing after it, which a pipeline refuses before Blender reads it where NumPy is not usable.
   scenes['fbx'] = os.path.join(WORK, 'e2e-scene.fbx')
   open(scenes['fbx'], 'wb').write(b'Kaydara FBX Binary  \x00\x1a\x00' + struct.pack('<I', 7400) + b'\x00' * 64)
@@ -342,6 +406,44 @@ def model_lists():
   try: lists = json.loads(done.stdout)
   except ValueError: return [], []
   return [str(format).lower() for format in lists[0]], [str(format).lower() for format in lists[1]]
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Reads how many megabytes the installation's config.php allows the conversion of an image, from v4.4.9. Gives 0 where conversions are held to
+# / none, or where it could not read it.
+def image_megabytes():
+  config = application_folder() + '/Resources/config.php'
+  program = '$CoreLoaded = TRUE; include $argv[1]; print($EnablePerConversionLimits ? (string)($MaximumPerConversionResources["Image"] ?? $DefaultPerConversionResources) : "");'
+  done = subprocess.run(['php', '-r', program, '--', config], capture_output=True, text=True, timeout=120)
+  found = re.match(r'^\s*\d+\s*,\s*(\d+)\s*$', done.stdout)
+  return int(found.group(1)) if found else 0
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Runs what it is handed & gives its answer & the most memory, in megabytes, that ImageMagick & Ghostscript took meanwhile, from v4.4.9. It is
+# / each process's own & what the machine's shared memory grew by, where a sandbox's scratch folders are too, as /proc says 50 times a second.
+def memory_taken(run):
+  def shared(): return int(re.search(r'^Shmem:\s+(\d+)', open('/proc/meminfo').read(), re.M).group(1))
+  def own():
+    total = 0
+    for path in glob.glob('/proc/[0-9]*/status'):
+      try: status = open(path).read()
+      except OSError: continue
+      held = re.search(r'^RssAnon:\s+(\d+)', status, re.M)
+      if held and re.match(r'Name:\s+(magick|gs)\n', status): total += int(held.group(1))
+    return total
+  before, most, finished = shared(), [0], threading.Event()
+  def watch():
+    while not finished.is_set():
+      most[0] = max(most[0], own() + shared() - before)
+      finished.wait(0.02)
+  watcher = threading.Thread(target=watch, daemon=True)
+  watcher.start()
+  try: answer = run()
+  finally:
+    finished.set()
+    watcher.join()
+  return answer, most[0] // 1024
 # / -----------------------------------------------------------------------------------
 
 # / -----------------------------------------------------------------------------------
@@ -397,6 +499,59 @@ def run_scene_program(path):
 # / -----------------------------------------------------------------------------------
 
 # / -----------------------------------------------------------------------------------
+# / Runs the installation's own program for drawing a picture, from v4.4.9, as blenderSceneProgram() & blenderPreviewProgram() give it,
+# / on a scene with Freestyle turned on in every scene & every view layer as it is read, & prints where Freestyle is on as it would be
+# / drawn, in the place of drawing it. Gives the exit status & what was printed, or None where there is no blender or no program.
+def run_preview_program(path):
+  program = '$CoreLoaded = TRUE; require $argv[1]; require $argv[2]; print(blenderSceneProgram()); print(PHP_EOL); print(blenderPreviewProgram());'
+  done = subprocess.run(['php', '-r', program, '--', application_folder() + '/Resources/Pipelines/Shared/blender.php', application_folder() + '/Resources/Pipelines/Preview/pipeline.php'],
+    capture_output=True, text=True, timeout=120)
+  drawing = 'bpy.ops.render.render(write_still=True)'
+  if done.returncode != 0 or 'load_scene(source_path)\n' not in done.stdout or done.stdout.count(drawing) != 1: return None, done.stdout + done.stderr
+  turned_on = ('load_scene(source_path)\n'
+    'for e2e_scene in bpy.data.scenes:\n'
+    '    e2e_scene.render.use_freestyle = True\n'
+    '    for e2e_layer in e2e_scene.view_layers:\n'
+    '        e2e_layer.use_freestyle = True\n')
+  shown = ("print('E2E FREESTYLE ' + ' '.join(str(each.render.use_freestyle) + ':' + ','.join(str(layer.use_freestyle) for layer in each.view_layers) for each in bpy.data.scenes))\n"
+    'raise SystemExit(0)')
+  return run_blender(done.stdout.replace('load_scene(source_path)\n', turned_on, 1).replace(drawing, shown), [path, os.path.join(WORK, 'e2e-freestyle.jpg'), 'workbench', 'jpg'])
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Reads the environment the installation's blender sandbox profile hands Blender, from v4.4.9, by running getSandboxProfiles() as its
+# / convertCore.php holds it. Gives the profile's Environment, or None where it could not be read.
+def blender_profile_environment():
+  program = ('$source = (string)file_get_contents($argv[1]); $start = strpos($source, "function getSandboxProfiles(");'
+    ' if ($start === FALSE) exit(2); $depth = 0; $text = "";'
+    ' foreach (token_get_all("<?php ".substr($source, $start)) as $index => $token) { if ($index === 0) continue; $piece = is_array($token) ? $token[1] : $token;'
+    ' $text .= $piece; if ($piece === "{" or (is_array($token) && in_array($token[0], array(T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES), TRUE))) $depth++;'
+    ' else if ($piece === "}") { $depth--; if ($depth === 0) break; } }'
+    ' function purgeSensitiveMemory(...$values) { return TRUE; } $EnableMemoryProtection = FALSE; eval($text);'
+    ' $profiles = getSandboxProfiles(); print(json_encode($profiles["blender"]["Environment"] ?? NULL));')
+  done = subprocess.run(['php', '-r', program, '--', application_folder() + '/convertCore.php'], capture_output=True, text=True, timeout=120)
+  try: return json.loads(done.stdout)
+  except ValueError: return None
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Runs NumPy's version command as the installation's manifest holds it, from v4.4.9, with its import made to fail by naming a module
+# / no host has, as a host without NumPy would make it fail. Gives the exit status & the last line printed, or None where it could
+# / not be read. The manifest is read, & the command run, by PHP, as the Dependency Core reads & runs it.
+def numpy_probe_without_numpy():
+  program = ('$CoreLoaded = TRUE; $InstLoc = $argv[2]; include $argv[1]; $found = NULL;'
+    ' foreach ((array)$DependsManifest as $entry) if (is_array($entry) && ($entry["Name"] ?? "") === "NumPy") $found = $entry;'
+    ' if ($found === NULL or strpos((string)$found["VersionCommand"], "import numpy") === FALSE) exit(2);'
+    ' $command = preg_replace("/import numpy/", "import e2enonumpy as numpy", (string)$found["VersionCommand"], 1);'
+    ' $printed = array(); $status = -1; exec("(".$command.") < /dev/null 2>&1", $printed, $status);'
+    ' print(json_encode(array($status, (string)end($printed))));')
+  done = subprocess.run(['php', '-r', program, '--', application_folder() + '/Resources/Contract/depends.php', application_folder()], capture_output=True, text=True, timeout=600,
+    env=dict(os.environ, HOME=WORK, XDG_CONFIG_HOME=WORK), cwd=WORK)
+  try: return json.loads(done.stdout.strip().splitlines()[-1])
+  except (ValueError, IndexError): return None
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
 # / Says whether this machine's blender imports NumPy, as the manifest asks it, from v4.4.8. Gives None where there is no blender.
 def blender_imports_numpy():
   status, printed = run_blender("import numpy\nprint('E2E NUMPY ' + numpy.__version__)\n", [])
@@ -449,6 +604,12 @@ def reported_ready(report, label):
 # / -----------------------------------------------------------------------------------
 
 # / -----------------------------------------------------------------------------------
+# / Says whether -v says a dependency failed, from the line that names it, from v4.4.9. A release whose -v has no such line says nothing.
+def reported_failed(report, label):
+  return any(line.startswith('  ' + label + ' ') and 'FAILED' in line for line in report.splitlines())
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
 # / Says whether -v says a pipeline is not offered, from any line that names it & says NOT OFFERED, from v4.4.8.
 def reported_not_offered(report, label):
   return any(line.startswith('  ' + label + ' ') and 'NOT OFFERED' in line for line in report.splitlines())
@@ -461,7 +622,9 @@ def part_two(report):
   tokens = new_session()
   check('2.1 the page answers & gives a session', page.startswith('HTTP/') and ' 200' in page.splitlines()[0] and tokens[0] != '' and tokens[1] != '', page[:200])
   accounts_on = 'hrc2SignInLink' in page
-  check('2.2 the page is sent Cross-Origin-Opener-Policy: same-origin', re.search(r'^Cross-Origin-Opener-Policy: same-origin\r?$', page, re.M | re.I) is not None)
+  # / The Authentication Core sends the policy, & only where accounts are on, so the check follows --Enable Authentication--, from v4.4.9.
+  if accounts_on: check('2.2 with accounts on, the page is sent Cross-Origin-Opener-Policy: same-origin', re.search(r'^Cross-Origin-Opener-Policy: same-origin\r?$', page, re.M | re.I) is not None)
+  else: check('2.2 with accounts off, the page is sent no Cross-Origin-Opener-Policy', re.search(r'^Cross-Origin-Opener-Policy:', page, re.M | re.I) is None)
   framing = re.search(r"^Content-Security-Policy: frame-ancestors 'self'\r?$", page, re.M | re.I) is not None and re.search(r'^X-Frame-Options: SAMEORIGIN\r?$', page, re.M | re.I) is not None
   if accounts_on: check('2.3 with accounts on, the page is sent frame-ancestors \'self\' & X-Frame-Options: SAMEORIGIN', framing)
   else: check('2.3 with accounts off, the page is sent neither framing header', re.search(r'frame-ancestors|X-Frame-Options', page, re.I) is None)
@@ -477,6 +640,15 @@ def part_two(report):
   for kind, family, extension, needed, looks_right in kinds:
     if not reported_ready(report, needed):
       print('SKIP  2.5 a ' + kind + ': -v does not report ' + needed + ' ready on this installation.', flush=True)
+      continue
+    # / A model is held to the Model pipeline's own route, from v4.4.9, as 3.27 is. Where trimesh fails on an stl, Blender converts it
+    # / second, & its ply would pass for trimesh's, so a reply that tells the page of a second choice fails the check.
+    if family == 'Model':
+      upload(tokens, inputs[kind])
+      name = os.path.basename(inputs[kind])
+      reply, made = convert_reply(tokens, name, family, extension, RUN + '-' + os.path.splitext(name)[0])
+      check('2.5 a ' + kind + ' converts over HTTP to ' + extension + ', & what it wrote is ' + extension + ', by the Model pipeline itself',
+        made != [] and looks_right(made[0]) and '<hrc2-notice' not in reply, (made[:1], reply[-300:]))
       continue
     made = convert(tokens, inputs[kind], family, extension)
     check('2.5 a ' + kind + ' converts over HTTP to ' + extension + ', & what it wrote is ' + extension, made != [] and looks_right(made[0]), made[:1])
@@ -619,6 +791,745 @@ def part_three(report):
     mark = log_mark()
     drawn = preview(tokens, held('fbx'), 'jpg', 'workbench', RUN + '-no-numpy')
     check(label, drawn == [] and re.search(r'-9208, [^:]*: NumPy is not usable, so Blender draws no glb, no gltf & no fbx!', logged_since(mark)) is not None, drawn[:1])
+  # / From v4.4.9. The Preview program turns Freestyle off before it draws, because a render runs Freestyle's style modules whatever
+  # / auto-execution says. No input here turns it on, so it is turned on here, & the program is held to turning it off again.
+  label = '3.24 the Preview program turns Freestyle off on every scene & view layer of a scene that has it on, before it draws'
+  if not no_blender(label):
+    status, printed = run_preview_program(scenes['obj'])
+    states = re.search(r'E2E FREESTYLE (.*)', printed)
+    check(label, status == 0 and states is not None and 'True' not in states.group(1) and 'False' in states.group(1), printed[-300:])
+  label = '3.25 the installation\'s blender sandbox profile hands Blender an empty PYTHONPATH & PYTHONNOUSERSITE 1'
+  environment = blender_profile_environment()
+  check(label, environment == {'PYTHONPATH': '', 'PYTHONNOUSERSITE': '1'}, environment)
+  # / NumPy's version command fails where its import does, from v4.4.9, so a host without NumPy reads it absent & installs it.
+  label = '3.28 NumPy\'s version command, as the manifest holds it, exits 1 where Blender cannot import it, & says why'
+  if not no_blender(label):
+    probe = numpy_probe_without_numpy()
+    check(label, probe is not None and probe[0] == 1 and "No module named 'e2enonumpy'" in probe[1], probe)
+  # / The fallback, from v4.4.9. Blender goes second on an stl to glb, after the Model pipeline, & answers where it fails.
+  for key in ('whole stl', 'open stl'): upload(tokens, scenes[key])
+  # / Blender writes a glb with NumPy, so where NumPy is not usable it writes none, & this is skipped, as 3.9 & 3.10 are.
+  label = '3.26 an stl the Model pipeline reads no face from converts to glb by Blender, its second choice, & the reply tells the page so'
+  if not reported_ready(report, '3D models'): print('SKIP  ' + label + ': -v does not report 3D models ready on this installation.', flush=True)
+  elif not skipped(label, 'stl', 'glb', True):
+    reply, made = convert_reply(tokens, held('open stl'), 'Model', 'glb', RUN + '-second-choice')
+    notice = '<hrc2-notice data-kind="second-choice" data-file="' + RUN + '-second-choice.glb" data-lacks=""></hrc2-notice>'
+    check(label, made != [] and 'Blender' in glb_generator(made[0]) and notice in reply.splitlines(), (made[:1], glb_generator(made[0]) if made else '', reply[-400:]))
+  label = '3.27 an stl the Model pipeline converts is converted to glb by it, through trimesh & Assimp, & the reply tells the page nothing'
+  if not reported_ready(report, '3D models'): print('SKIP  ' + label + ': -v does not report 3D models ready on this installation.', flush=True)
+  elif not skipped(label, 'stl', 'glb'):
+    reply, made = convert_reply(tokens, held('whole stl'), 'Model', 'glb', RUN + '-first-choice')
+    check(label, made != [] and re.search(r'assimp|trimesh', glb_generator(made[0]), re.I) is not None and '<hrc2-notice' not in reply, (made[:1], glb_generator(made[0]) if made else '', reply[-400:]))
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Gives the points of an arc of an ellipse, from v4.4.9, by degrees measured clockwise from the right, because a page's rows run down.
+def arc(across, down, wide, high, start, end, steps=24):
+  return [(across + wide * math.cos(math.radians(start + (end - start) * step / steps)), down + high * math.sin(math.radians(start + (end - start) * step / steps))) for step in range(steps + 1)]
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / The strokes of the capitals a test writes, the digits & a space, from v4.4.9, in a box 4 wide & 6 high. A scan is a picture of
+# / words drawn in these, so Tesseract has something to read & nothing is fetched. A font of dots was tried first, & Tesseract
+# / read its N, 5, 7, 8, 9 & 0 as other things, so the letters are drawn as smooth strokes.
+STROKES = {
+  '0': [arc(2, 3, 2, 3, 0, 360, 36)],
+  '1': [[(0.9, 1.1), (2.2, 0), (2.2, 6)], [(0.9, 6), (3.5, 6)]],
+  '2': [arc(2, 1.7, 2, 1.7, 200, 360, 16) + [(4, 1.7), (0, 6), (4.1, 6)]],
+  '3': [arc(2, 1.5, 1.9, 1.5, 200, 450, 24), arc(2, 4.5, 2, 1.5, 270, 520, 24)],
+  '4': [[(3.1, 6), (3.1, 0), (0, 4.2), (4.2, 4.2)]],
+  '5': [[(3.9, 0), (0.4, 0), (0.1, 2.9)] + arc(1.9, 4.1, 2.1, 1.9, 215, 495, 28)],
+  '6': [arc(2.1, 3, 2, 3, 305, 180, 16) + arc(2, 4.2, 2, 1.8, 180, 540, 36)],
+  '7': [[(0, 0), (4, 0), (1.4, 6)]],
+  '8': [arc(2, 1.5, 1.7, 1.5, 0, 360, 32), arc(2, 4.4, 2, 1.6, 0, 360, 32)],
+  '9': [arc(2, 1.8, 2, 1.8, 0, 360, 36), [(4, 1.8), (4, 3.2)] + arc(1.9, 3.2, 2.1, 2.8, 0, 120, 16)],
+  'A': [[(0, 6), (2, 0), (4, 6)], [(0.7, 4), (3.3, 4)]],
+  'C': [arc(2.2, 3, 2.2, 3, 320, 40, 36)],
+  'E': [[(4, 0), (0, 0), (0, 6), (4, 6)], [(0, 3), (3.2, 3)]],
+  'G': [arc(2.2, 3, 2.2, 3, 320, 0, 36) + [(4.4, 3.2), (2.5, 3.2)]],
+  'I': [[(2, 0), (2, 6)], [(0.9, 0), (3.1, 0)], [(0.9, 6), (3.1, 6)]],
+  'L': [[(0, 0), (0, 6), (4, 6)]],
+  'N': [[(0, 6), (0, 0), (4, 6), (4, 0)]],
+  'O': [arc(2.2, 3, 2.2, 3, 0, 360, 36)],
+  'P': [[(0, 6), (0, 0), (2.6, 0)] + arc(2.6, 1.6, 1.4, 1.6, 270, 450, 12) + [(0, 3.2)]],
+  'R': [[(0, 6), (0, 0), (2.6, 0)] + arc(2.6, 1.6, 1.4, 1.6, 270, 450, 12) + [(0, 3.2)], [(1.9, 3.2), (4, 6)]],
+  'T': [[(0, 0), (4, 0)], [(2, 0), (2, 6)]],
+  'V': [[(0, 0), (2, 6), (4, 0)]],
+  ' ': []}
+GLYPH_ROWS = {}
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Draws a character as rows of grey, from v4.4.9, black on white & smoothed at its edges. Each is drawn once & kept.
+def glyph_rows(character, scale=6, width=4):
+  if character in GLYPH_ROWS: return GLYPH_ROWS[character]
+  box_wide, box_high, margin = int(round(6 * scale)), int(round(6 * scale + 2 * width + 2)), width + 1
+  segments = [(first, second) for stroke in STROKES.get(character, []) for first, second in zip(stroke, stroke[1:])]
+  rows = []
+  for row_number in range(box_high):
+    row = bytearray(b'\xff' * box_wide)
+    for column in range(box_wide):
+      across, down, nearest = (column + 0.5 - margin) / scale, (row_number + 0.5 - margin) / scale, 99.0
+      for (first_across, first_down), (second_across, second_down) in segments:
+        wide, high = second_across - first_across, second_down - first_down
+        length = wide * wide + high * high
+        along = 0.0 if length == 0 else max(0.0, min(1.0, ((across - first_across) * wide + (down - first_down) * high) / length))
+        nearest = min(nearest, math.hypot(across - first_across - along * wide, down - first_down - along * high))
+      row[column] = int(round(255 * (1 - max(0.0, min(1.0, width / 2.0 + 0.5 - nearest * scale)))))
+    rows.append(bytes(row))
+  GLYPH_ROWS[character] = rows
+  return rows
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Draws lines of words as a page sized grey picture, from v4.4.9. Gives its width, its height & its rows.
+def page_picture(lines, width=612, height=792):
+  rows, top = [bytearray(b'\xff' * width) for _ in range(height)], 50
+  for line in lines:
+    left = 50
+    for character in line.upper():
+      glyph = glyph_rows(character)
+      for down, glyph_row in enumerate(glyph): rows[top + down][left:left + len(glyph_row)] = glyph_row
+      left += len(glyph[0])
+    top += 60
+  return width, height, b''.join(bytes(row) for row in rows)
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Writes a PDF of the pages given, from v4.4.9, each a line of words: as text where scanned is False, & as a picture of the words, a
+# / scan with no text in it, where it is True. A scan's first word is drawn on a line of its own. Every page is Letter sized, but where the
+# / sizes are given, & the words of a page of text are then in its far corner, at the bottom & to the right. A PDF is made by hand, so nothing
+# / is fetched or installed.
+def write_pdf(path, page_words, scanned, sizes=()):
+  bodies, kids = [], []
+  def add(body):
+    bodies.append(body)
+    return len(bodies)
+  font = add(b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>')
+  for number, words in enumerate(page_words):
+    wide, high = sizes[number] if sizes else (612, 792)
+    if scanned:
+      width, height, pixels = page_picture(words.split(' ', 1))
+      packed = zlib.compress(pixels)
+      picture = add(b'<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length %d >>\nstream\n' % (width, height, len(packed)) + packed + b'\nendstream')
+      stream = b'q 612 0 0 792 0 0 cm /Im0 Do Q'
+      resources = b'/XObject << /Im0 %d 0 R >>' % picture
+    else:
+      stream = b'BT /F1 28 Tf %d %d Td (' % ((wide - 300, 40) if sizes else (40, 740)) + words.encode('ascii') + b') Tj ET'
+      resources = b'/Font << /F1 %d 0 R >>' % font
+    content = add(b'<< /Length %d >>\nstream\n' % len(stream) + stream + b'\nendstream')
+    kids.append(add(b'<< /Type /Page /Parent PARENT /MediaBox [0 0 %d %d] /Resources << ' % (wide, high) + resources + b' >> /Contents %d 0 R >>' % content))
+  parent = add(b'<< /Type /Pages /Kids [' + b' '.join(b'%d 0 R' % kid for kid in kids) + b'] /Count %d >>' % len(kids))
+  catalog = add(b'<< /Type /Catalog /Pages %d 0 R >>' % parent)
+  document, offsets = bytearray(b'%PDF-1.4\n%\xe2\xe3\xcf\xd3\n'), []
+  for number, body in enumerate(bodies, 1):
+    offsets.append(len(document))
+    document += b'%d 0 obj\n' % number + body.replace(b'/Parent PARENT', b'/Parent %d 0 R' % parent) + b'\nendobj\n'
+  table = len(document)
+  document += b'xref\n0 %d\n0000000000 65535 f \n' % (len(bodies) + 1) + b''.join(b'%010d 00000 n \n' % offset for offset in offsets)
+  document += b'trailer\n<< /Size %d /Root %d 0 R >>\nstartxref\n%d\n%%%%EOF\n' % (len(bodies) + 1, catalog, table)
+  open(path, 'wb').write(bytes(document))
+  return path
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Counts the pictures in a gif, a tif or tiff, a webp or an ico, from v4.4.9, by reading the file itself, so no ImageMagick is asked.
+# / Gives -1 where the file is none of them or cannot be read.
+def picture_count(path):
+  try: data = open(path, 'rb').read()
+  except OSError: return -1
+  if data[:4] == b'\x00\x00\x01\x00' and len(data) >= 6: return struct.unpack('<H', data[4:6])[0]
+  if data[:4] in (b'II*\x00', b'MM\x00*'):
+    order, count, seen = ('<' if data[:2] == b'II' else '>'), 0, set()
+    offset = struct.unpack(order + 'I', data[4:8])[0]
+    while offset and offset not in seen and offset + 2 <= len(data):
+      seen.add(offset)
+      entries = struct.unpack(order + 'H', data[offset:offset + 2])[0]
+      count += 1
+      offset = struct.unpack(order + 'I', data[offset + 2 + entries * 12:offset + 6 + entries * 12])[0]
+    return count
+  if data[:4] == b'RIFF' and data[8:12] == b'WEBP':
+    position, frames = 12, 0
+    while position + 8 <= len(data):
+      kind, size = data[position:position + 4], struct.unpack('<I', data[position + 4:position + 8])[0]
+      if kind == b'ANMF': frames += 1
+      position += 8 + size + (size & 1)
+    return frames if frames > 0 else 1
+  if data[:6] in (b'GIF87a', b'GIF89a'):
+    position, frames = 13 + ((3 << ((data[10] & 7) + 1)) if data[10] & 128 else 0), 0
+    while position < len(data):
+      if data[position] == 0x2C:
+        frames += 1
+        flags = data[position + 9]
+        position += 10 + ((3 << ((flags & 7) + 1)) if flags & 128 else 0) + 1
+      elif data[position] == 0x21: position += 2
+      elif data[position] == 0x3B: return frames
+      else: return -1
+      while position < len(data) and data[position] != 0: position += data[position] + 1
+      position += 1
+    return frames
+  return -1
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Gives the width & the height a viewer shows a webp of several pictures at, from v4.4.9, as the file itself says, or None where it says neither.
+def webp_size(path):
+  try: data = open(path, 'rb').read(32)
+  except OSError: return None
+  if data[:4] != b'RIFF' or data[8:16] != b'WEBPVP8X' or len(data) < 30: return None
+  return int.from_bytes(data[24:27], 'little') + 1, int.from_bytes(data[27:30], 'little') + 1
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Unpacks one gif picture's codes into its pixels' colour numbers, from v4.4.9.
+def gif_pixels(packed, smallest, wanted):
+  clear, stop = 1 << smallest, (1 << smallest) + 1
+  words, size, last, pixels = [bytes([number]) for number in range(clear)] + [b'', b''], smallest + 1, b'', bytearray()
+  held, bits, position = 0, 0, 0
+  while len(pixels) < wanted:
+    while bits < size and position < len(packed):
+      held |= packed[position] << bits
+      bits, position = bits + 8, position + 1
+    if bits < size: break
+    code, held, bits = held & ((1 << size) - 1), held >> size, bits - size
+    if code == clear: words, size, last = words[:stop + 1], smallest + 1, b''
+    elif code == stop: break
+    else:
+      word = words[code] if code < len(words) else last + last[:1]
+      pixels += word
+      if last and len(words) < 4096: words.append(last + word[:1])
+      if len(words) == 1 << size and size < 12: size += 1
+      last = word
+  return bytes(pixels)
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Gives chosen pictures of a gif or an uncompressed tif as grey, from v4.4.9, by reading the file itself, each as its width, its height
+# / & its pixels, 0 black & 255 white, with what is see through as white. A picture it cannot read is None.
+def grey_pictures(path, chosen):
+  try: data = open(path, 'rb').read()
+  except OSError: return [None for number in chosen]
+  found = {}
+  def grey(red, green, blue): return (red * 299 + green * 587 + blue * 114) // 1000
+  if data[:4] in (b'II*\x00', b'MM\x00*'):
+    order, number = ('<' if data[:2] == b'II' else '>'), 0
+    offset = struct.unpack(order + 'I', data[4:8])[0]
+    while offset:
+      entries = struct.unpack(order + 'H', data[offset:offset + 2])[0]
+      if number in chosen:
+        tags = {}
+        for entry in range(entries):
+          tag, kind, count = struct.unpack(order + 'HHI', data[offset + 2 + entry * 12:offset + 10 + entry * 12])
+          if kind not in (3, 4): continue
+          wide = 2 if kind == 3 else 4
+          at = offset + 10 + entry * 12 if wide * count <= 4 else struct.unpack(order + 'I', data[offset + 10 + entry * 12:offset + 14 + entry * 12])[0]
+          tags[tag] = struct.unpack(order + str(count) + ('H' if kind == 3 else 'I'), data[at:at + wide * count])
+        width, height, samples = tags.get(256, (0,))[0], tags.get(257, (0,))[0], tags.get(277, (1,))[0]
+        raw = b''.join(data[start:start + size] for start, size in zip(tags.get(273, ()), tags.get(279, ())))
+        if tags.get(259, (1,))[0] == 1 and tags.get(258, (1,))[0] == 8 and tags.get(262, (0,))[0] in (1, 2) and len(raw) >= width * height * samples:
+          colours = 3 if tags[262][0] == 2 else 1
+          pixels = raw[0:width * height * samples:samples] if colours == 1 else bytes(grey(*raw[at:at + 3]) for at in range(0, width * height * samples, samples))
+          if samples > colours: pixels = bytes(value if clear > 127 else 255 for value, clear in zip(pixels, raw[samples - 1:width * height * samples:samples]))
+          found[number] = (width, height, pixels)
+      number += 1
+      offset = struct.unpack(order + 'I', data[offset + 2 + entries * 12:offset + 6 + entries * 12])[0]
+  elif data[:6] in (b'GIF87a', b'GIF89a'):
+    shared = data[13:13 + (3 << ((data[10] & 7) + 1))] if data[10] & 128 else b''
+    position, number, see_through = 13 + len(shared), 0, -1
+    while position < len(data) and data[position] in (0x2C, 0x21):
+      picture = data[position] == 0x2C
+      if picture:
+        width, height, flags = struct.unpack('<HHB', data[position + 5:position + 10])
+        table = data[position + 10:position + 10 + (3 << ((flags & 7) + 1))] if flags & 128 else shared
+        smallest = data[position + 10 + (len(table) if flags & 128 else 0)]
+        position += 11 + (len(table) if flags & 128 else 0)
+      else:
+        if data[position + 1] == 0xF9: see_through = data[position + 6] if data[position + 3] & 1 else -1
+        position += 2
+      parts = []
+      while position < len(data) and data[position] != 0:
+        parts.append(data[position + 1:position + 1 + data[position]])
+        position += data[position] + 1
+      position += 1
+      if picture:
+        if number in chosen and not flags & 64:
+          shades = bytes(255 if at == see_through or at * 3 + 3 > len(table) else grey(*table[at * 3:at * 3 + 3]) for at in range(256))
+          pixels = gif_pixels(b''.join(parts), smallest, width * height).translate(shades)
+          if len(pixels) == width * height: found[number] = (width, height, pixels)
+        number += 1
+  return [found.get(number) for number in chosen]
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Gives every picture of a gif as a viewer shows it, from v4.4.9, each drawn over what the one before it left, as its width, its height &
+# / its pixels, 0 black & 255 white, with what is see through as white. Each picture says what becomes of it before the next: 2 takes it
+# / away, & 0 & 1 leave it. Gives an empty list where the file is not a gif or a picture of it cannot be read.
+def gif_shown(path):
+  try: data = open(path, 'rb').read()
+  except OSError: return []
+  if data[:6] not in (b'GIF87a', b'GIF89a'): return []
+  wide, high = struct.unpack('<HH', data[6:10])
+  shared = data[13:13 + (3 << ((data[10] & 7) + 1))] if data[10] & 128 else b''
+  canvas, shown, position, see_through, leaves = bytearray(b'\xff' * wide * high), [], 13 + len(shared), -1, 0
+  while position < len(data) and data[position] in (0x2C, 0x21):
+    picture = data[position] == 0x2C
+    if picture:
+      left, top, width, height, flags = struct.unpack('<HHHHB', data[position + 1:position + 10])
+      own = 3 << ((flags & 7) + 1) if flags & 128 else 0
+      table, smallest = (data[position + 10:position + 10 + own] if own else shared), data[position + 10 + own]
+      position += 11 + own
+    else:
+      if data[position + 1] == 0xF9: see_through, leaves = (data[position + 6] if data[position + 3] & 1 else -1), (data[position + 3] >> 2) & 7
+      position += 2
+    parts = []
+    while position < len(data) and data[position] != 0:
+      parts.append(data[position + 1:position + 1 + data[position]])
+      position += data[position] + 1
+    position += 1
+    if not picture: continue
+    numbers = gif_pixels(b''.join(parts), smallest, width * height)
+    if len(numbers) != width * height or flags & 64 or left + width > wide or top + height > high: return []
+    shades = [255 if at * 3 + 3 > len(table) else (table[at * 3] * 299 + table[at * 3 + 1] * 587 + table[at * 3 + 2] * 114) // 1000 for at in range(256)]
+    for row in range(height):
+      start = (top + row) * wide + left
+      for column, number in enumerate(numbers[row * width:(row + 1) * width]):
+        if number != see_through: canvas[start + column] = shades[number]
+    shown.append((wide, high, bytes(canvas)))
+    if leaves == 2:
+      for row in range(height): canvas[(top + row) * wide + left:(top + row) * wide + left + width] = b'\xff' * width
+  return shown
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Says which of the pages chosen, counted from 1, a gif or a tif does not show as a scan's own picture of that page, from v4.4.9. A pixel
+# / is wrong where it is on the other side of grey. A right page has none & the page after it has 368 or more, so a page is wrong past 100.
+# / A count of pictures sees none of this: an ImageMagick that met its policy's limit while it wrote a gif left every picture in it
+# / black, & the count was right.
+def pages_shown_wrong(path, name, chosen):
+  wrong = []
+  for number, picture in zip(chosen, grey_pictures(path, [number - 1 for number in chosen])):
+    width, height, pixels = page_picture([name, 'PAGE %d' % number])
+    if picture is None or picture[:2] != (width, height): wrong.append(number)
+    elif sum((shown > 127) != (drawn > 127) for shown, drawn in zip(picture[2], pixels)) > 100: wrong.append(number)
+  return wrong
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Writes a gif saved as what changes, from v4.4.9: a first picture as large as the canvas, in white, & after it squares of 8 by 8 in black, each
+# / somewhere else. One colour, count times over, is packed as codes that each stand for one pixel more than the code before.
+def write_changes(path, side, count):
+  def packed(colour, pixels):
+    codes, held, bits, width, out = [], 0, 0, 3, bytearray()
+    while pixels > 0:
+      codes.append((4, 0))
+      for length in range(1, 4092):
+        taken = min(length, pixels)
+        codes.append((colour if taken == 1 else 4 + taken, length))
+        pixels -= taken
+        if pixels == 0: break
+    for code, length in codes + [(5, 0)]:
+      held, bits = held | code << bits, bits + width
+      while bits >= 8: out.append(held & 255); held, bits = held >> 8, bits - 8
+      if length == 0: width = 3
+      elif 5 + length == 1 << width and width < 12: width += 1
+    out.append(held & 255)
+    return b'\x02' + b''.join(bytes([len(out[at:at + 255])]) + bytes(out[at:at + 255]) for at in range(0, len(out), 255)) + b'\x00'
+  parts = [b'GIF89a' + struct.pack('<HHBBB', side, side, 0xF1, 0, 0) + bytes((255, 255, 255, 0, 0, 0, 90, 90, 90, 180, 180, 180)), b'\x21\xFF\x0BNETSCAPE2.0\x03\x01\x00\x00\x00']
+  for number in range(count):
+    left, top, wide = (0, 0, side) if number == 0 else ((number * 37) % (side - 8), (number * 53) % (side - 8), 8)
+    parts.append(b'\x21\xF9\x04\x04\x0A\x00\x00\x00\x2C' + struct.pack('<HHHHB', left, top, wide, wide, 0) + packed(0 if number == 0 else 1, wide * wide))
+  open(path, 'wb').write(b''.join(parts) + b'\x3B')
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Writes a tga of 8064 by 6048 pixels, which is 48 megapixels, from v4.4.9: 63 blocks of colour across, 128 pixels wide each, & every row
+# / its own. It is packed, so it is small to hand over & large to hold. Gives each row's blocks, as red, green & blue.
+def write_large_picture(path):
+  width, height, blocks = 8064, 6048, 63
+  chooser, rows, packed = random.Random(449), [], [struct.pack('<BBBHHBHHHHBB', 0, 0, 10, 0, 0, 0, 0, 0, width, height, 24, 0x20)]
+  for row in range(height):
+    colours = [(chooser.randrange(1, 256), chooser.randrange(1, 256), chooser.randrange(1, 256)) for block in range(blocks)]
+    rows.append(colours)
+    packed.append(b''.join(bytes((255, blue, green, red)) for red, green, blue in colours))
+  open(path, 'wb').write(b''.join(packed))
+  return rows
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Says how many rows of a png are not the rows write_large_picture() gave, from v4.4.9, by reading the file itself. Gives -1 where it is not
+# / a png of that size with 8 bits of red, green & blue. A picture left black, or black from some row on, has the right size & opens.
+# / A png holds each row as what it differs by from the pixel before, the row above or both, by the way the row names. What a right row would
+# / be held as is worked out from the colours, which is quick because a row is flat but at the edges of its blocks, & compared with it.
+def rows_shown_wrong(path, rows):
+  data = open(path, 'rb').read()
+  width, height, blocks = 8064, len(rows), 63
+  if data[:8] != b'\x89PNG\r\n\x1a\n' or struct.unpack('>IIBBBBB', data[16:29]) != (width, height, 8, 2, 0, 0, 0): return -1
+  position, parts = 8, []
+  while position + 8 <= len(data):
+    size, kind = struct.unpack('>I', data[position:position + 4])[0], data[position + 4:position + 8]
+    if kind == b'IDAT': parts.append(data[position + 8:position + 8 + size])
+    position += 12 + size
+  try: raw = zlib.decompress(b''.join(parts))
+  except zlib.error: return height
+  stride, wrong, above, flat = width * 3, 0, [(0, 0, 0)] * blocks, bytes(381)
+  for row, colours in enumerate(rows):
+    line = raw[row * (stride + 1):(row + 1) * (stride + 1)]
+    if len(line) != stride + 1: return wrong + height - row
+    held, parts = line[0], []
+    for block, colour in enumerate(colours):
+      before, corner = (colours[block - 1], above[block - 1]) if block > 0 else ((0, 0, 0), (0, 0, 0))
+      if held == 0: parts.append(bytes(colour) * 128)
+      elif held == 1: parts.append(bytes((new - left) & 255 for new, left in zip(colour, before)) + flat)
+      elif held == 2: parts.append(bytes((new - up) & 255 for new, up in zip(colour, above[block])) * 128)
+      elif held == 3: parts.append(bytes((new - ((left + up) >> 1)) & 255 for new, left, up in zip(colour, before, above[block])) + bytes((new - ((new + up) >> 1)) & 255 for new, up in zip(colour, above[block])) * 127)
+      else:
+        edge = []
+        for new, left, up, over in zip(colour, before, above[block], corner):
+          ways = (abs(up - over), abs(left - over), abs(left + up - over - over))
+          edge.append((new - (left if ways[0] <= ways[1] and ways[0] <= ways[2] else (up if ways[1] <= ways[2] else over))) & 255)
+        parts.append(bytes(edge) + flat)
+    if line[1:] != b''.join(parts): wrong += 1
+    above = colours
+  return wrong
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Asks for OCR of the files a session holds as the page does, from v4.4.9, by the method named. Gives what the core replied.
+def ocr_held(tokens, names, extension, output_base, method):
+  fields = ['--data-urlencode', 'Token1=' + tokens[0], '--data-urlencode', 'Token2=' + tokens[1]]
+  for name in names: fields += ['--data-urlencode', ('pdfworkSelected[]=' if len(names) > 1 else 'pdfworkSelected=') + name]
+  fields += ['--data-urlencode', 'userpdfconvertfilename=' + output_base, '--data-urlencode', 'pdfextension=' + extension, '--data-urlencode', 'method=' + str(method)]
+  return curl(fields + [URL])
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Gives the pages a text names, each as its document & its number, in the order the text names them, from v4.4.9.
+def pages_named(path):
+  try: text = open(path, 'r', encoding='utf-8', errors='replace').read()
+  except OSError: return []
+  return [(name, int(number)) for name, number in re.findall(r'\b(LETTER|INVOICE|NOTICE|REPORT)\s+PAGE\s+(\d+)\b', text)]
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Part 4. A PDF's pages, from v4.4.9.
+def part_four(report):
+  if not reported_ready(report, 'ImageMagick, images') or not reported_ready(report, 'Tesseract, OCR') or reported_failed(report, 'Ghostscript, PDF pages') or reported_failed(report, 'PDFInfo, PDF pages'):
+    print('SKIP  4 A PDF\'s pages: -v does not report ImageMagick, Tesseract, Ghostscript & PDFInfo ready on this installation.', flush=True)
+    return
+  if reported_not_offered(report, 'OCR') or reported_not_offered(report, 'Image'):
+    print('SKIP  4 A PDF\'s pages: -v says OCR or Image is not offered on this installation.', flush=True)
+    return
+  try: named = subprocess.run(['magick', '-version'], capture_output=True, text=True, timeout=60).stdout.splitlines()[:1]
+  except (OSError, subprocess.SubprocessError): named = []
+  print('NOTE  4 The installation\'s ImageMagick: ' + (named[0] if named else 'none this machine runs as magick') + '.', flush=True)
+  def pages(name, count): return ['%s PAGE %d' % (name, number) for number in range(1, count + 1)]
+  def expected(name, count): return [(name, number) for number in range(1, count + 1)]
+  def read_back(output_base):
+    made = sorted(outputs_named(output_base + '.txt'), key=os.path.getmtime, reverse=True)
+    return pages_named(made[0]) if made else None
+  tokens = new_session()
+  scan3 = write_pdf(os.path.join(WORK, 'letter-3.pdf'), pages('LETTER', 3), True)
+  scan11 = write_pdf(os.path.join(WORK, 'invoice-11.pdf'), pages('INVOICE', 11), True)
+  for path in (scan3, scan11): upload(tokens, path)
+  for number, (name, count, path, method, method_name) in enumerate((('LETTER', 3, scan3, 0, 'automatic'), ('LETTER', 3, scan3, 2, 'advanced'),
+      ('INVOICE', 11, scan11, 0, 'automatic'), ('INVOICE', 11, scan11, 2, 'advanced')), 1):
+    output_base = RUN + '-scan%d-%s' % (count, method_name)
+    reply = ocr_held(tokens, [os.path.basename(path)], 'txt', output_base, method)
+    got = read_back(output_base)
+    check('4.%d a scan of %d pages gives every page, each once & in order, by the %s method' % (number, count, method_name), got == expected(name, count), (got, reply[-300:]))
+  pictures = write_pdf(os.path.join(WORK, 'notice-3.pdf'), pages('NOTICE', 3), True)
+  upload(tokens, pictures)
+  for number, extension in enumerate(('tif', 'tiff', 'gif', 'webp', 'ico'), 5):
+    output_base = RUN + '-pictures-' + extension
+    reply, made = convert_reply(tokens, os.path.basename(pictures), 'Image', extension, output_base)
+    count = picture_count(made[0]) if made else None
+    wrong = pages_shown_wrong(made[0], 'NOTICE', (1, 2, 3)) if made and extension in ('tif', 'tiff', 'gif') else []
+    check('4.%d a PDF of 3 pages gives 3 pictures as a %s, each its own page' % (number, extension), count == 3 and wrong == [], (count, wrong, reply[-300:]))
+  # / Two scans in one request, & two scans of one name in one session, Purple_Team HOLD-0008 grounds 2 & 3.
+  for number, (first, second) in enumerate(((('LETTER', 3), ('INVOICE', 3)), (('LETTER', 2), ('INVOICE', 5)), (('LETTER', 5), ('INVOICE', 2))), 10):
+    paths = [write_pdf(os.path.join(WORK, 'pair%d-%s.pdf' % (number, name.lower())), pages(name, count), True) for name, count in (first, second)]
+    for path in paths: upload(tokens, path)
+    output_base = RUN + '-pair%d' % number
+    reply = ocr_held(tokens, [os.path.basename(path) for path in paths], 'txt', output_base, 2)
+    made = sorted(outputs_named(output_base + '.txt') + outputs_named(output_base + '_1.txt'), key=lambda path: os.path.basename(path))
+    got = [pages_named(path) for path in made]
+    shape = 'as long as each other' if first[1] == second[1] else ('the shorter first' if first[1] < second[1] else 'the longer first')
+    check('4.%d two scans in one request, %s, each give their own pages, all of them, once, & nothing else' % (number, shape),
+      got == [expected(*first), expected(*second)], (got, reply[-300:]))
+  for number, (first, second) in enumerate(((('INVOICE', 5), ('LETTER', 3)), (('INVOICE', 1), ('LETTER', 3))), 13):
+    got = []
+    for name, count in (first, second):
+      path = write_pdf(os.path.join(WORK, 'scan.pdf'), pages(name, count), True)
+      upload(tokens, path)
+      output_base = RUN + '-again%d-%s' % (number, name.lower())
+      reply = ocr_held(tokens, ['scan.pdf'], 'txt', output_base, 2)
+      got.append(read_back(output_base))
+    shape = 'with fewer pages than the first' if second[1] < first[1] else 'with more pages than the first'
+    check('4.%d a second scan of a name the session read before gives its own pages, %s' % (number, shape), got[1] == expected(*second), (got, reply[-300:]))
+  # / Long PDFs, around the 128 pages the Image pipeline reads by their numbers, & one longer than a scan may be. OCR reads one page at a time,
+  # / so it gives every page of each. A picture of many pages gives every page, each its own, or the user is told it did not: it is held whole
+  # / in the memory an image is allowed, which as shipped is enough for the first two below, & no ImageMagick writes a gif of 128 under the
+  # / policy.
+  for count in (60, 100, 127, 128, 130): upload(tokens, write_pdf(os.path.join(WORK, 'report-%d.pdf' % count), pages('REPORT', count), True))
+  for number, count in enumerate((127, 128, 130), 15):
+    output_base = RUN + '-long%d' % count
+    reply = ocr_held(tokens, ['report-%d.pdf' % count], 'txt', output_base, 2)
+    got = read_back(output_base)
+    check('4.%d a PDF of %d pages gives every page by OCR, each once & in order' % (number, count), got == expected('REPORT', count), ((got or [])[-3:], len(got or []), reply[-300:]))
+  for number, (count, extension, always) in enumerate(((60, 'gif', True), (100, 'tif', True), (127, 'gif', False), (128, 'gif', False), (128, 'tif', False), (130, 'gif', False), (130, 'tif', False)), 18):
+    mark = log_mark()
+    reply, made = convert_reply(tokens, 'report-%d.pdf' % count, 'Image', extension, RUN + '-long%d' % count)
+    pictures_made = picture_count(made[0]) if made else None
+    wrong = pages_shown_wrong(made[0], 'REPORT', (1, 2, count // 2, count - 1, count)) if made else []
+    refused = made == [] and re.search(r'-8005,', logged_since(mark)) is not None and 'Failed' in reply
+    if not always: print('NOTE  4 A PDF of %d pages to %s: %s.' % (count, extension, 'every page' if pictures_made == count and wrong == [] else ('no picture, & the user is told' if refused else 'neither every page nor an error')), flush=True)
+    check('4.%d a PDF of %d pages gives a %s of %d, each its own page%s' % (number, count, extension, count, '' if always else ', or none & the user is told'),
+      (pictures_made == count and wrong == []) or (refused and not always), (pictures_made, wrong, reply[-300:]))
+  path = write_pdf(os.path.join(WORK, 'letter-blank.pdf'), ['LETTER PAGE 1', ' ', 'LETTER PAGE 3'], True)
+  upload(tokens, path)
+  output_base = RUN + '-blank'
+  reply = ocr_held(tokens, [os.path.basename(path)], 'txt', output_base, 2)
+  got = read_back(output_base)
+  check('4.25 a scan with a blank page gives the pages around it, in order', got == [('LETTER', 1), ('LETTER', 3)], (got, reply[-300:]))
+  path = write_pdf(os.path.join(WORK, 'report-1001.pdf'), pages('REPORT', 1001), False)
+  upload(tokens, path)
+  output_base, mark, started = RUN + '-long1001', log_mark(), time.time()
+  reply = ocr_held(tokens, [os.path.basename(path)], 'txt', output_base, 2)
+  logged = logged_since(mark)
+  check('4.26 a PDF of 1001 pages is refused by the advanced method before a page is drawn, & error 15019 says so',
+    read_back(output_base) is None and re.search(r'-15019,', logged) is not None and 'The converter (IM-1)' not in logged and 'using method 2' not in logged, (int(time.time() - started), reply[-300:]))
+  # / A picture that takes most of the memory an image is allowed. A png is held twice as it is written, & as shipped that is more than it is
+  # / allowed, so it is whole, where a server allows more, or none & the user is told. One left black has the right size, & opens.
+  path = os.path.join(WORK, 'large.tga')
+  rows = write_large_picture(path)
+  upload(tokens, path)
+  reply, made = convert_reply(tokens, 'large.tga', 'Image', 'jpg', RUN + '-large')
+  check('4.27 a picture of 48 megapixels gives a jpg', len(made) == 1 and open(made[0], 'rb').read(3) == b'\xff\xd8\xff' and os.path.getsize(made[0]) > 1000000, ([os.path.getsize(one) for one in made], reply[-300:]))
+  mark = log_mark()
+  reply, made = convert_reply(tokens, 'large.tga', 'Image', 'png', RUN + '-large')
+  wrong = rows_shown_wrong(made[0], rows) if made else None
+  refused = made == [] and re.search(r'-800[07],', logged_since(mark)) is not None and 'Failed' in reply
+  print('NOTE  4 A picture of 48 megapixels to png: %s.' % ('whole' if wrong == 0 else ('none, & the user is told' if refused else 'neither whole nor an error')), flush=True)
+  check('4.28 a picture of 48 megapixels gives a png whole, or none & the user is told', wrong == 0 or refused, (wrong, reply[-300:]))
+  # / A page of text is ink with nothing behind it, so in a gif the pages before it show through where they are not taken away. A tif keeps
+  # / each page apart, so each picture, drawn as a viewer draws it, is held to that page of the PDF's own tif. A pixel is wrong where it is on
+  # / the other side of grey, & a page past 100 of them.
+  upload(tokens, write_pdf(os.path.join(WORK, 'words-3.pdf'), ['LETTER PAGE 1', 'INVOICE PAGE 2', 'NOTICE PAGE 3'], False))
+  reply, apart = convert_reply(tokens, 'words-3.pdf', 'Image', 'tif', RUN + '-words')
+  wanted = grey_pictures(apart[0], (0, 1, 2)) if apart else []
+  reply, made = convert_reply(tokens, 'words-3.pdf', 'Image', 'gif', RUN + '-words')
+  shown = gif_shown(made[0]) if made else []
+  wrong = [number for number, (one, page) in enumerate(zip(shown, wanted), 1) if page is None or one[:2] != page[:2] or sum((seen > 127) != (drawn > 127) for seen, drawn in zip(one[2], page[2])) > 100]
+  check('4.29 a gif of a PDF of 3 pages of text shows each page alone', len(wanted) == 3 and len(shown) == 3 and wrong == [], (wrong, len(wanted), len(shown), reply[-300:]))
+  # / A gif & a webp show nothing past the edges they give themselves, & each page of this PDF has its words in its far corner. The second is the
+  # / largest, so its words are lost where the first page's edges are kept. A page is held to the tif's where it is, & to white around it.
+  sizes = ((612, 792), (1000, 900), (612, 792))
+  upload(tokens, write_pdf(os.path.join(WORK, 'sizes-3.pdf'), ['LETTER PAGE 1', 'INVOICE PAGE 2', 'NOTICE PAGE 3'], False, sizes))
+  reply, apart = convert_reply(tokens, 'sizes-3.pdf', 'Image', 'tif', RUN + '-sizes')
+  wanted = [page for page in (grey_pictures(apart[0], (0, 1, 2)) if apart else []) if page is not None]
+  reply, made = convert_reply(tokens, 'sizes-3.pdf', 'Image', 'gif', RUN + '-sizes')
+  shown = gif_shown(made[0]) if made else []
+  largest = (max([page[0] for page in wanted] + [0]), max([page[1] for page in wanted] + [0]))
+  wrong = []
+  for number, (one, page) in enumerate(zip(shown, wanted), 1):
+    if one[:2] != largest or min(page[2]) > 127: wrong.append(number)
+    else:
+      placed = b''.join((page[2][row * page[0]:(row + 1) * page[0]] if row < page[1] else b'').ljust(one[0], b'\xff') for row in range(one[1]))
+      if sum((seen > 127) != (drawn > 127) for seen, drawn in zip(one[2], placed)) > 100: wrong.append(number)
+  check('4.30 a gif of a PDF whose second page is larger than its first shows each page whole', len(wanted) == 3 and len(shown) == 3 and wrong == [], (wrong, largest, [one[:2] for one in shown], reply[-300:]))
+  reply, made = convert_reply(tokens, 'sizes-3.pdf', 'Image', 'webp', RUN + '-sizes')
+  check('4.31 a webp of it has room for the larger page', made != [] and picture_count(made[0]) == 3 and webp_size(made[0]) == largest, (largest, webp_size(made[0]) if made else None, reply[-300:]))
+  # / Pictures that hold only what changes, & pages of very different sizes, are each laid out as large as the whole. Each gives every picture, or
+  # / none & the user is told, & takes no more than half again what an image is allowed. The first is small enough for any server.
+  write_changes(os.path.join(WORK, 'changes-small.gif'), 300, 60)
+  upload(tokens, os.path.join(WORK, 'changes-small.gif'))
+  reply, made = convert_reply(tokens, 'changes-small.gif', 'Image', 'webp', RUN + '-changes-small')
+  check('4.32 a gif of 60 pictures that hold only what changes gives a webp of them all', made != [] and picture_count(made[0]) == 60 and webp_size(made[0]) == (300, 300), (picture_count(made[0]) if made else None, reply[-300:]))
+  allowed = image_megabytes()
+  if allowed == 0: print('SKIP  4.33 to 4.35 the memory a webp takes: config.php holds conversions to none on this installation.', flush=True)
+  else:
+    write_changes(os.path.join(WORK, 'changes-large.gif'), 2000, 100)
+    small = [(100, 100)] * 100
+    write_pdf(os.path.join(WORK, 'large-first.pdf'), ['PAGE'] * 101, False, [(2000, 2000)] + small)
+    write_pdf(os.path.join(WORK, 'large-last.pdf'), ['PAGE'] * 101, False, small + [(2000, 2000)])
+    for number, (name, what, count) in enumerate((('changes-large.gif', 'a gif of 100 pictures that hold only what changes on a canvas of 2000 by 2000', 100), ('large-first.pdf', 'a PDF of 101 pages whose first is far larger than the rest', 101),
+      ('large-last.pdf', 'a PDF of 101 pages whose last is far larger than the rest', 101)), 33):
+      upload(tokens, os.path.join(WORK, name))
+      mark = log_mark()
+      (reply, made), taken = memory_taken(lambda: convert_reply(tokens, name, 'Image', 'webp', RUN + '-' + name[:-4]))
+      whole = made != [] and picture_count(made[0]) == count and webp_size(made[0]) == (2000, 2000)
+      refused = made == [] and re.search(r'-800[057],', logged_since(mark)) is not None and 'Failed' in reply
+      print('NOTE  4 %s to webp: %s, & %d MB of the %d an image is allowed.' % (what[0].upper() + what[1:], 'every picture' if whole else ('none, & the user is told' if refused else 'neither every picture nor an error'), taken, allowed), flush=True)
+      check('4.%d %s gives a webp of every picture, or none & the user is told, & takes no more than half again what an image is allowed' % (number, what), (whole or refused) and taken <= allowed * 3 // 2, (taken, allowed, reply[-300:]))
+  # / A webp is made of 128 pages at most. A tif is made of any number the server can hold, by an ImageMagick that reads a PDF handed to it
+  # / whole, as one of more than 128 pages is. One that reads a single page of it gives none, & 8005 says so.
+  path = write_pdf(os.path.join(WORK, 'small-201.pdf'), ['PAGE'] * 201, False, [(100, 100)] * 200 + [(1000, 1000)])
+  upload(tokens, path)
+  mark = log_mark()
+  reply, made = convert_reply(tokens, 'small-201.pdf', 'Image', 'webp', RUN + '-small-201')
+  logged = logged_since(mark)
+  check('4.36 a PDF of 201 pages is not begun as a webp, the user is told & 8008 says why', made == [] and 'Conversion Failed' in reply and re.search(r'-8008,', logged) is not None and 'Converting image.' not in logged, (len(made), reply[-300:]))
+  mark = log_mark()
+  reply, made = convert_reply(tokens, 'small-201.pdf', 'Image', 'tif', RUN + '-small-201')
+  whole = made != [] and picture_count(made[0]) == 201
+  refused = made == [] and re.search(r'-8005,', logged_since(mark)) is not None and 'Failed' in reply
+  print('NOTE  4 A PDF of 201 pages to tif: %s.' % ('every page' if whole else ('no picture, & the user is told' if refused else 'neither every page nor an error')), flush=True)
+  check('4.37 & gives a tif of every page, or none & the user is told', whole or refused, (picture_count(made[0]) if made else None, reply[-300:]))
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Says whether an iso image's boot file is one a BIOS can start, from v4.4.9, by reading the image itself. Its boot record leads to a
+# / catalogue, the catalogue to a boot file that is loaded as it is, & the boot file says where the image & itself are, how long it is & what its
+# / words add up to. Mkisofs writes that in it as it makes the image, & ISOLINUX stops without it.
+def iso_boots(path):
+  try: data = open(path, 'rb').read()
+  except OSError: return False
+  record = data[17 * 2048:18 * 2048]
+  if record[:6] != b'\x00CD001' or record[7:30] != b'EL TORITO SPECIFICATION': return False
+  catalogue = struct.unpack('<I', record[71:75])[0] * 2048
+  if data[catalogue:catalogue + 1] != b'\x01' or data[catalogue + 30:catalogue + 34] != b'\x55\xaa\x88\x00': return False
+  start = struct.unpack('<I', data[catalogue + 40:catalogue + 44])[0]
+  held = data[start * 2048:]
+  if len(held) < 64: return False
+  image_begins, file_begins, length, total = struct.unpack('<4I', held[8:24])
+  if image_begins != 16 or file_begins != start or not 64 < length <= len(held): return False
+  words = held[64:length] + b'\x00' * (-length % 4)
+  return total == sum(struct.unpack('<%dI' % (len(words) // 4), words)) & 0xFFFFFFFF
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Gives the bytes an iso image starts a computer from by UEFI, from v4.4.9, by reading the image itself, or None where it has none. Its boot
+# / catalogue names a platform for the entry after its head & another in the head of each section, & UEFI's is 0xEF.
+def iso_uefi_loader(path):
+  try: data = open(path, 'rb').read()
+  except OSError: return None
+  record = data[17 * 2048:18 * 2048]
+  if record[:6] != b'\x00CD001' or record[7:30] != b'EL TORITO SPECIFICATION': return None
+  position = struct.unpack('<I', record[71:75])[0] * 2048
+  platform = data[position + 1] if data[position:position + 1] == b'\x01' else -1
+  for number in range(1, 64):
+    entry = data[position + number * 32:position + number * 32 + 32]
+    if len(entry) < 32 or entry == b'\x00' * 32: return None
+    if entry[0] in (0x90, 0x91): platform = entry[1]
+    elif entry[0] == 0x88 and platform == 0xEF:
+      count, start = struct.unpack('<HI', entry[6:12])
+      return data[start * 2048:start * 2048 + count * 512]
+  return None
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Part 5. Archives, from v4.4.9.
+def part_five(report):
+  if not reported_ready(report, '7-Zip, all extraction'):
+    print('SKIP  5 Archives: -v does not report 7-Zip ready on this installation.', flush=True)
+    return
+  if reported_not_offered(report, 'Archive') or reported_not_offered(report, 'Extractor'):
+    print('SKIP  5 Archives: -v says Archive or Extractor is not offered on this installation.', flush=True)
+    return
+  tokens = new_session()
+  # / A bootable image of a zip that has no boot file, which is given the application's, & of one that brings its own, read only as a disc's are.
+  loader = os.path.join(application_folder(), 'Resources', 'Bootloaders', 'isolinux')
+  boot_file, boot_module = open(os.path.join(loader, 'isolinux.bin'), 'rb').read(), open(os.path.join(loader, 'extra', 'ldlinux.c32'), 'rb').read()
+  for name, holds in (('disc', {}), ('own-disc', {'isolinux/isolinux.bin': boot_file, 'isolinux/ldlinux.c32': boot_module})):
+    with zipfile.ZipFile(os.path.join(WORK, name + '.zip'), 'w') as packed:
+      for entry_name, content in dict(holds, **{'readme.txt': b'hello\n'}).items():
+        entry = zipfile.ZipInfo(entry_name)
+        entry.create_system, entry.external_attr = 3, 0o100444 << 16
+        packed.writestr(entry, content)
+    upload(tokens, os.path.join(WORK, name + '.zip'))
+  for number, (name, kind) in enumerate((('disc', 'iso_mbr-boot'), ('disc', 'iso_gpt-boot'), ('own-disc', 'iso_mbr-boot'), ('own-disc', 'iso_gpt-boot')), 1):
+    hybrid = kind == 'iso_gpt-boot'
+    label = '5.%d a zip%s gives an %s image whose boot file says where it begins%s' % (number, ' that brings its own boot file, read only,' if name == 'own-disc' else '', kind, ', & that begins as a disk does' if hybrid else '')
+    if not reported_ready(report, 'Bootable disk images') or (hybrid and not reported_ready(report, 'Isohybrid, iso')):
+      print('SKIP  ' + label + ': -v does not report what makes one ready on this installation.', flush=True)
+      continue
+    output_base = RUN + '-%s-%d' % (name, number)
+    reply, _ = convert_reply(tokens, name + '.zip', 'Archive', kind, output_base)
+    made = outputs_named(output_base + '.iso')
+    begins = open(made[0], 'rb').read(520)[510:] if made else b''
+    check(label, len(made) == 1 and iso_boots(made[0]) and (begins == b'\x55\xaaEFI PART' or not hybrid), (len(made), len(made) == 1 and iso_boots(made[0]), begins, reply[-300:]))
+  # / A tar made of a folder that holds one file under two names keeps it once & the second as a name for it.
+  first, second = RUN + 'first.csv', RUN + 'second.csv'
+  content = b'name,count\nletters,3\n'
+  with tarfile.open(os.path.join(WORK, 'names.tar'), 'w') as packed:
+    entry = tarfile.TarInfo(first)
+    entry.size = len(content)
+    packed.addfile(entry, io.BytesIO(content))
+    entry = tarfile.TarInfo(second)
+    entry.type, entry.linkname = tarfile.LNKTYPE, first
+    packed.addfile(entry)
+  upload(tokens, os.path.join(WORK, 'names.tar'))
+  reply = curl(['--data-urlencode', 'Token1=' + tokens[0], '--data-urlencode', 'Token2=' + tokens[1], '--data-urlencode', 'filesToExtract[]=names.tar', URL])
+  held = [open(found[0], 'rb').read() == content if found else None for found in (outputs_named(first), outputs_named(second))]
+  check('5.5 a tar that holds a file under two names gives both', held == [True, True], (held, reply[-300:]))
+  if not reported_ready(report, 'LibreOffice, documents'): print('SKIP  5.6 each of the two converts: -v does not report LibreOffice ready on this installation.', flush=True)
+  else:
+    made = [convert_reply(tokens, name, 'Document', 'ods', name[:-4] + 'converted')[1] for name in (first, second)]
+    check('5.6 & each of the two converts', all(len(one) == 1 for one in made), [len(one) for one in made])
+  # / A UEFI image has no loader but the one the archive brings. This one is 64 KiB of nothing in particular, so it can be told from any other.
+  uefi_kinds = ('iso_gpt-boot-x86', 'iso_gpt-boot-x86-64', 'iso_gpt-boot-arm32', 'iso_gpt-boot-arm64')
+  if not reported_ready(report, 'Bootable disk images'):
+    print('SKIP  5.7 to 5.15 an image that starts by UEFI: -v does not report bootable images ready on this installation.', flush=True)
+    return
+  loader = random.Random(449).randbytes(65536)
+  with zipfile.ZipFile(os.path.join(WORK, 'own-loader.zip'), 'w') as packed:
+    packed.writestr('readme.txt', b'hello\n')
+    packed.writestr('boot/grub/efi.img', loader)
+  upload(tokens, os.path.join(WORK, 'own-loader.zip'))
+  for number, kind in enumerate(uefi_kinds, 7):
+    mark = log_mark()
+    reply, _ = convert_reply(tokens, 'disc.zip', 'Archive', kind, RUN + '-uefi-%d' % number)
+    made = outputs_named(RUN + '-uefi-%d.iso' % number)
+    check('5.%d a zip that brings no loader gives no %s image, the user is told & 13110 says why' % (number, kind), made == [] and 'Conversion Failed' in reply and re.search(r'-13110,', logged_since(mark)) is not None, (made, reply[-300:]))
+  for number, kind in enumerate(uefi_kinds + ('iso_gpt-boot',), 11):
+    label = '5.%d %s of a zip that brings a loader is what the zip brings' % (number, 'the UEFI half of an iso_gpt-boot image' if kind == 'iso_gpt-boot' else 'what an ' + kind + ' image starts from')
+    if kind == 'iso_gpt-boot' and not reported_ready(report, 'Isohybrid, iso'):
+      print('SKIP  ' + label + ': -v does not report what makes one ready on this installation.', flush=True)
+      continue
+    reply, _ = convert_reply(tokens, 'own-loader.zip', 'Archive', kind, RUN + '-loader-%d' % number)
+    made = outputs_named(RUN + '-loader-%d.iso' % number)
+    check(label, len(made) == 1 and iso_uefi_loader(made[0]) == loader, (len(made), reply[-300:]))
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Part 6. OpenSCAD, from v4.4.9.
+def part_six(report):
+  if not reported_ready(report, 'OpenSCAD, scad') or reported_not_offered(report, 'Scad'):
+    print('SKIP  6 OpenSCAD: -v does not report OpenSCAD ready, or says Scad is not offered, on this installation.', flush=True)
+    return
+  if re.search(r'^  Sandbox identity\s+OWN', report, re.M) is None:
+    print('SKIP  6 OpenSCAD: -v does not say that a sandbox shows the Engine\'s own accounts on this machine.', flush=True)
+    return
+  names, own, shown, finished = ('passwd', 'group', 'machine-id'), {}, {}, threading.Event()
+  for name in names:
+    try: own[name] = open(application_folder() + '/Resources/Engine/Sandbox/' + name).read()
+    except OSError: own[name] = ''
+  # / A rounded block with a hole in it takes OpenSCAD a second or more, so it is seen while it runs.
+  open(os.path.join(WORK, 'block.scad'), 'w').write('difference() { minkowski() { cube([20, 20, 4]); sphere(2, $fn = 28); } translate([10, 10, -5]) cylinder(20, r = 5, $fn = 60); }\n')
+  tokens = new_session()
+  upload(tokens, os.path.join(WORK, 'block.scad'))
+  def watch():
+    while not finished.is_set():
+      for path in glob.glob('/proc/[0-9]*/comm'):
+        folder = os.path.dirname(path)
+        try:
+          if not open(path).read().startswith('openscad'): continue
+          seen = {name: open(folder + '/root/etc/' + name).read() for name in names}
+          seen['account'] = open(folder + '/uid_map').read().split()[0]
+          shown.update(seen)
+        except (OSError, IndexError): continue
+      finished.wait(0.01)
+  watcher = threading.Thread(target=watch, daemon=True)
+  watcher.start()
+  try: reply, made = convert_reply(tokens, 'block.scad', 'Scad', 'stl', RUN + '-block')
+  finally:
+    finished.set()
+    watcher.join()
+  check('6.1 a scad source gives an stl', len(made) == 1 and open(made[0], 'rb').read(5) == b'solid', (len(made), reply[-300:]))
+  for number, name in enumerate(names, 2):
+    check('6.%d its render is shown the Engine\'s own %s, & not this machine\'s' % (number, name), own[name] != '' and shown.get(name) == own[name], (len(shown.get(name, '').splitlines()), 'lines'))
+  account = re.search(r'^sandbox:x:(\d+):', own['passwd'], re.M)
+  check('6.5 & runs as the account that passwd names', account is not None and shown.get('account') == account.group(1), (shown.get('account'), account.group(1) if account else None))
 # / -----------------------------------------------------------------------------------
 
 # / -----------------------------------------------------------------------------------
@@ -628,6 +1539,9 @@ if '1' in PARTS: version_report = part_one()
 else: version_report = hrc('-v')[1]
 if '2' in PARTS: part_two(version_report)
 if '3' in PARTS: part_three(version_report)
+if '4' in PARTS: part_four(version_report)
+if '5' in PARTS: part_five(version_report)
+if '6' in PARTS: part_six(version_report)
 print('hrconvert2-test-e2e: %d checks, %d passed, %d failed.' % (CHECKS, CHECKS - FAILURES, FAILURES), flush=True)
 print('Its uploads are in ' + WORK + '.', flush=True)
 sys.exit(0 if FAILURES == 0 else 1)

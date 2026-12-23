@@ -47,7 +47,7 @@ The pieces, & where each one lives.
   Resources/Workflows                       The shipped library. The workflows that come with a release.
   <data root>/Workflows                     The installed library. Where an administrator adds workflows.
   <data root>/Staged                        Where an administrator stages a workflow from a page, for root to install, from v4.2.2.
-  <session>/Workflow                        One session's job & status, while a workflow runs & until it is read.
+  .workflow-<session>, beside <session>     One session's job & status, while a workflow runs & until it is read.
   UI/<interface>/Resources/JS/HRC2-Workflows.js
                                             The Workflows panel. A library of its own that needs no other.
 
@@ -465,18 +465,23 @@ change before a user presses Run.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --The Status File--
 
-A session's workflow is described by Workflow/status.json in its session folder. The folder is
-created 0700 & every file in it 0600, & a listing of the session leaves folders out, so it is
-never offered to the user as one of their files. Each write goes to a file beside it & is
-renamed into place, so a reader never sees half of one.
+A session's workflow is described by status.json, in a folder beside the session's own from v4.4.9.
+Its name is .workflow- & the name of the session's folder, which holds the user's files & nothing
+the Engine keeps about a workflow. It is created 0700 & every file in it 0600. Each write goes to a
+file beside it & is renamed into place, so a reader never sees half of one. workflowFolderPath() in
+engine.php names it.
 
 THE STATUS IS READ ONCE AFTER IT ENDS.
 The request that reads an ended status, finished, stopped, failed or interrupted, returns it &
 then removes the status, the job & any stop marker. So a page reads its result exactly once,
 & the session is free for the next workflow. A worker writes its final status only where a
 status is still there, so a status that was cleared is never written back.
-Starting another workflow clears an ended one too, & the sweep that ends a session removes the
-whole session folder. Nothing is left behind by any path.
+Starting another workflow clears an ended one too. The sweep keeps the folder while its session is
+there & takes it once the session is gone, & removing an account takes that user's. Nothing is left
+behind by any path. A workflow stops where its session is gone.
+UNTIL v4.4.9 IT WAS Workflow, INSIDE THE SESSION'S FOLDER. Nothing reads one an earlier release left,
+& it goes with the session or the account. A workflow that runs while the installation is updated ends
+as it would have, & what it makes is in the session, but no page shows how it is doing.
 
 What a page or a caller is told. Nothing else in the file leaves the server.
   Available     true when workflows are on.

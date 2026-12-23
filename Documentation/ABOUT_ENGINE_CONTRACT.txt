@@ -546,7 +546,8 @@ awareness, adopts a workflow's session, answers the request, establishes the ses
 establishEngineSession() & loads the Pipeline & Workflow Cores. A session holds StreamTemp & each
 folder the application names in $EngineSessionFolders, & each is a global of the same name holding
 its path. A name must begin with a capital letter, & one that does not, or is StreamTemp, is
-refused with a warning. HRConvert2 names getSandboxProfiles() & ScadTemp.
+refused with a warning. HRConvert2 names getSandboxProfiles(), & no folder from v4.4.9. Until then it
+named ScadTemp.
 
 A SANDBOX PROFILE CAN REQUIRE A SANDBOX, FROM v4.2.7.
 A profile the application supplies may set RequireSandbox, & nothing but TRUE counts. The Engine's

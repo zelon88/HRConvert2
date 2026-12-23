@@ -12,16 +12,17 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.5.
+// / v4.4.9.
 // / The PDF pipeline. pipelineCore.php loads it only to dispatch a Merge or a Split operation.
 // / Error block 42000 through 42019 belongs to this pipeline.
 // / It is an operation pipeline, which merges a selection of PDFs into one, or makes a PDF of each page of every PDF it is handed.
 // / It returns three values, the third being the name of every PDF it made, which the core prints for a button & a workflow passes on.
 // / A pipeline never prints. See contract 6.
 // / It is dispatched by runOperationPipeline('PDF'), never through convert().
-// / PDFUnite merges, PDFSeparate splits & PDFInfo counts pages, each inside the sandbox, in a folder of its own inside the session.
+// / PDFUnite merges, PDFSeparate splits & PDFInfo counts pages, each inside the sandbox, in a folder of its own beside the session's.
 // / A split is held to --Maximum Extracted Files-- & --Maximum Extracted Size--, as an extraction is, because each makes a great many files from one.
-// / Files are scanned through runVirusScan(), verifyFile() & placeSessionFile() are the core's, & cleanFiles() is the Engine's.
+// / Files are scanned through runVirusScan(), verifyFile() & placeSessionFile() are the core's, & makeSessionWorkFolder() & removeWorkFolder() are the
+// / workFolder.php shared module's, from v4.4.9.
 // / See Documentation/ABOUT_PIPELINE_COMPONENTS.txt for the contracts this file obeys.
 // /
 // / <3 Open-Source
@@ -67,17 +68,16 @@ function verifyPageInput($fileName) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to make a folder of its own inside the session for one merge or one split.
+// / A function to make a folder of its own for one merge or one split, which makeSessionWorkFolder() makes beside the session's, from v4.4.9.
 // / Accepts nothing. Returns whether it was made & its path, in that order.
 // / A tool writes only into this folder, so it never writes beside a file it did not make, & what it made is placed in the session from here.
 function makePageFolder() {
   // / Set variables.
-  global $ConvertDir, $EnableMemoryProtection;
+  global $EnableMemoryProtection;
   $FolderWasMade = FALSE;
   $FolderPath = '';
-  $FolderPath = $ConvertDir.'.pages-'.bin2hex(random_bytes(8));
-  if (@mkdir($FolderPath, 0700)) $FolderWasMade = TRUE;
-  else errorEntry('A folder to merge or split PDFs in could not be made, so nothing was made!', 42004, FALSE);
+  list ($FolderWasMade, $FolderPath) = makeSessionWorkFolder('pages');
+  if (!$FolderWasMade) errorEntry('A folder to merge or split PDFs in could not be made, so nothing was made!', 42004, FALSE);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection);
   return array($FolderWasMade, $FolderPath); }
@@ -85,15 +85,12 @@ function makePageFolder() {
 
 // / -----------------------------------------------------------------------------------
 // / A function to take away the folder a merge or a split was made in.
-// / Accepts the folder. Returns TRUE when it is gone.
-// / It goes whatever happened, & the session is the root it may be removed from, so the folder itself goes too.
+// / Accepts the folder. Returns TRUE when it is gone. It goes whatever happened, & removeWorkFolder() warns where it could not be removed.
 function removePageFolder($folderPath) {
   // / Set variables.
-  global $ConvertDir, $EnableMemoryProtection;
+  global $EnableMemoryProtection;
   $FolderIsRemoved = FALSE;
-  clearstatcache(TRUE, (string)$folderPath);
-  $FolderIsRemoved = ((string)$folderPath === '' or !file_exists((string)$folderPath) or cleanFiles((string)$folderPath, array($ConvertDir)));
-  if (!$FolderIsRemoved) warningEntry('A folder PDFs were merged or split in could not be removed. It is removed with the session.');
+  $FolderIsRemoved = ((string)$folderPath === '' or removeWorkFolder((string)$folderPath));
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $folderPath);
   return $FolderIsRemoved; }
@@ -132,7 +129,8 @@ function runPageTool($toolCommand, $readPath, $writePath, $folderPath) {
 // / A function to merge a selection of PDFs into one.
 // / Accepts the PDFs, in the order their pages are to follow one another, & the name to give what it makes, in that order.
 // / Returns whether a PDF was made, whether anything went wrong & the name of the PDF it made, in that order.
-// / Each PDF is copied into the folder as part-1.pdf, part-2.pdf & so on, so a tool never reads a name a user chose.
+// / Each PDF is copied into the folder as part-1.pdf, part-2.pdf & so on, so a tool never reads a name a user chose. The kernel's
+// / copyFileWithoutFollowing() copies it, from v4.4.9, as verifyFile() copies one.
 // / An empty name gives what it makes the name Merged, & a name that is taken is given the next free one.
 // / A selection holding one PDF a scan finds infected is not merged at all, because what it made would hold the infected one.
 function mergePdfFiles($FilesToMerge, $UserFilename) {
@@ -156,7 +154,7 @@ function mergePdfFiles($FilesToMerge, $UserFilename) {
       purgeSensitiveMemory($EnableMemoryProtection, $inputIsUsable, $cleanName, $stagedCopy);
       list ($inputIsUsable, $cleanName, $stagedCopy) = verifyPageInput($file);
       if (!$inputIsUsable) $anyInputRefused = TRUE;
-      else if (!@copy($stagedCopy, $folderPath.DIRECTORY_SEPARATOR.'part-'.(count($partNames) + 1).'.pdf')) $anyInputRefused = TRUE;
+      else if (!copyFileWithoutFollowing($stagedCopy, $folderPath.DIRECTORY_SEPARATOR.'part-'.(count($partNames) + 1).'.pdf', 0666 & ~umask())[0]) $anyInputRefused = TRUE;
       else {
         $partNames[] = 'part-'.(count($partNames) + 1).'.pdf';
         if ($Verbose) logEntry('User selected to Merge file '.$cleanName.'.'); } }
@@ -197,6 +195,7 @@ function mergePdfFiles($FilesToMerge, $UserFilename) {
 // / A function to read how many pages a PDF has, inside the sandbox.
 // / Accepts PDFInfo, the copy of the PDF & the folder the split is made in, in that order. Returns the number of pages, or 0 when it cannot be read.
 // / A PDF that is damaged, or locked with a password, has no number of pages PDFInfo will read, & is never split.
+// / A number is taken only where one line alone of what PDFInfo prints gives one, from v4.4.9, as readPdfPageCount() takes one.
 function countPdfPages($pdfInfoBinary, $stagedCopy, $folderPath) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -206,7 +205,7 @@ function countPdfPages($pdfInfoBinary, $stagedCopy, $folderPath) {
   $pageMatch = array();
   $infoCommand = escapeshellarg((string)$pdfInfoBinary).' '.escapeshellarg((string)$stagedCopy);
   list ($toolRan, $toolOutput) = runPageTool($infoCommand, $stagedCopy, $folderPath.DIRECTORY_SEPARATOR.'info.txt', $folderPath);
-  if ($toolRan && preg_match('/^Pages:\s+([0-9]+)\s*$/m', $toolOutput, $pageMatch) === 1) $PageCount = (int)$pageMatch[1];
+  if ($toolRan && preg_match_all('/^Pages:/m', $toolOutput) === 1 && preg_match('/^Pages:\s+([0-9]+)\s*$/m', $toolOutput, $pageMatch) === 1) $PageCount = (int)$pageMatch[1];
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $toolRan, $infoCommand, $toolOutput, $pageMatch, $pdfInfoBinary, $stagedCopy, $folderPath);
   return $PageCount; }

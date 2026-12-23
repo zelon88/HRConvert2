@@ -12,13 +12,13 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.1.
+// / v4.4.9.
 // / The Image pipeline's converter. pipelineCore.php loads it only to dispatch an Image conversion.
-// / Error block 8000 through 8003 belongs to this pipeline.
+// / Error block 8000 through 8008 belongs to this pipeline.
 // / The OCR pipeline raises 8001 for the same ImageMagick.
 // / ImageMagick comes from verifiedToolPath().
-// / This pipeline carries its own ImageMagick policy, in Policy/policy.xml beside this file.
-// / Each conversion takes it into its sandbox, where it covers the host's.
+// / This pipeline carries its own ImageMagick policies, in Policy/policy.xml &, for a webp, from v4.4.9, in PolicyWebp/policy.xml beside this file.
+// / Each conversion takes one into its sandbox, where it covers the host's.
 // / Nothing is written into the host.
 // / See Documentation/ABOUT_PIPELINE_COMPONENTS.txt for the contracts this file obeys.
 // /
@@ -41,17 +41,26 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / aspect ratio, so an exclamation mark is added when the user supplied both & therefore
 // / asked for both exactly.
 // / A file holding several images is read whole only into a format that holds several, from v4.2.8, & the output's format is named.
+// / A PDF is read into a format that holds several page by page, by each page's number, from v4.4.9, & what ImageMagick held is counted
+// / against the pages PDFInfo counts. ImageMagick 7.1.2-36 reads one page of a PDF read whole & ends with 0, so a picture of one page was
+// / handed over as the whole. Purple_Team NCR-0046.
 function convertImages($pathname, $newPathname, $extension, $height, $width, $rotate) {
   // / Set variables.
-  global $Verbose, $Lol, $Lolol, $StopCounter, $SleepTimer, $DirSep, $EnableMemoryProtection;
+  global $Verbose, $Lol, $Lolol, $StopCounter, $SleepTimer, $DirSep, $EnablePerConversionLimits, $EnableMemoryProtection;
   // / The six value pipeline contract. Success, errors, path, extension, filename & PID.
   // / The last two keep their defaults, & $WorkerPID stays 0 unless a detached process is supervised.
   $OutputFilename = basename($newPathname);
   $WorkerPID = 0;
-  $ConversionSuccess = $ConversionErrors = $commandMayRun = FALSE;
+  $ConversionSuccess = $ConversionErrors = $commandMayRun = $limitIsValid = FALSE;
   $imageBinary = FALSE;
   $returnData = $wh = $wxh = $bgSwitch = $outputExt = $inputExt = $inputFrame = $outputFormat = $magickCommand = $policyFolder = $iconLimit = $inputDecoder = '';
-  $decoderIsNamed = FALSE;
+  $inputImages = $pagesDispose = $pagesPrint = $pagesMarker = $countNotice = $picturesAsked = '';
+  $decoderIsNamed = $ghostscriptIsMissing = $pagesAreCounted = $pagesWereCounted = $pagesAreTooMany = FALSE;
+  $pageCount = $pageNumber = $pagesHeld = $memoryMegabytes = 0;
+  $pagesMatch = array();
+  // / The most pages that are read by their numbers, & the most a webp is made of. It is the list-length both policies allow, because no
+  // / version of ImageMagick reads a page by a number past it.
+  $pageLimit = 128;
   $policyVariables = array();
   // / The formats this pipeline writes that hold several images, as pages, frames or sizes.
   $multiImageOutputs = array('gif', 'tif', 'tiff', 'pdf', 'webp', 'ico');
@@ -98,15 +107,45 @@ function convertImages($pathname, $newPathname, $extension, $height, $width, $ro
     // / The output is written in the format its extension names, & ImageMagick is told so. Asked for a format it cannot write, it
     // / otherwise warns & writes the format it read under the name asked for, so a host without an AVIF encoder handed out a PNG named avif.
     $outputFormat = escapeshellarg(strtoupper($outputExt).':');
+    // / A PDF read into a format that holds several is read page by page, each by its number, as both 7.1.2-36 & 7.1.2-38 read every page
+    // / so. A PDF of more pages than that allows is read whole, as 7.1.2-38 reads every page of one & 7.1.2-36 does not. Either way
+    // / ImageMagick prints how many images it held, after a word of this conversion's own, to be held to the PDF's pages.
+    $inputImages = escapeshellarg($inputDecoder.':').escapeshellarg($pathname).$inputFrame;
+    // / ImageMagick reads no PDF itself & runs Ghostscript to, so a PDF is not attempted without it, from v4.4.9. Until then it left nothing,
+    // / & only ImageMagick's own line in the log said why. Purple_Team NCR-0047.
+    $ghostscriptIsMissing = ($decoderIsNamed && $inputDecoder === 'PDF' && verifiedToolPath('Ghostscript') === FALSE);
+    $pagesAreCounted = ($decoderIsNamed && !$ghostscriptIsMissing && $inputDecoder === 'PDF' && $inputFrame === '' && in_array($outputExt, $multiImageOutputs, TRUE));
+    if ($pagesAreCounted) {
+      list ($pagesWereCounted, $pageCount, $countNotice) = readPdfPageCount($pathname, $newPathname);
+      $pagesAreTooMany = ($pagesWereCounted && $outputExt === 'webp' && $pageCount > $pageLimit);
+      if ($pagesWereCounted && $pageCount <= $pageLimit) {
+        $inputImages = '';
+        for ($pageNumber = 0; $pageNumber < $pageCount; $pageNumber++) $inputImages = $inputImages.($pageNumber > 0 ? ' ' : '').escapeshellarg('PDF:').escapeshellarg($pathname).escapeshellarg('['.$pageNumber.']'); }
+      $pagesMarker = 'pages'.bin2hex(random_bytes(8));
+      $pagesPrint = '-print '.escapeshellarg($pagesMarker.' %n\n').' ';
+      // / A page is ink with nothing behind it, so each page of a gif or a webp is taken away before the next is shown, or the pages before it
+      // / show through. An animation handed in keeps what it says itself, because one saved as what changes needs the picture before.
+      // / What the pages are shown on is then made as large as the largest of them. Each page keeps its own size, & a gif or a webp is shown at
+      // / its first one's, so a page wider or taller than the first was cut to it.
+      $pagesDispose = '-set dispose Background -layers trim-bounds '; }
+    // / A webp of several pictures is written only where they take no more than half of what an image is allowed, each as large as the whole
+    // / is & 4 bytes to a pixel, from v4.4.9. ImageMagick is asked once it holds them all, for a picture of one row that is wider than any may
+    // / be where they take more, so it ends with 1 there & writes nothing. The figure is the Engine's, & where it holds conversions to none
+    // / nothing is asked.
+    if ($outputExt === 'webp' && $EnablePerConversionLimits) {
+      list ($limitIsValid, , $memoryMegabytes) = resolveConversionLimit('imagemagick', TRUE);
+      if ($limitIsValid) $picturesAsked = '-size '.escapeshellarg('%[fx:(n>1&&n*max(w,page.width)*max(h,page.height)>'.((int)$memoryMegabytes * 131072).')?1000000000:1]x1').' '.escapeshellarg('xc:').' +delete '; }
     // / Build & sandbox the command once. It does not change between retries.
     // / The input comes FIRST. -alpha remove is an operation & needs an image already
     // / loaded, so a settings block placed before the input fails with no images found.
-    $magickCommand = escapeshellarg($imageBinary).' '.escapeshellarg($inputDecoder.':').escapeshellarg($pathname).$inputFrame.' '.$bgSwitch.$wh.$rotate.$iconLimit.$outputFormat.escapeshellarg($newPathname);
+    $magickCommand = escapeshellarg($imageBinary).' '.$inputImages.' '.$bgSwitch.$wh.$rotate.$iconLimit.$pagesDispose.$pagesPrint.$picturesAsked.$outputFormat.escapeshellarg($newPathname);
     // / The policy folder is the sandbox's read only resource, where the profile's Overlays put its
     // / policy.xml in place of the host's, & it is named in MAGICK_CONFIGURE_PATH, which ImageMagick
     // / reads before its own configuration, so a host whose policy sits somewhere else still loads
     // / this one first.
-    $policyFolder = dirname(__FILE__).$DirSep.'Policy';
+    // / A webp is made under the policy in PolicyWebp, from v4.4.9. One made of an xpm is not, because an xpm is read whole & that policy
+    // / refuses a large one. What reads the file decides it, not what the file is called.
+    $policyFolder = dirname(__FILE__).$DirSep.(($outputExt === 'webp' && $inputDecoder !== 'XPM') ? 'PolicyWebp' : 'Policy');
     if (is_file($policyFolder.$DirSep.'policy.xml')) $policyVariables = array('MAGICK_CONFIGURE_PATH' => $policyFolder);
     else {
       $policyFolder = '';
@@ -121,6 +160,16 @@ function convertImages($pathname, $newPathname, $extension, $height, $width, $ro
     else if (!$commandMayRun) {
       $ConversionErrors = TRUE;
       errorEntry('Bubblewrap is missing or non functional, so this image conversion cannot be isolated!', 8002, FALSE); }
+    else if ($ghostscriptIsMissing) {
+      $ConversionErrors = TRUE;
+      errorEntry('The installed Ghostscript version is missing, unidentifiable, or too old, & ImageMagick reads a PDF through it!', 8006, FALSE); }
+    else if ($pagesAreCounted && !$pagesWereCounted) {
+      $ConversionErrors = TRUE;
+      errorEntry('The pages of a PDF could not be counted, so no picture of every page was made! '.$countNotice, 8004, FALSE); }
+    // / A PDF that holds more pages than a webp is made of is refused before ImageMagick is run. A gif & a tif of one are made as ever.
+    else if ($pagesAreTooMany) {
+      $ConversionErrors = TRUE;
+      errorEntry('The PDF holds '.$pageCount.' pages & a webp is made of '.$pageLimit.' at most, so none was made!', 8008, FALSE); }
     else {
       if ($Verbose) logEntry('Converting image.');
       // / Attempt the conversion, & stop at the first attempt that leaves a file. From v4.3.1 a converter that ran to its end
@@ -133,17 +182,33 @@ function convertImages($pathname, $newPathname, $extension, $height, $width, $ro
         $stopper++; }
       // / Log the output of the operation to the logfile, if it is not blank.
       if ($Verbose && trim($returnData) !== '') logEntry('ImageMagick returned the following: '.$Lol.'  '.str_replace($Lol, $Lol.'  ', str_replace($Lolol, $Lol, str_replace($Lolol, $Lol, trim($returnData)))));
-      // / Every attempt was made & none left a file.
       // / What the converter printed is logged above, with --Enhanced Logging Verbosity-- on.
-      if (!file_exists($newPathname)) {
+      // / A picture is handed over only where ImageMagick ended with 0, & is taken away otherwise, from v4.4.9. It ends with 1 where it
+      // / could not make or write all of it, as where it has used the memory an image is allowed or there is no room left, & what it leaves
+      // / then may open & be black, or hold the pictures it did write. It ends with 0 where all it had to say was a warning.
+      // / One of a PDF is handed over only where ImageMagick held every page the PDF holds as well. It says how many it held before it
+      // / writes them, so where it stopped before that it is taken to have held none.
+      if ($pagesAreCounted) {
+        $pagesHeld = (preg_match('/'.$pagesMarker.' ([0-9]{1,9})/', (string)$returnData, $pagesMatch) === 1 ? (int)$pagesMatch[1] : 0);
+        if (!file_exists($newPathname) or $pagesHeld !== $pageCount or (int)$exitStatus !== 0) {
+          $ConversionErrors = TRUE;
+          if (file_exists($newPathname)) @unlink($newPathname);
+          errorEntry('ImageMagick held '.$pagesHeld.' of the '.$pageCount.' pages of the PDF & ended with '.(int)$exitStatus.', so no picture of it was handed over!', 8005, FALSE); } }
+      // / Every attempt was made & none left a file.
+      else if (!file_exists($newPathname)) {
         $ConversionErrors = TRUE;
         errorEntry('The image converter produced no file after '.$stopper.' attempt(s)!', 8000, FALSE); }
+      else if ((int)$exitStatus !== 0) {
+        $ConversionErrors = TRUE;
+        @unlink($newPathname);
+        errorEntry('ImageMagick ended with '.(int)$exitStatus.', so the picture it left was not handed over!', 8007, FALSE); }
       // / The output file is the only verdict on whether the conversion produced anything.
       // / This check must stay inside the gates, or a stale output file from an earlier
       // / attempt would report success for a conversion that was refused & never ran.
       if (file_exists($newPathname)) $ConversionSuccess = TRUE; } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $returnData, $stopper, $exitStatus, $pathname, $height, $width, $wxh, $rotate, $wh, $sleepTime, $outputExt, $inputExt, $inputFrame, $outputFormat, $multiImageOutputs, $bgSwitch, $iconLimit, $imageBinary, $magickCommand, $commandMayRun, $policyFolder, $policyVariables, $decoderIsNamed, $inputDecoder);
+  purgeSensitiveMemory($EnableMemoryProtection, $returnData, $stopper, $exitStatus, $pathname, $height, $width, $wxh, $rotate, $wh, $sleepTime, $outputExt, $inputExt, $inputFrame, $outputFormat, $multiImageOutputs, $bgSwitch, $iconLimit, $imageBinary, $magickCommand, $commandMayRun, $policyFolder, $policyVariables, $decoderIsNamed, $inputDecoder,
+    $inputImages, $pagesDispose, $pagesPrint, $pagesMarker, $countNotice, $ghostscriptIsMissing, $pagesAreCounted, $pagesWereCounted, $pagesAreTooMany, $pageCount, $pageNumber, $pagesHeld, $pagesMatch, $pageLimit, $picturesAsked, $limitIsValid, $memoryMegabytes);
   return array($ConversionSuccess, $ConversionErrors, $newPathname, $extension, $OutputFilename, $WorkerPID); }
 // / -----------------------------------------------------------------------------------
 

@@ -49,8 +49,11 @@ WHAT IS HERE.
   test_events_load-cli.php           What engine.php does where the Event Core is not ready, with the kernel's loader a stand-in.
   test_events_engine-cli.php         The kernel loads the real Event Core by the path engine.php names, & events are kept & read back.
   test_kernel-cli.php                An application's argument, sanitizePath(), printableText(), a worker of the application's own
-                                     & a file the kernel opens. Handed an earlier Engine's tree as well, it holds sanitize(),
-                                     sanitizeString() & the Workflow Core's printableWorkflowText() to that Engine's.
+                                     & a file the kernel opens. From v5.1.0ur, a file the kernel makes, writes & copies, by a
+                                     name as long as a disk keeps & with a link at it, & a session's file convertCore.php's
+                                     verifyFile() copies, as canon's v5.1.7 holds them. Handed an earlier
+                                     Engine's tree as well, it holds sanitize(), sanitizeString() & the Workflow Core's
+                                     printableWorkflowText() to that Engine's.
   test_kernel_without_engine-cli.php What the kernel says where the Engine cannot run, & where an installation is beside it.
   test_install-cli.php               -fp installing a release into Application, with a rename, a removal or a mode failing where a
                                      check needs one to. Nothing is removed from Application before the new one is in place.
@@ -157,6 +160,41 @@ WHAT IS HERE.
                                      sandbox & what sandboxWasBuilt() keeps, the LibreOffice module's command with & without
                                      one, the OCR page split refused, Identify's watchdog leaving nothing running, & the three
                                      sweeps --File Deletion Age Threshold-- decides, which sweep nothing at 0.
+  test_fallback-cli.php              The Pipeline Core's fallback, from v5.1.0ur in HRConvert2 v4.4.9: a pair's own place in the
+                                     order, the first pipeline failing in each of seven ways & the second converting the file
+                                     with nothing of the first left beside it, a gate's refusal ending the conversion, the
+                                     window every attempt shares, a gltf's buffers, 34012, & when the user is told. Its made up
+                                     pipelines run real commands, which the tree's own limitCommand() stops by time & by memory.
+                                     Name the release before as a second tree, & its Part 8 compares every pair's first choice.
+  test_outputs-cli.php               How the OCR & LaTeX pipelines take what their tools leave, & the pages of a PDF OCR & Image
+                                     hand over, from v5.1.0ur in HRConvert2 v4.4.9: a scan by each method, eleven pages in
+                                     order, two scans in one request, a second scan of one name, a PDF that holds its text, a
+                                     page or a count that does not come, the most pages & the time a scan may take, & what each
+                                     step takes, with the user's folder on the same filesystem & on another, what has the name a
+                                     typeset PDF or a scan's text is given, how the pages of a gif are kept apart & given room for the largest, & a
+                                     picture ImageMagick could not finish, as the Image, Trace & Identify pipelines take it. It holds
+                                     a webp to the policy, the pages & the room it is made with, & the policies Image carries to each
+                                     other. Its tools are made up, & write what pdftotext, PDFInfo, ImageMagick, Tesseract & XeLaTeX do.
+  test_session_files-cli.php         What the pipelines & a workflow's scan read & write by a name they know beforehand, from
+                                     v5.1.0ur in HRConvert2 v4.4.9: a file placed, a scan's logs & report, an OpenSCAD source,
+                                     the folder it is rendered in & whose accounts its render is shown, the JSON one data tool
+                                     leaves for the next, the names data, a
+                                     model, a gltf's buffer, a workflow's report, Identify's report & a file the core places are
+                                     given, on one filesystem & on two, a file an archive holds under two names, a stream's playlist
+                                     & what was fetched for it, & what the PDF, Metadata, Preview & Archive pipelines copy for a tool
+                                     to read, each with something else at its name. It runs each of the eight pipelines given a
+                                     folder beside the session's own from end to end, & looks where that is. It makes each kind of
+                                     bootable image, has mkisofs & isohybrid fail part way, & asks for a UEFI one with no loader to
+                                     start from. Its launcher & its tools are made up.
+  test_folders-cli.php               The folders a request is served from & works in, & what a sandbox's scratch folders may hold, from
+                                     canon's v5.1.7, inside contained-install.sh: the rules a web server is given, asked of an Apache
+                                     of the suite's own where one is installed, a session's folders & the tally of what it fetched,
+                                     a tool writing more than its conversion is allowed, with this machine's bubblewrap & with an
+                                     older one, & where a workflow's status & job are kept, how each is written, let go & swept, &
+                                     how one is stopped.
+  test_update-cli.php                What an update keeps of an administrator's settings, resets & drops, from canon's v5.1.7, against
+                                     configuration files it writes, with a setting of each shape, each merged file read by PHP
+                                     itself, & the Engine's own template. Purple_Team NCR-0043.
 
 The library, both runners, test_events-cli.php & test_kernel-cli.php were HRProtect's, from its v0.0.7. test_events_load-cli.php
 is HRProtect's suite of that name for the Engine's copy of its functions. The rest are the Engine's own, from v4.3.1.
@@ -168,16 +206,25 @@ v5.0.0, HRCloud3's suites for the Page & Storage Cores, & no example of the kit 
 the Engine's own, from v5.0.0. test_approvals-cli.php is the Engine's own, from v5.1.0. So is test_gate-cli.php, written for
 the Gate Core from the parts of HRConvert2's own gate suite that need none of its gate programs. test_encryption-cli.php &
 test_userkeys-cli.php are the Engine's own, from v5.1.0, HRCloud3's suites for the Encryption Core & for each user's own key.
+test_fallback-cli.php is HRConvert2's, from its v4.4.9, written for the Engine & naming no application, for canon to take.
+test_outputs-cli.php is HRConvert2's too, from its v4.4.9, for the OCR, Image & LaTeX pipelines canon carries as well, for canon
+to take, & so is test_session_files-cli.php, for the Files, Scan, Scad, Data, Model, ModelBlender, Stream, PDF, Metadata, Preview,
+Archive, Extractor, Identify & OCR pipelines & the application's invokeScanOperation() & placeSessionFile(). test_folders-cli.php &
+test_update-cli.php are canon's, from its v5.1.7, taken byte for byte with the Engine's lines they hold.
 
 
 WHAT HAS BEEN RUN.
 
 Each has been run from the root of the Example, assembled from the v5.1.3 kit, inside contained.sh, with PHP 8.3.6.
 
-  test_events-cli.php                440 checks, every one passed.
+  test_events-cli.php                440 checks, every one passed. From HRConvert2 v4.4.9 Part 15 passes over an empty line, as the
+                                     Event Core's reader does, in canon's v5.1.7's words. Until then it failed now & then on a busy
+                                     machine, where the writer that made the day's file wrote a line break before its event.
   test_events_load-cli.php           27 checks, every one passed. Four planted faults in engine.php, each failed it.
   test_events_engine-cli.php         17 checks, every one passed.
-  test_kernel-cli.php                170 checks, every one passed. 172 with the v4.3.0 kit named as the earlier Engine.
+  test_kernel-cli.php                170 checks, every one passed. 172 with the v4.3.0 kit named as the earlier Engine. From
+                                     HRConvert2 v4.4.9, 197 from its root, the 27 more holding the copies & what is made. With
+                                     its candidates 6 & 11 named 9 failed. F49, F138 & F140 each failed it.
   test_kernel_without_engine-cli.php 11 checks, every one passed. Two planted faults in the kernel, each failed it.
   test_install-cli.php               69 checks, every one passed. Five planted faults in the Setup Core, each failed it. From
                                      v5.1.0 two more, a retired path looked for, & a name that only begins like one left out,
@@ -240,6 +287,25 @@ Each has been run from the root of the Example, assembled from the v5.1.3 kit, i
   test_userkeys-cli.php              60 checks, every one passed, from the Example's assembly & from the Starter's. From
                                      v5.1.1, 65 from the Example's, & three planted faults in its two new parts each failed it.
                                      From v5.1.2, 65 from the Starter's as well.
+  test_fallback-cli.php              58 checks, every one passed, from HRConvert2 v4.4.9's root, with v4.4.8's tree named
+                                     second. Seven planted faults in the Pipeline Core each failed it: a gate's refusal that
+                                     does not end the conversion, a pair's own place ignored, a window never opened, a turn
+                                     given more than its share, a gltf's buffers left, nothing recorded for the user, & no
+                                     failed attempt removed. test_gate & test_approvals passed with the dispatcher's new helpers.
+  test_outputs-cli.php               126 checks, every one passed, from HRConvert2 v4.4.9's root. With its candidate 6 named, 59
+                                     failed, two scans in one request & a second scan of one name among them, & the 67 that
+                                     passed hold what is unchanged. With candidate 9 named 28 failed, with candidate 10 named 21 &
+                                     with candidate 11 named 16. F50 to F64, F74 to F77, F86, F94 to F96, F105, F114 & F127 to F133
+                                     are for it.
+  test_session_files-cli.php         198 checks, every one passed, from HRConvert2 v4.4.9's root. With its candidate 6 named 123
+                                     failed, with candidate 9 named 112, with candidate 10 named 78 & with candidate 11 named 26. F66
+                                     to F73, F82 to F85, F87 to F93, F98 to F104, F107, F109 to F113, F115 to F118, F120 to F125 &
+                                     F134 are for it.
+  test_folders-cli.php               77 checks, every one passed, from HRConvert2 v4.4.9's root, with Ubuntu 24.04's Apache in
+                                     view, & 69 where Apache is not installed as Debian & Ubuntu install it. With candidate 6
+                                     named 46 failed & with candidate 11 named 9. F79, F80, F137 & F139 each failed it.
+  test_update-cli.php                20 checks, every one passed, from HRConvert2 v4.4.9's root. With candidate 6 named 13 failed.
+                                     F81 failed it.
 
 ScanCore's own scancore-check-cli.php & scancore-test-cli.php have been run from its folder in the Example's assembly,
 inside contained.sh, from v5.0.1. Every check passed, & all 98 cases. With /tmp writable by root alone, as contained.sh left it

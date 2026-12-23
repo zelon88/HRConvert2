@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v4.1.8.
+// / v4.4.9.
 // / The Files pipeline. Operations on a file that do not care what is inside it.
 // /
 // / Every path arrives as an argument.
@@ -95,18 +95,23 @@ function describeFilesInDirectory($permittedDirectory, $namesToDescribe) {
 // / Returns whether it landed & the name it was given.
 // / The name is sanitized here & the destination is resolved, as for a removal.
 // / The caller controls the name & the content, so a name that traverses would write where nobody permitted.
-// / The source is not sanitized, because it is a file this application already knows the path of.
-// / An existing file of the same name is replaced.
+// / The source is not sanitized, because it is a file this application already knows the path of. It must be a plain file, from v4.4.9.
+// / Whatever has the name is replaced. The file is made new under a name of its own beside it & moved onto the name once it is whole, as
+// / the kernel's copyFileWithoutFollowing() makes one, from v4.4.9. Its permissions are set as it is made, & never let anybody run it.
 function placeFileInDirectory($permittedDirectory, $sourcePath, $destinationName, $permissionLevel) {
   // / Set variables.
   global $EnableMemoryProtection;
   $FileWasPlaced = FALSE;
   $PlacedName = '';
-  $resolvedDirectory = $destinationPath = $resolvedDestination = '';
-  $nameIsSanitized = FALSE;
+  $resolvedDirectory = $destinationPath = $resolvedDestination = $copyNotice = '';
+  $nameIsSanitized = $sourceIsPlain = FALSE;
+  $sourceStatus = array();
   $resolvedDirectory = (string)@realpath((string)$permittedDirectory);
+  clearstatcache(TRUE, (string)$sourcePath);
+  $sourceStatus = @lstat((string)$sourcePath);
+  $sourceIsPlain = (is_array($sourceStatus) && ((int)$sourceStatus['mode'] & 0170000) === 0100000);
   if ($resolvedDirectory === '' or !is_dir($resolvedDirectory)) warningEntry('A file placement was requested in a directory that does not resolve.');
-  else if (!is_file((string)$sourcePath) or !is_readable((string)$sourcePath)) warningEntry('A file placement named a source that is not a readable file.');
+  else if (!$sourceIsPlain or !is_readable((string)$sourcePath)) warningEntry('A file placement named a source that is not a readable file.');
   else {
     list ($destinationName, $nameIsSanitized) = sanitize($destinationName, TRUE);
     if (!$nameIsSanitized or !is_string($destinationName) or $destinationName === '' or $destinationName === '.' or $destinationName === '..') warningEntry('A file placement named something that could not be sanitized. It was refused.');
@@ -117,14 +122,11 @@ function placeFileInDirectory($permittedDirectory, $sourcePath, $destinationName
       $resolvedDestination = (string)@realpath(dirname($destinationPath));
       if ($resolvedDestination !== $resolvedDirectory) warningEntry('A file placement resolved outside the directory it was permitted. It was refused.');
       else {
-        if (file_exists($destinationPath)) @unlink($destinationPath);
-        if (@copy((string)$sourcePath, $destinationPath)) {
-          @chmod($destinationPath, $permissionLevel);
-          $FileWasPlaced = TRUE;
-          $PlacedName = $destinationName; }
-        else warningEntry('A file could not be placed. The permissions or the disk may not allow it.'); } } }
+        list ($FileWasPlaced, $copyNotice) = copyFileWithoutFollowing((string)$sourcePath, $destinationPath, (int)$permissionLevel);
+        if ($FileWasPlaced) $PlacedName = $destinationName;
+        else warningEntry('A file could not be placed. The permissions or the disk may not allow it. '.$copyNotice); } } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $resolvedDirectory, $destinationPath, $resolvedDestination, $nameIsSanitized, $permittedDirectory, $sourcePath, $destinationName, $permissionLevel);
+  purgeSensitiveMemory($EnableMemoryProtection, $resolvedDirectory, $destinationPath, $resolvedDestination, $copyNotice, $nameIsSanitized, $sourceIsPlain, $sourceStatus, $permittedDirectory, $sourcePath, $destinationName, $permissionLevel);
   return array($FileWasPlaced, $PlacedName); }
 // / -----------------------------------------------------------------------------------
 

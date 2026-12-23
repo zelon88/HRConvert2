@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.8.
+// / v4.4.9.
 // / The ModelBlender pipeline's converter, from v4.4.8. pipelineCore.php loads it only to dispatch a Model conversion it declares.
 // / Error block 9100 through 9119 belongs to this pipeline.
 // / It serves the Model family beside the Model pipeline, & is asked first for what it declares, which is every pair that reads x3d,
@@ -113,14 +113,15 @@ function makeBlenderWorkFolders($pathname) {
 // / The buffer takes its name by a link, which fails rather than replaces a name taken since, so nothing of the user's is written over.
 // / Each must be a plain file, because a link placed in the user's folder would be followed when it is downloaded. Whatever else Blender
 // / wrote goes with its folder, as anything an exploited reader wrote would.
-// / The output is renamed where both folders share a filesystem, & copied where they do not.
+// / The output is copied out by the kernel's copyFileWithoutFollowing(), from v4.4.9, on one filesystem & on two. It takes its name once it
+// / is whole, in the place of whatever has the name, & the work folder goes with the copy Blender left.
 // / It places a gltf as the Model pipeline's placeModelOutput() does, & has a name of its own because both pipelines may be loaded at once.
 function placeBlenderOutput($workOutput, $newPathname) {
   // / Set variables.
   global $DirSep, $EnableMemoryProtection;
   $OutputIsPlaced = FALSE;
   $PlacementReason = '';
-  $workBuffer = $placedBuffer = '';
+  $workBuffer = $placedBuffer = $copyNotice = '';
   $bufferIsPlaced = FALSE;
   clearstatcache(TRUE, (string)$workOutput);
   if (!is_file((string)$workOutput) or is_link((string)$workOutput)) $PlacementReason = 'What was written is not a plain file.';
@@ -134,17 +135,16 @@ function placeBlenderOutput($workOutput, $newPathname) {
         else {
           $bufferIsPlaced = @link($workBuffer, $placedBuffer);
           clearstatcache(TRUE, $placedBuffer);
-          if (!$bufferIsPlaced && !file_exists($placedBuffer) && !is_link($placedBuffer)) $bufferIsPlaced = @copy($workBuffer, $placedBuffer);
-          if (!$bufferIsPlaced) $PlacementReason = basename($placedBuffer).', its buffer, was taken or could not be written.'; } } }
+          if (!$bufferIsPlaced && !file_exists($placedBuffer) && !is_link($placedBuffer)) list ($bufferIsPlaced, $copyNotice) = copyFileWithoutFollowing($workBuffer, $placedBuffer, 0666 & ~umask());
+          if (!$bufferIsPlaced) $PlacementReason = trim(basename($placedBuffer).', its buffer, was taken or could not be written. '.$copyNotice); } } }
     if ($PlacementReason === '') {
-      $OutputIsPlaced = (@rename((string)$workOutput, (string)$newPathname) or (@copy((string)$workOutput, (string)$newPathname) && @unlink((string)$workOutput)));
+      list ($OutputIsPlaced, $copyNotice) = copyFileWithoutFollowing((string)$workOutput, (string)$newPathname, 0666 & ~umask());
       if (!$OutputIsPlaced) {
-        $PlacementReason = 'It could not be written there.';
-        @unlink((string)$newPathname);
+        $PlacementReason = 'It could not be written there. '.$copyNotice;
         // / The buffer placed a moment ago is this conversion's own, & is no use without the gltf that names it.
         if ($bufferIsPlaced) @unlink($placedBuffer); } } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $workBuffer, $placedBuffer, $bufferIsPlaced, $workOutput, $newPathname);
+  purgeSensitiveMemory($EnableMemoryProtection, $workBuffer, $placedBuffer, $copyNotice, $bufferIsPlaced, $workOutput, $newPathname);
   return array($OutputIsPlaced, $PlacementReason); }
 // / -----------------------------------------------------------------------------------
 

@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.8.
+// / v4.4.9.
 // / This file declares what the Metadata pipeline is & what it can do.
 // / It is read by pipelineCore.php on every request & it must stay cheap.
 // / It assigns variables & does nothing else, with no functions, no logic & no output.
@@ -33,7 +33,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / The version of this pipeline folder. Read without executing this file, then matched
 // / exactly against the pin in getAcceptedPipelines(). This version covers the whole
 // / folder, so pipeline.php beside it ships & moves with this file.
-$PipelineVersion = 'v4.3.8';
+$PipelineVersion = 'v4.4.9';
 
 // / This is an operation pipeline, as the Extractor is.
 // / It takes a selection of files & makes a copy of each one, without the metadata it carries, beside it in the session.
@@ -63,7 +63,8 @@ $PipelineSubsystem = 'Metadata';
 
 // / Shared modules this pipeline needs, loaded before its converter is loaded.
 // / FFMPEG strips the metadata of a video, a WAV & an AIFF, from v4.3.1, & reads each only with a demuxer the FFMPEG demuxer module names.
-$PipelineSharedModules = array('ffmpegDemuxers.php');
+// / workFolder.php gives an operation a folder of its own beside the session's, from v4.4.9.
+$PipelineSharedModules = array('ffmpegDemuxers.php', 'workFolder.php');
 
 // / The request fields this pipeline actually reads.
 // / Filename names each copy. Without one, a copy is given its file's name, & so the next free one, because that name is the file's own.

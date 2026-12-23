@@ -38,17 +38,18 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 
   Approval record
     Status                                        ADOPTED
-    Approved on                                   12/10/2026
+    Approved on                                   12/22/2026
     Expires on                                    01/01/2028
-    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
+    Audited by                                    Claude Opus 5.6 for Justin Grimes (@zelon88)
     Audit outcome                                 PASSED WITH CONDITIONS
-    Notes or Conditions                           Approved as the Engine builds its sandboxes at v5.1.1. The folder an upload is in is bound last, & nothing
-                                                  is mounted beneath /in, /out or /work. That order keeps CVE-2026-87766 out of reach while the distributions'
-                                                  packages carry it, so a change to it, or a profile that mounts beneath those folders, needs a fresh audit
-                                                  first. Holds at 0.8 or later, where every sandbox carries --disable-userns. On 0.4 to 0.7, which the
-                                                  manifest's floor still admits & Ubuntu 22.04 carries, a sandbox cannot stop a tool making user namespaces.
-                                                  Never installed or run setuid. A fresh audit is due when a distribution ships the fix for CVE-2026-87766,
-                                                  when the manifest's floor moves, or when the Engine changes the flags every sandbox carries.
+    Notes or Conditions                           Approved as the Engine builds its sandboxes in canon v5.1.7 & HRConvert2 v4.4.9. The folder an upload is in
+                                                  is bound last, & nothing is mounted beneath /in, /out or /work. That order keeps CVE-2026-87766 out of reach
+                                                  where a distribution's package still carries it, as Ubuntu's do, so a change to it, or a profile that mounts
+                                                  beneath those folders, needs a fresh audit first. The sandbox's own root & /dev are read only. Holds at 0.8
+                                                  or later, where every sandbox carries --disable-userns. On 0.4 to 0.7, which the manifest's floor still
+                                                  admits & Ubuntu 22.04 carries, a sandbox cannot stop a tool making user namespaces. Never installed or run
+                                                  setuid. A fresh audit is due when Ubuntu ships its fix for CVE-2026-87766, when the manifest's floor moves,
+                                                  or when the Engine changes the flags every sandbox carries.
 
   Manifest facts, read from Resources/Engine/depends.php
     Binary                                        bwrap
@@ -67,32 +68,33 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     1a Security design is amenable to ours        Yes. A small C program that builds a sandbox from unprivileged namespaces, then runs the tool in it & holds
                                                   no privilege of its own, because nothing here installs it setuid. It is the one boundary between a parser &
                                                   the host, so every other approval in these records leans on this one.
-    1b Recent CVEs, issues or exploits            One is open on every platform the products install from. CVE-2026-87766, GHSA-pxhw-h44j-8pfx: during setup,
-                                                  a file or folder bubblewrap creates beneath content it has already mounted can follow a symlink in that
-                                                  content onto the host. It is fixed in 0.12.0. On 12/09/2026 Debian 12 lists it ignored for 0.8.0-2+deb12u1,
-                                                  & Ubuntu withdrew its fix from 22.04, 24.04 & 26.04 in USN-8779-2 after the fix broke Flatpak. The Engine is
-                                                  not exposed as it builds sandboxes at v5.1.1: every mount point is made before the folder an upload is in is
-                                                  bound, which is always last, & nothing is mounted beneath that folder. CVE-2026-41163 & CVE-2020-5291 affect
-                                                  a setuid bubblewrap alone, which nothing here installs.
-    1c Development activity & breakage risk       Active. 0.11.1 was released in March 2026, 0.11.2 in April, 0.12.0 in August, 0.13.0 in September & 0.13.1
-                                                  in October. 0.11.2 deprecated setuid mode. Every flag the Engine passes has been there since 0.8. The risk
-                                                  is the distributions' own: Ubuntu's fix for CVE-2026-87766 broke Flatpak & was withdrawn, & a fix shipped
-                                                  again may resolve links differently. verifySandboxLauncher() proves a sandbox can be built before any tool
-                                                  runs in one, so a launcher that can no longer build one is reported by -v, & the settings decide whether a
-                                                  tool runs without it.
+    1b Recent CVEs, issues or exploits            CVE-2026-87766, GHSA-pxhw-h44j-8pfx: during setup, a file or folder bubblewrap creates beneath content it
+                                                  has already mounted can follow a symlink in that content onto the host. It is fixed in 0.12.0, which Debian
+                                                  12 took whole on 12/21/2026, as 0.12.0-1~deb12u1. Ubuntu still lists 22.04, 24.04 & 26.04 vulnerable, after
+                                                  USN-8779-2 withdrew its fix. The Engine is not exposed on either: every mount point is made before the
+                                                  folder an upload is in is bound, which is always last, & nothing is mounted beneath that folder.
+                                                  CVE-2026-41163 & CVE-2020-5291 affect a setuid bubblewrap alone, which nothing here installs.
+    1c Development activity & breakage risk       Active, with 0.13.1 of October 2026 the newest. 0.12.0 reworked how a sandbox is set up & dropped setuid
+                                                  mode, & Debian 12 went to it from 0.8.0 in one update, so a server or an image that takes its updates has it
+                                                  already. The Engine's flags built the same sandbox on 0.9.0, 0.12.0 & 0.13.1. verifySandboxLauncher() proves
+                                                  a sandbox can be built before any tool runs in one, so a launcher that can no longer build one is reported
+                                                  by -v, & the settings decide whether a tool runs without it.
     1d What it needs to function                  Unprivileged user namespaces, which a kernel may restrict. Ubuntu 23.10 & later grant one only to a program
                                                   under an AppArmor profile that allows it, so on such a host every sandbox runs the Engine's own copy of
-                                                  bwrap, under the profile attached to that copy. A container needs the options the Dockerfile names. It needs
-                                                  no network, no service & no state of its own.
+                                                  bwrap, under the profile attached to that copy. A container needs the options the Dockerfile names. Below
+                                                  0.7.0 it also needs util-linux's mount & unshare, which Prlimit's approval covers. No network, no service &
+                                                  no state of its own. It runs the tool it is handed & nothing else.
     1e Can it be sandboxed or isolated            It is the sandbox. limitCommand() holds it & everything beneath it to the resource ceiling of the tool it
                                                   runs. Where no sandbox can be built, a tool whose profile sets RequireSandbox is refused, & any other is
                                                   refused or run unprotected as --Require Sandbox-- decides, or --Require Sandbox On Docker-- in a container,
                                                   which runs it unprotected by default.
-    1f Security options & hardened configuration  Every sandbox carries --unshare-all, --die-with-parent & --new-session, the system's folders read only, an
-                                                  empty /tmp & /run, & the Engine's own passwd, group & machine-id where it can make them. --unshare-user &
+    1f Security options & hardened configuration  Every sandbox carries --unshare-all, --die-with-parent & --new-session, the system's folders read only, &
+                                                  the Engine's own passwd, group & machine-id where it can make them. Its own root & /dev are read only, so a
+                                                  tool writes in /tmp, /run, /dev/shm & the folder it was handed, & nowhere else. --unshare-user &
                                                   --disable-userns are added where the launcher builds them, which is 0.8 & later. The network is shared only
-                                                  with a call that asks for it, & then with no resolver. No seccomp filter is passed, though this record said
-                                                  one was until this audit.
+                                                  with a call that asks for it, & then with no resolver. Seen from inside each of the 26 profiles' sandboxes:
+                                                  no capability, no network, no way to make a user namespace from 0.9.0, & of the host's folders the system's
+                                                  alone, read only. No seccomp filter is passed.
     1g Could another dependency do this better    No. It is the sandbox Flatpak relies on, & it needs no service & no privilege. A seccomp filter passed to it
                                                   would narrow what a tool may ask of the kernel, & is worth a work order of its own.
     1h Origin & supply chain risk                 The containers project on GitHub, maintained by Simon McVittie & others, & installed from each
@@ -104,12 +106,14 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
                                                   container builds no sandbox unless it was started with the options the Dockerfile names. Below 0.8 a sandbox
                                                   cannot stop a tool making user namespaces.
     2a System package versus a source build       The system package, because each distribution's archive carries its fixes & the AppArmor profile attaches to
-                                                  a copy of it. A source build of 0.13.1 would close CVE-2026-87766 on every platform at the cost of owning
-                                                  every update after it, & is not needed while the Engine's mount order keeps that flaw out of reach.
+                                                  a copy of it: 0.9.0-1ubuntu0.3 on Ubuntu 24.04 & 0.12.0-1~deb12u1 on Debian 12. A source build is not needed
+                                                  while the Engine's mount order keeps CVE-2026-87766 out of reach.
     2b Build flags, libraries & features          The distributions' builds. Ubuntu 24.04 installs it without the setuid bit, & nothing here adds one.
-    2c Minimum version & version edge cases       The manifest says 0.4. --disable-userns needs 0.8, & CVE-2026-87766 is fixed in 0.12.0. Raising the floor to
-                                                  0.8 is proposed to the Owner, & would leave Ubuntu 22.04's 0.6.1 short of it.
-    2d Licensing implications of the build        LGPL-2.0 or later. It is run as a program & never linked, & the products do not redistribute it.
+    2c Minimum version & version edge cases       The manifest says 0.4. Below 0.7.0 the Engine builds its sandbox inside util-linux's mount & unshare, which
+                                                  was run on Ubuntu 22.04 with its own 0.6.1. --disable-userns needs 0.8, & CVE-2026-87766 is fixed in 0.12.0.
+                                                  Raising the floor to 0.8 is proposed to the Owner, & would leave Ubuntu 22.04's 0.6.1 short of it.
+    2d Licensing implications of the build        LGPL-2.0 or later, & from 0.12.0, which Debian 12 has, LGPL-2.1 or later. It is run as a program & never
+                                                  linked, & the products do not redistribute it.
     3a Distribution method                        The distribution's package, from the manifest's entry.
     3b Download source used                       Each distribution's own archive.
     3c How an installer obtains this version      The application's --setup --install-depends installs it, & on a host that restricts user namespaces copies
@@ -121,17 +125,102 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--Ghostscript--
+
+  Approval record
+    Status                                        ADOPTED
+    Approved on                                   12/22/2026
+    Expires on                                    01/01/2028
+    Audited by                                    Claude Opus 5.6 for Justin Grimes (@zelon88)
+    Audit outcome                                 PASSED WITH CONDITIONS
+    Notes or Conditions                           Approved at 10.0 or later from the distribution's archive, to draw a PDF & nothing else, started by
+                                                  ImageMagick inside the sandbox that holds ImageMagick, under the imagemagick & the tesseract profiles, which
+                                                  never run without one. Only with the distribution's fix for CVE-2026-125396, which gets past -dSAFER & is
+                                                  published with its method: 10.02.1~dfsg1-0ubuntu7.10 on Ubuntu 24.04 & 10.0.0~dfsg-11+deb12u9 on Debian 12
+                                                  are the first to have it. A pipeline that hands it PostScript, EPS or XPS needs a fresh audit, & so does one
+                                                  that runs it anywhere else.
+
+  Manifest facts, read from Resources/Contract/depends.php
+    Binary                                        gs
+    Programs                                      -
+    Install type                                  apt
+    Package                                       ghostscript
+    Minimum version                               10.0
+    Required                                      NO
+    Subsystem                                     Images & OCR
+    License                                       AGPL-3.0
+    Depends on                                    Bubblewrap, PDFInfo
+    Source                                        https://www.ghostscript.com
+    Purpose                                       Reads a PDF's pages for ImageMagick, which reads no PDF itself.
+
+  Audit answers. Every one is a judgement a person records here.
+    1a Security design is amenable to ours        With care. PostScript is a programming language, & -dSAFER, Ghostscript's own guard, has been got past many
+                                                  times. ImageMagick always gives it, but the sandbox is what is relied on: no network, the host's system
+                                                  folders to read, & nothing to write in but the conversion's own folder & what goes with the sandbox. Neither
+                                                  pipeline hands it a PostScript program.
+    1b Recent CVEs, issues or exploits            Two are open on both platforms on 12/22/2026: CVE-2026-112922, a read past a buffer in mesh shading, which a
+                                                  PDF can reach, & CVE-2026-110133, in an old font reader that runs only where FreeType is turned off, which
+                                                  nothing here does. Debian has postponed both, & Ubuntu has yet to judge them. Both platforms have fixed
+                                                  CVE-2026-125396, CVE-2026-101258, CVE-2026-103226 & CVE-2026-39919. Ghostscript 10.08.1, of 12/09/2026, is a
+                                                  security release of about a hundred changes, many in how it reads a PDF & none given a CVE, & both
+                                                  platforms' packages are older. So a flaw in reading a PDF is taken to be there, & the sandbox is what holds
+                                                  it.
+    1c Development activity & breakage risk       Active, with 10.08.1 the newest. What is asked of it here is old & steady: one page of a PDF, drawn as a
+                                                  PNG. A release can leave out a drawing device, as 10.08.0 did with some old ones, & ImageMagick asks for one
+                                                  by name. 10.08.1 still has it.
+    1d What it needs to function                  The PDF, its own fonts & resources beneath /usr, & a folder to write in. No network. It runs no other
+                                                  program: over 438 jobs it started none.
+    1e Can it be sandboxed or isolated            Yes, & it always is. It has no profile of its own, because ImageMagick starts it inside its own sandbox: the
+                                                  imagemagick profile's for Image & the tesseract profile's for OCR. Both set RequireSandbox. bisect.sh has
+                                                  not been run on it.
+    1f Security options & hardened configuration  -dSAFER, which ImageMagick always gives it, & a page at a time by -dFirstPage & -dLastPage, but where Image
+                                                  reads a PDF of more than 128 pages whole. Both pipelines name the decoder a file is read with, & their
+                                                  policies refuse to read PostScript, EPS & XPS. Seen with harmless PostScript under 17 pictures' & PDF's
+                                                  names, & in 3 files made to pass for a PDF: Ghostscript was started for one of them alone, a whole PDF with
+                                                  PostScript behind its header, & drew the PDF's page & nothing else.
+    1g Could another dependency do this better    Perhaps. Poppler's pdftoppm draws a PDF's pages without a PostScript interpreter, from a package that is
+                                                  installed already. It has open flaws of its own, & this audit did not compare the two.
+    1h Origin & supply chain risk                 Artifex Software, which also sells it under another licence. It reaches a host through the distribution's
+                                                  signed archive.
+    1i Dependency traps for existing installs     A server that ran Images or OCR without it refused every PDF & did not say why, NCR-0047. From v4.4.9 &
+                                                  v5.1.7 -v & --check-depends name it where it is missing, & a conversion says so with 8006 or 15017.
+    2a System package versus a source build       The system package, because each distribution brings its security fixes: 10.02.1~dfsg1-0ubuntu7.10 on Ubuntu
+                                                  24.04 & 10.0.0~dfsg-11+deb12u9 on Debian 12. A source build would bring 10.08.1's fixes, at the cost of
+                                                  owning every update after it.
+    2b Build flags, libraries & features          The distributions'. ImageMagick runs the program & is built without its library.
+    2c Minimum version & version edge cases       10.0. ImageMagick draws a page through the png16malpha device, which Ghostscript's ordinary build has had
+                                                  since 10.0.0. With Ubuntu 22.04's own 9.55.0 every PDF was refused while -v said OK, unless 9.55.0 was there
+                                                  before ImageMagick was built, because that build asks the host's Ghostscript what it can do. 47 pages of 11
+                                                  PDFs were drawn alike, to less than one level of 255 on average, by Ubuntu 24.04's 10.02.1 & by 10.0.0 built
+                                                  from its source, which is the version Debian 12 packages.
+    2d Licensing implications of the build        AGPL-3.0 or later. The products run it as a program, & do not link to it, change it or bundle it. A Docker
+                                                  image that holds Debian's package hands it on, as it does Debian's other packages, under that package's own
+                                                  licence.
+    3a Distribution method                        The distribution's package, from the manifest's entry.
+    3b Download source used                       Each distribution's own archive.
+    3c How an installer obtains this version      The application's --setup --install-depends. Each product's own installer was run on a clean Ubuntu 24.04, &
+                                                  brought it.
+    3d Inspection of any bundled binary or code   Nothing is bundled.
+    3e Sanity check of the build system           The distribution's.
+    3f Build script provided                      No. Nothing is built.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --ImageMagick--
 
   Approval record
     Status                                        ADOPTED
-    Approved on                                   12/10/2026
+    Approved on                                   12/22/2026
     Expires on                                    01/01/2028
-    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
+    Audited by                                    Claude Opus 5.6 for Justin Grimes (@zelon88)
     Audit outcome                                 PASSED WITH CONDITIONS
-    Notes or Conditions                           Approved as HRConvert2's own build of 7.1.2-36, at the commit Documentation/Build/build-imagemagick-v7.sh
-                                                  pins, with ImageMagick's secure policy, run under the imagemagick sandbox profile, which never runs without
-                                                  a sandbox. A fresh audit is due when the pin moves.
+    Notes or Conditions                           Approved as HRConvert2's own build of 7.1.2-38 alone, at commit 66f4398441a0cdc08324962a98b0c472f7df0cee,
+                                                  which Documentation/Build/build-imagemagick-v7.sh pins, with ImageMagick's secure policy. Each pipeline's
+                                                  own policy covers that one in its sandbox. The imagemagick profile holds Identify, Image & Trace, the
+                                                  tesseract profile holds OCR's pages, & neither ever runs without a sandbox. An installed 7.1.2-36 is not
+                                                  covered: 13 published flaws are open in it, & of a PDF read whole it gives the first page & says nothing. A
+                                                  fresh audit is due when the pin moves, when a pipeline's policy lets more through, or when a pipeline stops
+                                                  holding what it gives to the number of pages a PDF has.
 
   Manifest facts, read from Resources/Contract/depends.php
     Binary                                        magick
@@ -147,30 +236,113 @@ subsystem it declares. A pipeline is detachable, so this record travels with it.
     Purpose                                       Converts raster images & splits pages for OCR.
 
   Audit answers. Every one is a judgement a person records here.
-    1a Security design is amenable to ours        Yes, with care. It reads well over a hundred formats, & its policy is what keeps a coder or a delegate from
-                                                  doing more than converting.
-    1b Recent CVEs, issues or exploits            Every 2026 advisory this audit found was fixed by 7.1.2-32 or earlier, among them CVE-2026-56379, a command
-                                                  injection through SVG fixed in 7.1.2-15, & CVE-2026-109282, fixed in 7.1.2-32. None was found against
-                                                  7.1.2-36 on 12/10/2026.
-    1c Development activity & breakage risk       Very active, with a release most weeks. The pin moves by changing the tag & its commit together.
-    1d What it needs to function                  The file it reads, a folder to write in, & its configuration in /etc/ImageMagick-7.
-    1e Can it be sandboxed or isolated            Yes, & it is never run without one: the imagemagick profile sets RequireSandbox. bisect.sh has not been run
-                                                  on it.
+    1a Security design is amenable to ours        Yes, with care. It reads well over 200 formats, & its policy is what keeps a coder or a delegate from doing
+                                                  more than converting. Image, OCR & Trace also name the one decoder each file is read with. From 7.1.2-38 a
+                                                  rule that names a format covers the other names its module has, so the policies the four pipelines carry
+                                                  refuse more than they did, & nothing a pipeline needs.
+    1b Recent CVEs, issues or exploits            No advisory published by 12/22/2026 is open in 7.1.2-38. 7.1.2-37 & 7.1.2-38 fixed the 13 published with
+                                                  them on 12/6/2026 & 12/13/2026, among them CVE-2026-151153 & CVE-2026-151767, & ImageMagick's issue 9124, by
+                                                  which 7.1.2-36 read one page of any PDF. CVE-2026-157208, published on 12/22/2026, is of an older fix taken
+                                                  without the part that makes it work. 7.1.2-38 has both parts, & refused each of 300 damaged bzip2 pictures.
+                                                  ImageMagick's main branch holds seven more security fixes that no release has. It has not published them, so
+                                                  this says no more of them. Its issue 9215 is open in 7.1.2-38, as it was in 7.1.2-36: a lossy JPEG XL that
+                                                  carries a colour profile of its own comes out too dark. Main has fixed it.
+    1c Development activity & breakage risk       Very active, with a release most weeks, & a release can break what worked. 7.1.2-36 did, was reported two
+                                                  days later, & was approved here three weeks after that. So an audit reads what has been reported against a
+                                                  release & fixed since, not its advisories alone. The pin moves by changing the tag & its commit together.
+    1d What it needs to function                  The file it reads, a folder to write in & its configuration in /usr/local/etc/ImageMagick-7. No network. To
+                                                  read a PDF it runs Ghostscript's gs, which the manifest declares & which has an approval of its own. Its
+                                                  configuration names some thirty programs more. Every program started by 438 jobs of these four pipelines was
+                                                  written down, & it started none of them.
+    1e Can it be sandboxed or isolated            Yes, & it is never run without one. The imagemagick & the tesseract profiles both set RequireSandbox, give
+                                                  it no network, & put the pipeline's own policy over the installed one. Both were read again as v4.4.9 &
+                                                  v5.1.7 have them. bisect.sh has not been run on it.
     1f Security options & hardened configuration  Built --with-security-policy=secure, ImageMagick's restrictive policy for untrusted files, with a quantum
-                                                  depth of 8.
+                                                  depth of 8, _FORTIFY_SOURCE=3, the stack protector & full RELRO. The script looks for each in what it
+                                                  installed, & found each. OCR's own policy lets a scan have 1,000 pages, where it was 128: one of 1,000 came
+                                                  whole & in order, & one of 1,001 was refused before a page was drawn. The policies of Identify, Image &
+                                                  Trace have not changed.
     1g Could another dependency do this better    No.
     1h Origin & supply chain risk                 github.com/ImageMagick/ImageMagick, fetched at its tag & built only where the tag still names the pinned
-                                                  commit.
-    1i Dependency traps for existing installs     The secure policy refuses some formats a default build reads. A build takes a long time on a small board.
+                                                  commit. The tag is not signed, so the commit is what the script holds it to.
+    1i Dependency traps for existing installs     A server that has 7.1.2-36 keeps it, because the manifest reads its version as 7.1 & no dependency command
+                                                  builds an installed one again. The script, run by hand over a 7.1.2-36, replaced it & its policy. The secure
+                                                  policy refuses some formats a default build reads. A build takes a long time on a small board.
     2a System package versus a source build       A source build, because Debian 12 & Ubuntu 24.04 carry ImageMagick 6.
-    2b Build flags, libraries & features          HEIC, AVIF, JPEG XL, JPEG 2000, OpenEXR & camera raw on, the secure policy, a quantum depth of 8 & shared
-                                                  libraries.
-    2c Minimum version & version edge cases       7.1, the manifest's floor, & 7.1.2-36 as built.
+    2b Build flags, libraries & features          HEIC, AVIF, JPEG XL, JPEG 2000, WebP, OpenEXR & camera raw on, the secure policy, a quantum depth of 8 &
+                                                  shared libraries, without Ghostscript's library. Each format was read from real files, & each but camera raw
+                                                  was written & read back by another project's own tool.
+    2c Minimum version & version edge cases       7.1, the manifest's floor, & 7.1.2-38 as built. 7.1.2-36 is the one release that loses a PDF's pages.
     2d Licensing implications of the build        The ImageMagick License, which is Apache-2.0 in form & compatible with GPLv3.
     3a Distribution method                        Built from source on each host, & never bundled.
     3b Download source used                       github.com/ImageMagick/ImageMagick, by tag & commit.
-    3c How an installer obtains this version      The application's --setup --install-depends runs build-imagemagick-v7.sh.
+    3c How an installer obtains this version      The application's --setup --install-depends runs build-imagemagick-v7.sh where no ImageMagick 7.1 is
+                                                  installed. Where one is, an administrator runs the script by hand.
     3d Inspection of any bundled binary or code   Nothing is bundled.
-    3e Sanity check of the build system           The script refuses a tag that no longer names the pinned commit, & removes nothing until it has.
+    3e Sanity check of the build system           The script refuses a tag that no longer names the pinned commit, & removes nothing until it has. Given a
+                                                  commit one digit wrong, it stopped & left the installed ImageMagick as it was.
     3f Build script provided                      Yes. Documentation/Build/build-imagemagick-v7.sh.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--PDFInfo--
+
+  Approval record
+    Status                                        ADOPTED
+    Approved on                                   12/22/2026
+    Expires on                                    01/01/2028
+    Audited by                                    Claude Opus 5.6 for Justin Grimes (@zelon88)
+    Audit outcome                                 PASSED WITH CONDITIONS
+    Notes or Conditions                           Approved at 20.09 or later from the distribution's archive, to count a PDF's pages for Image & OCR, through
+                                                  readPdfPageCount() alone, which gives it the PDF's path & nothing else. The poppler profile does not set
+                                                  RequireSandbox, so that function refuses to ask it where no sandbox was built. A pipeline that gives it a
+                                                  password, a web address or another of its options needs a fresh audit. Identify & PDF run it as well, & this
+                                                  does not cover them.
+
+  Manifest facts, read from Resources/Contract/depends.php
+    Binary                                        pdfinfo
+    Programs                                      -
+    Install type                                  apt
+    Package                                       poppler-utils
+    Minimum version                               20.09
+    Required                                      NO
+    Subsystem                                     Documents & OCR
+    License                                       GPL-2.0
+    Depends on                                    -
+    Source                                        https://poppler.freedesktop.org
+    Purpose                                       Reads the page count, the version & the encryption of a PDF for Identify, & counts the pages Image & OCR read.
+
+  Audit answers. Every one is a judgement a person records here.
+    1a Security design is amenable to ours        Yes. It opens a PDF, prints what the PDF says of itself, & draws nothing.
+    1b Recent CVEs, issues or exploits            On 12/22/2026 Ubuntu 24.04's 24.02.0-1ubuntu9.11 has seven flaws open, CVE-2026-131842 to 131847 &
+                                                  CVE-2026-93653, & Debian 12's 22.12.0-2+deb12u3 has those & more, CVE-2026-107705 among them. As each is
+                                                  described, none is in what is asked of it here: they are in drawing a page, in the fonts, pictures &
+                                                  functions a page uses, in signatures & forms, in reading from the web, in pdfdetach & pdftohtml, or need a
+                                                  password of more than 127 bytes. A flaw in how a PDF is opened would be in reach, & the sandbox is what
+                                                  holds one.
+    1c Development activity & breakage risk       Very active, with a release every month. The line it prints a count on has not changed between 22.02.0 &
+                                                  24.02.0.
+    1d What it needs to function                  The PDF. It writes nothing, & has no network. It runs no other program: over 438 jobs it started none.
+    1e Can it be sandboxed or isolated            Yes, under the poppler profile, which adds nothing to the Engine's base. The profile does not set
+                                                  RequireSandbox, so readPdfPageCount() asks whether a sandbox was built, & counts nothing without one. Image
+                                                  & OCR then refuse the PDF, with 8004 & 15018. bisect.sh has not been run on it.
+    1f Security options & hardened configuration  None of its own beyond the sandbox.
+    1g Could another dependency do this better    No. ImageMagick says how many pages it gave, & this count is there to check that, so it has to come from
+                                                  another program.
+    1h Origin & supply chain risk                 freedesktop.org's Poppler, installed from each distribution's archive.
+    1i Dependency traps for existing installs     Without a count, because PDFInfo is missing or a PDF is locked or damaged, Image gives no picture of every
+                                                  page & OCR reads no scan, & the user is told. A single picture asks for the first page alone & needs no
+                                                  count.
+    2a System package versus a source build       The system package. Ubuntu 24.04 carries 24.02.0 & Debian 12 carries 22.12.0.
+    2b Build flags, libraries & features          The distributions'.
+    2c Minimum version & version edge cases       20.09, the manifest's floor, which is Debian 11's & was not run. 22.02.0, from Ubuntu 22.04, & 24.02.0 said
+                                                  the same of 41 PDFs, of 1 to 1,001 pages, one of them locked & so without a count.
+    2d Licensing implications of the build        GPL-2.0. It is run as a program & never linked.
+    3a Distribution method                        The distribution's package, poppler-utils, from the manifest's entry.
+    3b Download source used                       Each distribution's own archive.
+    3c How an installer obtains this version      The application's --setup --install-depends. Each product's own installer was run on a clean Ubuntu 24.04, &
+                                                  brought it.
+    3d Inspection of any bundled binary or code   Nothing is bundled.
+    3e Sanity check of the build system           The distribution's.
+    3f Build script provided                      No. Nothing is built.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

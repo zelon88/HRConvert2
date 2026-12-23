@@ -11,7 +11,7 @@
 # / on a server for users of any web browser without authentication.
 # /
 # / File Information ...
-# / v4.4.8.
+# / v4.4.9.
 # / This file plants the faults Documentation/Build/hrconvert2-faults.txt declares, one at a time, & says whether the tool each
 # / names caught it & passed again once it was taken out. It is how a tool of HRConvert2's is seen to fail, which SOP-007 asks of
 # / a calibration. It was the HRConvert2 chat's own fault planter until v4.4.4, when Purple_Team NCR-0010 asked for it here, with
@@ -25,7 +25,9 @@
 # /   --installed=FOLDER  The Application folder of an installation kept for testing, for a fault planted Where: installed.
 # /   --hosted=FOLDER     The hosted folder of that installation, for a fault planted Where: hosted.
 # /
-# / A fault planted in the tree is planted in a copy of it, made once in a new folder in /tmp, & never in the tree itself.
+# / A fault planted in the tree is planted in a copy of it, made once in a new folder in /var/tmp, & never in the tree itself.
+# / The copy was made in /tmp until v4.4.9, where the Engine's contained runner, which gives each suite a /tmp of its own, could
+# / not see it, so no fault of an Engine suite could be planted.
 # / A fault planted in an installation is planted in the file named, & that file is written back byte for byte afterwards, &
 # / checked. A fault whose Where names an installation that was not given, or whose Needs names a program this machine has not,
 # / is SKIPPED & said so, & counts as neither caught nor missed.
@@ -177,7 +179,7 @@ OUTPUT = tempfile.mkdtemp(prefix='hrconvert2-faults-output.')
 os.chmod(OUTPUT, 0o755)
 print('What each run prints is kept in ' + OUTPUT + '.', flush=True)
 if any(fault['Where'] == 'tree' for fault in FAULTS):
-  PLACES['tree'] = tempfile.mkdtemp(prefix='hrconvert2-faults.')
+  PLACES['tree'] = tempfile.mkdtemp(prefix='hrconvert2-faults.', dir='/var/tmp')
   os.chmod(PLACES['tree'], 0o755)
   shutil.copytree(TREE, PLACES['tree'], dirs_exist_ok=True, symlinks=True, ignore=shutil.ignore_patterns('.git', '__pycache__'))
   print('The tree is copied to ' + PLACES['tree'] + ', & every fault Where: tree is planted there.', flush=True)

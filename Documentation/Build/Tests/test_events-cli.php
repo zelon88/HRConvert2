@@ -41,7 +41,8 @@ $EventLoc = '';
 $kernelFile = $tree.'/Resources/Kernel/kernel.php';
 $coreFile = $tree.'/Resources/Engine/Cores/eventCore.php';
 if (!is_file($coreFile)) testStop($coreFile.' does not exist, so there is no Event Core to test.');
-liftFunctions($kernelFile, array('getChildFunction', 'purgeSensitiveMemory', 'pathIsTrustedByRoot', 'findAccountDatabaseEntry', 'identifyRunningAccount', 'folderIsHeldForRoot', 'openFileWithoutFollowing', 'printableText'), array());
+liftFunctions($kernelFile, array('getChildFunction', 'purgeSensitiveMemory', 'pathIsTrustedByRoot', 'findAccountDatabaseEntry', 'identifyRunningAccount', 'folderIsHeldForRoot', 'temporaryPathBeside', 'openFileWithoutFollowing', 'printableText'), array());
+liftFunctions($kernelFile, array('createFileWithoutFollowing'), array('rename', 'unlink'));
 $coreCalls = forbiddenCallsIn(token_get_all((string)file_get_contents($coreFile)), array());
 if (count($coreCalls) > 0) testStop('The Event Core calls '.implode(', ', $coreCalls).', & this suite does not load a core that removes, renames or runs anything.');
 require $coreFile;
@@ -758,6 +759,9 @@ if ($mountStatus === 0) {
 
 
 // Part 15. Several writers at once.
+// From v5.1.0ur a line that holds nothing is passed over, as readEventDay() passes over it. The writer that created the day's file holds
+// it open for writing alone, so where another writer took the lock first, it cannot read the last byte & writes a line break before its
+// event, as recordEvent() says it does. Until then this check counted that empty line, & failed now & then on a busy machine.
 $writersFolder = eventFolder('p15');
 awayFromMidnight();
 $writers = array();
@@ -769,6 +773,7 @@ foreach ($writers as $writerTag => $writer) {
 check('four processes each kept 250 events & said so', $writersEnded === TRUE);
 $writtenLines = array();
 foreach (folderNames($writersFolder) as $writtenName) $writtenLines = array_merge($writtenLines, fileLines($writersFolder.'/'.$writtenName));
+$writtenLines = array_values(array_filter($writtenLines, function ($writtenLine) { return $writtenLine !== ''; }));
 $everyLineWhole = TRUE;
 $writtenIdentifiers = array();
 $lastNumber = array('a' => 0, 'b' => 0, 'c' => 0, 'd' => 0);

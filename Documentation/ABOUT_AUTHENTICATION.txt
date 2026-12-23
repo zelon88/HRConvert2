@@ -424,8 +424,9 @@ START OVER IS NOT OFFERED TO A SIGNED IN USER, from v4.2.3. Start Over deletes e
 lists, & a signed in user's files are kept for them on purpose, so only a visitor who has not signed
 in is offered it. A file's own Delete still deletes it, & so does a workflow's Delete step.
 
-Removing an account removes its folder & every file in it, & where the application offers libraries,
-its space in every personal library, from v5.0.0. What it wrote in a shared library is kept.
+Removing an account removes its folder & every file in it, what the Engine keeps about its workflow, &
+where the application offers libraries, its space in every personal library, from v5.0.0. What it
+wrote in a shared library is kept.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -568,6 +569,7 @@ See --Staging For Every User-- in ABOUT_WORKFLOWS.txt.
                               changed in place. Named as the account is.
   Accounts/swept              The time of the last sweep.
   Users/<FOLDER>/             The files one user keeps.
+  Users/.workflow-<FOLDER>/   What the Engine keeps about that user's workflow, from v4.4.9.
 
 A RECORD IS READ AS TEXT & NEVER RUN. Its first line ends any attempt to run it as PHP, & its second
 holds the record as JSON. A record is changed in place under a lock, so two requests never write

@@ -168,8 +168,8 @@ Every sanitized copy lives in one directory, the render runs with that directory
 directory, so a bare name resolves. An absolute path would not, because inside the sandbox that
 directory is mounted somewhere else entirely & the real path does not exist at all.
 
-The originals are never modified. Sanitized copies are written to ScadTemp & the render reads
-only those.
+The originals are never modified. Sanitized copies are written to a folder made for the one
+render, which the code calls ScadTemp, & the render reads only those.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

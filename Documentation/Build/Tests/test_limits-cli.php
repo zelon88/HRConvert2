@@ -60,6 +60,7 @@ function verifySandboxLauncher(...$arguments) { notHere('verifySandboxLauncher')
 function sandboxIdentityFlags(...$arguments) { notHere('sandboxIdentityFlags'); }
 function sandboxAccountFlags(...$arguments) { notHere('sandboxAccountFlags'); }
 function sandboxProfileFlags(...$arguments) { notHere('sandboxProfileFlags'); }
+function sandboxScratchFlags(...$arguments) { notHere('sandboxScratchFlags'); }
 function sandboxOverlayFlags(...$arguments) { notHere('sandboxOverlayFlags'); }
 function sandboxIsRequired(...$arguments) { notHere('sandboxIsRequired'); }
 function sandboxRequiredProfiles(...$arguments) { notHere('sandboxRequiredProfiles'); }
@@ -73,6 +74,12 @@ function imageMagickDecoder(...$arguments) { notHere('imageMagickDecoder'); }
 function convertWithLibreOffice(...$arguments) { notHere('convertWithLibreOffice'); }
 function verifyDocumentConversionEngine(...$arguments) { notHere('verifyDocumentConversionEngine'); }
 function runVirusScan(...$arguments) { notHere('runVirusScan'); }
+function runPipelineCommand(...$arguments) { notHere('runPipelineCommand'); }
+function readPdfPageCount(...$arguments) { notHere('readPdfPageCount'); }
+function makeWorkFolder(...$arguments) { notHere('makeWorkFolder'); }
+function makeSessionWorkFolder(...$arguments) { notHere('makeSessionWorkFolder'); }
+function removeWorkFolder(...$arguments) { notHere('removeWorkFolder'); }
+function copyFileWithoutFollowing(...$arguments) { notHere('copyFileWithoutFollowing'); }
 function cleanDataLocation(...$arguments) { notHere('cleanDataLocation'); }
 function verifyRequiredDirs(...$arguments) { notHere('verifyRequiredDirs'); }
 function enumerateDataLocations(...$arguments) { notHere('enumerateDataLocations'); }
@@ -98,13 +105,17 @@ liftFunctions($identifyFile, array('identifyRunCommand'), array('proc_open'));
 liftFunctions($pipelineCoreFile, array('pipelineCommandWasStopped', 'pipelineCommandWasInterrupted', 'discardInterruptedOutput'), array('unlink'));
 standInFor('lim', array('locateDependency', 'webServerAccountNumbers', 'resolveConversionLimit', 'resolveConversionRuntime', 'sandboxProfileAsks', 'cgroupDelegationIsAvailable'));
 liftFunctionsInto('lim', $engineFile, array('verifySystemdRun', 'limitCommand'), array('exec'));
-standInFor('sc', array('verifySandboxLauncher', 'sandboxIdentityFlags', 'sandboxProfileAsks', 'sandboxAccountFlags', 'sandboxProfileFlags', 'sandboxOverlayFlags', 'sandboxIsRequired', 'sandboxRequiredProfiles', 'limitCommand', 'sandboxWasBuilt'));
-liftFunctionsInto('sc', $engineFile, array('sandboxCommand'), array());
+standInFor('sc', array('verifySandboxLauncher', 'sandboxScratchFlags', 'sandboxIdentityFlags', 'sandboxProfileAsks', 'sandboxAccountFlags', 'sandboxProfileFlags', 'sandboxOverlayFlags', 'sandboxIsRequired', 'sandboxRequiredProfiles', 'limitCommand', 'sandboxWasBuilt'));
+// What a sandbox's scratch folders may hold is test_folders-cli.php's to ask, from v5.1.7, so its answer here is a stand-in's.
+liftFunctionsInto('sc', $engineFile, array('sandboxSealFlags', 'sandboxCommand'), array());
 liftFunctionsInto('sb', $engineFile, array('sandboxWasBuilt'), array());
 standInFor('lo', array('locateDependency', 'makeLibreOfficeInput', 'sanitizeDocumentLinks', 'sandboxCommand', 'sandboxWasBuilt', 'makeLibreOfficeProfile', 'removeLibreOfficeProfile', 'limitCommand'));
 liftFunctionsInto('lo', $libreOfficeFile, array('convertWithLibreOffice'), array('exec', 'rename'));
-standInFor('ocr', array('verifiedToolPath', 'sanitize', 'verifyFile', 'imageMagickDecoder', 'sandboxCommand', 'shell_exec', 'convertWithLibreOffice', 'verifyDocumentConversionEngine', 'runVirusScan'));
-liftFunctionsInto('ocr', $ocrFile, array('ocrFiles'), array('shell_exec', 'rename'));
+standInFor('ocr', array('verifiedToolPath', 'sanitize', 'verifyFile', 'imageMagickDecoder', 'sandboxCommand', 'runPipelineCommand', 'readPdfPageCount', 'resolveConversionRuntime', 'makeWorkFolder', 'makeSessionWorkFolder', 'removeWorkFolder', 'copyFileWithoutFollowing',
+  'convertWithLibreOffice', 'verifyDocumentConversionEngine', 'runVirusScan'));
+// ocrFiles() reads each file in a folder of its own, from v5.1.0ur in HRConvert2 v4.4.9, & hands a scan to readScanPages(). Each of the
+// three removes or moves what its tools left there.
+liftFunctionsInto('ocr', $ocrFile, array('runOcrTool', 'readScanPages', 'ocrFiles'), array('rename', 'unlink'));
 standInFor('sw', array('cleanDataLocation', 'verifyRequiredDirs', 'enumerateDataLocations', 'runAsAccount'));
 liftFunctionsInto('sw', $engineFile, array('prepareWebRequest', 'runEngineCleanCommand'), array());
 liftFunctionsInto('sw', $resourceManagerFile, array('cleanEveryConvertLoc'), array());
@@ -163,7 +174,8 @@ check('an answer that is not TRUE is FALSE', sb\sandboxWasBuilt(1) === FALSE && 
 // Its command is limited either way, so the command it returns is never the one it was handed.
 function sandboxHooks($bubblewrapWorks, $sandboxIsRequired) {
   return array(
-    'verifySandboxLauncher' => function ($arguments, $count) use ($bubblewrapWorks) { return array('answer', $bubblewrapWorks ? array('/usr/bin/bwrap', "'/usr/bin/bwrap'", FALSE, FALSE) : array(FALSE, '', FALSE, FALSE)); },
+    'verifySandboxLauncher' => function ($arguments, $count) use ($bubblewrapWorks) { return array('answer', $bubblewrapWorks ? array('/usr/bin/bwrap', "'/usr/bin/bwrap'", FALSE, FALSE, 'size') : array(FALSE, '', FALSE, FALSE, '')); },
+    'sandboxScratchFlags' => function ($arguments, $count) { return array('answer', array($arguments[0], ' --tmpfs', 0)); },
     'sandboxIdentityFlags' => function ($arguments, $count) { return array('answer', array(FALSE, '')); },
     'sandboxProfileAsks' => function ($arguments, $count) { return array('answer', FALSE); },
     'sandboxAccountFlags' => function ($arguments, $count) { return array('answer', array(1000, '')); },
@@ -237,7 +249,7 @@ setHooks(array());
 
 
 // Part 5. An OCR page split a required sandbox cannot isolate is refused & never run, as every other OCR command is.
-// Until v5.0.0 it ran anyway, unsandboxed & unlimited. Every command is refused here, & shell_exec() records what it is handed.
+// Until v5.0.0 it ran anyway, unsandboxed & unlimited. Every command is refused here, & runPipelineCommand() records what it is handed.
 $ocrFolder = makeFolder(scratchPath('ocr'), 0700);
 $ConvertTempDir = $ocrFolder;
 $ocrInput = writeScratchFile($ocrFolder.'/scan.pdf', '%PDF-1.4 a page this suite wrote', 0600);
@@ -249,7 +261,13 @@ setHooks(array(
   'verifyFile' => function ($arguments, $count) use ($ocrInput, $ocrFolder) { return array('answer', array(TRUE, $ocrInput, $ocrInput, 'pdf', $ocrFolder.'/scan.txt', 'scan.txt')); },
   'imageMagickDecoder' => function ($arguments, $count) { return array('answer', array(TRUE, 'pdf')); },
   'sandboxCommand' => function ($arguments, $count) { return array('answer', array(FALSE, "printf '%s' refused")); },
-  'shell_exec' => function ($arguments, $count) { $GLOBALS['ShellCommands'][] = $arguments[0]; return array('answer', ''); },
+  'runPipelineCommand' => function ($arguments, $count) { $GLOBALS['ShellCommands'][] = $arguments[0]; return array('answer', array('', 0)); },
+  'readPdfPageCount' => function ($arguments, $count) { return array('answer', array(TRUE, 1, '')); },
+  'resolveConversionRuntime' => function ($arguments, $count) { return array('answer', array(TRUE, 60)); },
+  'makeWorkFolder' => function ($arguments, $count) use ($ocrFolder) { return array('answer', array(TRUE, $ocrFolder)); },
+  'makeSessionWorkFolder' => function ($arguments, $count) use ($ocrFolder) { return array('answer', array(TRUE, $ocrFolder)); },
+  'removeWorkFolder' => function ($arguments, $count) { return array('answer', TRUE); },
+  'copyFileWithoutFollowing' => function ($arguments, $count) { return array('answer', array(TRUE, '')); },
   'convertWithLibreOffice' => function ($arguments, $count) { return array('answer', array(FALSE, '', FALSE, FALSE)); },
   'verifyDocumentConversionEngine' => function ($arguments, $count) { return array('answer', array(FALSE, 0)); },
   'runVirusScan' => function ($arguments, $count) { notHere('runVirusScan'); }));

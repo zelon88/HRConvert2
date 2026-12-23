@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.5.
+// / v4.4.9.
 // / The Metadata pipeline. pipelineCore.php loads it only to dispatch a Strip Metadata operation.
 // / Error block 41000 through 41019 belongs to this pipeline.
 // / It declares the FFMPEG demuxer shared module, which Pipeline Core loads before it.
@@ -23,7 +23,8 @@
 // / mat2 strips the metadata, in its lightweight mode, inside the sandbox. A photo is not encoded again & a PDF keeps its text.
 // / FFMPEG strips a video's, a WAV's & an AIFF's, from v4.3.1, with the command mat2 ran for each, inside the sandbox FFMPEG is never run without.
 // / mat2 is started by verifiedToolCommand(), as the Dependency Core verified it, which is by the distribution's own Python.
-// / Files are scanned through runVirusScan(), verifyFile(), metadataOperationFormats() & placeSessionFile() are the core's, & cleanFiles() is the Engine's.
+// / Files are scanned through runVirusScan(), verifyFile(), metadataOperationFormats() & placeSessionFile() are the core's, & makeSessionWorkFolder() &
+// / removeWorkFolder() are the workFolder.php shared module's, from v4.4.9.
 // / See Documentation/ABOUT_PIPELINE_COMPONENTS.txt for the contracts this file obeys.
 // /
 // / <3 Open-Source
@@ -100,30 +101,31 @@ function ffmpegStripCommand($ffmpegBinary, $stagedInput, $cleanedOutput, $fileEx
 // / Accepts mat2 with the arguments that keep it from starting a sandbox of its own, the verified copy of the file, the file's extension & the name the clean copy is given, in that order.
 // / Returns whether a clean copy was placed, the name it was placed under & whether anything went wrong, in that order.
 // / The file is copied into the folder as input & its extension, so no tool reads a name a user chose or writes beside a file it did not make.
+// / It is copied by the kernel's copyFileWithoutFollowing(), from v4.4.9, as verifyFile() copies one.
 // / mat2 writes the clean copy beside what it read, as input.cleaned & the extension, & that copy is what is placed. FFMPEG is told to write it there.
 // / Lightweight mode removes what ExifTool, Mutagen & mat2's own readers can see, & leaves what a file shows as it was.
 // / Its other mode turns every page of a PDF into a picture & encodes a photo again, so it is never used here.
 // / A video, a WAV & an AIFF are stripped by FFMPEG, from v4.3.1, under the ffmpeg profile, as metadataDemuxers() says, & mat2 strips everything else.
 // / Neither profile is run without a sandbox, so neither tool reads a file outside the sandbox. FFMPEG is asked for as it is verified.
-// / The folder goes whatever happened, & the session is the root it may be removed from.
+// / The folder is one makeSessionWorkFolder() makes beside the session's & removeWorkFolder() takes away, from v4.4.9, whatever happened in it.
 // / The tool runs through runPipelineCommand(), from v4.3.5, so a copy a tool the time limit stopped or a signal ended left is removed by
 // / discardInterruptedOutput() before it can be placed.
 function stripOneFile($mat2Command, $verifiedCopy, $fileExtension, $copyName) {
   // / Set variables.
-  global $Verbose, $ConvertDir, $Lol, $Lolol, $EnableMemoryProtection;
+  global $Verbose, $Lol, $Lolol, $EnableMemoryProtection;
   $CopyWasPlaced = $StripErrors = FALSE;
   $PlacedName = '';
   $stagingFolder = $stagedInput = $cleanedOutput = $stripCommand = $returnData = $toolSaid = $stripTool = $stripProfile = '';
-  $sandboxIsAvailable = $nameWasRefused = $stagingIsRemoved = $ffmpegStrips = $commandWasBuilt = FALSE;
+  $sandboxIsAvailable = $nameWasRefused = $folderWasMade = $ffmpegStrips = $commandWasBuilt = FALSE;
   $outputLines = array();
   $exitStatus = 0;
   $ffmpegStrips = array_key_exists((string)$fileExtension, metadataDemuxers());
   $stripTool = ($ffmpegStrips ? 'FFMPEG' : 'mat2');
   $stripProfile = ($ffmpegStrips ? 'ffmpeg' : 'mat2');
-  $stagingFolder = $ConvertDir.'.metadata-'.bin2hex(random_bytes(8));
+  list ($folderWasMade, $stagingFolder) = makeSessionWorkFolder('metadata');
   $stagedInput = $stagingFolder.DIRECTORY_SEPARATOR.'input.'.$fileExtension;
   $cleanedOutput = $stagingFolder.DIRECTORY_SEPARATOR.'input.cleaned.'.$fileExtension;
-  if (!@mkdir($stagingFolder, 0700) or !@copy((string)$verifiedCopy, $stagedInput)) {
+  if (!$folderWasMade or !copyFileWithoutFollowing((string)$verifiedCopy, $stagedInput, 0666 & ~umask())[0]) {
     $StripErrors = TRUE;
     errorEntry('A folder to strip the metadata of '.$copyName.' in could not be made, so no clean copy was made!', 41005, FALSE); }
   else {
@@ -158,11 +160,9 @@ function stripOneFile($mat2Command, $verifiedCopy, $fileExtension, $copyName) {
         else if (!$CopyWasPlaced) {
           $StripErrors = TRUE;
           errorEntry('Could not place the clean copy of '.$copyName.' in the session!', 41008, FALSE); } } } }
-  clearstatcache(TRUE, $stagingFolder);
-  $stagingIsRemoved = (!file_exists($stagingFolder) or cleanFiles($stagingFolder, array($ConvertDir)));
-  if (!$stagingIsRemoved) warningEntry('The folder the metadata of '.$copyName.' was stripped in could not be removed. It is removed with the session.');
+  if ($folderWasMade) removeWorkFolder($stagingFolder);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $stagingFolder, $stagedInput, $cleanedOutput, $stripCommand, $returnData, $exitStatus, $toolSaid, $stripTool, $stripProfile, $sandboxIsAvailable, $nameWasRefused, $stagingIsRemoved, $ffmpegStrips, $commandWasBuilt, $outputLines, $mat2Command, $verifiedCopy, $fileExtension, $copyName);
+  purgeSensitiveMemory($EnableMemoryProtection, $stagingFolder, $stagedInput, $cleanedOutput, $stripCommand, $returnData, $exitStatus, $toolSaid, $stripTool, $stripProfile, $sandboxIsAvailable, $nameWasRefused, $folderWasMade, $ffmpegStrips, $commandWasBuilt, $outputLines, $mat2Command, $verifiedCopy, $fileExtension, $copyName);
   return array($CopyWasPlaced, $PlacedName, $StripErrors); }
 // / -----------------------------------------------------------------------------------
 

@@ -21,7 +21,7 @@ DEPENDENCY REQUIREMENTS ...
 Resource rate limiting requires no dependency that the Engine does not already require.
 Per conversion resource ceilings additionally require systemd, which is present on Debian by default.
 An installation without systemd runs normally & falls back to scheduling priority & a data limit on each process.
-The data limit & a profile's address space limit use prlimit, which util-linux provides.
+The data limit & a profile's address space limit use prlimit, which util-linux provides. A mount around a sandbox uses its unshare & mount.
 The per conversion time limit uses timeout, which coreutils provides.
 
 <3 Open-Source
@@ -456,6 +456,31 @@ fails at once. Each process has the whole figure, where a scope holds them all t
 verbose Conversion Scope entry names it. Where prlimit is missing a warning says so & the conversion
 runs without it. Where a scope can be made the scope's ceiling is used & no data limit is set.
 
+A SANDBOX'S SCRATCH FOLDERS ARE HELD TO THE SAME FIGURE, from v4.4.9.
+A sandbox's /tmp, /run & /dev/shm are memory, & so is any other a profile asks for in Tmpfs. What a
+tool writes there is no process's data, so it is held apart, to the memory figure of the conversion's
+type, wherever the figure applies. A tool that fills one is told no space is left, & how it exits is
+the verdict on the conversion, whatever file it left. The sandbox's own root & /dev are read only, so
+a tool writes in those folders & in the one it was handed, & nowhere else.
+Bubblewrap 0.7.0 & later gives each folder its size. An older one cannot, so there the sandbox is built
+inside a mount of that size, made with unshare & mount, which holds the three together. Where neither
+works & no scope can be made, a warning says so on each conversion, & -v says so on its Sandbox line.
+A tool's own memory is held beside this, by the data limit above, so with no scope a conversion that
+uses both can take more than the figure. Only a scope holds the whole of it together.
+
+A PROFILE MAY TELL ITS TOOL THE FIGURE, from v4.4.9.
+A tool that can hold itself to an amount of memory stops itself there & says so in its exit status,
+which one that met a full folder may not. A sandbox profile names the variables such a tool reads in
+MemoryVariables, each with a whole percentage of the figure, & the Engine sets each in mebibytes.
+HRConvert2 has ImageMagick keep 3 in its own memory & 85 in /tmp, where it keeps every picture that
+does not fit, whole, & leaves the rest for what else is written there. One pixel takes 12 bytes, or 16
+with transparency, for each picture held at once, & writing some formats holds two or three. So under the
+stock Image ceiling of 1024M a photo of 48 megapixels becomes a JPEG & not a PNG, which holds two, one of
+24 becomes a PNG & not a GIF, & a PDF of Letter pages at 72 dots an inch becomes a tif or a webp of up to
+about 120 & a gif of up to about 60. At its limit ImageMagick says its cache resources are exhausted &
+exits 1, what it left is not handed over, & 8000, 8005 or 8007 says so. Raise the type's memory figure to
+let more through. A webp is made of 128 pages of a PDF at most, whatever the figure is, & 8008 says so.
+
 A PROFILE MAY HOLD ITS TOOL'S ADDRESS SPACE, from v4.3.2.
 A sandbox profile setting AddressSpaceLimit is given an address space ceiling too, of the memory
 its conversion type is allowed, with prlimit, which util-linux provides & any account may set on
@@ -511,8 +536,19 @@ a reason to let a hang run for ever, & the timeouts the pipelines carried applie
 IT IS NEVER SCALED. A loaded host makes a conversion slower rather than cheaper, & a smaller limit
 would stop the very work the load is slowing.
 
-IT BOUNDS EACH COMMAND. A conversion of several steps, such as OCR's page split & then its reading,
-may take several times as long in all.
+IT BOUNDS EACH COMMAND. A conversion of several steps, such as an image OCR reads by way of a PDF, may
+take several times as long in all. A scan is the exception, from v4.4.9. OCR draws & reads its pages
+one at a time, two commands a page, so its pages together are given no longer than OCR's limit. One
+that takes longer is stopped before its next page with error 15020, & nothing is handed over.
+
+WHERE TWO OR MORE PIPELINES CAN CONVERT A PAIR, EVERY ATTEMPT AT ONE CONVERSION SHARES A WINDOW, from
+v4.4.9. When one pipeline fails the next is tried, & each would add its own commands' time to the
+wait. --Maximum Fallback Runtime-- is how many times its type's limit the attempts may take together,
+2 as shipped, timed from the first command, & 0 gives them no shared window. Each pipeline's turn is
+an even share of what is left of the window, so the last always has a fair try, & each command is
+given no more than its turn has left, to the nearest second. A pipeline that cannot run uses none of
+its turn. Once the window is spent no further pipeline is tried, & a warning says so. A type with no
+limit has no window, & a conversion only one pipeline can convert here is not affected.
 
 timeout goes outside everything else, so the scope, the niceness & the ceilings stop with the
 sandbox. It sends TERM & never KILL. Bubblewrap ends on TERM & takes the sandbox with it. A command
@@ -532,7 +568,8 @@ not the result. pipelineRetryIsDue() removes what such an attempt left before it
 to ask again, so a part is never offered, & a converter a ceiling killed is asked again rather than
 having its part kept. A pipeline that runs a command another way asks discardInterruptedOutput()
 itself. A converter the time limit stopped is warned of, naming --Maximum Per Conversion Runtime--,
-because only the operator can give a type more time.
+because only the operator can give a type more time, & --Maximum Fallback Runtime-- as well where a
+window was open.
 
 WITH RESOURCE AWARENESS ON, the listener also reaps a worker that outlives --Default Expected
 Runtime-- plus --Worker Stale Grace Period--. The reaper ends the worker, & the time limit still

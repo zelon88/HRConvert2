@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.8.
+// / v4.4.9.
 // / The Stream pipeline's converter. pipelineCore.php loads it only to dispatch a Stream conversion.
 // / Error block 21000 through 21002 belongs to this pipeline.
 // / This is the reference implementation of a detached worker pipeline.
@@ -118,10 +118,10 @@ function inspectStreamFile($StreamFile, $ParentURL, $CurrentLayer) {
   // / Set variables.
   global $Verbose, $AllowStreamOverHTTP, $SupportedConversionTypes, $StreamArray, $EnableMemoryProtection;
   $StreamContainsIP = $StreamContainsLAN = $StreamContainsHTTP = $StreamContainsDomain = FALSE;
-  $streamFileExtension = $RawURI = $streamFileContents = '';
+  $streamFileExtension = $RawURI = $streamFileContents = $readNotice = '';
   $StreamURIs = $DomainMatches = $IPMatches = $streamLineMatches = array();
   $DomainCount = $IPCount = 0;
-  $looksLikePlaylist = $looksLikeSegment = $ContentMismatch = $ContentUnknown = $InspectionFailed = FALSE;
+  $looksLikePlaylist = $looksLikeSegment = $ContentMismatch = $ContentUnknown = $InspectionFailed = $fileWasRead = FALSE;
   $extensionAllowed = TRUE;
   // / Five packets of 188 bytes, which is every byte inspectTSFile() reads.
   $segmentHeadSize = 940;
@@ -135,10 +135,12 @@ function inspectStreamFile($StreamFile, $ParentURL, $CurrentLayer) {
   if ($CurrentLayer === 0 && !in_array($streamFileExtension, $StreamArray)) $extensionAllowed = FALSE;
   if (in_array('Stream', $SupportedConversionTypes) && in_array('Audio', $SupportedConversionTypes) && $extensionAllowed) {
     // / Read the start of the stream file, which is all a segment's classification reads, & the whole of it only where it is a playlist.
-    $streamFileContents = (string)@file_get_contents($StreamFile, FALSE, NULL, 0, $segmentHeadSize);
+    // / Each reads a plain file alone, from v4.4.9, as the kernel's readFileWithoutFollowing() reads one, & a file either could not read is refused.
+    list ($fileWasRead, $streamFileContents, $readNotice) = readFileWithoutFollowing($StreamFile, $segmentHeadSize);
     // / Classify by content. This is the ONLY place that decision is made. See classifyStreamContent().
     list ($looksLikePlaylist, $looksLikeSegment) = classifyStreamContent($streamFileContents);
-    if ($looksLikePlaylist) $streamFileContents = (string)@file_get_contents($StreamFile);
+    if ($looksLikePlaylist) list ($fileWasRead, $streamFileContents, $readNotice) = readFileWithoutFollowing($StreamFile, PHP_INT_MAX);
+    if (!$fileWasRead) warningEntry('Stream File '.$StreamFile.' could not be read, so it is refused. '.$readNotice);
     // / Determine if the content of the file matches its file extension.
     // / Layer 0 only. A name that disagrees with the content is not a quirk to work around, it is the attack.
     if ($CurrentLayer === 0) {
@@ -147,7 +149,7 @@ function inspectStreamFile($StreamFile, $ParentURL, $CurrentLayer) {
     // / Neither format. FFMPEG would probe this & pick some demuxer we never anticipated.
     if (!$looksLikePlaylist && !$looksLikeSegment) $ContentUnknown = TRUE;
     // / Any single failure condition ends this inspection immediately.
-    if ($ContentMismatch or $ContentUnknown) $InspectionFailed = TRUE;
+    if ($ContentMismatch or $ContentUnknown or !$fileWasRead) $InspectionFailed = TRUE;
     // / If the file passed classification as a playlist, then continue. A segment is a leaf & holds no address to check.
     if (!$InspectionFailed && $looksLikePlaylist) {
       // / Set a flag if the file references any plain-http address. Controlled by config.php.
@@ -196,7 +198,7 @@ function inspectStreamFile($StreamFile, $ParentURL, $CurrentLayer) {
   // / Content that disagrees with its own extension is the shape of a disguised file.
   if ($ContentMismatch) warningEntry('Stream File '.$StreamFile.' content does not match its file extension.');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $streamFileExtension, $streamLine, $streamFileContents, $DomainMatches, $IPMatches, $streamLineMatches, $RawURI, $extensionAllowed, $segmentHeadSize);
+  purgeSensitiveMemory($EnableMemoryProtection, $streamFileExtension, $streamLine, $streamFileContents, $DomainMatches, $IPMatches, $streamLineMatches, $RawURI, $extensionAllowed, $segmentHeadSize, $fileWasRead, $readNotice);
   return array($InspectionFailed, $StreamURIs, $StreamContainsLAN, $StreamContainsIP, $StreamContainsHTTP, $looksLikePlaylist, $looksLikeSegment); }
 // / -----------------------------------------------------------------------------------
 
@@ -209,14 +211,14 @@ function inspectStreamFile($StreamFile, $ParentURL, $CurrentLayer) {
 function streamFileWalker($StreamFile) {
   global $Verbose, $StreamInspectionLayers, $StreamInspectionFilesPerLayer, $DefaultStreamInspectionForfeitAction, $EnableMemoryProtection, $StreamBaseURL;
   // / Set variables.
-  $Halt = $StreamBudgetExhausted = $InspectionFailed = $DownloadFailed = $StreamFileTruncated = FALSE;
+  $Halt = $StreamBudgetExhausted = $InspectionFailed = $DownloadFailed = $StreamFileTruncated = $fileWasRead = FALSE;
   $looksLikePlaylist = $looksLikeSegment = $StreamContainsLAN = $StreamContainsIP = $StreamContainsHTTP = FALSE;
   $StreamURLResolutionFailed = $LookupFailed = FALSE;
   $urlHost = $urlPort = $urlScheme = $urlIP = FALSE;
   $SeenURLs = $AllStreamURIs = array();
   $currentLayerFiles = $nextLayerFiles = $streamURIs = $layerFile = $uriRecord = array();
   $currentLayer = $FileNumber = $FileBudget = $index = 0;
-  $HaltReason = '';
+  $HaltReason = $readNotice = '';
   $LayerBudget = $StreamInspectionLayers;
   // / Hard ceiling on total connections for the entire walk, regardless of tree shape.
   // / Per-layer budgets bound each file individually. This bounds the whole tree.
@@ -321,7 +323,9 @@ function streamFileWalker($StreamFile) {
           $HaltReason = 'Download failed for '.$streamURIs[$index]['AbsoluteURL'];
           break; }
         // / Classify what actually came back. The URI's extension is irrelevant & untrustworthy.
-        $downloadedContents = file_get_contents($streamURIs[$index]['LocalPath']);
+        // / It is read only where it is a plain file, from v4.4.9, & no further than a fetch for inspection may be, & nothing read is neither format.
+        list ($fileWasRead, $downloadedContents, $readNotice) = readFileWithoutFollowing($streamURIs[$index]['LocalPath'], (int)networkPolicy()['MaxInspectionBytes']);
+        if (!$fileWasRead) warningEntry('What was fetched from '.$streamURIs[$index]['AbsoluteURL'].' could not be read, so it is refused. '.$readNotice);
         list ($streamURIs[$index]['IsPlaylist'], $streamURIs[$index]['IsSegment']) = classifyStreamContent($downloadedContents);
         $downloadedContents = NULL;
         unset($downloadedContents);
@@ -369,7 +373,7 @@ function streamFileWalker($StreamFile) {
   else if ($Verbose) logEntry('Stream Walk Result: ALLOWED, Layers Walked: '.$currentLayer.', Files Downloaded: '.$FileNumber.', URIs Examined: '.count($AllStreamURIs).', Unique URLs Seen: '.count($SeenURLs).', Budget Exhausted: '.($StreamBudgetExhausted ? 'TRUE' : 'FALSE').', Reason: '.($HaltReason === '' ? 'NONE' : $HaltReason).'.');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $layerFile & $uriRecord hold whole records including validated IPs & local paths, so they matter most here.
-  purgeSensitiveMemory($EnableMemoryProtection, $baseIsUsable, $normalizedBase, $baseReason, $looksLikePlaylist, $looksLikeSegment, $currentLayerFiles, $nextLayerFiles, $streamURIs, $layerFile, $uriRecord, $currentLayer, $index, $urlHost, $urlPort, $urlScheme, $urlIP);
+  purgeSensitiveMemory($EnableMemoryProtection, $baseIsUsable, $normalizedBase, $baseReason, $looksLikePlaylist, $looksLikeSegment, $currentLayerFiles, $nextLayerFiles, $streamURIs, $layerFile, $uriRecord, $currentLayer, $index, $urlHost, $urlPort, $urlScheme, $urlIP, $fileWasRead, $readNotice);
   return array($InspectionFailed, $StreamBudgetExhausted, $HaltReason, $AllStreamURIs, $SeenURLs); }
 // / -----------------------------------------------------------------------------------
 

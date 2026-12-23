@@ -164,6 +164,13 @@ HRConvert2's ModelBlender & Preview pipelines, from its v4.4.8, name obj.php, gl
 is an operation, which convert() never dispatches, so it asks the gate itself, through judgeInputAtGate(), before
 Blender reads each model, & draws nothing of a model the gate refused or could not judge.
 
+A PIPELINE TRIED AFTER ANOTHER FAILED IS JUDGED AS THE FIRST IS, from v4.4.9. Where two pipelines convert a pair
+& the first fails, the next is tried, & whoever made a file can make the first fail on it, so choosing the next.
+So each pipeline's own program judges the file before that pipeline opens it, however many were tried before it,
+& a refusal by any of them ends the conversion. HRConvert2's ModelBlender is tried after the Model pipeline on
+22 of its pairs, those that read stl, fbx, gltf or glb but gltf to glb & glb to gltf, so Blender reads an stl, a
+gltf or a glb its own program passed, & an fbx as it arrives, as Assimp does.
+
   $PipelineGates = array(
     'obj' => 'obj.php', 'gltf' => 'gltf.php', 'glb' => 'gltf.php',
     'stl' => 'stl.php', 'ply' => 'ply.php', 'off' => 'off.php', '3ds' => '3ds.php', 'dae' => 'dae.php');

@@ -278,6 +278,9 @@ later do. Older bubblewrap runs a tool as the web server's account, which only t
 names, so it shows the host's passwd & group as before, & -v's Sandbox identity line says so. /opt is
 no longer shown, & the calibre profile shows /opt/calibre. The web server's environment is still
 passed in, & ENGINE_RECONCILIATION_HRCONVERT2.txt leaves it for the Engine's maintainer.
+The sandbox the Scad pipeline builds for OpenSCAD was missed, & showed the host's passwd, group,
+machine-id & name until v4.4.9. It asks sandboxIdentityFlags() now, as sandboxCommand() does. A model
+is the same with it as without. Purple_Team NCR-0063.
 
 IMAGEMAGICK, TESSERACT & MAT2 ARE NEVER RUN WITHOUT A SANDBOX. v4.3.1.
 ImageMagick's & Tesseract's approval records ask for a Bubblewrap wrapper always, & their profiles let
@@ -344,6 +347,31 @@ away long before the memory it used reached the figure. Only a profile measured 
 suite has converted a model with Blender under one, so the blender profile asks for none. The
 scope's ceiling, or the data limit where no scope can be made, holds Blender to the model figure, &
 with per conversion limits off nothing does.
+
+WHAT A SANDBOX WRITES IN MEMORY IS HELD TO ITS CONVERSION'S FIGURE, & NOT TO LESS. v4.4.9.
+Canon's, from its v5.1.7, & ABOUT_RESOURCE_RATE_LIMITING.txt says how. The figure is the whole one,
+because ImageMagick writes a picture it does not keep in its own memory to /tmp in one piece, so half
+of it would refuse a photo a resource scope lets through. A full folder is the wall & not the way a
+conversion should end, because ImageMagick exits 1 whenever it meets a limit of its own & not whenever
+it meets a full folder. So its profiles have it stop itself first, at 85 parts in 100. It counts a
+picture it maps against its disk limit before its map limit, so a disk limit of nothing refuses every
+picture. An older bubblewrap is answered by a mount around the sandbox rather than by a higher floor,
+so no host the manifest accepts is left out. The sandbox's root is made read only after every mount
+point is made & before the folders a tool is handed are bound, which stays the last thing a sandbox
+does. The Scad pipeline builds a sandbox of its own, & asks the same two functions for it.
+
+A WEBP IS MADE UNDER A POLICY OF ITS OWN, & ONLY WHERE ITS PICTURES CAN BE HELD. v4.4.9.
+Image carries two ImageMagick policies. The one in PolicyWebp is for a webp, & says what the one in
+Policy does but for max-memory-request. Change both or neither, & test_outputs-cli.php holds them to
+each other. An xpm is read whole, in one piece, so a webp of one is made under Policy, or a large one
+would be refused. What reads a file decides it, because a file named xpm may hold something else.
+ImageMagick is asked, once it holds the pictures of a webp & before it writes one, whether they take
+more than half of what an image is allowed, each as large as the whole is & 4 bytes to a pixel, because
+it alone knows how many it holds & how large the whole is. The question is a picture of one row, one
+pixel wide where they do not & wider than any policy allows where they do, which ends it with 1. It is
+taken away again, so a webp comes out byte for byte the same with the question as without, on
+ImageMagick 7.1.0-0, 7.1.1-43 & 7.1.2-38 alike. A PDF of more pages than are read by their numbers, 128,
+is not begun as a webp, & 8008 says so.
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -1191,11 +1219,40 @@ An earlier verifyIsoBootloaders() skipped iso_mbr-boot & returned TRUE without l
 The hybrid image once read its assets from the top of the bootloaders folder, & its isohybrid step
 was tested after the extension had been normalized to iso, so it never ran.
 
+A BOOTABLE IMAGE IS MADE WHERE MKISOFS MAY WRITE ITS BOOT FILE. v4.4.9.
+mkisofs writes where an image begins into the boot file as it makes the image. -boot-info-table asks
+for it, & ISOLINUX cannot start without it. v4.1.7 gave the staging folder a place of its own, so the
+sandbox mounted it read only. mkisofs said so, ended with 30 & left 34,816 bytes, & a file at the
+output's name was the only verdict, so an iso_mbr-boot & an iso_gpt-boot image were handed over as a
+success & did not boot. Purple_Team NCR-0062. The image is made beside the staging folder now, in the
+one folder the sandbox may write, & is placed from there.
+7-Zip keeps a read only file read only, so a boot file an archive brings is made writable. mkisofs ends
+with 13 where it is not. It ends with something other than 0 only where the image is no use, 1 for a file
+of more than 4 GB or for two names Joliet cannot tell apart, so what it leaves then is removed, for a
+plain iso as well, & so is what isohybrid leaves. Whether an image boots was seen by starting one in QEMU
+by BIOS, from a CD & the hybrid from a disk too. No suite does that. The end to end test holds the part
+of the boot file mkisofs writes.
+
+A UEFI IMAGE STARTS FROM THE LOADER THE ARCHIVE BRINGS. v4.4.9.
+v3.7.3 shipped a FAT image for each of four kinds of computer, & its script put an empty file where the
+loader belongs. A guide said the right folders were enough for a UEFI computer. They are not, so none of
+the four kinds ever booted, & each was handed over as a success. Purple_Team NCR-0062. The four images are
+shipped as they were, & none is put in a disc image, so an archive that brings no boot/grub/efi.img is
+refused. A real loader is Purple_Team WO-0019's.
+mkisofs ends with 0 for an empty loader, a link & a text file alike, & so does an empty isolinux.bin, so
+archiveBringsBootFile() asks for a plain file with something in it. What is in it is not read. A loader for
+another kind of computer, or a file that is none, still gives an image that starts nothing.
+The hybrid takes the archive's loader for its UEFI half. Until then it had a blank image there whatever the
+archive brought, & an archive that brought one left our own boot files without a look at their pins.
+Each kind was started with GRUB in the archive, by UEFI firmware of its own kind in QEMU, & showed the
+archive's menu. With the images of v4.4.8 the firmware says that it found nothing.
+
 IDENTIFY IS AN OPERATION, & IT CHANGES NO FILE.
 It takes a selection & answers with a record for each file, which the six value contract has no
 place for, so it is the second operation pipeline after OCR. It reads every file where it is,
 because a copy would be a second file to clean up & the original is never written. Each tool
-writes only into a folder made for the request inside the session, which is removed afterwards.
+writes only into a folder made for the request, beside the session's from v4.4.9, which is removed
+afterwards.
 
 A MISSING TOOL COSTS ITS DETAILS & NOTHING ELSE.
 PHP reads the size, the time & the three hashes itself, in one pass, so a file is always
@@ -1232,7 +1289,8 @@ It extracted into a folder named as the archive, in the session, so an archive n
 extracted into the session's workflow folder & then emptied it. That folder was also the root it was
 cleaned under, so an empty one was left behind every conversion, & a .tar.gz converted to zip gave a
 zip holding the tar. The staging folder is the archive's name inside a dot folder with a random part,
-the session is the root it is cleaned under, & a compressed tar gives up the files it holds.
+the session is the root it is cleaned under, & a compressed tar gives up the files it holds. From v4.4.9
+the dot folder is beside the session's own, as every pipeline's is that worked in one there.
 
 AN ARCHIVE CONVERTED TO ZIP KEEPS ITS FOLDERS. v4.1.7.
 Zip wrote it with -j, because zip has no way to name entries from inside a folder & would otherwise
@@ -1248,11 +1306,13 @@ whatever the archives it reads hold, which no list can name, so an empty output 
 operation says so. An operation that declares no inputs & no outputs is still refused.
 
 THE EXTRACTOR PLACES FILES FLAT, AS AN UPLOAD WOULD. v4.1.7.
-Each archive is extracted into a dot folder of its own in the session, so moving a file out is a
-rename, & the folder is removed whatever happens. Only regular files are kept, & a link or special
-file is left out & counted. A file keeps its own name or takes the next free one, & is held to the
-names & formats an upload is, so index.html & a .php file are left out. With --Virus Scanning-- on,
-the archive is scanned before it is opened & what it held before any of it is placed, & a threat in
+Each archive is extracted into a dot folder of its own, in the session until v4.4.9 & beside it from
+then, so a file is moved out without being copied, but to a signed in user's folder on another disk, &
+the folder is removed whatever happens. Only regular files are kept, & a link or special file is left
+out & counted. A file an archive holds under two names is two files, from v4.4.9, because a pipeline is
+handed no file that has a second name. A file keeps its own name or takes the next free one, & is held
+to the names & formats an upload is, so index.html & a .php file are left out. With --Virus Scanning--
+on, the archive is scanned before it is opened & what it held before any of it is placed, & a threat in
 either refuses the whole archive. A button extracts without downloading, because an archive may
 hold a great many files, & draws the list again.
 
@@ -1384,7 +1444,72 @@ ImageMagick reads a layered PSD as its layers & a GIF as its frames, & writes a 
 into a format that holds one image, & never the file asked for, so the conversion failed with 8000.
 The pipeline reads [0] there, which for a PSD is the image its layers flatten to, & reads every image
 into gif, tiff, pdf, webp & ico, which hold several. The frame is escaped apart from the path, so the
-sandbox finds the path it rewrites. ImageMagick 7 with Ghostscript 10 renders only a PDF's first page.
+sandbox finds the path it rewrites. This note said until v4.4.9 that ImageMagick 7 with Ghostscript 10
+renders only a PDF's first page. Only ImageMagick 7.1.2-36 does, as the next note says.
+
+A PDF'S PAGES ARE COUNTED, & WHAT CAME IS HELD TO THE COUNT. v4.4.9.
+ImageMagick runs Ghostscript to read a PDF, names the file each page is written to & reads those files
+back. 7.1.2-36 left the page number out of that name, in ReadPDFImage() of its coders/pdf.c, so there
+was one file, Ghostscript wrote the first page in it, & ImageMagick ended with 0. 7.1.2-35 & 7.1.2-37
+both number it. v4.3.0 pinned 7.1.2-36, so from then until v4.4.9 OCR read one page of a scan & Image
+made one picture of a PDF, & each called it a success. Purple_Team NCR-0046.
+A later version is not enough, because an installed 7.1.2-36 counts as current & nothing builds it again.
+So PDFInfo counts the pages first, in the sandbox, & Image names each page to ImageMagick by its number,
+which every version reads. It has ImageMagick print how many it held, after a word made up for the one
+conversion, & hands over a picture only where that is every page. ImageMagick prints the count before it
+writes, so it has to have ended with 0 too. With no room left it held 20 pages, wrote a gif of 10 that
+opens, & ended with 1. With 128 pages or more it wrote a gif whose every picture was black, said that the
+list was longer than the policy's list-length, & ended with 1, where a tif, a webp & an ico of the same
+pages were right. The output's own pictures are not counted, because a webp keeps one picture of pages
+that are alike.
+ImageMagick makes an empty picture for every page before the one named, & refuses one past its policy's
+list-length. So Image reads a PDF of more than 128 pages whole, which 7.1.2-38 does & 7.1.2-36 does not,
+& the count catches the one that does not.
+
+A PICTURE IS HANDED OVER ONLY WHERE IMAGEMAGICK ENDED WITH 0. v4.4.9.
+A file at the output's name was the verdict, & that held while nothing stopped ImageMagick part way. Held
+to the memory an image is allowed, it says its cache resources are exhausted, ends with 1 & may leave a
+png of the right size that is black, as a photo of 48 megapixels did. So Image, Trace & Identify take its
+exit status, as OCR does. Nothing that converted is refused for it. Of 40 pictures cut short, with bytes
+after their end, a wrong checksum, an odd profile or an unknown tag, every one that gave a picture ended
+with 0, its warnings said, & every one that ended with 1 left nothing. Six kinds of whole picture to each
+of 32 formats ended with 0, every one.
+Each picture is held whole, at 16 bytes a pixel with transparency, so under the stock Image ceiling of
+1024M a PDF of Letter pages becomes a tif or a webp of up to 120 pages, & a gif of up to about 60, because
+a gif's pictures grow as their colours are chosen. A PDF of 700 pages took 14 seconds to be refused & less
+than the ceiling. HDRI is what makes a pixel 16 bytes & not 4, & build-imagemagick-v7.sh builds with it.
+
+A SCAN IS READ ONE PAGE AT A TIME, IN A FOLDER OF ITS OWN. v4.4.9.
+OCR drew every page of a scan at once, beside every other file of the session, & found them there by
+name. The list of a scan's pages was emptied once a request, so a second scan in it read the first's
+page numbers again, & nothing took the pages away, so a second PDF of a name read the first's. Purple_Team
+HOLD-0008 & NCR-0051. Each file has a folder of its own now, a page is drawn, read & taken away before the
+next, & a page that does not come ends the scan with nothing handed over.
+The policy OCR carries allows a list of 1000 now, because it is the last page that can be named, & one
+picture is all ImageMagick is ever asked for there. Page 1000 of a PDF took 0.13 seconds & 64 MB to draw,
+& page 10000 took 1.3 seconds & 446 MB. Two commands a page have two time limits a page, & a PDF of 1 MB
+can hold 12000 pages, so the pages of a scan share one limit, OCR's, & a scan of more than 1000 is refused.
+
+GHOSTSCRIPT IS DECLARED. v4.4.9.
+Nothing named it, though every PDF ImageMagick reads goes through it. Inkscape's packages bring it, so an
+installation with the SVG subsystem had it by luck, & one without it refused every scan & every picture
+of a PDF while -v said OCR was READY. Purple_Team NCR-0047. It requires PDFInfo in the manifest, so that
+installing Images alone brings the count too, & PDFInfo stays in Documents & OCR's subsystem, so removing
+Images never takes its package from them. Its floor is 10.0. ImageMagick has it draw a page with its
+png16malpha device, which its ordinary build has from 10.0.0. Under Ubuntu 22.04's 9.55.0 every PDF
+ended with an unknown device, while -v said OK. An ImageMagick built where 9.55.0 is already installed
+asks it for pngalpha instead, & read every page, so a test on such a server alone does not show it.
+
+A GIF'S PAGES ARE TAKEN AWAY ONE AFTER ANOTHER. v4.4.9.
+A page of a PDF made on a computer is ink with nothing behind it. In a gif, & in a webp whose pages differ
+in size, each page was drawn over the ones before it, so the third showed all three. Image asks for
+-set dispose Background where it writes a PDF's pages. A tif, an ico & a PDF keep each page apart by
+themselves. An animation handed in is not asked for it, because one saved as what changes from picture
+to picture needs the one before. A count of the pictures is right either way, so the end to end test
+draws each as a viewer does & holds it to its page.
+A gif & a webp also show nothing past the edges of their first picture, so a page wider or taller than
+the first was cut to it. -layers trim-bounds, after the dispose, gives every page the room of the widest
+& the tallest. A PDF whose pages are all of one size comes out byte for byte the same with it & without.
 
 IMAGEMAGICK IS TOLD THE FORMAT IT WRITES. v4.2.8.
 Asked for a format it has no encoder for, ImageMagick warns & writes the format it read under the name
@@ -1402,8 +1527,9 @@ sample could be fetched, so arw is offered on LibRaw's word. LibRaw warns of cor
 
 IMAGEMAGICK IS PINNED, CHECKED & HARDENED. v4.3.0.
 build-imagemagick-v7.sh downloaded ImageMagick.tar.gz, which is always the newest release, & built it
-unchecked. It now clones the 7.1.2-36 tag from ImageMagick's repository & builds it only where the tag
-names commit dcec873ede2912a1b045a50fd54cd138ee5f3fa4. A commit names its whole tree, & git checks every
+unchecked. It now clones one tag from ImageMagick's repository & builds it only where the tag names the
+commit pinned beside it. From v4.4.9 that is 7.1.2-38, commit 66f4398441a0cdc08324962a98b0c472f7df0cee,
+& until then it was 7.1.2-36. A commit names its whole tree, & git checks every
 object it fetches against its name, so a moved tag or an altered fetch builds nothing. A release
 archive's checksum would serve as well, but neither imagemagick.org nor GitHub's downloads could be
 reached from the machine that pinned it, & a checksum not computed from the file is a guess. The fetch
@@ -1714,6 +1840,73 @@ unavailable to both on every installation. Every pair that reads or writes a glb
 to the Model pipeline, & no glb or gltf was drawn. The trials ran Blender's programs directly, past
 the pipelines, so the end to end test's Part 3 found it, the first time it ran. Both ask first now,
 & F31 & F32 plant the fault again.
+
+THE NEXT PIPELINE GETS A FAIR TRY. v4.4.9.
+Where two or more pipelines convert a pair, the dispatcher has always tried the next when one fails.
+Until v4.4.9 it almost never happened. A pipeline had one place in the order for every pair, so
+ModelBlender, which goes first on the four pairs where it keeps a model's animation, gave up 38 of
+the Model pipeline's pairs rather than go first on them, & a file the Model pipeline failed on was
+an error with Blender installed. $PipelinePairPriority gives a pair a place of its own. ModelBlender
+declares 22 of the 38 at 460, after the Model pipeline's 450, those that read stl, fbx, gltf or glb,
+which Blender reads with Python add-ons, but gltf to glb & glb to gltf. obj & ply stay the Model
+pipeline's alone, & so do those two, because Blender's approval lets it make none of those
+conversions second. Between those two Blender would decode the pictures a glTF carries with its
+image readers, which it does today only where a person asks for a preview, as Purple_Team #95 says.
+An entry the Pipeline Core cannot read takes the pair from the pipeline, so a mistake never puts
+Blender first on one. Every pair's first choice is what it was, & test_fallback's Part 8 compares
+each with the release before. Purple_Team WO-0015.
+
+A PIPELINE THAT ONLY CLAIMS A PAIR IS NO FIRST CHOICE. v4.4.9.
+Where config.php's lists decide, in hardcoded-only & detected-advisory, every pipeline of a family
+claims every pair it does not exclude, whether or not it declares the formats, so ModelBlender is
+tried, & refuses, before the Model pipeline converts an obj to 3mf, as it has been since v4.4.8.
+That is unchanged. The window & the notice below count a pipeline only where its declaration says it
+converts the pair & pipelineMayBeOffered() says its tools are installed & its approvals let it run,
+so a server where only one pipeline can convert a pair is as quiet as it was.
+
+THE ATTEMPTS AT ONE CONVERSION SHARE ONE WINDOW. v4.4.9.
+Each command had its type's limit & the conversion had none, so each pipeline tried after another
+added its whole limit to the wait. Where two or more pipelines count, the first command run opens a
+window, --Maximum Fallback Runtime-- times its type's limit, timed from that command, & each command
+after it is given no more than its pipeline's turn has left, an even share of what is left of the
+window, so the last pipeline always has a fair try. A pipeline that cannot run takes its turn & uses
+none of it. resolveConversionRuntime() asks windowRuntime(), so no pipeline changed for it. The
+setting is a multiple, so each type's figure stays the one an administrator set. A conversion only
+one pipeline can convert has no window, & each command keeps its limit as before.
+
+NOTHING A FAILED ATTEMPT WROTE IS LEFT. v4.4.9.
+The output path was cleared only before the next pipeline was tried, so the last pipeline's partial
+file stayed beside the user's files, & a gltf's buffer stayed after every one. removeFailedAttempt()
+removes what is at the path handed over & at the one returned, & each buffer a gltf names beside it,
+& never a name the folder held before the attempt, which listFolderNames() reads first. A link is
+removed too, because whatever writes there next would follow it. Where something cannot be removed,
+34012 ends the conversion, because the next pipeline would be handed a path that holds it. Each
+pipeline is handed the path & the extension asked for, where until v4.4.9 it was handed what the one
+before it returned.
+
+THE USER IS TOLD WHEN A SECOND CHOICE ANSWERED. v4.4.9.
+The fallback was told to the log & nobody else, so a user whose fbx lost its animation to the Model
+pipeline was not told. runConversion() records an answer that came after a pipeline that counts
+failed, in $ConversionFallback, with the word $PipelineMayLack gives for the pair, so the six values
+a pipeline returns stay six. convertFiles() collects them, the convert operation hands them on as
+what it found, SecondChoice, & the core prints a line of markup for each, which an interface that
+does not know it passes by, as it passes by every line that holds a tag. Both interfaces tell the
+user in one alert, in their language. A workflow's step does not carry them yet.
+
+FOUND BY INSPECTION. A NUMPY THAT WOULD NOT IMPORT READ AS PRESENT. v4.4.9.
+NumPy's version command ran Blender with no --python-exit-code, & Blender exits 0 after a program
+that fails, so the Dependency Core took NumPy as present, with no version, & --install-depends
+installed none. v4.4.8 went out with it by the Owner's concession. The command now prints why its
+import failed as its last line & exits 1, so NumPy reads absent, the reason given is Python's own, &
+the command installs python3-numpy. Python 3.12's command is given --python-exit-code 1 as well.
+Purple_Team HOLD-0005, item 1.
+
+FREESTYLE, THE BLENDER PROFILE & THE OPENER POLICY ARE CHECKED. v4.4.9.
+Three things v4.4.8 says had no check. The end to end test's 3.24 holds the Preview program to turning
+Freestyle off on a scene that has it on, & 3.25 holds the blender profile to an empty PYTHONPATH &
+PYTHONNOUSERSITE 1. 2.2 follows --Enable Authentication--, because the Authentication Core sends
+Cross-Origin-Opener-Policy only where accounts are on, so a sound installation without them failed it.
+Purple_Team REL-HRConvert2-v4.4.8 finding 7.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -2040,6 +2233,17 @@ Until v4.0.1 root swept sessions as itself. The sweep resolves each name, makes 
 it, so a link swapped in at the right moment sent all three wherever it pointed. -c was root only.
 This & every web request were handed the session folder of the request making them rather than the
 DATA folder, so no expired session in DATA was ever removed.
+
+A FOLDER BESIDE A SESSION IS NOT SWEPT BY ITS OWN AGE WHILE THE SESSION IS THERE. v4.4.9.
+Canon's, from its v5.1.7. What the Engine keeps about a workflow is in a folder beside the session's
+from v4.4.9. The sweep reads a folder's age from when a name in it last changed, & a workflow's status
+is written between two operations. One operation may take longer than --File Deletion Age Threshold--,
+so swept by its own age the folder would go while its workflow runs, & the worker would stop at the
+next step. So the sweep judges every session first & passes over the folder of one that is there. A dot
+sorts before every digit, so it reads the day's names from the last to the first, & one pass takes a
+session & its folder. Making that folder inside the session gave the session a new age as its first
+workflow began, which config.php's line on --Maximum Workflow Runtime-- counts on.
+claimWorkflowSession() gives it one now.
 
 A THRESHOLD OF 0 KEEPS FILES FOREVER. v5.0.0.
 config.php has always said --File Deletion Age Threshold-- of 0 keeps files forever, & cleanDataLocation()
@@ -2430,6 +2634,18 @@ utility warned at every run about a file that held every setting the core reads.
 compared the stamp as a string, so a newer stamp warned too. A repair that leaves every modelled
 setting in the file now raises the stamp to the version the core requires, the merge keeps the
 new file's stamp, & the utility warns only about an older stamp, compared by number.
+
+AN UPDATE READS SETTINGS AS PHP DOES. v4.4.9.
+Canon's, from its v5.1.7. mergeConfigFile() found a setting by a pattern that needed the whole of it on
+one line, with nothing after its semicolon. So an array on several lines was reset & not named, & a
+value with a comment beside it took the new default. HRConvert2's config.php writes three arrays so,
+$SupportedLanguages & the two that hold each type's limits. Purple_Team NCR-0043. A wider pattern would
+have met the next shape somebody wrote. PHP's tokenizer knows every shape there is, runs nothing, & is
+what the kernel reads the install secret with. readConfigSettings() gives where each value begins & how
+long it is, so a merge replaces those bytes alone. Two values are compared without their comments &
+spaces, so an array only laid out differently is not named. A file that ends in the middle of a setting
+is refused, because every setting after the break would have been taken for one the installation never
+had.
 
 A REPAIR WITH NOTHING TO DO SUCCEEDS. v4.1.3.
 Until v4.1.3 a repair that found nothing missing asked to confirm the addition of no settings &

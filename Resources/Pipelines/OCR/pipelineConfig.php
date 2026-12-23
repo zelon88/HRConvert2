@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.8.
+// / v4.4.9.
 // / This file declares what the OCR pipeline is & what it can do.
 // / It is read by pipelineCore.php on every request & it must stay cheap.
 // / It assigns variables & does nothing else, with no functions, no logic & no output.
@@ -33,7 +33,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / The version of this pipeline folder. Read without executing this file, then matched
 // / exactly against the pin in getAcceptedPipelines(). This version covers the whole
 // / folder, so pipeline.php beside it ships & moves with this file.
-$PipelineVersion = 'v4.3.8';
+$PipelineVersion = 'v4.4.9';
 
 // / This is an operation pipeline & it is the first one.
 // / A conversion pipeline takes one file, returns the six value contract, & is dispatched
@@ -77,8 +77,10 @@ $PipelineSubsystem = 'OCR';
 // / The document pipeline declares this same module & that is the point.
 // / A document being OCR'd is converted to PDF first, by the same code a document
 // / conversion uses. Both pipelines in one request load this module once between them.
-// / imageMagickDecoders.php names the decoder ImageMagick reads a PDF's pages with, from v4.3.0.
-$PipelineSharedModules = array('libreOffice.php', 'imageMagickDecoders.php');
+// / imageMagickDecoders.php names the decoder ImageMagick reads a PDF's pages with, from v4.3.0, & counts them, from v4.4.9.
+// / workFolder.php gives each file a folder of its own, from v4.4.9, where the tools that read it write. Until then every file's tools
+// / wrote in one folder, & a scan's pages were found there by their names, so one scan could read another's. Purple_Team HOLD-0008.
+$PipelineSharedModules = array('libreOffice.php', 'imageMagickDecoders.php', 'workFolder.php');
 
 // / The request fields this pipeline actually reads.
 // / Method selects between the direct route & the rasterize & read route, which is why
@@ -107,7 +109,9 @@ $PipelineExclude = array();
 // / What this pipeline shells out to, from v4.3.8. Names must match the manifest exactly.
 // / Tesseract reads the text, Poppler Utils reads a PDF's own text first, & ImageMagick splits a document into pages.
 // / A document is converted by Shared/libreOffice.php first, so LibreOffice, PHP Zip, Procps & Coreutils are this pipeline's too.
-$PipelineDependencies = array('Tesseract', 'Poppler Utils', 'ImageMagick', 'LibreOffice', 'PHP Zip', 'Coreutils', 'Procps', 'Bubblewrap');
+// / ImageMagick reads a PDF's pages through Ghostscript, & PDFInfo counts them first, from v4.4.9, so a scan is read page by page & held to
+// / every page. Purple_Team NCR-0046 & NCR-0047.
+$PipelineDependencies = array('Tesseract', 'Poppler Utils', 'PDFInfo', 'ImageMagick', 'Ghostscript', 'LibreOffice', 'PHP Zip', 'Coreutils', 'Procps', 'Bubblewrap');
 
 // / The tools this pipeline cannot run without, by their names in depends.php, from v4.2.1.
 // / A pipeline is offered only where one tool of each entry is installed. An array in it names tools any one of which will do.

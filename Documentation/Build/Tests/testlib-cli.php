@@ -251,6 +251,13 @@ function forbiddenCallsIn($tokens, $expectedCalls) {
     if ($next < $tokenCount && $tokens[$next] === '(') $found[$name] = TRUE; }
   return array_keys($found); }
 
+// The functions of a list a file defines, so a tree from before one of them is held to what it has instead of stopping the suite.
+function functionsHeld($sourceFile, $functionNames) {
+  $held = array();
+  $source = (string)@file_get_contents($sourceFile);
+  foreach ($functionNames as $functionName) if (preg_match('/^function '.$functionName.'\(/m', $source) === 1) $held[] = $functionName;
+  return $held; }
+
 // Lifts functions out of a file of the tree & defines them here, each exactly as the tree has it.
 // A function that is already defined, one the file does not hold & one that makes a forbidden call each stop the suite.
 function liftFunctions($sourceFile, $functionNames, $expectedCalls) {

@@ -31,7 +31,7 @@
 $LanguageStringsLoaded = TRUE;
 // / The version of this language pack for compatibility checking.
 // / Compatibility check takes place in convertCore.php, buildGui() function.
-$LanguageVersion = 'v4.4.8';
+$LanguageVersion = 'v4.4.9';
 $LanguageVersion = ltrim($LanguageVersion, 'vV');
 // / Set the reading direction for text on the page.
 $GUIDirection = 'ltr';
@@ -685,6 +685,13 @@ $Gui2Text258 = 'Ein Bild Dieses Modells Zeichnen';
 $Gui2Text259 = 'Daneben wird ein Bild davon gezeichnet, von oben und von der Seite. Workbench ist schnell und schlicht, Cycles ist beleuchtet und schattiert, aber langsamer.';
 // / 'Renderer'
 $Gui2Text260 = 'Renderer';
+// / {lack} is filled in with $Gui2Text263, the words for what a file may lack, from v4.4.9.
+// / '{file} was converted a second way, because the first failed. It may lack {lack}.'
+$Gui2Text261 = 'Die Datei {file} wurde auf einem zweiten Weg umgewandelt, weil der erste fehlschlug. Ihr fehlt möglicherweise {lack}.';
+// / '{file} was converted a second way, because the first failed. It may differ from what the first way makes.'
+$Gui2Text262 = 'Die Datei {file} wurde auf einem zweiten Weg umgewandelt, weil der erste fehlschlug. Sie kann von dem abweichen, was der erste Weg erzeugt.';
+// / 'the model's animation'
+$Gui2Text263 = 'die Animation des Modells';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

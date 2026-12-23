@@ -117,8 +117,9 @@ level each plain file is encrypted with the data key, & at the user level each p
 with their key. A FILE IS NEVER KEPT LESS ENCRYPTED THAN IT WAS. A space its user lowers keeps every file as it is, & only what it is
 given after is kept at the lower level.
 
-A FILE'S NAME IS NEVER ENCRYPTED. Its contents are. A folder's names, a file's name, its size to within a few bytes & when it
-was last changed can be read from the disk.
+EVERY NAME IN A LIBRARY ABOVE NONE IS SEALED, from v5.1.0, as its contents are. What the disk still shows is a name's length,
+rounded up to 16 bytes, how many names a folder holds, which entries are folders, each file's size to within a few bytes & when
+each was last changed. See --Sealed Names--.
 
 A LIBRARY AT INSTALL IS NEVER WRITTEN UNENCRYPTED. Where the Encryption Core, PHP's sodium extension or the data key is not
 there, every upload & copy into it is answered unavailable, & error 53000 or 53001 says why, & every other library still works.

@@ -31,7 +31,7 @@
 $LanguageStringsLoaded = TRUE;
 // / The version of this language pack for compatibility checking.
 // / Compatibility check takes place in convertCore.php, buildGui() function.
-$LanguageVersion = 'v4.4.8';
+$LanguageVersion = 'v4.4.9';
 $LanguageVersion = ltrim($LanguageVersion, 'vV');
 // / Set the reading direction for text on the page.
 $GUIDirection = 'rtl';
@@ -685,6 +685,13 @@ $Gui2Text258 = 'کشیدن تصویری از این مدل';
 $Gui2Text259 = 'تصویری از آن در کنارش کشیده می‌شود، از بالا و از یک سو. Workbench سریع و ساده است، و Cycles نورپردازی و سایه‌زنی دارد، اما کندتر است.';
 // / 'Renderer'
 $Gui2Text260 = 'موتور رندر';
+// / {lack} is filled in with $Gui2Text263, the words for what a file may lack, from v4.4.9.
+// / '{file} was converted a second way, because the first failed. It may lack {lack}.'
+$Gui2Text261 = '{file} به روش دوم تبدیل شد، چون روش اول ناموفق بود. ممکن است {lack} را نداشته باشد.';
+// / '{file} was converted a second way, because the first failed. It may differ from what the first way makes.'
+$Gui2Text262 = '{file} به روش دوم تبدیل شد، چون روش اول ناموفق بود. ممکن است با آنچه روش اول می‌سازد فرق داشته باشد.';
+// / 'the model's animation'
+$Gui2Text263 = 'پویانمایی مدل';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

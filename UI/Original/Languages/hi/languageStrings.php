@@ -31,7 +31,7 @@
 $LanguageStringsLoaded = TRUE;
 // / The version of this language pack for compatibility checking.
 // / Compatibility check takes place in convertCore.php, buildGui() function.
-$LanguageVersion = 'v4.4.8';
+$LanguageVersion = 'v4.4.9';
 $LanguageVersion = ltrim($LanguageVersion, 'vV');
 // / Set the reading direction for text on the page.
 $GUIDirection = 'ltr';
@@ -685,6 +685,13 @@ $Gui2Text258 = 'इस मॉडल का चित्र बनाएं';
 $Gui2Text259 = 'इसके बगल में ऊपर से और एक ओर से इसका चित्र बनाया जाता है। Workbench तेज़ और सादा है, और Cycles रोशनी और छाया वाला है, पर धीमा है।';
 // / 'Renderer'
 $Gui2Text260 = 'रेंडरर';
+// / {lack} is filled in with $Gui2Text263, the words for what a file may lack, from v4.4.9.
+// / '{file} was converted a second way, because the first failed. It may lack {lack}.'
+$Gui2Text261 = '{file} को दूसरे तरीके से बदला गया, क्योंकि पहला तरीका विफल रहा। इसमें {lack} छूट सकता है।';
+// / '{file} was converted a second way, because the first failed. It may differ from what the first way makes.'
+$Gui2Text262 = '{file} को दूसरे तरीके से बदला गया, क्योंकि पहला तरीका विफल रहा। यह पहले तरीके से बनने वाली फ़ाइल से अलग हो सकती है।';
+// / 'the model's animation'
+$Gui2Text263 = 'मॉडल का एनिमेशन';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

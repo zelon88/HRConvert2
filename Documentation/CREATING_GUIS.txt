@@ -422,7 +422,19 @@ It also carries the one definition of what a core reply means, which every inter
 use rather than testing a reply for itself:
   reply_is_error($replyText, $failureStrings), Whether a reply reports a failure.
   line_is_filename($line), Whether one line of a reply names a file.
+  read_notice_line($line), What one line of a reply tells the user, from v4.4.9, or null.
   download_file($basePath, $fileName), Points the hidden anchor at a file & triggers it.
+
+A CONVERSION'S REPLY MAY TELL THE USER SOMETHING, FROM v4.4.9.
+Where a second choice made a file, because the first pipeline that converts its pair failed on it, the
+reply names that file again in a line of markup, as ABOUT_REST_API says. line_is_filename() passes it
+by, as it passes by every line that holds a tag, so an interface that does not know it loses nothing.
+HRC2.parseReply(replyText) hands each one back as a notice, & HRC2.runBatch(requests, suffix,
+settings) tells the user in the alert a failure is told in, once the downloads are done. The words are
+the page's, from the language pack, as HRC2.configure({ secondChoiceText: { lacks, differs, words } })
+passes them: lacks names what the file may lack in {lack}, differs says it may differ, & words holds
+the words for each word a pipeline may give, such as animation. A word the page has no words for is
+told with differs.
 
 A file list drawn again after each operation publishes the files it was drawn from, each time it is
 drawn, with HRC2.configure({ sessionFiles: [...] }). The included GUIs do this at the top of the list.

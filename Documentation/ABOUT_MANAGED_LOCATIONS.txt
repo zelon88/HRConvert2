@@ -158,6 +158,8 @@ Accounts & Users are web folders too, from v4.2.0, & -fp makes both whether or n
 turned on, so turning them on later needs nothing else. Neither is a session area, so no sweep of
 sessions reaches them. Only the web server account works in either. Root's --account command is
 handed to that account, so root never reads or writes an account. See ABOUT_AUTHENTICATION.txt.
+Users holds a folder for each user &, from v4.4.9, beside it what the Engine keeps about that user's
+workflow, in .workflow- & the name of their folder. See ABOUT_WORKFLOWS.txt.
 Staged is a web folder too, from v4.2.2, made where the application offers accounts & an installed
 library. The web server account writes it & clears it. Root only reads it, for --workflow
 --install-staged, & writes what it read into the installed library, which is root's. Root's
@@ -447,8 +449,8 @@ root. See --About What Root Does Not Touch--.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --About What Root Does By Name--
 
-Eight kernel functions are how root writes, opens, reads, removes, re-owns or trusts one file
-where another account might interfere. They are in Resources/Kernel/kernel.php. A whole tree is
+Ten kernel functions are how root writes, makes, opens, reads, copies, removes, re-owns or trusts one
+file where another account might interfere. They are in Resources/Kernel/kernel.php. A whole tree is
 walked with find instead, one name at a time & from the top down, as --About The Roles-- says.
 
   pathIsTrustedByRoot          Resolves the path, then requires every folder from / down, & the
@@ -462,23 +464,30 @@ walked with find instead, one name at a time & from the top down, as --About The
                                it must be root's, so nothing can swap the folder underneath.
   writeFileWithoutFollowing    Writes a new file that did not exist a moment before, with its
                                mode set as it is created, & renames it over the name.
+  createFileWithoutFollowing   Makes a file only where nothing has its name, from v4.4.9, whole
+                               before it has it, & checks that what has the name is the file it made.
   openFileWithoutFollowing     Opens a plain file with one name for appending, & checks that
-                               the handle is the file that was examined.
+                               the handle is the file that was examined. One that is not there
+                               is made by the function above.
   readFileWithoutFollowing     Reads a plain file with one name, up to a limit, without waiting
                                on a FIFO, & checks that the handle is the file that was examined.
+  copyFileWithoutFollowing     Copies a plain file with one name, from v5.1.0ur, without waiting on
+                               a FIFO, from a handle checked to be the file that was examined,
+                               into a new file renamed over the name. The application copies
+                               a session's files out of the session with it too.
   removeFileWithoutFollowing   Removes a name only from a folder only root could replace. A
                                link is removed as a link.
   changeOwnerWithoutFollowing  Changes the owner of the name itself, never what a link points
                                at, & only when a hard link cannot have been swapped in.
 
-THE NAME IS NOT ENOUGH ON ITS OWN. The write, open, read, remove & re-own functions guard the
-name they are given, but they reach it through the folder it is in, & that folder is looked up
-every time. An account that can write the folder above can rename this one aside & put a link
-in its place between the look & the act. So each of them asks folderIsHeldForRoot first &
-refuses, for root, a folder another account could replace. Until v4.0.1 the write, open &
-re-own functions did not, & the log folder & the socket folder both sit inside the data
-location, which the web server account owns, so each could be swapped whole. Root creating its
-logfile or its manager state inside one was the hole.
+THE NAME IS NOT ENOUGH ON ITS OWN. The write, make, open, read, copy, remove & re-own functions guard
+the name they are given, but they reach it through the folder it is in, & that folder is looked
+up every time. An account that can write the folder above can rename this one aside & put a
+link in its place between the look & the act. So each of them asks folderIsHeldForRoot first,
+the copy for both of its folders, & refuses, for root, a folder another account could replace.
+Until v4.0.1 the write, open & re-own functions did not, & the log folder & the socket folder
+both sit inside the data location, which the web server account owns, so each could be swapped
+whole. Root creating its logfile or its manager state inside one was the hole.
 
 A HANDLE IS NOT HANDED ON, FROM v4.3.1. openFileWithoutFollowing() opens a file with e, which has
 the system close the handle in any command the process goes on to run. Until then a command root

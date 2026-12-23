@@ -1,6 +1,9 @@
 # 📦 Building Pre-Baked UEFI Asset Images
 
-This guide describes how to generate the four architecture-specific `*.img` files required by the HRConvert2 bootable ISO pipeline.
+This guide describes how to generate the four architecture-specific `*.img` files HRConvert2 ships for UEFI, and the blank one a hybrid image is given.
+
+> [!IMPORTANT]
+> The script puts an empty file where the loader in each of the four belongs, so a computer finds nothing in one to start. From v4.4.9 no bootable image is made of them, and an archive brings a loader of its own. [ABOUT_CREATING_BOOTABLE_ISO_IMAGES.md](ABOUT_CREATING_BOOTABLE_ISO_IMAGES.md) says which. Purple_Team NCR-0062.
 
 Because the target production server lacks `dosfstools`, we compile these static filesystem images **once on a development machine** and bundle them directly into the `$BootloadersDir` folder.
 
@@ -134,10 +137,10 @@ Every bootloader file except `ldlinux.c32` must be hashed, and its hash pinned, 
 ├── isolinux/isolinux.bin       <- Copy from your system's isolinux package
 ├── isolinux/extra/ldlinux.c32  <- Copy from your system's syslinux-common package
 ├── blank_efi_2880.img          <- 2.88MB FAT Image, the EFI half of a hybrid image
-├── uefi_ia32.img               <- 2.88MB FAT Image (Contains \EFI\BOOT\BOOTIA32.EFI)
-├── uefi_x64.img                <- 2.88MB FAT Image (Contains \EFI\BOOT\BOOTX64.EFI)
-├── uefi_arm.img                <- 2.88MB FAT Image (Contains \EFI\BOOT\BOOTARM.EFI)
-└── uefi_arm64.img              <- 2.88MB FAT Image (Contains \EFI\BOOT\BOOTAA64.EFI)
+├── uefi_ia32.img               <- 2.88MB FAT Image (Contains \EFI\BOOT\BOOTIA32.EFI, which is empty)
+├── uefi_x64.img                <- 2.88MB FAT Image (Contains \EFI\BOOT\BOOTX64.EFI, which is empty)
+├── uefi_arm.img                <- 2.88MB FAT Image (Contains \EFI\BOOT\BOOTARM.EFI, which is empty)
+└── uefi_arm64.img              <- 2.88MB FAT Image (Contains \EFI\BOOT\BOOTAA64.EFI, which is empty)
 ```
 
 The isolinux/isolinux.bin file can be obtained from a linux machine with `isolinux` installed.
@@ -160,7 +163,5 @@ The isolinux/extra/ldlinux.c32 file can be obtained from a linux machine with `s
 
 ## 💡 Pipeline Operational Notes
 
-### 🔄 Empty Payload Compatibility
-Modern consumer computer motherboards executing in UEFI mode only require that a valid **FAT filesystem cluster signature** and **proper internal file tree structures** are detectable on the El Torito boot sector.
-
-Even if the internal `.EFI` executable payload remains a 0-byte structural placeholder asset inside your base package distribution, `mkisofs` will generate a valid layout. Advanced users can drop their custom compiled setup scripts or payloads directly into the workspace folder to overwrite these defaults.
+### 🚫 An Empty Loader Starts Nothing
+A computer that starts by UEFI looks in the FAT image for the `.EFI` program with its own name, and starts it. Where that is an empty file there is nothing to start, though `mkisofs` makes an image of it and says nothing. Until v4.4.9 this guide said that the right folders were enough. They are not.

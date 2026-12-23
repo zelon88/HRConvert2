@@ -10,6 +10,9 @@
 // Workflow Core's printableWorkflowText() returns what that Engine's returned. That tree is read, & that one function of it is run.
 // It starts short processes that end by themselves: workers of an entry point it writes into the scratch folder.
 // It runs ls, to read which files a command this process runs is handed, & mv, to have another process change a name. It removes nothing.
+// From v5.1.0ur it copies files beneath the scratch folder as the kernel does, & as convertCore.php's verifyFile() does where the tree
+// holds one. It runs mkfifo, & a short process that writes to that FIFO, which it ends itself. A copy the kernel could not move into place
+// is removed by the kernel, & verifyFile() removes a file already served under a name it serves, though none of these is ever there.
 // Every check but those marked From HRProtect's v0.0.6 is the one HRProtect's suite held before it was moved onto its testlib.php.
 // Those hold what a change by rule to every line of the functions showed was not held. For some of them startApplicationWorker()
 // is lifted a second time, into a namespace, where a check stands in for a function it calls. See testlib-cli.php.
@@ -225,11 +228,12 @@ if (is_file($tree.'/Resources/Engine/engine.php')) {
 // A file the kernel opens is not handed to a command this process runs, from v4.2.5. Root holds its logfile & a lock this way.
 // The folder is one only root can change, which the kernel asks of a folder root opens a file in.
 liftFunctions($tree.'/Resources/Kernel/kernel.php', array_values(array_filter(array('pathIsTrustedByRoot', 'findAccountDatabaseEntry', 'identifyRunningAccount', 'folderIsHeldForRoot', 'openFileWithoutFollowing'), function ($name) { return !function_exists($name); })), array());
+liftFunctions($tree.'/Resources/Kernel/kernel.php', functionsHeld($tree.'/Resources/Kernel/kernel.php', array('temporaryPathBeside', 'createFileWithoutFollowing')), array('rename', 'unlink'));
 $heldFolder = makeFolder(scratchPath('held'), 0700);
 // ls is started without a shell, & lists what it was itself handed, which is what any command this process runs is handed.
 function handedToACommand($path) { list ($status, $said) = runCommand(array('ls', '-l', '/proc/self/fd')); return strpos($said, $path) !== FALSE; }
 list ($newHandle, $wasCreated, $openNotice) = openFileWithoutFollowing($heldFolder.'/created.txt', 0600);
-check('a file the kernel creates is open here, & is not handed to a command', is_resource($newHandle) && $wasCreated === TRUE && fwrite($newHandle, 'written') === 7 && !handedToACommand($heldFolder.'/created.txt'), $openNotice);
+check('a file the kernel creates is open here, & is not handed to a command', is_resource($newHandle) && $wasCreated === TRUE && fwrite($newHandle, 'written') === 7 && !handedToACommand($heldFolder), $openNotice);
 if (is_resource($newHandle)) fclose($newHandle);
 list ($oldHandle, $wasCreated, $openNotice) = openFileWithoutFollowing($heldFolder.'/created.txt', 0600);
 check('a file the kernel opens is open here, & is not handed to a command either', is_resource($oldHandle) && $wasCreated === FALSE && fwrite($oldHandle, ' again') === 6 && !handedToACommand($heldFolder.'/created.txt') && file_get_contents($heldFolder.'/created.txt') === 'written again', $openNotice);
@@ -239,6 +243,83 @@ if (is_resource($oldHandle)) fclose($oldHandle);
 $plainHandle = fopen($heldFolder.'/plain.txt', 'x');
 check('a handle opened any other way is handed over, which is what these checks look for', handedToACommand($heldFolder.'/plain.txt'));
 fclose($plainHandle);
+
+// A file is made only where nothing has its name, from v5.1.7. What is asked for is not there when the kernel looks, & a stand-in for umask(),
+// which is called just before a file is made, puts something at the name then, as another process could. Whatever it is, nothing is
+// made or written anywhere else. Where it is a file another process made, both write to it. Each case has a folder of its own.
+$makingNames = array('temporaryPathBeside', 'createFileWithoutFollowing', 'openFileWithoutFollowing', 'writeFileWithoutFollowing', 'copyFileWithoutFollowing');
+standInFor('mk', array('umask', 'usleep', 'clearstatcache'));
+liftFunctionsInto('mk', $tree.'/Resources/Kernel/kernel.php', functionsHeld($tree.'/Resources/Kernel/kernel.php', $makingNames), array('rename', 'unlink'));
+$makeFolderAt = makeFolder(scratchPath('making'), 0700);
+// Opens or makes the name asked.log in a folder of its own, puts what is named at that name just before a file is made, & says what was
+// handed back, what the marker holds, whether anything was made where nothing was, what has the name now, & every name in the folder.
+function makeWith($caseName, $whatIsPut, $isOpened) {
+  global $makeFolderAt;
+  $folder = makeFolder($makeFolderAt.'/'.$caseName, 0700);
+  $elsewhere = makeFolder($makeFolderAt.'/'.$caseName.'-elsewhere', 0700);
+  writeScratchFile($elsewhere.'/marker.txt', 'the marker', 0600);
+  setHooks(array('umask' => function ($arguments, $count) use ($folder, $elsewhere, $whatIsPut) {
+    if ($count !== 1) return NULL;
+    if ($whatIsPut === 'a link to a file') symlink($elsewhere.'/marker.txt', mustBeScratch($folder.'/asked.log'));
+    if ($whatIsPut === 'a link that leads nowhere') symlink($elsewhere.'/nothing.txt', mustBeScratch($folder.'/asked.log'));
+    if ($whatIsPut === 'a file') writeScratchFile($folder.'/asked.log', "theirs\n", 0600);
+    return NULL; }));
+  if ($isOpened) list ($handle, $wasCreated, $notice) = mk\openFileWithoutFollowing($folder.'/asked.log', 0600);
+  else {
+    $wasCreated = NULL;
+    list ($handle, $notice) = function_exists('mk\\createFileWithoutFollowing') ? mk\createFileWithoutFollowing($folder.'/asked.log', "ours\n", 0640) : array(FALSE, 'This kernel has no createFileWithoutFollowing().'); }
+  if (is_resource($handle) && $isOpened) fwrite($handle, "ours\n");
+  $isOpen = is_resource($handle);
+  if ($isOpen) fclose($handle);
+  setHooks(array());
+  clearstatcache();
+  $status = @lstat($folder.'/asked.log');
+  $hasTheName = !is_array($status) ? 'nothing' : (is_link($folder.'/asked.log') ? 'a link' : sprintf('%o %d %s', (int)$status['mode'] & 07777, (int)$status['nlink'], str_replace("\n", ',', (string)file_get_contents($folder.'/asked.log'))));
+  return array('Open' => $isOpen, 'Created' => $wasCreated, 'Notice' => $notice, 'Marker' => (string)file_get_contents($elsewhere.'/marker.txt'), 'Elsewhere' => count(scandir($elsewhere)) - 2, 'Name' => $hasTheName, 'Names' => array_values(array_diff(scandir($folder), array('.', '..')))); }
+foreach (array('a link to a file', 'a link that leads nowhere') as $whatIsPut) {
+  $said = makeWith(str_replace(' ', '-', $whatIsPut).'-opened', $whatIsPut, TRUE);
+  check('a file that is opened where '.$whatIsPut.' took its name in between is refused, & nothing is made or written where it leads', $said['Open'] === FALSE && $said['Created'] === FALSE && $said['Marker'] === 'the marker' && $said['Elsewhere'] === 1 && $said['Name'] === 'a link' && $said['Names'] === array('asked.log') && $said['Notice'] !== '', json_encode($said));
+  $said = makeWith(str_replace(' ', '-', $whatIsPut).'-made', $whatIsPut, FALSE);
+  check('& so is one that is made', $said['Open'] === FALSE && $said['Marker'] === 'the marker' && $said['Elsewhere'] === 1 && $said['Name'] === 'a link' && $said['Names'] === array('asked.log') && strpos($said['Notice'], 'could not be created') !== FALSE, json_encode($said)); }
+$said = makeWith('a-file-opened', 'a file', TRUE);
+check('a file another process made in between is opened as any that is there is, so what each writes is kept', $said['Open'] === TRUE && $said['Created'] === FALSE && $said['Name'] === '600 1 theirs,ours,' && $said['Names'] === array('asked.log'), json_encode($said));
+$said = makeWith('a-file-made', 'a file', FALSE);
+check('& a file that has to be new is not made over it', $said['Open'] === FALSE && $said['Name'] === '600 1 theirs,' && $said['Names'] === array('asked.log'), json_encode($said));
+$said = makeWith('nothing-opened', 'nothing', TRUE);
+check('where nothing has the name a file is made, with one name & the mode asked for, & nothing beside it', $said['Open'] === TRUE && $said['Created'] === TRUE && $said['Name'] === '600 1 ours,' && $said['Names'] === array('asked.log'), json_encode($said));
+$said = makeWith('nothing-made', 'nothing', FALSE);
+check('& one that has to be new holds what it was made with', $said['Open'] === TRUE && $said['Name'] === '640 1 ours,' && $said['Names'] === array('asked.log'), json_encode($said));
+// The name a file was given is looked at again before the file is handed back. The stand-in for clearstatcache(), which is first called once it has its
+// name, gives that name to another file.
+$swapFolder = makeFolder($makeFolderAt.'/swapped', 0700);
+writeScratchFile($swapFolder.'/another', "theirs\n", 0600);
+setHooks(array('clearstatcache' => function ($arguments, $count) use ($swapFolder) { if ($count === 1) rename($swapFolder.'/another', mustBeScratch($swapFolder.'/asked.log')); return NULL; }));
+list ($handle, $notice) = function_exists('mk\\createFileWithoutFollowing') ? mk\createFileWithoutFollowing($swapFolder.'/asked.log', "ours\n", 0600) : array(TRUE, 'This kernel has no createFileWithoutFollowing().');
+setHooks(array());
+check('a file whose name went to another before it was handed back is not handed back, & the other is left as it is', $handle === FALSE && $notice === $swapFolder.'/asked.log could not be created.' && @file_get_contents($swapFolder.'/asked.log') === "theirs\n"
+  && array_values(array_diff(scandir($swapFolder), array('.', '..'))) === array('asked.log'), $notice);
+// A file being made has a second name for a moment. The stand-in for usleep() ends that moment, by renaming another file over the second name.
+$twoNames = makeFolder($makeFolderAt.'/two-names', 0700);
+foreach (array('moment', 'good') as $howLong) {
+  writeScratchFile($twoNames.'/'.$howLong.'.log', "theirs\n", 0600);
+  if (!link($twoNames.'/'.$howLong.'.log', mustBeScratch($twoNames.'/second-'.$howLong))) testStop('A second name could not be made.');
+  writeScratchFile($twoNames.'/other-'.$howLong, 'another file', 0600);
+  setHooks(array('usleep' => function ($arguments, $count) use ($twoNames, $howLong) { if ($howLong === 'moment' && $count === 3) rename($twoNames.'/other-moment', mustBeScratch($twoNames.'/second-moment')); return NULL; }));
+  $began = microtime(TRUE);
+  list ($handle, $wasCreated, $notice) = mk\openFileWithoutFollowing($twoNames.'/'.$howLong.'.log', 0600);
+  $tookSeconds = microtime(TRUE) - $began;
+  if (is_resource($handle)) { fwrite($handle, "ours\n"); fclose($handle); }
+  $holds = (string)file_get_contents($twoNames.'/'.$howLong.'.log');
+  if ($howLong === 'moment') check('a file with two names for a moment is opened once it has one', $wasCreated === FALSE && $holds === "theirs\nours\n", json_encode(array($holds, $notice)));
+  else check('& one with two names for good is refused, within a second, & is not written', !is_resource($handle) && $holds === "theirs\n" && $tookSeconds < 1 && strpos($notice, 'has more than one name') !== FALSE, json_encode(array($holds, round($tookSeconds, 3), $notice))); }
+setHooks(array());
+// A name may be as long as the filesystem allows, which is 255 bytes on every one this runs on, & a name in Japanese or Chinese soon is.
+$longFolder = makeFolder($makeFolderAt.'/long', 0700);
+$longBase = str_repeat("\xE6\x96\x87", 83);
+$longWent = array('Written' => mk\writeFileWithoutFollowing(mustBeScratch($longFolder.'/'.$longBase.'aa.txt'), 'written', 0600)[0], 'Copied' => mk\copyFileWithoutFollowing($longFolder.'/'.$longBase.'aa.txt', mustBeScratch($longFolder.'/'.$longBase.'bb.txt'), 0600)[0]);
+list ($handle, $wasCreated, $notice) = mk\openFileWithoutFollowing(mustBeScratch($longFolder.'/'.$longBase.'cc.txt'), 0600);
+$longWent['Opened'] = (is_resource($handle) && fwrite($handle, 'opened') === 6 && fclose($handle));
+check('a file whose name is 255 bytes long is written, copied & opened as any other is', strlen($longBase.'aa.txt') === 255 && $longWent === array('Written' => TRUE, 'Copied' => TRUE, 'Opened' => TRUE) && @file_get_contents($longFolder.'/'.$longBase.'bb.txt') === 'written', json_encode($longWent).' '.$notice);
 
 // From HRProtect's v0.0.6. What this PHP opens a file by is measured here as well, because reasons HRProtect's mutation runs gave rest on it, & one of them
 // was wrong for as long as it was assumed. PHP keeps the path it last resolved a name to, for realpath_cache_ttl seconds. fopen(), file_get_contents()
@@ -298,4 +379,73 @@ $wasMoved = @rename($againFolder.'/only-again', mustBeScratch($againFolder.'/mov
 $heldAfter = isset(realpath_cache_get()[$againFolder]);
 clearstatcache();
 check('rename() goes where a name leads now as well, & PHP forgets every path when it renames anything, which is why another process changes the name for these checks', $wasMoved === TRUE && is_array(@lstat($againFolder.'/moved')) && !is_array(@lstat($firstFolder.'/moved')) && $againRemembers === $phpRemembers && $heldBefore === $phpRemembers && $heldAfter === FALSE, json_encode(array($wasMoved, $againRemembers, $heldBefore, $heldAfter)));
+// A file is copied without following anything planted where it is, from v5.1.0ur. copyFileWithoutFollowing() copies only a plain file
+// with one name, from a handle checked to be the file that was examined, & never waits on a FIFO. Where the tree holds a convertCore.php, its
+// verifyFile() copies a session's file into the folder it is served from through it, as a download asks & as a conversion asks, &
+// refuses a link out of the session, a link to another of its files & a FIFO, each with a warning, at once, & serves nothing.
+// The FIFO is written to twice, a few seconds on, by a process this suite starts, which timeout ends where nothing reads it, so a copy
+// that waited on it would end late, holding what was written, rather than hold the suite for good. The suite ends that process itself.
+liftFunctions($tree.'/Resources/Kernel/kernel.php', array('copyFileWithoutFollowing'), array('rename', 'unlink'));
+$copyFolder = makeFolder(scratchPath('copies'), 0700);
+$outsideFolder = makeFolder(scratchPath('outside'), 0700);
+writeScratchFile($outsideFolder.'/secret.txt', 'outside the session', 0600);
+writeScratchFile($copyFolder.'/plain.txt', 'a plain file', 0600);
+writeScratchFile($copyFolder.'/elsewhere.txt', 'another file of the session', 0600);
+symlink($outsideFolder.'/secret.txt', mustBeScratch($copyFolder.'/out.txt'));
+symlink($copyFolder.'/elsewhere.txt', mustBeScratch($copyFolder.'/in.txt'));
+link($copyFolder.'/elsewhere.txt', mustBeScratch($copyFolder.'/twice.txt'));
+list ($fifoStatus, $fifoSaid) = runCommand(array('mkfifo', '-m', '600', mustBeScratch($copyFolder.'/fifo.txt')));
+if ($fifoStatus !== 0) testStop('A FIFO could not be made for the copy checks. '.$fifoSaid);
+$fifoWriter = startCommand(array('timeout', '12', 'sh', '-c', 'sleep 3; printf planted > "$1"; sleep 1; printf planted > "$1"', 'sh', $copyFolder.'/fifo.txt'));
+$servedFolder = makeFolder(scratchPath('served'), 0700);
+// Copies one name, & says whether it was copied, why not, whether anything was left where it was copied to, & how long it took.
+function copyOnce($sourceName, $targetName) {
+  global $copyFolder, $servedFolder;
+  $began = microtime(TRUE);
+  list ($wasCopied, $copyNotice) = copyFileWithoutFollowing($copyFolder.'/'.$sourceName, $servedFolder.'/'.$targetName, 0600);
+  clearstatcache();
+  return array($wasCopied, $copyNotice, is_array(@lstat($servedFolder.'/'.$targetName)), microtime(TRUE) - $began); }
+list ($wasCopied, $copyNotice, $wasLeft, $tookSeconds) = copyOnce('plain.txt', 'plain.txt');
+check('a plain file with one name is copied whole, & made with the mode asked for', $wasCopied === TRUE && $copyNotice === '' && file_get_contents($servedFolder.'/plain.txt') === 'a plain file' && (field(lstat($servedFolder.'/plain.txt'), 'mode') & 07777) === 0600, $copyNotice);
+symlink($outsideFolder.'/secret.txt', mustBeScratch($servedFolder.'/taken.txt'));
+list ($wasCopied, $copyNotice, $wasLeft, $tookSeconds) = copyOnce('plain.txt', 'taken.txt');
+clearstatcache();
+check('a link where the copy goes is replaced by the copy, & what it led to is not written', $wasCopied === TRUE && !is_link($servedFolder.'/taken.txt') && file_get_contents($servedFolder.'/taken.txt') === 'a plain file' && file_get_contents($outsideFolder.'/secret.txt') === 'outside the session', $copyNotice);
+list ($wasCopied, $copyNotice, $wasLeft, $tookSeconds) = copyOnce('out.txt', 'out.txt');
+check('a link to a file outside the folder is not copied, & says it is not a plain file', $wasCopied === FALSE && !$wasLeft && strpos($copyNotice, 'is not a plain file') !== FALSE, $copyNotice);
+list ($wasCopied, $copyNotice, $wasLeft, $tookSeconds) = copyOnce('in.txt', 'in.txt');
+check('a link to another file in the folder is not copied either', $wasCopied === FALSE && !$wasLeft && strpos($copyNotice, 'is not a plain file') !== FALSE, $copyNotice);
+list ($wasCopied, $copyNotice, $wasLeft, $tookSeconds) = copyOnce('twice.txt', 'twice.txt');
+check('a file with two names is not copied', $wasCopied === FALSE && !$wasLeft && strpos($copyNotice, 'has more than one name') !== FALSE, $copyNotice);
+list ($wasCopied, $copyNotice, $wasLeft, $tookSeconds) = copyOnce('fifo.txt', 'fifo.txt');
+check('a FIFO is not copied, & is refused at once rather than waited on', $wasCopied === FALSE && !$wasLeft && $tookSeconds < 2 && strpos($copyNotice, 'is not a plain file') !== FALSE, round($tookSeconds, 2).'s, '.$copyNotice);
+list ($wasCopied, $copyNotice, $wasLeft, $tookSeconds) = copyOnce('absent.txt', 'absent.txt');
+check('a name that is not there is not copied, & says so', $wasCopied === FALSE && !$wasLeft && strpos($copyNotice, 'does not exist') !== FALSE, $copyNotice);
+check('no copy that was refused left a file beside where it would have gone', count(glob($servedFolder.'/.*.tmp')) === 0, implode(' ', glob($servedFolder.'/.*.tmp')));
+if (!is_file($tree.'/convertCore.php')) check('this tree holds no convertCore.php, so no verifyFile() is asked', TRUE);
+else {
+  liftFunctions($tree.'/Resources/Kernel/kernel.php', array_values(array_filter(array('getExtension', 'redeclare'), function ($name) { return !function_exists($name); })), array());
+  liftFunctions($tree.'/convertCore.php', array('extensionIsDangerous', 'findFreeOutputName', 'verifyFile'), array('unlink'));
+  $ConvertDir = $copyFolder.'/';
+  $ConvertTempDir = makeFolder(scratchPath('served-by-verifyfile'), 0700).'/';
+  $Allowed = array('txt');
+  $DangerousFiles = array('.php', 'php');
+  // Asks verifyFile() for one name, as a download does or as a conversion to another name does, & says whether it was verified,
+  // what it warned, whether anything is served under that name & how long it took.
+  function verifyOnce($sourceName, $asConversion) {
+    global $ConvertTempDir, $TestLog;
+    $TestLog = array();
+    $began = microtime(TRUE);
+    if ($asConversion) list ($isVerified) = verifyFile($sourceName, 'converted-'.pathinfo($sourceName, PATHINFO_FILENAME), 'txt', TRUE, TRUE, FALSE);
+    else list ($isVerified) = verifyFile($sourceName, FALSE, FALSE, TRUE, TRUE, FALSE);
+    clearstatcache();
+    return array($isVerified, implode(' | ', $TestLog), is_array(@lstat($ConvertTempDir.$sourceName)), microtime(TRUE) - $began); }
+  list ($isVerified, $logged, $isServed, $tookSeconds) = verifyOnce('plain.txt', FALSE);
+  check('convertCore.php\'s verifyFile() serves a plain file of the session as a download asks', $isVerified === TRUE && $isServed && file_get_contents($ConvertTempDir.'plain.txt') === 'a plain file', $logged);
+  foreach (array('out.txt' => 'a link out of the session', 'in.txt' => 'a link to another of its files', 'fifo.txt' => 'a FIFO') as $plantedName => $plantedWhat) {
+    foreach (array(FALSE => 'a download', TRUE => 'a conversion') as $asConversion => $askedBy) {
+      list ($isVerified, $logged, $isServed, $tookSeconds) = verifyOnce($plantedName, (bool)$asConversion);
+      check('verifyFile() refuses '.$plantedWhat.' asked for by '.$askedBy.', with a warning, at once, & serves nothing', $isVerified === FALSE && !$isServed && $tookSeconds < 2 && strpos($logged, 'WARNING!!! The file '.$plantedName.' could not be copied as a plain file & was refused.') !== FALSE && strpos($logged, 'ERROR!!!') === FALSE, round($tookSeconds, 2).'s, '.$logged); } } }
+proc_terminate($fifoWriter[0]);
+waitCommand($fifoWriter);
 finish('test_kernel');

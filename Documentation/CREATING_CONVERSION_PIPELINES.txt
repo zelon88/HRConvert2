@@ -305,6 +305,16 @@ Read these before writing code. They are preconditions, not steps.
       the subsystem rather than the package, so one version lives in one place.
   7h. `$Capabilities` is the CEILING. Detection may narrow it & may never exceed it.
   7i. `$PipelineExclude` removes a pair from the cross product. `pdf>pdf` is the usual case.
+  7l. `$PipelinePairPriority` gives a pair a place in the order of its own, from v4.4.9, written as
+      `$PipelineExclude` writes a pair, so a pipeline can go after another on some pairs & first on
+      the rest. `'stl>glb' => 460` puts ModelBlender after the Model pipeline's 450 on that pair.
+      An entry whose place is not a whole number from 0 to 999999 takes the pair from the pipeline,
+      so a mistake never puts it first, & a declaration that is not an array refuses the pipeline.
+  7m. `$PipelineMayLack` names, for a pair, one lowercase word for what your result may lack where
+      your pipeline converts a file after another failed on it, from v4.4.9, such as `animation`.
+      The user is told so, in words an interface keeps for each word. A word an interface does not
+      know is told as the file differing from what the first choice makes. Name it only where it is
+      so, & leave a pair out where nothing is known to be lost.
   7j. Add your folder & its version to `$EngineAcceptedPipelines` in
       `Resources/Contract/app-engine-config.php`. Nothing in the Engine changes for it.
       That list is an ALLOWLIST rather than a convenience. A folder that is not named there
@@ -378,7 +388,12 @@ Read these before writing code. They are preconditions, not steps.
   9g. ORDER BETWEEN FAMILIES IS STILL THE POSITION OF AN ENTRY IN THESE MAPS.
       `$PipelinePriority` orders the implementations WITHIN one family. Lower runs first, &
       ties break on folder name. `resolvePipelineCandidates()` filters on the family before it
-      looks at priority, so a priority never moves one family ahead of another.
+      looks at priority, so a priority never moves one family ahead of another. A pair's own place,
+      `$PipelinePairPriority`, from v4.4.9, takes the place of the priority for that pair alone.
+      Where two or more implementations convert a pair, the next is tried when one fails, inside a
+      window of time they share, & a user is told when a second choice made the file. Nothing a
+      failed attempt wrote is left beside the user's files. A pipeline does nothing for any of it,
+      & returns its six values as before. DEVELOPMENT_NOTES.txt says how each works.
       `Stream` stays LAST in both maps, because its outputs are ordinary audio & video formats
       & a local file must reach the converter that reads files rather than the one that
       fetches a URL. Its priority of 900 does not enforce that. The map order does.

@@ -1802,3 +1802,373 @@ REL-HRConvert2-v4.4.7 finding 5. It keeps canon's stamp.
 
 Everything under v4.4.4 to v4.4.7, & the changes above.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--v4.4.9--
+
+THE FALLBACK FROM ONE PIPELINE TO THE NEXT, PURPLE_TEAM WO-0015, CANON'S COPY THAT FOLLOWS NOTHING, & FOUR SMALL FIXES THE OWNER
+WANTED IN. THE PIPELINE CORE, THE KERNEL, THE SETUP CORE, THE WORKFLOW CORE, THREE MANAGERS & THREE ENGINE FILES CHANGED, FIVE ENGINE SUITES
+ARE NEW, TWO OF THEM CANON'S, & NINE CHANGED, & ONE SETTING IS NEW. EACH CHANGE IS BACKWARD COMPATIBLE, BUT THE SETTING, WHICH --config --repair ADDS.
+
+  Resources/Engine/Cores/pipelineCore.php         v5.1.0ur, from canon's v5.1.0
+  Resources/Kernel/kernel.php                     v5.1.0ur, from canon's v5.1.0
+  Resources/Engine/Managers/coreManager.php       v4.1.3ur, from canon's v4.1.3
+  Resources/Engine/Managers/requestManager.php    v4.1.3ur, from canon's v4.1.3
+  Resources/Engine/Managers/authenticationManager.php  v5.1.1ur, from canon's v5.1.1, with canon's v5.1.7 lines
+  Resources/Engine/Cores/workflowCore.php         v4.3.1ur, from canon's v4.3.1, with canon's v5.1.7 lines
+  Resources/Engine/Cores/setupCore.php            v5.1.2ur, from canon's v5.1.2
+  Resources/Engine/engine.php                     changed again, & stays v5.1.2ur
+  Resources/Engine/config-template.php            changed again, & stays v5.1.2ur
+  Resources/Engine/depends.php                    v5.1.0ur, from canon's v5.1.0
+  Documentation/Build/Tests/test_fallback-cli.php new
+  Documentation/Build/Tests/test_outputs-cli.php  new
+  Documentation/Build/Tests/test_session_files-cli.php  new
+  Documentation/Build/Tests/test_folders-cli.php  canon's, from its v5.1.7 candidate 12
+  Documentation/Build/Tests/test_update-cli.php   canon's, from its v5.1.7 candidate 9
+  Documentation/Build/Tests/test_gate-cli.php     changed
+  Documentation/Build/Tests/test_approvals-cli.php changed
+  Documentation/Build/Tests/test_kernel-cli.php   changed
+  Documentation/Build/Tests/test_limits-cli.php   changed
+  Documentation/Build/Tests/test_encryption-cli.php, test_events-cli.php, test_events_engine-cli.php, test_quarantine-cli.php,
+    test_schedule-cli.php & testlib-cli.php       changed, as canon's v5.1.7 changed them
+  Documentation/Build/Tests/README.txt            changed again
+  Documentation/ERROR_DESCRIPTIONS.txt            changed again
+  Documentation/DEVELOPMENT_NOTES.txt             changed again
+  Documentation/CREATING_CONVERSION_PIPELINES.txt changed
+  Documentation/ABOUT_PIPELINE_COMPONENTS.txt     changed again
+  Documentation/ABOUT_RESOURCE_RATE_LIMITING.txt  changed
+  Documentation/ABOUT_THE_GATE.txt                changed again
+  Documentation/ABOUT_QUALITY_CONTROL.txt         changed again, in HRConvert2's own section
+  Documentation/ABOUT_MANAGED_LOCATIONS.txt       changed, as canon's v5.1.7 changed it
+  Documentation/ABOUT_WORKFLOWS.txt               changed, as canon's v5.1.7 changed it
+  Documentation/ABOUT_AUTHENTICATION.txt          changed again, as canon's v5.1.7 changed it
+  Documentation/ABOUT_COMMAND_LINE_ARGUMENTS.txt  changed, as canon's v5.1.7 changed it
+  Documentation/ABOUT_DATA_DIRECTORY_PROTECTION.txt  changed, as canon's v5.1.7 changed it
+  Documentation/DEPENDENCY_APPROVALS.txt          changed, by the approvals tool's --refresh
+  Documentation/ABOUT_ENCRYPTION.txt              changed
+
+convertCore.php pins the Pipeline Core & the kernel at v5.1.0ur, the Setup Core at v5.1.2ur & the Workflow Core at v4.3.1ur, & engine.php two
+managers at v4.1.3ur, the Authentication Manager at v5.1.1ur & the Engine's depends.php at v5.1.0ur. Each document keeps
+canon's stamp, as before. The OCR & LaTeX pipelines, which canon carries too, changed as well, & are named below.
+
+--A pair's own place in the order--
+
+WHAT CHANGED. A pipeline may declare $PipelinePairPriority, a list of pairs, written as $PipelineExclude writes them, each with a
+place, which takes the place of $PipelinePriority for that pair alone. verifyPipelineComponent() clears it with the rest, &
+readPipelinePairPriorities() reads it, as readPipelineGates() reads the gates, so no signature changed. readDeclaredPair() reads one
+pair & says whether the pipeline converts it. A declaration that is not an array refuses the pipeline, because it cannot say which
+pairs it meant. An entry whose place is not a whole number from 0 to 999999 adds its pair to the record's Exclude, so a mistake
+never puts a pipeline first, & one for a pair the pipeline does not convert is left out. The record holds PairPriority, &
+resolvePipelineCandidates() sorts a pair by its own place where there is one. Four warnings are new.
+
+WHY. A pipeline had one place for every pair, so HRConvert2's ModelBlender, which goes first on the four pairs where it keeps a
+model's animation, gave up 38 of the Model pipeline's pairs rather than go first on them, & a file the Model pipeline failed on was
+an error.
+
+HOW TO TAKE IT. Take the three functions, the lines in verifyPipelineComponent() & resolvePipelineCandidates(), the warnings in
+ERROR_DESCRIPTIONS.txt & the lines in CREATING_CONVERSION_PIPELINES.txt & ABOUT_PIPELINE_COMPONENTS.txt. A pipeline that declares
+nothing orders as before. ModelBlender's declaration is HRConvert2's, & canon's ModelBlender, once it carries one, declares its own.
+
+--What a result may lack--
+
+WHAT CHANGED. A pipeline may declare $PipelineMayLack, one lowercase word for each pair, for what its result may lack where it
+converts a file after another pipeline failed on it. readPipelineMayLack() reads it into the record's MayLack, after the pairs a
+pipeline excludes are final. An entry that cannot be read is left out with one of four new warnings.
+
+WHY. A user whose fbx lost its animation to the Model pipeline, after Blender failed on it, was not told.
+
+HOW TO TAKE IT. Take the function, its line in verifyPipelineComponent() & the warnings. The Model pipeline's declaration is
+HRConvert2's.
+
+--The window every attempt shares--
+
+WHAT CHANGED. Where two or more pipelines count, runConversion() opens a window with openConversionWindow(), & each pipeline takes a
+turn with beginWindowTurn(). windowRuntime() gives a command no more than its turn has left, an even share of what is left of the
+window, & resolveConversionRuntime() in engine.php asks it, where the Pipeline Core is loaded, after it has read the type's limit.
+The first command sets the window's length, --Maximum Fallback Runtime-- times its type's limit, & the window is timed from it. Once
+none of it is left no further pipeline is tried, & a warning says so. Where a window was open, discardInterruptedOutput() follows
+its warning for a command the time limit stopped with one that names the setting, & canon's own warning is unchanged. engine.php's
+settings model names the setting. config-template.php holds it, 2 as shipped, & --Maximum Per Conversion Runtime--'s words point to
+it. A pipeline counts where readDeclaredPair() says it converts the pair & pipelineMayBeOffered() says its tools are installed & its
+approvals let it run.
+
+WHY. Each command had a limit & the conversion none, so each pipeline tried after another added its whole limit to the wait.
+
+HOW TO TAKE IT. Take the three functions, the line in resolveConversionRuntime(), the settings model's entry, the template's entry &
+words, the warnings & ABOUT_RESOURCE_RATE_LIMITING.txt's paragraph. Every installation runs --config --repair once, & 28000 refuses
+every other command until it has, as with any new setting. A conversion only one pipeline can convert opens no window.
+
+--Nothing a failed attempt wrote is left--
+
+WHAT CHANGED. After every failed attempt, the last one included, runConversion() asks removeFailedAttempt(), which removes a file or
+a link at the path the pipeline was handed & at the one it returned, where that is in the same folder, & each buffer a gltf names
+beside it, through removeAttemptPath(). It never removes a name the folder held before the attempt, which listFolderNames() reads
+first, & gltfBufferNames() reads only plain names of a gltf of 16 MiB or less. Where something cannot be removed, 34012 ends the
+conversion. Each pipeline is handed the path & the extension asked for, where until now it was handed what the pipeline before it
+returned. The 34003 messages name the extension asked for, for the same reason. 34012 is new, & 34013 to 34019 stay reserved.
+
+WHY. The path was cleared only before the next pipeline was tried, so the last pipeline's partial file stayed beside the user's
+files, & a gltf's buffer stayed after every one.
+
+HOW TO TAKE IT. Take the four functions, the lines in runConversion() & 34012. test_gate & test_approvals lift the new helpers into
+the namespaces where they run runConversion(), & take those lines too.
+
+--The user is told--
+
+WHAT CHANGED. Where a pipeline converts a file after one that counts failed, runConversion() records it in $ConversionFallback, with
+the word the answering pipeline's MayLack gives for the pair, & empties it as each conversion begins. The six values a pipeline
+returns are unchanged. What an application does with the record is its own: HRConvert2's convertFiles() collects it, its convert
+operation hands it on as SecondChoice, its core prints a line of markup for each file, & its interfaces tell the user.
+
+WHY. A fallback was told to the log & to nobody else.
+
+HOW TO TAKE IT. Take the lines in runConversion(). An application that reads nothing of the record behaves as before. The Example's
+core may take HRConvert2's secondChoiceNoticeLine() & the lines around it, & its interfaces HRC2-Functions.js's read_notice_line().
+
+--The suite--
+
+WHAT CHANGED. test_fallback-cli.php holds all of the above, with made up pipelines naming no application, which fail in seven ways &
+run real commands the tree's own limitCommand() stops by time & by memory. Given the release before as a second tree, its Part 8
+compares every pair's first choice. 58 checks. Seven planted faults in the Pipeline Core each failed it, as the tests' README says.
+
+HOW TO TAKE IT. Copy it, & the README's lines. It needs timeout & prlimit at /usr/bin, as test_limits needs timeout.
+
+--A file copied without following anything--
+
+WHAT CHANGED. The kernel holds copyFileWithoutFollowing(), canon's v5.1.7 candidate 5's word for word but its version mark, between
+readFileWithoutFollowing() & removeFileWithoutFollowing(), where canon has it. convertCore.php's verifyFile() copies a session's
+file through it, as canon's Example does, & warns of a file it refuses, & the catalogue documents the warning in canon's words.
+test_kernel-cli.php takes canon's checks of both, which name convertCore.php's verifyFile() where canon's name the Example's, & mark
+themselves from v5.1.0ur. ABOUT_MANAGED_LOCATIONS.txt takes canon's lines on the function, marked from v5.1.0ur.
+
+WHY. Canon's v5.1.7 copies a session's file only where it is a plain file with one name, from the file it examined, & HRConvert2
+takes the same function so the two do not drift.
+
+HOW TO TAKE IT. Nothing to take. Canon's v5.1.7 already holds the function, verifyFile()'s change & the checks. Compare the kernel's
+function & the checks with canon's, which differ only in their version marks & the name of the core whose verifyFile() is asked.
+
+--A manager that does not answer in time--
+
+WHAT CHANGED. Where the manager it asks does not answer, the Core Manager & the Request Manager reply with a Reason & no Approved, &
+the job's own rule decides, as it does where no listener answers at all. They replied with Approved FALSE until v4.1.3ur.
+engine.php's getAcceptedManagers() accepts both at v4.1.3ur.
+
+WHY. A manager held up for a few seconds had a job refused, & the log said the server was at its resource budget, which it was not.
+Purple_Team NCR-0037.
+
+HOW TO TAKE IT. Canon v5.1.7 is given the same two lines, as the Quality Manager's notes say. Whichever of canon & HRConvert2
+finishes them first, the other takes them, so the two copies stay alike. Seen on HRConvert2 v4.4.9's installation, with a listener
+running: a job with the Core Manager frozen, & with the Resource Manager frozen, was approved, & with --Require Resource Awareness--
+on, refused.
+
+--What the OCR & LaTeX pipelines take from their tools--
+
+WHAT CHANGED. The OCR & LaTeX pipelines take what their tools leave only where pipelineOutputIsUsable() passes it, & read & write it
+with the kernel's readFileWithoutFollowing() & writeFileWithoutFollowing(). OCR & LaTeX are v4.4.9, & the warnings they give are in
+the catalogue.
+
+WHY. Harden how a converter's output is taken.
+
+HOW TO TAKE IT. Canon v5.1.7 has LaTeX's in lines of its own. OCR's come with the part below, because the pipeline is written again
+there.
+
+--OCR's pages--
+
+WHAT CHANGED. The OCR pipeline is written again, in three functions. ocrFiles() reads each file in a folder of its own, which
+makeSessionWorkFolder() makes beside the session's own, & removeWorkFolder() takes away, & hands every tool a copy of it
+named document. readScanPages() counts a scan's pages with readPdfPageCount(), draws each by its number, reads it & takes it away
+before the next, & hands over the text of all of them, in order, or nothing. runOcrTool() runs every tool, where each command
+carried the same lines. A page is refused where the tool did not end with 0 as well. The automatic method goes on to the advanced
+one where the simple one finds nothing but white space, & each file of a request is read by the method asked for.
+A scan of more than 1000 pages is refused with 15019, & its pages together take no longer than resolveConversionRuntime() gives
+OCR, or 15020 stops it. Policy/policy.xml's list-length is that 1000, because ImageMagick draws no page by a number past it.
+15016 to 15020 are new, & two of the warnings candidate 3 added are said another way.
+
+WHY. Purple_Team NCR-0040, NCR-0046, NCR-0051 & HOLD-0008. A scan was handed over as blank pages, as one page or as the page read
+last, two scans in one request gave each other's pages, & a scan gave the pages of an earlier PDF of its name.
+
+HOW TO TAKE IT. Take the folder whole, with the shared module below & the warnings & errors. It declares workFolder.php, & Ghostscript
+& PDFInfo beside the tools it had. test_limits-cli.php's Part 5 lifts the three functions, with stand-ins for what they ask.
+
+--A PDF's pages--
+
+WHAT CHANGED. Shared/imageMagickDecoders.php gains readPdfPageCount(), which counts a PDF's pages with PDFInfo, in the sandbox alone,
+& says why where there is no count. The Image pipeline's convertImages() counts the pages of a PDF it writes as gif, tif, tiff,
+webp, ico or pdf, names each page to ImageMagick by its number, up to the 128 its policy's list-length allows, & reads a longer PDF
+whole. ImageMagick prints how many pages it held, & a picture is handed over only where that is every page & it ended with 0. It is asked for
+-set dispose Background -layers trim-bounds as well, for a PDF's pages alone, so each page of a gif or a webp is shown by itself, & none is cut
+to the size of the first.
+8004 & 8005 are new. 8006 says Ghostscript is missing, as 15017 does. The PDF pipeline's countPdfPages() takes a count as
+readPdfPageCount() does, where one line alone gives one.
+Resources/Contract/depends.php declares Ghostscript 10.0 or later, for Images & OCR, & it requires PDFInfo, so an install of either subsystem
+brings both. PDFInfo's purpose says what else asks for it. build-imagemagick-v7.sh builds ImageMagick 7.1.2-38. convertCore.php's
+version report names Ghostscript & PDFInfo, & says OCR is READY only where ImageMagick & both are there.
+
+WHY. Purple_Team NCR-0046 & NCR-0047. ImageMagick 7.1.2-36 reads one page of a PDF it is handed whole & ends with 0, & nothing named
+the program that reads every PDF for it.
+
+HOW TO TAKE IT. Take the shared module & its pin, convertImages()'s lines, the manifest's entry & PDFInfo's purpose, the script byte
+for byte, because its approval holds the whole file's digest, the errors, & the version report's lines where the application has one
+of its own. Ghostscript's approval is its own.
+
+--What the Files, Scan, Scad & Data pipelines read & write by name--
+
+WHAT CHANGED. Files' placeFileInDirectory() takes a source only where it is a plain file, & makes the file placed with the kernel's
+copyFileWithoutFollowing(). Scan's logs & its report are begun, added to & read by addToScanLog(), beginScanLog() & readScanLog(),
+which ask the kernel's file functions. Scad reads a source with readFileWithoutFollowing(), writes its copy with
+writeFileWithoutFollowing(), & copies the model out with copyFileWithoutFollowing(). Data's
+openDataInput() opens what Dasel or yq reads, & dataRunCommand() hands the tool the open file. Each has a warning in the catalogue.
+
+WHY. Harden how a converter's output is taken.
+
+HOW TO TAKE IT. Take the four pipelines whole. The Example's Files & Scan are the same as HRConvert2's were. The errors' numbers & words
+are as they were.
+
+--Where a result goes, & what a stream fetched--
+
+WHAT CHANGED. Data's openDataOutput() makes what Dasel or yq writes as a new file beside the output, renames it to the output's name, &
+dataRunCommand() hands the tool that open file too.
+Model's placeModelOutput() & ModelBlender's placeBlenderOutput() copy the model out, & a gltf's buffer where it cannot be linked, with
+the kernel's copyFileWithoutFollowing(), on one filesystem & on two, where they renamed or copied it. LaTeX's typesetLaTeX() does as
+canon's v5.1.7 does, with canon's lines & its two warnings, & one comment in other words. convertCore.php's invokeScanOperation() keeps a
+workflow's report the same way, & its warning says why where it could not. Stream's inspectStreamFile() & streamFileWalker() read with the
+kernel's readFileWithoutFollowing(), what was fetched no further than a fetch for inspection may be, & a file either could not read is
+refused. Three warnings are new in the catalogue. The Image pipeline's account of itself names 8007.
+The PDF, Metadata & Preview pipelines copy what a tool reads into the folder they made for it with copyFileWithoutFollowing(), & Archive
+writes the boot files of an image into its own with writeFileWithoutFollowing(), from files of the application's own that may have more
+than one name.
+
+WHY. Harden how a converter's output is taken.
+
+HOW TO TAKE IT. Canon's copies of these functions differed from HRConvert2's in their version marks alone, so take each as it is here, &
+leave LaTeX's, which has canon's lines. Take invokeScanOperation()'s where an application runs a workflow's scan. No function's
+arguments or answer changed.
+
+--Where eight pipelines work, & how a file is placed in a session--
+
+WHAT CHANGED. Shared/workFolder.php gains makeSessionWorkFolder(), which makes a folder beside the session's own, in the one that holds the
+sessions of a day, & makes that one where it is not there. The Archive, Extractor, Identify, Metadata, OCR, PDF, Preview & Scad pipelines each
+ask it for the folder they work in, have removeWorkFolder() take it away, & declare the module. Each had worked in one inside the session's
+folder. removeWorkFolder()'s own warning says where one could not be removed, so Archive's, Extractor's, Metadata's, Preview's & PDF's are
+gone. OpenSCAD's folder is one a render & not one a session, so the contract's $EngineSessionFolders names none, & Scad raises 27004 where it
+could not be removed. convertCore.php's placeSessionFile() takes a plain file alone. It gives it its time & its permissions before its name, &
+the name by a link. Where the session is on another filesystem, the kernel's copyFileWithoutFollowing() copies it there first, under a random
+name, & the copy takes the name. Identify's report is written & named the same way. Extractor's collectExtractedFiles() gives each name of a
+file an archive holds under several a file of its own, because the kernel's helpers read none that has two.
+
+WHY. Harden how a converter's output is taken.
+
+HOW TO TAKE IT. Take the shared module, the eight pipelines & their pipelineConfig.php together, & leave ScadTemp out of
+$EngineSessionFolders. ConvertLoc, SesHash & SesHash2 are the Engine's. placeSessionFile() is the application's, so an application with these
+pipelines takes it as well. ABOUT_ENGINE_CONTRACT.txt no longer says that HRConvert2 names ScadTemp. No function's arguments or answer changed.
+
+--A bootable image--
+
+WHAT CHANGED. The Archive pipeline's generateBootableIsoCommand() & convertArchives() make an image beside its staging folder, so that the one
+folder the sandbox may write holds both, & placeSessionFile() places it. An archive's own boot file is made writable. What mkisofs or isohybrid
+leaves where it did not end with 0 is removed, for a plain iso too, & 13002 or 13100 says so. 13109 is new.
+archiveBringsBootFile() is new. It says whether an archive brings its own isolinux/isolinux.bin or boot/grub/efi.img, as a plain file with
+something in it. Each of the four UEFI kinds is refused where it brings no such loader, & 13110 says so, before verifyIsoBootloaders() is
+asked. The UEFI half of an iso_gpt-boot image is that loader, or a blank image where there is none. verifyIsoBootloaders() holds to their pins
+the assets of the application's own that an image is given, & no others.
+
+WHY. Purple_Team NCR-0062. mkisofs writes in the boot file as it makes an image. From v4.1.7 the staging folder was read only to it, so an
+iso_mbr-boot & an iso_gpt-boot image did not boot, & each was handed over as a success. The four UEFI kinds never booted, because the loader in
+each of the application's images is an empty file.
+
+HOW TO TAKE IT. It comes with the Archive pipeline above & its lines in the catalogue. hrconvert2-test-e2e.py's Part 5 reads each image for what
+mkisofs is to write in the boot file, & for the loader it starts from.
+
+--Canon's lines for the served folder, a session's folders, a conversion's memory & an update--
+
+WHAT CHANGED. engine.php & the Setup Core take what canon's v5.1.7 candidate 9 changed in them, word for word but the version marks:
+verifyApacheConfiguration(), readConfigSettings(), mergeConfigFile() & updateApplication() in the one, & in the other
+validateOperatingEnvironment(), establishEngineSession(), verifyRequiredDirs(), countSessionURLDownloads(), resolveConversionLimit(),
+sandboxMountLauncher(), sandboxScratchFlags(), sandboxSealFlags(), sandboxProfileFlags(), limitCommand()'s account of itself,
+verifySandboxLauncher() & sandboxCommand(). sandboxCommand() alone is without canon's line for /proc/sys, which the next sync brings.
+depends.php's Prlimit names mount & unshare. convertCore.php's imagemagick & tesseract profiles take the Example's MemoryVariables. The
+Scad pipeline builds a sandbox of its own, & asks sandboxScratchFlags() & sandboxSealFlags() for it. A mark canon has as v5.1.7 is
+v5.1.2ur in the two, v5.1.0ur in depends.php & v4.4.9 in the documents & in convertCore.php.
+
+WHY. Harden the web server's rules for the served folder. Harden how a conversion's memory is limited. An update names what it puts back
+& drops, Purple_Team NCR-0043.
+
+HOW TO TAKE IT. Nothing to take but Scad's lines, which canon's own copy of the pipeline takes as well. test_folders-cli.php &
+test_update-cli.php are canon's, byte for byte.
+
+--Canon's lines for a new file & for what is kept about a workflow--
+
+WHAT CHANGED. The kernel, engine.php, the Workflow Core & the Authentication Manager take what canon's v5.1.7 candidate 12 changed in them, word
+for word but the version marks. The kernel has temporaryPathBeside() & createFileWithoutFollowing(), which writeFileWithoutFollowing(),
+openFileWithoutFollowing() & copyFileWithoutFollowing() use, so a file whose name is as long as a disk keeps is written & copied as any other.
+workflowFolderPath() is engine.php's, & names a folder beside the session's own. cleanDataLocation() & countDataLocationSessions() know it, the
+Workflow Core writes in it by the kernel's functions, & removing an account takes that user's. The Storage Core's two comments wait for the next
+sync, because HRConvert2 pins no Storage Core & its copy is canon's v5.1.0, byte for byte. The mark is v5.1.0ur in the kernel, v5.1.2ur in
+engine.php, v4.3.1ur in the Workflow Core, v5.1.1ur in the manager & v4.4.9 in the documents.
+
+WHY. Harden how a converter's output is taken.
+
+HOW TO TAKE IT. Nothing to take. test_folders-cli.php & testlib-cli.php are canon's, byte for byte, & test_kernel-cli.php takes canon's lines.
+test_outputs-cli.php & test_session_files-cli.php lift the kernel's two new functions where the tree has them.
+
+--ImageMagick's exit status--
+
+WHAT CHANGED. The Image, Trace & Identify pipelines take what ImageMagick made only where it ended with 0. Image's 8007 is new, & 8005
+is raised for a PDF wherever its pages are counted & a picture of every one did not come, a file left or not. 46004 & Identify's note
+that an image could not be read cover the other two.
+
+WHY. ImageMagick that has used the memory an image is allowed may leave a black picture & ends with 1, as canon's v5.1.7 candidate 9's
+notes say. Of 40 damaged pictures & 192 whole conversions, none that gave a picture ended with anything but 0.
+
+HOW TO TAKE IT. Take the lines after the command in convertImages(), the condition before 46004 in traceReduceImage() & the one in
+identifyAskImageMagick(), with 8007 & the lines 8000, 8005 & 46004 gained in the catalogue.
+
+--The policy a webp is made under, & its pages--
+
+WHAT CHANGED. The Image pipeline carries a second ImageMagick policy, PolicyWebp/policy.xml, which says what Policy/policy.xml does but for
+max-memory-request, & makes every webp but one of an xpm under it. A webp is written only where ImageMagick, asked once it holds them all, says
+that its pictures take no more than half of what resolveConversionLimit() allows an image. A PDF of more pages than are read by their numbers is
+not begun as a webp, & 8008 says so. verifyImageMagickPolicy() looks for both of Image's policies.
+
+WHY. Harden how a conversion's memory is limited.
+
+HOW TO TAKE IT. Take the Image pipeline, its pipelineConfig.php & the PolicyWebp folder together, with 8008 & the lines 8000 & 8005 gained in the
+catalogue. An application whose own core has a check of the policies its pipelines carry, as verifyImageMagickPolicy() is, gives it the second.
+No function's arguments or answer changed.
+
+--What OpenSCAD's sandbox shows--
+
+WHAT CHANGED. convertSCAD() asks sandboxIdentityFlags() for the accounts, the machine-id & the host's name its sandbox shows, as
+sandboxCommand() does, & hands it verifySandboxLauncher()'s fourth answer. It had bound the host's own passwd, group & machine-id.
+
+WHY. Purple_Team NCR-0063. Every other tool has been shown the Engine's own since v4.3.0.
+
+HOW TO TAKE IT. It comes with the Scad pipeline above. The models it renders are the same.
+
+--The outputs suite & the session files suite--
+
+WHAT CHANGED. test_outputs-cli.php holds the OCR, LaTeX, Image, Trace & Identify parts above, with each pipeline's own functions
+lifted out of the tree, & tools made up for the check that write what pdftotext, PDFInfo, ImageMagick, Tesseract & XeLaTeX write. 126
+checks. Named HRConvert2 v4.4.9's candidate 6, 59 fail, two scans in one request & a second scan of one name among them, with every
+page of each there to read. F50 to F64, F74 to F77, F86, F94 to F96, F105, F114 & F127 to F133 are for it. Its last checks lift
+verifyImageMagickPolicy() out of convertCore.php, so an application whose core has none leaves them out. test_session_files-cli.php holds the Files,
+Scan, Scad, Data, Model, ModelBlender, Stream, PDF, Metadata, Preview, Archive, Extractor, Identify & OCR pipelines, invokeScanOperation() &
+placeSessionFile(), the same way. 198 checks, of which candidate 6 fails 123, candidate 9 112, candidate 10 78 & candidate 11 26. F66 to F73,
+F82 to F85, F87 to F93, F98 to F104, F107, F109 to F113, F115 to F118, F120 to F125 & F134 are for it.
+
+HOW TO TAKE IT. Copy both, & the README's lines. They name no application, & read any tree that carries the pipelines, a tree from
+before v4.4.9 among them.
+
+--Sealed names--
+
+WHAT CHANGED. ABOUT_ENCRYPTION.txt's --Levels-- says every name in a library above none is sealed, from v5.1.0, & what the disk
+still shows. It said no name was encrypted.
+
+WHY. Purple_Team NCR-0038, item 5.
+
+HOW TO TAKE IT. Canon & HRCloud3 are given the same words, so the three copies stay alike.
+
+--Still HRConvert2's--
+
+Everything under v4.4.4 to v4.4.8, & the changes above.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------

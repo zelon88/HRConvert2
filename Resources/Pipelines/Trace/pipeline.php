@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.1.
+// / v4.4.9.
 // / The Trace pipeline's converter. pipelineCore.php loads it only to dispatch a Trace conversion.
 // / Error block 46000 through 46006 belongs to this pipeline.
 // / Potrace & ImageMagick come from verifiedToolPath().
@@ -105,7 +105,9 @@ function traceReduceImage($pathname, $imageDecoder, $workFolder) {
         // / Count the number of attempts to avoid infinite loops.
         $stopper++; }
       if ($Verbose && trim($commandOutput) !== '') logEntry('ImageMagick returned the following: '.$Lol.'  '.str_replace($Lol, $Lol.'  ', trim($commandOutput)));
-      if (!file_exists($bitmapPath) or @filesize($bitmapPath) === 0) errorEntry('ImageMagick could not reduce '.basename((string)$pathname).' to a bitmap after '.$stopper.' attempt(s)!', 46004, FALSE);
+      // / A bitmap is traced only where ImageMagick ended with 0, from v4.4.9. It ends with 1 where it could not make or write all of it, as
+      // / where it has used the memory an image is allowed, & what it leaves then may be black.
+      if (!file_exists($bitmapPath) or @filesize($bitmapPath) === 0 or (int)$exitStatus !== 0) errorEntry('ImageMagick could not reduce '.basename((string)$pathname).' to a bitmap after '.$stopper.' attempt(s)!', 46004, FALSE);
       else {
         $BitmapWasMade = TRUE;
         $BitmapPath = $bitmapPath; } } }

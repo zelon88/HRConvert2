@@ -22,7 +22,9 @@
   <policy domain="resource" name="file" value="768"/>
   <policy domain="resource" name="thread" value="2"/>
   <policy domain="resource" name="time" value="300"/>
-  <policy domain="resource" name="list-length" value="128"/>
+  <!-- A PDF's pages are drawn one at a time, by number, & the pages before the one asked for count against this. So it is the most -->
+  <!-- pages a scan may hold, which the pipeline knows as $pageLimit. Change both or neither. -->
+  <policy domain="resource" name="list-length" value="1000"/>
   <!-- Coders that reach off the machine. A conversion never needs these. -->
   <policy domain="coder" rights="none" pattern="URL"/>
   <policy domain="coder" rights="none" pattern="HTTPS"/>

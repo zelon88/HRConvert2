@@ -31,7 +31,7 @@
 $LanguageStringsLoaded = TRUE;
 // / The version of this language pack for compatibility checking.
 // / Compatibility check takes place in convertCore.php, buildGui() function.
-$LanguageVersion = 'v4.4.8';
+$LanguageVersion = 'v4.4.9';
 $LanguageVersion = ltrim($LanguageVersion, 'vV');
 // / Set the reading direction for text on the page.
 $GUIDirection = 'ltr';
@@ -685,6 +685,13 @@ $Gui2Text258 = 'Chora Picha ya Muundo Huu';
 $Gui2Text259 = 'Picha yake huchorwa kando yake, kutoka juu na upande mmoja. Workbench ni ya haraka na rahisi, na Cycles ina mwanga na vivuli, lakini ni polepole zaidi.';
 // / 'Renderer'
 $Gui2Text260 = 'Kichakataji Picha';
+// / {lack} is filled in with $Gui2Text263, the words for what a file may lack, from v4.4.9.
+// / '{file} was converted a second way, because the first failed. It may lack {lack}.'
+$Gui2Text261 = '{file} imegeuzwa kwa njia ya pili, kwa sababu njia ya kwanza ilishindwa. Huenda ikakosa {lack}.';
+// / '{file} was converted a second way, because the first failed. It may differ from what the first way makes.'
+$Gui2Text262 = '{file} imegeuzwa kwa njia ya pili, kwa sababu njia ya kwanza ilishindwa. Huenda ikatofautiana na kile njia ya kwanza hutengeneza.';
+// / 'the model's animation'
+$Gui2Text263 = 'uhuishaji wa modeli';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

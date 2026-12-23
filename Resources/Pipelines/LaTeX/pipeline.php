@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.5.
+// / v4.4.9.
 // / The LaTeX pipeline's converter. pipelineCore.php loads it only to dispatch a LaTeX conversion.
 // / Error block 45000 through 45005 belongs to this pipeline.
 // / XeLaTeX comes from verifiedToolPath().
@@ -34,20 +34,23 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / TeX marks an error with an exclamation mark at the start of a line, or, with -file-line-error, with the file & the line it stopped at.
 // / A document that typeset to nothing logs that it had no pages, which is said in the same way, because it is why there is no PDF.
 // / What a document says is in that line, so a control character becomes a space & the line is cut at 200 characters before anything prints it.
+// / The log is read only where it is a plain file with one name, from v4.4.9, as the kernel's readFileWithoutFollowing() reads one.
 function latexFirstError($logPath) {
   // / Set variables.
   global $EnableMemoryProtection;
   $FirstError = '';
-  $logText = $logLine = '';
+  $logText = $logLine = $readNotice = '';
+  $logWasRead = FALSE;
   $logLines = array();
-  $logText = (string)@file_get_contents((string)$logPath, FALSE, NULL, 0, 1048576);
+  list ($logWasRead, $logText, $readNotice) = readFileWithoutFollowing((string)$logPath, 1048576);
+  if (!$logWasRead) $logText = '';
   $logLines = preg_split('/\R/', $logText);
   foreach ($logLines as $logLine) {
     if (preg_match('/^(!|[^\s:]+:[0-9]+: |No pages of output\.)/', $logLine) === 1) {
       $FirstError = substr(trim((string)preg_replace('/[\x00-\x1F\x7F]+/', ' ', $logLine)), 0, 200);
       break; } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $logText, $logLine, $logLines, $logPath);
+  purgeSensitiveMemory($EnableMemoryProtection, $logText, $logLine, $logLines, $logWasRead, $readNotice, $logPath);
   return $FirstError; }
 // / -----------------------------------------------------------------------------------
 
@@ -56,16 +59,21 @@ function latexFirstError($logPath) {
 // / Accepts the work folder. Returns TRUE where the log asks for one, or a table of contents or a list of figures or tables was written.
 // / A cross reference, a table of contents & hyperref's bookmarks are read from the auxiliary files the pass before wrote, so the first pass leaves them empty.
 // / Two passes settle almost every document, so a second asks for no third.
+// / What TeX wrote is read, & a list counted, only where it is a plain file, from v4.4.9, as the log is in latexFirstError().
 function latexNeedsRerun($workFolder) {
   // / Set variables.
   global $DirSep, $EnableMemoryProtection;
-  $RerunIsNeeded = FALSE;
-  $logText = $listName = '';
-  $logText = (string)@file_get_contents($workFolder.$DirSep.'document.log', FALSE, NULL, 0, 4194304);
-  if (preg_match('/Rerun to get|Label\(s\) may have changed|Warning: File `[^\']*\' has changed/', $logText) === 1) $RerunIsNeeded = TRUE;
-  foreach (array('toc', 'lof', 'lot') as $listName) if (@filesize($workFolder.$DirSep.'document.'.$listName) > 0) $RerunIsNeeded = TRUE;
+  $RerunIsNeeded = $logWasRead = FALSE;
+  $logText = $listName = $readNotice = '';
+  $listStatus = array();
+  list ($logWasRead, $logText, $readNotice) = readFileWithoutFollowing($workFolder.$DirSep.'document.log', 4194304);
+  if ($logWasRead && preg_match('/Rerun to get|Label\(s\) may have changed|Warning: File `[^\']*\' has changed/', $logText) === 1) $RerunIsNeeded = TRUE;
+  foreach (array('toc', 'lof', 'lot') as $listName) {
+    clearstatcache(TRUE, $workFolder.$DirSep.'document.'.$listName);
+    $listStatus = @lstat($workFolder.$DirSep.'document.'.$listName);
+    if (is_array($listStatus) && ((int)$listStatus['mode'] & 0170000) === 0100000 && (int)$listStatus['size'] > 0) $RerunIsNeeded = TRUE; }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $logText, $listName, $workFolder);
+  purgeSensitiveMemory($EnableMemoryProtection, $logWasRead, $logText, $listName, $readNotice, $listStatus, $workFolder);
   return $RerunIsNeeded; }
 // / -----------------------------------------------------------------------------------
 
@@ -87,9 +95,9 @@ function typesetLaTeX($pathname, $newPathname, $extension) {
   // / The six value pipeline contract. Success, errors, path, extension, filename & PID.
   $OutputFilename = basename($newPathname);
   $WorkerPID = 0;
-  $ConversionSuccess = $ConversionErrors = $commandMayRun = $folderWasMade = $pdfWasPlaced = $timedOut = $texFinished = FALSE;
+  $ConversionSuccess = $ConversionErrors = $commandMayRun = $folderWasMade = $pdfWasPlaced = $pdfIsUsable = $timedOut = $texFinished = FALSE;
   $latexBinary = FALSE;
-  $workFolder = $texPath = $pdfPath = $latexCommand = $toolStatus = $toolOutput = $firstError = $passOutput = '';
+  $workFolder = $texPath = $pdfPath = $latexCommand = $toolStatus = $toolOutput = $firstError = $passOutput = $outputNotice = $copyNotice = '';
   $latexEnvironment = array();
   $exitStatus = -1;
   $stopper = $passNumber = $timeoutSeconds = 0;
@@ -151,18 +159,23 @@ function typesetLaTeX($pathname, $newPathname, $extension) {
       else if (!file_exists($pdfPath)) {
         $ConversionErrors = TRUE;
         errorEntry('The LaTeX typesetter produced no PDF after '.$stopper.' attempt(s)!'.($firstError !== '' ? ' '.$firstError : ''), 45000, FALSE); }
-      // / Only the PDF leaves the work folder. It is renamed where the folders share a filesystem, & copied where they do not.
+      // / Only the PDF leaves the work folder, & only as a plain file, from v4.4.9. The Engine's pipelineOutputIsUsable() holds it to one,
+      // / & the kernel's copyFileWithoutFollowing() copies it out, on one filesystem & on two. The work folder goes with the copy TeX left, as
+      // / it goes with everything else TeX wrote.
       else {
-        $pdfWasPlaced = (@rename($pdfPath, $newPathname) or (@copy($pdfPath, $newPathname) && @unlink($pdfPath)));
+        list ($pdfIsUsable, $outputNotice) = pipelineOutputIsUsable($pdfPath);
+        if (!$pdfIsUsable) warningEntry('The PDF TeX left was refused, so it was not moved to '.basename((string)$newPathname).'. '.$outputNotice);
+        else {
+          list ($pdfWasPlaced, $copyNotice) = copyFileWithoutFollowing($pdfPath, (string)$newPathname, 0666 & ~umask());
+          if (!$pdfWasPlaced) warningEntry('The PDF TeX left could not be copied as a plain file to '.basename((string)$newPathname).'. '.$copyNotice); }
         if (!$pdfWasPlaced) {
           $ConversionErrors = TRUE;
-          @unlink($newPathname);
           errorEntry('Could not move the typeset PDF to '.basename((string)$newPathname).'!', 45003, FALSE); } }
       // / The output file is the only verdict on whether the conversion produced anything.
       if ($pdfWasPlaced && file_exists($newPathname)) $ConversionSuccess = TRUE; } }
   if ($folderWasMade) removeWorkFolder($workFolder);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $commandMayRun, $folderWasMade, $pdfWasPlaced, $timedOut, $texFinished, $latexBinary, $workFolder, $texPath, $pdfPath, $latexCommand, $toolStatus, $toolOutput, $firstError, $passOutput, $latexEnvironment, $exitStatus, $stopper, $passNumber, $sleepTime, $timeoutSeconds, $pathname);
+  purgeSensitiveMemory($EnableMemoryProtection, $commandMayRun, $folderWasMade, $pdfWasPlaced, $pdfIsUsable, $timedOut, $texFinished, $latexBinary, $workFolder, $texPath, $pdfPath, $latexCommand, $toolStatus, $toolOutput, $firstError, $passOutput, $outputNotice, $copyNotice, $latexEnvironment, $exitStatus, $stopper, $passNumber, $sleepTime, $timeoutSeconds, $pathname);
   return array($ConversionSuccess, $ConversionErrors, $newPathname, $extension, $OutputFilename, $WorkerPID); }
 // / -----------------------------------------------------------------------------------
 

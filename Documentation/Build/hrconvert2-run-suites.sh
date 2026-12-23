@@ -12,7 +12,7 @@
 # / on a server for users of any web browser without authentication.
 # /
 # / File Information ...
-# / v4.4.4.
+# / v4.4.9.
 # / This file runs every suite a release of HRConvert2 is tested with, from the root of the tree it is in, & reports each
 # / suite's count. It was the HRConvert2 chat's own runner until v4.4.4, when Purple_Team NCR-0010 asked for it here.
 # /
@@ -25,8 +25,8 @@
 # /                   it, the logs go to a new folder in /tmp, which is named when the run ends.
 # /   SUITE           Runs only the suites named, as test_gate or hrconvert2-test-scad, without -cli.php.
 # /
-# / The Engine's suites are the ones in Documentation/Build/Tests. Each runs inside contained.sh, & test_install inside
-# / contained-install.sh, as that folder's README says. Two are not run here, & the summary says why:
+# / The Engine's suites are the ones in Documentation/Build/Tests. Each runs inside contained.sh, & test_install & test_folders
+# / inside contained-install.sh, as that folder's README says. Two are not run here, & the summary says why:
 # /   test_starter      Runs from an assembly of the Engine's Starter, never from an application.
 # /   test_quarantine   Tests the Quarantine pipeline, which HRConvert2 does not carry.
 # / HRConvert2's own suites are the hrconvert2-test-*-cli.php files beside this one. Each lifts what it tests out of the
@@ -42,8 +42,8 @@
 # / This application will run on just about any x86 or x64 computer.
 # /
 # / Dependency Requirements ...
-# / This file requires bash, PHP & bubblewrap, & root, which contained.sh needs. test_install also needs /DATA &
-# / /var/www/html to exist, & an empty folder is enough for each.
+# / This file requires bash, PHP & bubblewrap, & root, which contained.sh needs. test_install & test_folders
+# / also need /DATA & /var/www/html to exist, & an empty folder is enough for each.
 # /
 # / <3 Open-Source
 # / -----------------------------------------------------------------------------------
@@ -144,7 +144,7 @@ for ((ROUND = 1; ROUND <= ROUNDS; ROUND++)); do
       [ "$ROUND" -eq 1 ] && report "SKIP  test_quarantine  tests the Quarantine pipeline, which this tree does not carry."
       continue; fi
     RUNNER=Documentation/Build/Tests/contained.sh
-    [ "$SUITE_NAME" = "test_install" ] && RUNNER=Documentation/Build/Tests/contained-install.sh
+    if [ "$SUITE_NAME" = "test_install" ] || [ "$SUITE_NAME" = "test_folders" ]; then RUNNER=Documentation/Build/Tests/contained-install.sh; fi
     SUITES_RUN=$((SUITES_RUN + 1))
     runOneSuite "$SUITE_NAME" "$LOG_FOLDER/$SUITE_NAME-round$ROUND.txt" bash "$RUNNER" php "$SUITE_FILE" || FAILURES=$((FAILURES + 1))
   done

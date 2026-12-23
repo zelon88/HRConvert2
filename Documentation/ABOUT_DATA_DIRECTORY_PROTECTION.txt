@@ -284,7 +284,8 @@ A link also introduces a requirement the copy does not have. Apache serves a sym
 where Options FollowSymLinks or SymLinksIfOwnerMatch is granted for that directory, & a
 server hardened with -FollowSymLinks answers 403 instead. That is another way for downloads
 to stop working for a reason nothing explains, so it belongs behind the same live check the
-header rules are behind.
+header rules are behind. The rules -fp writes for the served folder grant neither, because every
+file served from it is a copy, so a scheme of links would have to change those rules too.
 
 EXPIRY HAS TO WORK WITH & WITHOUT THE LISTENER, & THE TWO ARE NOT THE SAME MECHANISM.
 

@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.1.
+// / v4.3.1ur.
 // / The Workflow Core, one of the Engine's cores.
 // / A workflow is a list of steps, & each step runs one of the application's operations on files a user selected or an earlier step made.
 // / This file reads, checks & runs workflows, & keeps the status a page reads while one runs.
@@ -43,7 +43,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A c
 
 // / -----------------------------------------------------------------------------------
 // / The version of this component. Read by the application without executing this file.
-$WorkflowCoreVersion = 'v4.3.1';
+$WorkflowCoreVersion = 'v4.3.1ur';
 // / -----------------------------------------------------------------------------------
 
 
@@ -879,23 +879,10 @@ function describeWorkflowLibrary() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to name the folder a session's workflow files are kept in.
-// / Accepts the session folder. Returns the folder, Workflow inside the session folder.
-// / A file listing leaves folders out, so nothing kept here is ever offered to a user as one of their files.
-// / It names the separator as PHP does rather than as $DirSep, from v4.2.3, because an account sweep asks before the application has set $DirSep.
-function workflowFolderPath($sessionFolder) {
-  // / Set variables.
-  global $EnableMemoryProtection;
-  $WorkflowFolder = rtrim((string)$sessionFolder, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'Workflow';
-  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $sessionFolder);
-  return $WorkflowFolder; }
-// / -----------------------------------------------------------------------------------
-
-// / -----------------------------------------------------------------------------------
 // / A function to make sure a session's workflow folder exists & is a folder.
 // / Accepts the session folder. Returns whether it is ready & where it is, in that order.
-// / It is created 0700 inside a session folder that exists, & a link at its name is refused rather than followed.
+// / It is where the Engine's workflowFolderPath() says, & is created 0700 beside a session folder that exists. A link at its name is refused
+// / rather than followed.
 function prepareWorkflowFolder($sessionFolder) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -916,32 +903,21 @@ function prepareWorkflowFolder($sessionFolder) {
 // / -----------------------------------------------------------------------------------
 // / A function to write one of a workflow's files.
 // / Accepts the path, the contents & whether the file must not exist yet. Returns TRUE when the contents are in place.
-// / A file that must be new is created exclusively, so it is a claim a second writer cannot also make.
-// / Any other file is written beside itself & renamed into place, so a reader never sees half of one, & a rename replaces a link rather than writing through it.
+// / A file that must be new is made by the kernel's createFileWithoutFollowing(), from v4.3.1ur, so it is a claim a second writer cannot also make.
+// / Any other file is written by its writeFileWithoutFollowing(), which replaces a link rather than writing through it. A reader never sees half of either.
 // / Each is readable only by the account that runs this application.
 function writeWorkflowFile($filePath, $fileContents, $mustBeNew) {
   // / Set variables.
   global $EnableMemoryProtection;
   $FileWasWritten = FALSE;
   $fileHandle = FALSE;
-  $temporaryPath = '';
-  $bytesWritten = 0;
-  if (!is_string($fileContents)) $FileWasWritten = FALSE;
-  else if ($mustBeNew) {
-    $fileHandle = @fopen((string)$filePath, 'x');
-    if ($fileHandle !== FALSE) {
-      $bytesWritten = (int)@fwrite($fileHandle, $fileContents);
-      @fclose($fileHandle);
-      @chmod((string)$filePath, 0600);
-      $FileWasWritten = ($bytesWritten === strlen($fileContents)); } }
-  else {
-    $temporaryPath = (string)$filePath.'.'.getmypid().'.tmp';
-    if (@file_put_contents($temporaryPath, $fileContents, LOCK_EX) === strlen($fileContents)) {
-      @chmod($temporaryPath, 0600);
-      $FileWasWritten = @rename($temporaryPath, (string)$filePath); }
-    if (!$FileWasWritten && file_exists($temporaryPath)) @unlink($temporaryPath); }
+  $writeNotice = '';
+  if (is_string($fileContents) && $mustBeNew) {
+    list ($fileHandle, $writeNotice) = createFileWithoutFollowing((string)$filePath, $fileContents, 0600);
+    if ($fileHandle !== FALSE) $FileWasWritten = @fclose($fileHandle); }
+  else if (is_string($fileContents)) list ($FileWasWritten, $writeNotice) = writeFileWithoutFollowing((string)$filePath, $fileContents, 0600);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $fileHandle, $temporaryPath, $bytesWritten, $filePath, $fileContents, $mustBeNew);
+  purgeSensitiveMemory($EnableMemoryProtection, $fileHandle, $writeNotice, $filePath, $fileContents, $mustBeNew);
   return $FileWasWritten; }
 // / -----------------------------------------------------------------------------------
 
@@ -1030,7 +1006,7 @@ function deriveWorkflowState($workflowStatus) {
 // / -----------------------------------------------------------------------------------
 // / A function to clear a session's workflow files, so another workflow may start in it.
 // / Accepts the session folder. Returns TRUE when nothing is left but the folder.
-// / The status, the job, every stop marker & any file a write left half way is removed, & nothing else.
+// / The status, the job, every stop marker & any file a write left half way, which the kernel's temporaryPathBeside() named, is removed, & nothing else.
 function releaseWorkflowSession($sessionFolder) {
   // / Set variables.
   global $DirSep, $EnableMemoryProtection;
@@ -1041,7 +1017,7 @@ function releaseWorkflowSession($sessionFolder) {
   if (is_dir($workflowFolder) && !is_link($workflowFolder)) {
     $folderEntries = @scandir($workflowFolder);
     if (is_array($folderEntries)) foreach ($folderEntries as $folderEntry) {
-      if (preg_match('/^(status\.json|job\.json|stop-[a-f0-9]{24})(\.[0-9]+\.tmp)?$/', (string)$folderEntry) !== 1) continue;
+      if (preg_match('/^(status\.json|job\.json|stop-[a-f0-9]{24}|\.[a-f0-9]+\.tmp)$/', (string)$folderEntry) !== 1) continue;
       redeclare($entryPath, $workflowFolder.$DirSep.$folderEntry);
       if (!@unlink($entryPath) && file_exists($entryPath)) $SessionWasReleased = FALSE; } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
@@ -1077,6 +1053,8 @@ function workflowSessionIsBusy($sessionFolder) {
 // / The status file is the claim. It is created only where none exists, so two requests at once cannot both claim the session.
 // / A status that has ended, or whose worker is gone, is cleared first, because starting another workflow is how a user moves on from one.
 // / The reason is busy when a workflow is running in the session, & start when its folder cannot be used.
+// / The sweep reads a session's age from its folder, so a session that is claimed is given the time, as one a file is made in is. A workflow
+// / that keeps to --Maximum Workflow Runtime-- then ends before its session is old, as config.php says.
 function claimWorkflowSession($sessionFolder, $initialStatus) {
   // / Set variables.
   global $DirSep, $EnableMemoryProtection;
@@ -1092,7 +1070,8 @@ function claimWorkflowSession($sessionFolder, $initialStatus) {
     // / Whatever is left is an ended status, one whose worker is gone or one that cannot be read, & each is cleared.
     releaseWorkflowSession($sessionFolder);
     $SessionWasClaimed = writeWorkflowFile($statusPath, (string)json_encode($initialStatus, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR | JSON_UNESCAPED_SLASHES), TRUE);
-    if (!$SessionWasClaimed) $ClaimRefusal = file_exists($statusPath) ? 'busy' : 'start'; }
+    if ($SessionWasClaimed) @touch((string)$sessionFolder);
+    else $ClaimRefusal = file_exists($statusPath) ? 'busy' : 'start'; }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $folderIsReady, $workflowFolder, $statusPath, $sessionFolder, $initialStatus);
   return array($SessionWasClaimed, $ClaimRefusal); }
@@ -2005,8 +1984,8 @@ function encodeWorkflowReply($replyData) {
 
 // / -----------------------------------------------------------------------------------
 // / A function to decide whether a running workflow must stop.
-// / Accepts the session folder & the job. Returns TRUE when a stop was asked for or the status is gone.
-// / A status that is gone was cleared, which is a stop too.
+// / Accepts the session folder & the job. Returns TRUE when a stop was asked for, or the status or the session is gone.
+// / A status that is gone was cleared, & a session that is gone was swept, & each is a stop too.
 function workflowStopIsRequested($sessionFolder, $jobId) {
   // / Set variables.
   global $DirSep, $EnableMemoryProtection;
@@ -2014,7 +1993,7 @@ function workflowStopIsRequested($sessionFolder, $jobId) {
   $workflowFolder = '';
   $workflowFolder = workflowFolderPath($sessionFolder);
   clearstatcache();
-  $StopIsRequested = (file_exists($workflowFolder.$DirSep.'stop-'.(string)$jobId) or !file_exists($workflowFolder.$DirSep.'status.json'));
+  $StopIsRequested = (file_exists($workflowFolder.$DirSep.'stop-'.(string)$jobId) or !file_exists($workflowFolder.$DirSep.'status.json') or !is_dir((string)$sessionFolder));
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $workflowFolder, $sessionFolder, $jobId);
   return $StopIsRequested; }

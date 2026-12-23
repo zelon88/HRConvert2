@@ -2294,7 +2294,10 @@ ERROR DESCRIPTION
   From v4.3.1 ImageMagick never runs without a sandbox, & error 8002 says where one could not be built. Until then a conversion that ran
   with no sandbox was under the host's ImageMagick policy too, & from v4.3.0 build-imagemagick-v7.sh installs ImageMagick's secure policy,
   which reads no PDF, & no image over 8000 pixels wide or high or 32 frames long, so each of those ended here.
-  A converter its memory ceiling killed ends the same way. With --Enhanced Logging Verbosity-- on, the Conversion Limit entry names that ceiling, & --Maximum Per Conversion Resources-- in config.php sets the most each type may be given.
+  An image that takes more than the memory its type is allowed ends here too, or with 8007 where ImageMagick had begun to write it, &
+  ImageMagick says its cache resources are exhausted. A converter its memory ceiling killed ends the same way. With --Enhanced Logging Verbosity-- on, the Conversion Limit entry names that ceiling, & --Maximum Per Conversion Resources-- in config.php sets the most each type may be given.
+  From v4.4.9 a webp of several pictures ends here where they take more than half of that memory, each as large as the whole is & 4
+  bytes to a pixel, & ImageMagick says a width or height exceeds a limit.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -2390,6 +2393,122 @@ ERROR DESCRIPTION
   Ghostscript, which reads PostScript as readily as a PDF, so a file named pdf is read as one only where its first bytes are a
   PDF's header, & the file was refused because they were not. A file named pdf that holds an image is read as that image.
   The file may be damaged, or PostScript, or something else named pdf. Nothing was converted, & nothing was run.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-8004, <SESSION_IDENTIFIER>: The pages of a PDF could not be counted, so no picture of every page was made! <ADDITIONAL_DATA>
+
+FILE
+  Resources/Pipelines/Image/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.4.9 a PDF made into a gif, tif, tiff, webp or ico is held to every page, & PDFInfo counts them first, in the sandbox.
+  What follows says why there is no count: PDFInfo is missing, no sandbox could be built, or the PDF is damaged or locked with a
+  password. PDFInfo comes in the same package as Poppler Utils. Nothing was converted, so no picture short of a page was handed over.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-8005, <SESSION_IDENTIFIER>: ImageMagick held <NUMBER> of the <NUMBER> pages of the PDF & ended with <STATUS>, so no picture of it was handed over!
+
+FILE
+  Resources/Pipelines/Image/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.4.9 ImageMagick says how many pages it held before it writes a picture of a PDF, & the picture is handed over only where
+  that is every page PDFInfo counted & ImageMagick ended with 0. What it wrote was removed otherwise. Purple_Team NCR-0046.
+  Where it held fewer it still ends with 0. A page Ghostscript could not draw does this, & so does a PDF of more than 128 pages on
+  ImageMagick 7.1.2-36, which reads one page of a PDF read whole. Documentation/Build/build-imagemagick-v7.sh builds one that does not.
+  Where it held none & ended with 1 it stopped before it had read them all, & where it held every page & ended with 1 it could not
+  write them all. The usual cause of either is that the pages take more than the memory an image is allowed, & its cache resources
+  are exhausted, as it says, or that a webp's take more than half of it, as 8000 has it, & it says a width or height exceeds a limit.
+  Under the stock Image ceiling of 1024M a PDF of Letter pages becomes a tif or a webp of up to about 120
+  pages & a gif of up to about 60. Raise the Image entry of --Maximum Per Conversion Resources--, or split the PDF.
+  The storage may be full as well, a page may be larger than the format allows, or a gif may have 128 pages or more, whose pictures
+  ImageMagick leaves black under the pipeline's policy, so make a tif of that. The converter's own words are in the log, with
+  --Enhanced Logging Verbosity-- on.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-8006, <SESSION_IDENTIFIER>: The installed Ghostscript version is missing, unidentifiable, or too old, & ImageMagick reads a PDF through it!
+
+FILE
+  Resources/Pipelines/Image/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  ImageMagick reads no PDF itself & runs Ghostscript to read one. From v4.4.9 the manifest declares it, for the Image & OCR subsystems,
+  & a PDF is not handed to ImageMagick without it. Until then the conversion left nothing, & only ImageMagick's own line in the log
+  said why. Purple_Team NCR-0047. Install it with --setup --install-depends --subsystem=Images, & -v names it. It has to be 10.0 or
+  later, which Debian 12 & Ubuntu 24.04 have, & Debian 11 & Ubuntu 22.04 do not. Every other image is still converted, because only a
+  PDF needs it. Error 15017 says the same of a scan.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-8007, <SESSION_IDENTIFIER>: ImageMagick ended with <STATUS>, so the picture it left was not handed over!
+
+FILE
+  Resources/Pipelines/Image/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.4.9 a picture is handed over only where ImageMagick ended with 0, & what it left was removed otherwise. It ends with 1
+  where it could not make or write all of a picture, & what it leaves then may open & be black. A picture it only had a warning
+  about, such as a photo that ends early or a tag it does not know, is handed over, because it ends with 0 for those.
+  The usual cause is a picture that takes more than the memory an image is allowed, & its cache resources are exhausted, as it says.
+  Under the stock Image ceiling of 1024M a photo of 48 megapixels becomes a jpg, a webp or a tif, & not a png or a gif, which hold it
+  more than once as they are written. Raise the Image entry of --Maximum Per Conversion Resources--, ask for another format, or give a
+  smaller size with the conversion. The storage may be full as well. The converter's own words are in the log, with --Enhanced Logging
+  Verbosity-- on.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-8008, <SESSION_IDENTIFIER>: The PDF holds <NUMBER> pages & a webp is made of <NUMBER> at most, so none was made!
+
+FILE
+  Resources/Pipelines/Image/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.4.9 a webp is made of a PDF of 128 pages at most, which is the most ImageMagick reads by their numbers under the pipeline's
+  policy. PDFInfo counted more, so ImageMagick was not run & nothing was converted. Split the PDF, or make a tif of it, which holds as
+  many pages as the memory an image is allowed has room for.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -2731,9 +2850,13 @@ LOGGED
 ERROR DESCRIPTION
   From v4.4.8. A conversion that reads or writes a glb, a gltf or an fbx was refused before anything ran, because Blender's glTF &
   FBX importers & exporters import NumPy before they do anything, & the manifest could not verify it.
-  NumPy is asked of Blender itself, so the NumPy found is the one Blender loads. absent with No module named 'numpy' means the
-  python3-numpy package is not installed. Run  sudo php convertCore.php --setup --install-depends --subsystem="3D Scenes" .
-  Every other pair Blender converts goes on without it.
+  NumPy is asked of Blender itself, so the NumPy found is the one Blender loads. absent, where it said numpy is not importable: No
+  module named 'numpy', means the python3-numpy package is not installed. Run
+  sudo php convertCore.php --setup --install-depends --subsystem="3D Scenes" , which installs it, & the conversion goes on.
+  Every other pair Blender converts goes on without it. Where NumPy is installed, --setup --check-depends says ok beside it, &
+  this error is not raised.
+  Until v4.4.9 a NumPy that would not import read as present, with no version, because Blender's own program exited 0 when it
+  failed, so the command above installed none, & this error was the first sign of it. Purple_Team HOLD-0005.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -2938,9 +3061,9 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  From v4.4.8. Each picture is drawn in a folder of its own inside the session, with an in folder Blender reads & an out folder it
-  writes, & one of them could not be made, or the model could not be copied into it.
-  The session folder is full, or not writable by the web server's account. Run  sudo php convertCore.php -fp .
+  From v4.4.8. Each picture is drawn in a folder of its own, beside the session's from v4.4.9, with an in folder Blender reads & an out
+  folder it writes, & one of them could not be made, or the model could not be copied into it.
+  Sessions in the data location is full, or not writable by the web server's account. Run  sudo php convertCore.php -fp .
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -3025,7 +3148,8 @@ LOGGED
 ERROR DESCRIPTION
   From v4.4.8. A picture of a glb, a gltf or an fbx was refused before anything ran, because Blender's glTF & FBX importers import
   NumPy before they read anything, & the manifest could not verify it. The rest of the selection goes on.
-  Run  sudo php convertCore.php --setup --install-depends --subsystem="3D Scenes" .
+  Run  sudo php convertCore.php --setup --install-depends --subsystem="3D Scenes" , which installs python3-numpy where it is absent,
+  from v4.4.9, as 9102 says. Where NumPy is installed, this error is not raised.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -3336,6 +3460,7 @@ LOGGED
 ERROR DESCRIPTION
   mkisofs ran & left no archive. From v4.3.1 it is asked again only where a signal stopped it,
   as many times as --File Operation Retry Count-- allows. Until then it was asked that many times whatever happened.
+  From v4.4.9 mkisofs that ends with a status other than 0 made no image, & what it had written is removed. Until then it was handed over.
   Until v4.0.6 this read The archiver timed out! No time limit ever caused it, & one more attempt was made after it.
   With --Enhanced Logging Verbosity-- on, the entry immediately above this one carries what mkisofs printed, which usually names the cause.
   Error 13000 follows it, because the operation produced nothing.
@@ -3711,6 +3836,8 @@ LOGGED
 ERROR DESCRIPTION
   mkisofs ran & left no archive. From v4.3.1 it is asked again only where a signal stopped it,
   as many times as --File Operation Retry Count-- allows. Until then it was asked that many times whatever happened.
+  From v4.4.9 mkisofs that ends with a status other than 0 made no image, & what it had written is removed. Until then it was handed over.
+  So is an image isohybrid ended so on, because it is not the hybrid that was asked for.
   Until v4.0.6 this read The archiver timed out! No time limit ever caused it, & one more attempt was made after it.
   With --Enhanced Logging Verbosity-- on, the entry immediately above this one carries what mkisofs printed, which usually names the cause.
   It is the bootable image, & ABOUT_CREATING_BOOTABLE_ISO_IMAGES.txt says what it needs.
@@ -3812,6 +3939,49 @@ ERROR DESCRIPTION
   A taken name is given the next free one so that nothing a user already has is replaced, & a
   thousand copies of one name means something other than a person is converting.
   Delete the copies that are no longer wanted, or choose another name.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-13109, <SESSION_IDENTIFIER>: Could not place the bootable image <FILE_NAME> in the session!
+
+FILE
+  Resources/Pipelines/Archive/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.4.9. A bootable image is made in a folder of the conversion's own & then given its name in the session. This one was made, & it
+  could not be. It goes with the folder it was made in.
+  The web server account needs read & write access to the session folder. The device where data is stored may have no space left.
+  With --Enhanced Logging Verbosity-- on, the entry above this one may say why.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-13110, <SESSION_IDENTIFIER>: The archive <FILE_NAME> brings no boot/grub/efi.img for an <EXTENSION> image to start from, so none was made!
+
+FILE
+  Resources/Pipelines/Archive/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.4.9. An image for a computer that starts by UEFI was asked for, & it starts from the loader the archive brings, because this
+  application has none to put in one. Until then the image was given a loader that is an empty file, & was handed over though it started nothing.
+  The loader is boot/grub/efi.img, from the top of the archive. It must be a plain file with something in it, & a link or a folder is not one.
+  Put one in the archive, or ask for iso_mbr-boot or iso_gpt-boot, which start a computer by BIOS. ABOUT_CREATING_BOOTABLE_ISO_IMAGES.txt says more.
+  Error 13000 follows it, because the operation produced nothing.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -4410,6 +4580,111 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-15016, <SESSION_IDENTIFIER>: Could not stage <FILE_NAME> for OCR in a folder of its own! <ADDITIONAL_DATA>
+
+FILE
+  Resources/Pipelines/OCR/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.4.9 each file is read in a folder of its own, which the work folder shared module makes beside the session's, & the tools
+  are handed a copy of the file there. The folder could not be made, or the copy could not be made as a plain file, & what follows
+  says why. The storage may be full, or the web server account may not be able to write in Sessions in the data location.
+  The file was not read. The other files of the request go on.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-15017, <SESSION_IDENTIFIER>: The installed Ghostscript version is missing, unidentifiable, or too old, & ImageMagick reads a PDF through it!
+
+FILE
+  Resources/Pipelines/OCR/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  OCR method 2 has ImageMagick draw each page of a PDF, & ImageMagick runs Ghostscript to read one. From v4.4.9 the manifest declares
+  it, for the Image & OCR subsystems, & a scan is not attempted without it. Until then every page failed, & only ImageMagick's own
+  line in the log said why. Purple_Team NCR-0047. Install it with --setup --install-depends --subsystem=OCR, & -v names it. It has to be
+  10.0 or later, as error 8006 says.
+  A PDF that holds its text is still read by method 1, which needs no Ghostscript.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-15018, <SESSION_IDENTIFIER>: The pages of a PDF could not be counted, so it was not read page by page! <ADDITIONAL_DATA>
+
+FILE
+  Resources/Pipelines/OCR/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.4.9 OCR method 2 counts a PDF's pages with PDFInfo, in the sandbox, & draws & reads each by its number, so a scan is read
+  whole or not at all. What follows says why there is no count: PDFInfo is missing, or the PDF is damaged or locked with a password.
+  PDFInfo comes in the same package as Poppler Utils. Nothing was handed over for the file.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-15019, <SESSION_IDENTIFIER>: A PDF of <NUMBER> pages holds more than the <NUMBER> pages one scan may hold here, so none was read!
+
+FILE
+  Resources/Pipelines/OCR/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.4.9 OCR method 2 draws & reads a PDF one page at a time, two commands a page. A small file can hold a great many pages, so a
+  scan of more pages than this is refused before one is drawn, rather than read for hours. $pageLimit in the OCR pipeline sets the
+  figure, & the list-length in Resources/Pipelines/OCR/Policy/policy.xml must be the same, because ImageMagick counts the pages before
+  the one it draws against it. Split the PDF & read its parts. A PDF that holds its text is still read by method 1, whatever its length.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-15020, <SESSION_IDENTIFIER>: A scan was stopped after <NUMBER> seconds with <NUMBER> of its <NUMBER> pages read, as --Maximum Per Conversion Runtime-- allows!
+
+FILE
+  Resources/Pipelines/OCR/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.4.9 OCR method 2 draws & reads a PDF one page at a time, & each command has a time limit of its own. So the pages of a scan
+  together are given no longer than OCR's time limit in --Maximum Per Conversion Runtime--, 1800 seconds as shipped, & a scan that takes
+  longer is stopped before its next page. Nothing is handed over, because a text short of a page would look whole.
+  Raise OCR's figure in Resources/config.php, or split the PDF & read its parts. A figure of 0 sets no limit.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
   ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-16000, <SESSION_IDENTIFIER>: Could not delete stale file <FILE_PATH>!
 
 FILE
@@ -4738,6 +5013,12 @@ WARNINGS ABOUT SCANNING FILES FOR A USER
       From v4.1.6. The report is always a txt file, & a name for it that is not one is replaced rather than trusted.
       The core names every report User_Consolidated_Virus_Scan_Report.txt, so this means something other than the core
       dispatched the Scan pipeline with a name of its own.
+    WARNING!!! A scan could not write its log or its report. <ADDITIONAL_DATA>
+    WARNING!!! A scan could not read a scanner's log for its report. <ADDITIONAL_DATA>
+      From v4.4.9. Each scanner's log in the session's folder, & the report, must be a plain file, & what follows says what was
+      wrong. The storage may be full, or the web server account may not be able to write there. The scan's result still reaches
+      the user, & the report is short of what could not be written or read. One that cannot be begun ends with 16000 to 16003,
+      20000 or 20001.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -5102,7 +5383,7 @@ WARNINGS ABOUT FILES
     WARNING!!! A directory resolved & could not be read. The permissions may not allow it.
       The web server account needs read access to the session folder. Run  sudo php convertCore.php -fp .
     WARNING!!! A file placement named a source that is not a readable file.
-      What an operation made was gone, or unreadable, before it could be placed in the session. Nothing was placed.
+      What an operation made was gone, unreadable or not a plain file when it was to be placed in the session. Nothing was placed.
     WARNING!!! A file placement named something that could not be sanitized. It was refused.
     WARNING!!! A file rename named something that could not be sanitized. It was refused.
     WARNING!!! A file removal named something that could not be sanitized. It was refused.
@@ -5116,10 +5397,11 @@ WARNINGS ABOUT FILES
     WARNING!!! A file rename named something that is not a file in the directory it was permitted. It was refused.
     WARNING!!! A file removal named something that is not a file. It was refused.
       The name was a folder, a link or something other than a plain file, so it was left as it is.
-    WARNING!!! A file could not be placed. The permissions or the disk may not allow it.
+    WARNING!!! A file could not be placed. The permissions or the disk may not allow it. <ADDITIONAL_DATA>
     WARNING!!! A file could not be renamed. The permissions or the mount may not allow it.
     WARNING!!! A file could not be removed. The permissions or the mount may not allow it.
-      The web server account needs read & write access to the session folder, & the disk must have room & be writable.
+      The web server account needs read & write access to the session folder, & the disk must have room & be writable. Where a
+      file could not be placed, what follows says at which step.
     WARNING!!! The Files pipeline was asked for an operation it does not have: <OPERATION>.
       The core asked for something this version of the pipeline does not do. The pipeline & the core are from different
       releases. Unpack the release again, & run  sudo php convertCore.php -fp .
@@ -5290,11 +5572,12 @@ LOGGED
 
 ERROR DESCRIPTION
   HRConvert2 could not produce a sanitized copy of the OpenSCAD source it was asked to render.
-  Every uploaded OpenSCAD source is sanitized into the ScadTemp directory before OpenSCAD is allowed to run.
+  Every uploaded OpenSCAD source is sanitized into a folder of the render's own before OpenSCAD is allowed to run. The code calls it ScadTemp.
+  From v4.4.9 it is made for the one render, beside the session's folder. Until then it was one folder of that name inside it.
   The whole upload set is sanitized rather than just the requested file, because a resolved include would otherwise reach an unfiltered source.
   One or more sources may have failed to read or failed to write, and those failures are reported separately.
-  The ScadTemp directory inside the user session directory may be missing or may not be writable.
-  Consult error 27001 and error 27006 in the log for the specific file that failed.
+  The folder may not have been made. The web server account needs to write in Sessions in the data location, & the disk needs room.
+  Consult error 27001, error 27006 and the warnings in the log for what failed.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -5312,11 +5595,10 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  A sanitized copy of an uploaded OpenSCAD source could not be written to the ScadTemp directory.
+  A sanitized copy of an uploaded OpenSCAD source could not be written to the folder the render works in.
   The number of bytes written did not match the number of bytes expected, or the write failed outright.
   The disk or the partition holding the data storage directory may be full.
-  The www-data:www-data user:group may not have write access to the user session directory.
-  The ScadTemp directory may not exist, and it is created by the required directory routine at the start of every request.
+  The www-data:www-data user:group may not have write access to Sessions in the data location.
   HRConvert2 never modifies or replaces the source the user uploaded, so their original file is unaffected by this error.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -5388,12 +5670,12 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  The sanitized copies written to the ScadTemp directory could not be removed after the render finished.
+  The folder the render worked in, & the sanitized copies in it, could not be removed after the render finished.
   Sanitized sources are never retained for any reason, and are regenerated on every conversion if needed again.
-  The www-data:www-data user:group may not have write access to the user session directory.
+  The www-data:www-data user:group may not have write access to Sessions in the data location.
   A sanitized copy may be locked by another process, such as an OpenSCAD render that has not fully exited.
   Any copies left behind are removed by the session sweep once the --File Deletion Age Threshold-- has elapsed.
-  The ScadTemp directory lives inside the non-hosted user session directory and is never reachable from the web.
+  The folder is beside the session's own, in the data location, and is never reachable from the web.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -5498,15 +5780,14 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  The render completed & produced a file, but that file could not be moved to its final location.
-  The sandbox cannot see the real output location, so every render writes inside the session ScadTemp directory first.
-  The finished model is then moved out from outside the sandbox, where the real location is visible.
+  The render completed & produced a file, but that file could not be given its name in the session.
+  The sandbox cannot see the real output location, so every render writes inside a folder of its own first.
+  The finished model is then copied out from outside the sandbox, where the real location is visible, & from v4.4.9 only where it is a plain
+  file. With --Enhanced Logging Verbosity-- on, the entry below this one says why it was not.
   The www-data:www-data user:group needs write access to the user session directory.
   This may be the result of incorrect file permission levels on the data location.
   The disk or the partition holding the data storage directory may be full.
-  A file may already exist at the destination & may be locked by another process.
-  The rendered model is left inside the ScadTemp directory when this happens.
-  It is removed by the sanitized source cleanup that runs immediately afterwards.
+  The rendered model is left inside the folder the render worked in when this happens, & goes with it immediately afterwards.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -6060,9 +6341,10 @@ ERROR DESCRIPTION
   The merge itself failed rather than the reading or the writing.
   The new configuration file provides the structure & the comments. The live file provides
   the values for every setting that exists in both. A setting that is new keeps its default,
-  & a setting that was removed is discarded with the old file.
-  A failure here means the pattern match over the new file did not complete, which usually
-  means the file is not valid PHP or is not the file HRConvert2 expected to find.
+  & a setting that was removed is discarded with the old file & named as the update ends.
+  From v4.4.9 both files are read with PHP's tokenizer, & neither is run. A failure here means
+  the settings of one could not be read, because it ends in the middle of one, or that the new
+  file sets nothing. php -l says whether a file is whole.
   Nothing was changed. The installation is untouched.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -8188,8 +8470,33 @@ ERROR DESCRIPTION
 
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-34012, <SESSION_IDENTIFIER>: The <PIPELINE> pipeline failed & left <FILE_NAME>, which could not be removed, so no other pipeline is tried!
+
+FILE
+  Resources/Engine/Cores/pipelineCore.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.4.9. A pipeline failed, & what it wrote beside the user's files could not be removed, so the conversion ends there.
+  Every converter decides success by whether a file is at the path it was handed, so a pipeline handed a path that still held what
+  another left could report a success that never happened. Nothing a failed attempt wrote is ever taken for a result, so no other
+  pipeline is tried.
+  The dispatcher removes a file or a link at the path the pipeline was handed & at the one it returned, & each buffer a gltf names
+  beside it, & never a name the folder held before the attempt began. A folder is removed only while it is empty, so <FILE_NAME>
+  is usually a folder a converter left with something in it, as Calibre leaves one for oeb. The sweep removes it with its session.
+  Where the folder could not be listed, nothing is removed, because nothing can be told apart, & that is named here too.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR NUMBER RESERVATION
-  34012 through 34019 are reserved for the Pipeline Core and are currently unused.
+  34013 through 34019 are reserved for the Pipeline Core and are currently unused.
   34009 is the core's, as 34005 is, & 34010 & 34011 are the Pipeline Core's. All three are documented above.
   34007 & 34008 are its scanner errors & are documented above, with the rest of the block.
   The Gate Core raises no numbered error, & 53000 is not reserved for it.
@@ -8280,6 +8587,33 @@ WARNINGS ABOUT PIPELINES
     WARNING!!! The <FAMILY> pipeline dispatcher was called for <FILE_TYPE> to <FILE_TYPE>, which no installed pipeline claims.
     WARNING!!! The <PIPELINE> pipeline could not complete a <FILE_TYPE> to <FILE_TYPE> conversion. Falling back to the next implementation.
       Where more than one installed pipeline converts a pair, the next is tried when one fails, & each is named as it fails.
+      From v4.4.9 what the failed attempt left beside the user's files has been removed by then, & a gltf's buffers with it, & the
+      next pipeline is handed the path & the format asked for. Where what it left cannot be removed, 34012 is raised instead, & no
+      other pipeline is tried. Where the next pipeline converts the file, the user is told a second choice made it.
+    WARNING!!! The time every attempt at the <FAMILY> conversion of <FILE_TYPE> to <FILE_TYPE> shares ran out, so the <PIPELINE> pipeline & any after it were not tried. --Maximum Fallback Runtime-- sets how long the attempts at one conversion may take together.
+      From v4.4.9. Where two or more pipelines can convert a pair here, every attempt at the conversion shares a window of time,
+      --Maximum Fallback Runtime-- times the type's --Maximum Per Conversion Runtime--, & each pipeline's turn is an even share of what
+      is left of it. The pipelines before the one named used all of it, & each said why it failed. Raise the setting, or the type's
+      limit, where a conversion that fails over needs longer. The conversion fails, & the user is told it failed.
+    WARNING!!! --Maximum Fallback Runtime-- is missing or is not a whole number, so 2 is used.
+      From v4.4.9. config.php's --Maximum Fallback Runtime-- is a whole number, 0 & larger, & 0 gives the attempts at a conversion no
+      shared window. Run --config --repair where it is missing, or correct it.
+    WARNING!!! The <PIPELINE> pipeline declares $PipelinePairPriority as something other than an array, so it cannot say which pairs it places, & was refused.
+    WARNING!!! The <PIPELINE> pipeline gives a place in the order to something that is not a pair of formats, written input>output. The entry was left out.
+    WARNING!!! The <PIPELINE> pipeline gives a place in the order to <PAIR>, which it does not convert. The entry was left out.
+    WARNING!!! The <PIPELINE> pipeline gives <PAIR> a place in the order that is not a whole number from 0 to 999999, so it does not convert <PAIR>.
+      From v4.4.9. $PipelinePairPriority gives a pair a place in the order of its own, written as $PipelineExclude writes a pair, so a
+      pipeline can go after another on some pairs & first on the rest. A declaration that is not a list cannot say which pairs it
+      meant to place, so the pipeline is refused, as one whose capabilities are not lists is, & is not offered. An entry whose place
+      cannot be read takes the pair from the pipeline, so a mistake never puts it ahead of the one that should go first. An entry
+      for a pair the pipeline does not convert places nothing. CREATING_CONVERSION_PIPELINES.txt describes the declaration.
+    WARNING!!! The <PIPELINE> pipeline declares $PipelineMayLack as something other than an array, so it names nothing its result may lack.
+    WARNING!!! The <PIPELINE> pipeline names what its result may lack for something that is not a pair of formats, written input>output. The entry was left out.
+    WARNING!!! The <PIPELINE> pipeline names what its result may lack for <PAIR>, which it does not convert. The entry was left out.
+    WARNING!!! The <PIPELINE> pipeline names what its result may lack for <PAIR> in something other than one lowercase word. The entry was left out.
+      From v4.4.9. $PipelineMayLack names, for a pair, one word for what the pipeline's result may lack where it converts a file after
+      another pipeline failed on it, such as animation, which an interface puts into the user's words. An entry that cannot be read
+      is left out, & a user is then told only that the file may differ from what the first choice makes.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -8464,9 +8798,8 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  Every tool that reads a file for Identify may write only into a folder made for the request inside the session, which is removed when the request ends.
+  Every tool that reads a file for Identify may write only into a folder made for the request, beside the session's from v4.4.9, which is removed when the request ends.
   That folder could not be made, so no tool was run & no file was read.
-  The session folder is missing, or the web server account cannot write to it.
   Sessions are kept in Sessions in the data location, which only the web server account may write. -fp gives each managed location its owner & mode. See Documentation/ABOUT_MANAGED_LOCATIONS.txt.
   The device where data is stored has no space left.
   This error is not fatal on its own. No file was identified, so ERROR 31 follows & that error is fatal.
@@ -8510,7 +8843,7 @@ LOGGED
 
 ERROR DESCRIPTION
   A free name was found for the report & the file could not be created under it.
-  The report is created exclusively, so a name taken in the moment between choosing it & creating it fails here rather than being followed or replaced.
+  The report is given its name only where nothing has it, so a name taken in the moment between choosing it & writing it fails here rather than being followed or replaced.
   Two requests for the same report name at the same moment can reach this. Ask again & the next free name is used.
   The web server account cannot write to the session folder. -fp gives each managed location its owner & mode. See Documentation/ABOUT_MANAGED_LOCATIONS.txt.
   The device where data is stored has no space left, or no inodes left.
@@ -8632,7 +8965,7 @@ LOGGED
 ERROR DESCRIPTION
   The session was claimed & the worker that runs the workflow did not start. The claim is given back, so the user may try again.
   The page is told the workflow could not be started. <REASON> says which of these it was.
-    Its job could not be written.                       The session's Workflow folder could not be written. Check the data location is not full & is the web server account's.
+    Its job could not be written.                       The folder beside the session's own that keeps its workflow could not be written. Check the data location is not full & is the web server account's.
     No install secret is available ...                  The worker is given a startup key derived from the install secret, & none could be read. Run -fp as root.
     setsid or php could not be found ...                Both are needed to start a worker. php is, by definition, & setsid is part of util-linux.
     PHP has proc_open disabled ...                      disable_functions in the web server's PHP configuration names proc_open. Workflows need it.
@@ -8848,7 +9181,8 @@ WARNINGS ABOUT WORKFLOWS
   The core raises these, from convertCore.php.
     WARNING!!! A workflow was requested & the Workflow Core is unavailable.
     WARNING!!! A workflow was requested & workflows are disabled.
-    WARNING!!! A workflow's virus scan report could not be kept beside the files it scanned.
+    WARNING!!! A workflow's virus scan report could not be kept beside the files it scanned. <ADDITIONAL_DATA>
+      What follows, from v4.4.9, says why the report could not be copied there. The files were scanned, & the workflow has their verdicts.
     WARNING!!! A request carried <INPUT> as something other than text, & it was refused.
       From v4.1.5. streamBaseURL, userURLDownload, workflowDocument & workflowCheck are read as text, & so is
       workflowPreviewDocument from v4.1.8, & workflowStage & workflowStageDescriptions from v4.2.2. A list sent in place of one
@@ -9036,8 +9370,8 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  Each archive is extracted into a new folder of its own inside the session, & that folder could not be made.
-  The web server account needs read & write access to the session folder.
+  Each archive is extracted into a new folder of its own, beside the session's from v4.4.9, & that folder could not be made.
+  The web server account needs read & write access to Sessions in the data location.
   The device where data is stored has an insufficient amount of storage space available.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -9105,9 +9439,6 @@ WARNINGS ABOUT EXTRACTING ARCHIVES
       A file is placed only under a name & a format an upload could have, so a name such as index.html or a .php file is left out.
     WARNING!!! What was extracted from <FILE_NAME> could not all be read back, so none of it was kept.
     WARNING!!! The archive <FILE_NAME> held no files, so nothing was extracted from it.
-    WARNING!!! The folder <FILE_NAME> was extracted into could not be removed. It is removed with the session.
-  The Archive pipeline raises this, from Resources/Pipelines/Archive/pipeline.php.
-    WARNING!!! The folder <FILE_NAME> was extracted into could not be removed. It is removed with the session.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -9131,6 +9462,10 @@ WARNINGS ABOUT FETCHING A URL FOR A USER
     WARNING!!! A private address was reached because <RANGE> is a permitted range.
       --Permitted Private Ranges-- allowed it. Each is written, so an allowance an administrator forgot is seen in the log.
     WARNING!!! An address in <RANGE> was refused. That range is never permitted, whatever is configured.
+    WARNING!!! The tally of files this session fetched could not be read, so it counts from zero. <ADDITIONAL_DATA>
+    WARNING!!! The tally of files this session fetched could not be written. <ADDITIONAL_DATA>
+      From v4.4.9. How many files a session has fetched is kept in a plain file with one name in the session's folder, which the
+      kernel reads & writes without following anything at the name. What follows says why it did not. The fetch goes ahead either way.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -9303,8 +9638,8 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  Each file is stripped in a folder of its own inside the session, & the folder could not be made or the file could not be copied into it.
-  The web server account needs read & write access to the session folder.
+  Each file is stripped in a folder of its own, beside the session's from v4.4.9, & the folder could not be made or the file could not be copied into it.
+  The web server account needs read & write access to Sessions in the data location.
   The device where data is stored may have an insufficient amount of storage space available.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -9497,8 +9832,8 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  A merge & each split is made in a folder of its own inside the session, & the folder could not be made.
-  The web server account needs read & write access to the session folder.
+  A merge & each split is made in a folder of its own, beside the session's from v4.4.9, & the folder could not be made.
+  The web server account needs read & write access to Sessions in the data location.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -10325,6 +10660,8 @@ ERROR DESCRIPTION
   From v4.2.5. ImageMagick reads an image by the decoder its extension names & nothing else, under the policy the Trace pipeline carries,
   & it could not read this one. A file named as an image that is something else, such as PostScript or SVG named .png, is refused by
   design. With --Enhanced Logging Verbosity-- on, the entry above this one carries what ImageMagick said.
+  From v4.4.9 a bitmap it left & ended with 1 is not traced either. An image that takes more than the memory an image is allowed ends
+  so, which the Image entry of --Maximum Per Conversion Resources-- sets.
   From v4.3.1 ImageMagick never runs without a sandbox, & error 46002 says where one could not be built. Until then, where it ran with no
   sandbox, the host's ImageMagick policy decided too, & from v4.3.0 build-imagemagick-v7.sh installs ImageMagick's secure policy, which
   reads no image over 8000 pixels wide or high or 32 frames long.
@@ -10626,10 +10963,21 @@ WARNINGS ABOUT THE CONVERSIONS ADDED IN V4.2.5
       A LaTeX pass or an image reduction was not run, & the error of the pipeline that asked follows. PHP's disable_functions setting is the
       usual cause. These pipelines need proc_open, as every pipeline needs shell_exec or exec.
     WARNING!!! The work folder <FOLDER_NAME> could not be removed, & the sweep will take it away later.
-      A conversion's own folder, whose name begins with a dot, was left beside the staged file. The sweep removes it with the session.
-  The Data pipeline raises this, from Resources/Pipelines/Data/pipeline.php.
+      A conversion's own folder, whose name begins with a dot, was left beside the staged file, or from v4.4.9 beside the session's own folder,
+      where the Archive, Extractor, Identify, Metadata, OCR, PDF, Preview & Scad pipelines work. The sweep removes it as it removes a session.
+  The LaTeX pipeline raises these, from Resources/Pipelines/LaTeX/pipeline.php, from v4.4.9.
+    WARNING!!! The PDF TeX left was refused, so it was not moved to <FILE_NAME>. <ADDITIONAL_DATA>
+    WARNING!!! The PDF TeX left could not be copied as a plain file to <FILE_NAME>. <ADDITIONAL_DATA>
+      The PDF leaves the work folder only as a plain file with something in it, & what follows says why this one did not. Error 45003
+      follows.
+  The Data pipeline raises these, from Resources/Pipelines/Data/pipeline.php.
     WARNING!!! A data conversion tool could not be started. PHP may have proc_open disabled.
       Dasel or yq was not run, & error 44000 or a shape or XML error follows. PHP's disable_functions setting is the usual cause.
+    WARNING!!! A data conversion tool was not started, because what it was to read could not be opened. <ADDITIONAL_DATA>
+      From v4.4.9. What Dasel or yq reads must be a plain file. What follows says why it was not opened, & error 44000 follows.
+    WARNING!!! A data conversion tool was not started, because what it was to write could not be made. <ADDITIONAL_DATA>
+      From v4.4.9. What Dasel or yq writes is always a new file, made before the tool starts. What follows says why it could not be made, &
+      error 44000 follows. The web server account needs read & write access to the session folder.
   The Trace pipeline raises this, from Resources/Pipelines/Trace/pipeline.php.
     WARNING!!! The ImageMagick policy the Trace pipeline carries is missing, so this image is reduced under the host's own. Restore the pipeline from the release this installation came from.
       Policy/policy.xml beside the pipeline's converter is gone. The image is still read only by the decoder its extension names, & -v reports
@@ -11778,6 +12126,11 @@ WARNINGS ABOUT THE INSTALL SECRET
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 WARNINGS ABOUT SESSIONS
   A warning carries no error number & never halts anything. Each says what happened & what was done about it.
+  The Engine raises these, from Resources/Engine/engine.php.
+    WARNING!!! A link was found where a folder a request makes belongs, at <FILE_PATH>. It was removed, & a folder is made in its place.
+    WARNING!!! A link was found where a folder a request makes belongs, at <FILE_PATH>. It could not be removed.
+      From v4.4.9. StreamTemp & each folder the application names in $EngineSessionFolders are folders of the Engine's own, inside the one
+      a user's files are kept in, so a link there is removed as a link, & what it led to is not touched. Error 1001 follows the second.
   The kernel raises this, from Resources/Kernel/kernel.php.
     WARNING!!! A session token arrived & did not verify, so a new session was issued. The token was <NUMBER> characters. A stale bookmark, a rotated install secret, or a request built by something other than this interface will all do this.
       A request carried a session token the install secret did not sign, so neither half of it is trusted, & the request is given a new
@@ -12039,6 +12392,10 @@ WARNINGS ABOUT PER CONVERSION TIME LIMITS
       A converter ran for as long as its type's time limit allows, & timeout stopped it. It is not asked again, because it would run out of
       time again, & the pipeline's own error follows. A file it had begun is not the result, so it was removed. A crafted file can loop a
       converter for ever, & a large real file may need more time than the limit. Raise that type's figure for the second.
+    WARNING!!! Every attempt at this conversion shares one window of time, & that converter's turn in it may be what ran out. --Maximum Fallback Runtime-- sets how long the window is.
+      From v4.4.9. It follows one of the two above where two or more pipelines can convert the pair, & every attempt at the conversion
+      shares a window of time. A converter there is given no more than its pipeline's turn in the window has left, which may be less
+      than its type's limit, so the window may be what stopped it. Raise --Maximum Fallback Runtime-- for that.
     WARNING!!! A converter ended on signal <NUMBER> before it finished, so what it left at <FILE_NAME> was removed.
       A signal ended the converter part way through its file, so what it wrote is not the result. 9 is most often a memory ceiling, & a
       converter it stopped is asked again where --File Operation Retry Count-- allows. 11, 6, 7, 8 & 4 are a crash, which is not.
@@ -12073,6 +12430,11 @@ WARNINGS ABOUT BUILDING A SANDBOX
       start. Until then a tool that needs a sandbox is refused, & one that may run without runs without.
     WARNING!!! A stream download was not attempted, because no sandbox could be built.
       A stream's first bytes are fetched with curl inside a sandbox, & none could be built, so nothing was fetched.
+    WARNING!!! A sandbox's scratch folders could not be held to the <NUMBER>M its conversion is allowed, because this bubblewrap cannot give a tmpfs a size, no mount could be made around the sandbox & no resource scope can be made. Bubblewrap 0.7.0 or later can.
+      From v4.4.9. What a tool writes in its sandbox's /tmp, /run & /dev/shm is memory, & is held to the memory its conversion's type
+      is allowed. Bubblewrap 0.7.0 & later does it. With an older one unshare & mount do it, which util-linux provides, & a resource
+      scope holds it where one can be made. This host has none of the three, & the conversion runs, because a limit never refuses one.
+      -v says so on its Sandbox line. ABOUT_RESOURCE_RATE_LIMITING.txt says how each works.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -12771,8 +13133,6 @@ WARNINGS ABOUT IDENTIFYING & STRIPPING FILES
     WARNING!!! A virus was found in <FILE_NAME>, so no clean copy was made.
     WARNING!!! The name <FILE_NAME> is not one this server accepts, so the clean copy made of it was not kept.
       A clean copy is made only of a format the pipeline strips, of a file the scan found clean, & under a name sanitize() leaves as it is.
-    WARNING!!! The folder the metadata of <FILE_NAME> was stripped in could not be removed. It is removed with the session.
-      Each copy is stripped in a folder of its own inside the session, which the sweep removes with the session.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -12792,8 +13152,6 @@ WARNINGS ABOUT DRAWING A MODEL
       processor, which is slower. Run  sudo php convertCore.php --setup --install-depends --subsystem="3D Scenes"  to install Mesa.
     WARNING!!! The name <FILE_NAME> is not one this server accepts, so the picture drawn under it was not kept.
       A picture is kept only under a name sanitize() leaves as it is.
-    WARNING!!! The folder the picture <FILE_NAME> was drawn in could not be removed. It is removed with the session.
-      Each picture is drawn in a folder of its own inside the session, which the sweep removes with the session.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -12807,6 +13165,14 @@ WARNINGS ABOUT IMAGEMAGICK, OCR & MODELS
     WARNING!!! The ImageMagick policy the OCR pipeline carries is missing, so this page split runs under the host's own. Restore the pipeline from the release this installation came from.
       Each pipeline that runs ImageMagick carries a policy that names the coders it may use, & it is read before the host's. Without it
       the host's policy alone decides, & the sandbox still holds.
+    WARNING!!! ImageMagick did not draw page <NUMBER> of <NUMBER> as a plain file. <ADDITIONAL_DATA>
+    WARNING!!! The text Tesseract read from page <NUMBER> of <NUMBER> was refused. <ADDITIONAL_DATA>
+    WARNING!!! What LibreOffice left as a PDF of the image was refused. <ADDITIONAL_DATA>
+    WARNING!!! The text OCR read was refused. <ADDITIONAL_DATA>
+    WARNING!!! The text of every page could not be written. <ADDITIONAL_DATA>
+      From v4.4.9. A step of OCR refused what a tool left, & what follows says why. The error that follows says which step failed.
+      Where a page of a scan is refused, no part of the scan is handed over. A page ImageMagick did not draw at all is said so too,
+      because ImageMagick ends with 0 where it drew nothing. Ghostscript draws each page for ImageMagick, & error 15017 names it.
     WARNING!!! The command that produced no file was: <COMMAND>
     WARNING!!! Neither utility produced any output at all. The command was found & run, & it printed nothing on either stream.
       A model conversion left no file. The first names the command, which reproduces the failure, & the second says it printed nothing.
@@ -12828,8 +13194,6 @@ WARNINGS ABOUT PDFS
     WARNING!!! A PDF in the selection could not be read, so nothing was merged.
     WARNING!!! The name <FILE_NAME> is not one this server accepts, so the merged PDF was not kept.
       A merge is made of every PDF selected, or of none, & under a name sanitize() leaves as it is.
-    WARNING!!! A folder PDFs were merged or split in could not be removed. It is removed with the session.
-      Each merge & split is made in a folder of its own inside the session, which the sweep removes with the session.
     WARNING!!! The PDF pipeline was asked for a method it does not have, so nothing was made.
       A fault in the code that asked, which is worth reporting.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -12868,11 +13232,14 @@ WARNINGS ABOUT STREAMS, OPENSCAD, VIDEO & ARCHIVES
   Archive. Each is about a file a stranger wrote, & a refusal is the pipeline working.
     WARNING!!! Stream File <FILE_NAME> references a private, reserved or loopback address.
     WARNING!!! Stream File <FILE_NAME> content does not match its file extension.
+    WARNING!!! Stream File <FILE_NAME> could not be read, so it is refused. <ADDITIONAL_DATA>
+    WARNING!!! What was fetched from <URL> could not be read, so it is refused. <ADDITIONAL_DATA>
     WARNING!!! A stream base address was supplied & refused. <ADDITIONAL_DATA>
     WARNING!!! Stream Walk Result: DENIED, Layers Walked: <NUMBER>, Files Downloaded: <NUMBER>, URIs Examined: <NUMBER>, Unique URLs Seen: <NUMBER>, Budget Exhausted: <STATE>, Reason: <REASON>.
       A stream file, such as a playlist, names other addresses, & each is examined before anything is fetched. One that reaches this
-      server's own network, content that is not what its extension says, a base address that is refused & a walk that is refused are
-      each said, & the stream is not converted. A refusal may be an ordinary file whose addresses are relative.
+      server's own network, content that is not what its extension says, a file that is not a plain one or could not be read, a base
+      address that is refused & a walk that is refused are each said, & the stream is not converted. A refusal may be an ordinary file whose
+      addresses are relative.
     WARNING!!! An OpenSCAD file reference survived sanitization. <NUMBER> call(s) remain & <NUMBER> resolved include(s) were expected. The source will not be rendered.
     WARNING!!! OpenSCAD Sanitization removed <NUMBER> file reference(s) across <NUMBER> uploaded source file(s) in this session. Resolved: <NUMBER>.
     WARNING!!! The OpenSCAD render could not open <NUMBER> include file(s). The model may be incomplete.
@@ -12919,6 +13286,10 @@ WARNINGS ABOUT A SESSION'S FILES
     WARNING!!! The file <FILE_NAME> failed first stage validation & was refused.
       The name is not a file in the session that this server handles. The operation reports the file it skipped under its own number,
       & the rest of the request carries on. Until v4.0.0 this was error 14000, which halted the whole request.
+    WARNING!!! The file <FILE_NAME> could not be copied as a plain file & was refused. <ADDITIONAL_DATA>
+      A file is copied out of the session only where it is a plain file with one name, & the copy is made from the file that was
+      examined, from v4.4.9. What follows says why this one was not. The operation reports the file it skipped under its own number,
+      & the rest of the request carries on.
     WARNING!!! The file <FILE_NAME> is not a file in the session this server handles, so it was not renamed.
     WARNING!!! The pattern gave <FILE_NAME> a name this server does not accept, so it was not renamed.
       A rename is made only of a file in the session, & only to a name sanitize() leaves as it is. The other files are renamed.

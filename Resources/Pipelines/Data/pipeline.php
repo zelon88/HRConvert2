@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.5.
+// / v4.4.9.
 // / The Data pipeline's converter. pipelineCore.php loads it only to dispatch a Data conversion.
 // / Error block 44000 through 44007 belongs to this pipeline.
 // / Dasel & yq come from verifiedToolPath().
@@ -63,26 +63,91 @@ function dataSandboxCommand($toolCommand, $workFolder, $sandboxProfile) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to open what a data tool is to read, from v4.4.9.
+// / Accepts the path. Returns the open file or FALSE, & the reason it was not opened, in that order.
+// / It must be a plain file, & the open file is compared with what was examined, by device & inode, as the kernel's
+// / readFileWithoutFollowing() compares one. A document may be larger than memory, so it is handed on open & never read here. It is opened
+// / without blocking, as the kernel opens one, & made to block again before a tool is given it.
+function openDataInput($inputPath) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $InputHandle = FALSE;
+  $InputNotice = '';
+  $pathStatus = $handleStatus = array();
+  clearstatcache(TRUE, (string)$inputPath);
+  $pathStatus = @lstat((string)$inputPath);
+  if (!is_array($pathStatus)) $InputNotice = basename((string)$inputPath).' does not exist.';
+  else if (((int)$pathStatus['mode'] & 0170000) !== 0100000) $InputNotice = basename((string)$inputPath).' is not a plain file.';
+  else {
+    $InputHandle = @fopen((string)$inputPath, 'rne');
+    if ($InputHandle !== FALSE) $handleStatus = @fstat($InputHandle);
+    if ($InputHandle === FALSE) $InputNotice = basename((string)$inputPath).' could not be opened.';
+    else if (!is_array($handleStatus) or $handleStatus['dev'] !== $pathStatus['dev'] or $handleStatus['ino'] !== $pathStatus['ino']) {
+      @fclose($InputHandle);
+      $InputHandle = FALSE;
+      $InputNotice = basename((string)$inputPath).' changed while it was being opened.'; }
+    else @stream_set_blocking($InputHandle, TRUE); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $InputHandle is not purged, because it is a return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $pathStatus, $handleStatus, $inputPath);
+  return array($InputHandle, $InputNotice); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to make the file a data tool is to write, from v4.4.9.
+// / Accepts the path. Returns the open file or FALSE, & the reason it was not made, in that order.
+// / Whatever has the name already is taken away by its name, as the kernel's removeFileWithoutFollowing() takes one away. A new file is
+// / made beside it under a name nothing could know, & is given the output's by a rename, which replaces whatever took it since & opens
+// / nothing. The tool is handed the open file, so what it writes is always in a file made here.
+function openDataOutput($outputPath) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $OutputHandle = $nameIsFree = FALSE;
+  $OutputNotice = $newPath = '';
+  $newPath = dirname((string)$outputPath).DIRECTORY_SEPARATOR.'.'.basename((string)$outputPath).'.'.bin2hex(random_bytes(8)).'.tmp';
+  list ($nameIsFree, $OutputNotice) = removeFileWithoutFollowing((string)$outputPath);
+  if ($nameIsFree) $OutputHandle = @fopen($newPath, 'xe');
+  if ($OutputHandle !== FALSE && !@rename($newPath, (string)$outputPath)) {
+    @fclose($OutputHandle);
+    @unlink($newPath);
+    $OutputHandle = FALSE; }
+  if ($nameIsFree && $OutputHandle === FALSE) $OutputNotice = basename((string)$outputPath).' could not be made as a new file.';
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $OutputHandle is not purged, because it is a return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $nameIsFree, $newPath, $outputPath);
+  return array($OutputHandle, $OutputNotice); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to run one sandboxed tool with a file as its input & a file, or a little memory, as its output.
 // / Accepts the command, the path read as standard input & the path written as standard output, in that order.
 // / An empty output path keeps what the tool prints, up to 4096 bytes, rather than writing it anywhere.
 // / Returns whether it ran, its exit status, what it printed where that was kept & what it said on standard error, in that order.
 // / What it says on standard error is kept up to 65536 bytes, & read beside standard output so neither can fill & stall the tool.
 // / The files are opened here rather than by a redirection in the command, so no path is ever written into a command a shell reads.
+// / The input is opened only where it is a plain file, from v4.4.9, as openDataInput() opens it, & the output is always a new file, as
+// / openDataOutput() makes it. The tool is handed both open. /dev/null, where what a tool prints is not wanted, is written to as it is.
 function dataRunCommand($commandToRun, $inputPath, $outputPath) {
   // / Set variables.
   global $EnableMemoryProtection;
   $CommandRan = FALSE;
   $ExitStatus = -1;
-  $PrintedText = $ErrorText = '';
-  $commandProcess = $pipesReady = FALSE;
+  $PrintedText = $ErrorText = $inputNotice = $outputNotice = '';
+  $commandProcess = $pipesReady = $inputHandle = $outputHandle = $outputIsReady = FALSE;
   $commandPipes = $openPipes = $readablePipes = array();
   $writablePipes = $exceptionalPipes = NULL;
   $outputTarget = array();
   $pipeChunk = '';
   $pipeNumber = 0;
-  $outputTarget = ((string)$outputPath === '') ? array('pipe', 'w') : array('file', (string)$outputPath, 'w');
-  $commandProcess = @proc_open($commandToRun, array(0 => array('file', (string)$inputPath, 'r'), 1 => $outputTarget, 2 => array('pipe', 'w')), $commandPipes);
+  $outputTarget = ((string)$outputPath === '') ? array('pipe', 'w') : array('file', '/dev/null', 'w');
+  $outputIsReady = in_array((string)$outputPath, array('', '/dev/null'), TRUE);
+  list ($inputHandle, $inputNotice) = openDataInput($inputPath);
+  // / The output is made only once there is something to read, so a tool that is never started leaves none.
+  if (is_resource($inputHandle) && !$outputIsReady) {
+    list ($outputHandle, $outputNotice) = openDataOutput($outputPath);
+    $outputIsReady = is_resource($outputHandle);
+    $outputTarget = $outputHandle; }
+  if (is_resource($inputHandle) && $outputIsReady) $commandProcess = @proc_open($commandToRun, array(0 => $inputHandle, 1 => $outputTarget, 2 => array('pipe', 'w')), $commandPipes);
   if (is_resource($commandProcess)) {
     $CommandRan = TRUE;
     // / Every pipe is read without blocking, so a pipe with nothing in it never holds up the other.
@@ -104,9 +169,13 @@ function dataRunCommand($commandToRun, $inputPath, $outputPath) {
     // / A pipe still open after an interrupted wait is closed, so the tool can never block writing to it while it is waited for.
     foreach (array_keys($openPipes) as $pipeNumber) fclose($openPipes[$pipeNumber]);
     $ExitStatus = proc_close($commandProcess); }
+  else if (!is_resource($inputHandle)) warningEntry('A data conversion tool was not started, because what it was to read could not be opened. '.$inputNotice);
+  else if (!$outputIsReady) warningEntry('A data conversion tool was not started, because what it was to write could not be made. '.$outputNotice);
   else warningEntry('A data conversion tool could not be started. PHP may have proc_open disabled.');
+  if (is_resource($inputHandle)) @fclose($inputHandle);
+  if (is_resource($outputHandle)) @fclose($outputHandle);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $commandProcess, $commandPipes, $openPipes, $readablePipes, $writablePipes, $exceptionalPipes, $outputTarget, $pipeChunk, $pipeNumber, $pipesReady, $commandToRun, $inputPath, $outputPath);
+  purgeSensitiveMemory($EnableMemoryProtection, $commandProcess, $commandPipes, $openPipes, $readablePipes, $writablePipes, $exceptionalPipes, $outputTarget, $pipeChunk, $pipeNumber, $pipesReady, $inputHandle, $inputNotice, $outputHandle, $outputNotice, $outputIsReady, $commandToRun, $inputPath, $outputPath);
   return array($CommandRan, $ExitStatus, $PrintedText, $ErrorText); }
 // / -----------------------------------------------------------------------------------
 
@@ -200,7 +269,7 @@ function convertDataFiles($pathname, $newPathname, $extension) {
               errorEntry('yq wrote XML that does not read back as XML, so it was removed! A key in '.basename((string)$pathname).' is probably not a name XML allows.', 44005, FALSE); } }
           @unlink($jsonPath); }
         else list ($commandRan, $exitStatus, $printedText, $errorText) = dataRunCommand($daselCommand, $pathname, $newPathname);
-        // / The output was opened before the tool ran, so a failed attempt leaves an empty or partial file, which is removed so the next attempt is made.
+        // / The output was made before the tool ran, so a failed attempt leaves an empty or partial file, which is removed so the next attempt is made.
         if (!$commandRan or $exitStatus !== 0) @unlink($newPathname);
         // / Log what the tool said to the logfile, if it is not blank.
         if ($Verbose && trim($errorText) !== '') logEntry('The data converter returned the following: '.$Lol.'  '.str_replace($Lol, $Lol.'  ', str_replace($Lolol, $Lol, trim($errorText))));

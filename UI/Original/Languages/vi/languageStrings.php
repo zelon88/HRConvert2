@@ -38,7 +38,7 @@
 $LanguageStringsLoaded = TRUE;
 // / The version of this language pack for compatibility checking.
 // / Compatibility check takes place in convertCore.php, buildGui() function.
-$LanguageVersion = 'v4.4.8';
+$LanguageVersion = 'v4.4.9';
 $LanguageVersion = ltrim($LanguageVersion, 'vV');
 // / Set the reading direction for text on the page.
 $GUIDirection = 'ltr';
@@ -693,6 +693,13 @@ $Gui2Text258 = 'Vẽ Hình Ảnh Của Mô Hình Này';
 $Gui2Text259 = 'Một hình ảnh của nó được vẽ bên cạnh, nhìn từ trên xuống và từ một bên. Workbench nhanh và đơn giản, còn Cycles có ánh sáng và bóng đổ nhưng chậm hơn.';
 // / 'Renderer'
 $Gui2Text260 = 'Trình Kết Xuất';
+// / {lack} is filled in with $Gui2Text263, the words for what a file may lack, from v4.4.9.
+// / '{file} was converted a second way, because the first failed. It may lack {lack}.'
+$Gui2Text261 = '{file} đã được chuyển đổi theo cách thứ hai, vì cách thứ nhất thất bại. Tệp có thể thiếu {lack}.';
+// / '{file} was converted a second way, because the first failed. It may differ from what the first way makes.'
+$Gui2Text262 = '{file} đã được chuyển đổi theo cách thứ hai, vì cách thứ nhất thất bại. Tệp có thể khác với kết quả của cách thứ nhất.';
+// / 'the model's animation'
+$Gui2Text263 = 'hoạt ảnh của mô hình';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

@@ -14,8 +14,7 @@ v3.8.8.
 This plain text file describes how HRConvert2 is divided into components, how each one is verified, and what happens when one is missing or does not match.
 
 HARDWARE REQUIREMENTS ...
-This application requires at least a Raspberry Pi Model B+ or greater.
-This application will run on just about any x86 or x64 computer.
+See the application's README, where its requirements are kept & checked.
 
 DEPENDENCY REQUIREMENTS ...
 A component requires nothing this application does not already require. Every component is optional & the core runs without all of them.
@@ -49,9 +48,12 @@ The Environment Core, Resources/Engine/Cores/environmentCore.php, is the one Cor
 It is the environment the Engine gives every application, the Engine pins it itself, & from v4.3.1 the
 Engine does not start without it. The kernel then answers -v & -h, & says the Engine is unavailable.
 
-The Gate Core, from HRConvert2 v4.3.9, is load bearing for the conversions whose pipelines name a gate
+The Gate Core, from v5.1.0, is load bearing for the conversions whose pipelines name a gate
 program for their input, & for nothing else. A pipeline is never handed an input it names a program for
 unjudged, so without it those are refused, & every other conversion still works. See ABOUT_THE_GATE.txt.
+
+The App Core, from v5.1.7, is load bearing for apps & for nothing else. Without it
+no app is offered, a frame that asks for an app's file is answered 503, & every other page still works. See ABOUT_APPS.txt.
 
 Each Core lives in Resources/Engine/Cores, because a Core is part of the Engine. Configuration
 files do not. config.php & versionInfo.php stay in Resources, & depends.php lives in
@@ -72,7 +74,7 @@ A pipeline is verified by Pipeline Core rather than by the core, which makes it 
 sub component. Pipeline Core pins each one exactly, the same way the core pins Pipeline
 Core. See ABOUT_PIPELINE_COMPONENTS.txt.
 A gate program is a sub component of the Gate Core, which pins each one exactly, from
-HRConvert2 v4.3.9. See ABOUT_THE_GATE.txt.
+v5.1.0. See ABOUT_THE_GATE.txt.
 
 The converter was called pipelineCore.php until v3.8.8. That name collided with the
 dispatcher & described the wrong thing, because a converter owns no domain & is not called
@@ -97,7 +99,9 @@ the core does not have on its own.
   Event Core        The record of what the application did & found, from v4.3.1.
   Page Core         Building a page for a browser from an interface's components, from v5.0.0.
   Storage Core      The libraries signed in users keep files in, from v5.0.0.
-  Gate Core         What a file holds, judged before the pipeline that will read it opens it, from HRConvert2 v4.3.9.
+  Gate Core         What a file holds, judged before the pipeline that will read it opens it, from v5.1.0.
+  Encryption Core   Keeping what a library at the install level holds encrypted, from v5.1.0.
+  App Core          Serving the apps an application accepts, each in a sandbox, from v5.1.7.
   Core Manager      Resource awareness & the manager processes.
 
 FOUR PROPERTIES SEPARATE A CORE FROM ANYTHING ELSE IN THIS APPLICATION.
@@ -201,7 +205,7 @@ component it will not call. Only the Engine, its Environment Core & the Pipeline
                          engine.php required it as it was loaded, with no version.
   pipelineCore.php       Resolved by the Engine's startEngine(), once the session is established.
   gateCore.php           Resolved by the Engine's startEngine() after the Pipeline Core, where the application
-                         pins it, from HRConvert2 v4.3.9. See ABOUT_THE_GATE.txt.
+                         pins it, from v5.1.0. See ABOUT_THE_GATE.txt.
   workflowCore.php       Resolved after Pipeline Core, when workflows are on or --workflow is asked for.
   authenticationCore.php Resolved with the Engine's answer to a request, in startEngine(), when
                          accounts are on, & by --account whether or not they are.
@@ -238,7 +242,8 @@ did by loading Setup Core before every --setup option.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --About Version Pins--
 
-SIXTEEN PINS. EVERY ONE OF THEM IS AN EXACT MATCH EXCEPT WHERE NOTED.
+EVERY PIN IS AN EXACT MATCH EXCEPT WHERE NOTED.
+An application pins only the cores it uses. This heading carried a count until v5.1.7, & the count was wrong.
 
   $RequiredConfigVersion           config.php                    MINIMUM. A newer config carrying
                                                                  every required setting is fine.
@@ -247,7 +252,11 @@ SIXTEEN PINS. EVERY ONE OF THEM IS AN EXACT MATCH EXCEPT WHERE NOTED.
   $RequiredSetupCoreVersion        setupCore.php                 EXACT.
   $RequiredDependencyCoreVersion   dependencyCore.php            EXACT.
   $RequiredPipelineCoreVersion     pipelineCore.php              EXACT.
-  $RequiredGateCoreVersion         gateCore.php                  EXACT. From v4.3.9.
+  $RequiredGateCoreVersion         gateCore.php                  EXACT. From v5.1.0.
+  $RequiredAppCoreVersion          appCore.php                   EXACT. From v5.1.7.
+  $RequiredPageCoreVersion         pageCore.php                  EXACT. From v5.0.0.
+  $RequiredStorageCoreVersion      storageCore.php               EXACT. From v5.0.0.
+  $RequiredEncryptionCoreVersion   encryptionCore.php            EXACT. From v5.1.0.
   $RequiredWorkflowCoreVersion     workflowCore.php              EXACT.
   $RequiredAuthenticationCoreVersion authenticationCore.php      EXACT.
   $RequiredEmailCoreVersion        emailCore.php                 EXACT.
@@ -258,8 +267,8 @@ SIXTEEN PINS. EVERY ONE OF THEM IS AN EXACT MATCH EXCEPT WHERE NOTED.
   $RequiredLanguageVersion         every language pack           EXACT.
   $RequiredConfigScript            the bootstrap script          EXACT.
 
-The Engine pins its own manager roles in getAcceptedManagers, so a manager is judged by the
-Engine that runs it rather than by the core. It pins its half of the dependency manifest,
+The Engine pins its own manager roles in getAcceptedManagers, & the looking glass with them, so a manager
+is judged by the Engine that runs it rather than by the core. It pins its half of the dependency manifest,
 Resources/Engine/depends.php, in getAcceptedEngineManifest from v4.2.4, for the same reason, & its
 Environment Core in getAcceptedEnvironmentCore from v4.3.1.
 
@@ -268,8 +277,10 @@ The pins are the application's & are set in Resources/Contract/app-engine-config
 $EngineAcceptedPipelines & $EngineAcceptedSharedModules. ABOUT_PIPELINE_COMPONENTS.txt says how
 they are judged. An application that accepts none converts nothing, & from v4.3.2 that is no
 failure. -v says NONE where the pipelines are listed.
-The Gate Core checks a pin for every gate program the application accepts, from v4.3.9, set in
+The Gate Core checks a pin for every gate program the application accepts, from v5.1.0, set in
 the same contract as $EngineAcceptedGates. ABOUT_THE_GATE.txt says how they are judged.
+The App Core checks a pin for every app the application accepts, from v5.1.7, set in the same
+contract as $EngineAcceptedApps, against the Version its manifest names. ABOUT_APPS.txt says how.
 
 THE BUILD WRITES EVERY PIN BUT THREE. THOSE ARE EDITED BY HAND.
 php convertCore.php --build --pins reads each pin's version from the component it names &
@@ -308,7 +319,7 @@ the setting while the one it depends on is off, & a Conflict names what follows 
 & contradicts it instead, as --Require Resource Awareness-- does. --config prints both. The Engine
 joins its model to the one named in $EngineConfigModelProvider in Resources/Contract/app-engine-config.php,
 & finds both templates through configurationTemplatePaths() in the kernel.
-Check thirteen of hrconvert2-check.py fails when a template & its model disagree or a name is in both halves.
+Check thirteen of engine-check.py fails when a template & its model disagree or a name is in both halves.
 A setting whose model carries NamedWhenChanged, from v4.2.0, is named as having no effect only once it differs from its
 default, so a feature with many settings that most installations leave off, as accounts are, names only what was changed.
 The settings of automatic updates carry it from v4.2.3, when updates became off by default.

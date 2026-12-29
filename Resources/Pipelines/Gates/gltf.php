@@ -1,23 +1,19 @@
 <?php
 // / -----------------------------------------------------------------------------------
 // / Copyright Information ...
-// / HRConvert2, Copyright on 11/28/2026 by Justin Grimes, www.github.com/zelon88
+// / HRProprietary Engine, Copyright on 11/28/2026 by Justin Grimes, www.github.com/zelon88
 // /
 // / License Information ...
 // / This project is protected by the GNU GPLv3 Open-Source license.
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
-// / Application Information ...
-// / This application is designed to provide a web-interface for converting file formats on
-// / a server for users of any web browser without authentication.
-// /
 // / File Information ...
-// / v4.4.8.
+// / v5.1.6.
 // / The glTF gate program, which the Gate Core runs on a gltf or a glb before a pipeline that names it opens the file. It converts nothing.
 // / A glTF names its buffers & images by uri, & a reader opens what a uri names & reads it into the model it makes, so a buffer must
 // / be held in the glTF itself, as a data URI, & an image must be that or a plain file name, which finds nothing beside a glTF alone
 // / in its folder. A glb's header & chunk lengths must each end inside the file.
-// / It was the Model pipeline's checkGltfReferences() & describeUnsafeGltfUri() from v4.3.2 until v4.3.9, & reads a glTF as Assimp does.
+// / It reads a glTF as Assimp does.
 // / It is version pinned exactly by the table in Resources/Contract/app-engine-config.php, & loaded once per request, when it is first named.
 // / See Documentation/ABOUT_THE_GATE.txt for the contract every gate program obeys.
 // /
@@ -26,15 +22,16 @@
 
 
 // / -----------------------------------------------------------------------------------
-// / A component may only be loaded by the core.
-if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000, A pipeline component cannot be loaded directly!'.PHP_EOL);
+// / A component may only be loaded by the core. The refusal names the application as applicationLabel() would, which is not loaded
+// / here: the name config.php gives it, else the name its entry point declares, else Application, as a file opened directly says.
+if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! '.((isset($ApplicationName) && is_string($ApplicationName) && $ApplicationName !== '') ? $ApplicationName : ((isset($DefaultApplicationName) && is_string($DefaultApplicationName) && trim($DefaultApplicationName) !== '') ? trim($DefaultApplicationName) : 'Application')).'-34000, A pipeline component cannot be loaded directly!'.PHP_EOL);
 // / -----------------------------------------------------------------------------------
 
 
 // / -----------------------------------------------------------------------------------
 // / What this gate program is. Each is read without executing this file, & the version is matched exactly against the pin in
 // / getAcceptedGatePrograms(). It judges gltf & glb, by gateGltfModel(), & never rewrites a file.
-$GateProgramVersion = 'v4.4.8';
+$GateProgramVersion = 'v5.1.6';
 $GateProgramFormats = array('gltf', 'glb');
 $GateProgramEntryPoint = 'gateGltfModel';
 $GateProgramRewrites = FALSE;
@@ -42,16 +39,15 @@ $GateProgramRewrites = FALSE;
 
 
 // / -----------------------------------------------------------------------------------
-// / A function to say what is unsafe about the uri a glTF gives one buffer or one image, from v4.3.2.
+// / A function to say what is unsafe about the uri a glTF gives one buffer or one image, from v5.1.6.
 // / Accepts the uri's first 512 bytes, whether the uri is longer than that & whether it is a buffer's, in that order.
 // / Returns what is wrong with it, which is empty where nothing is.
 // / A data URI holds what it names. Its header, everything before its first comma, must be shorter than 128 bytes, because a longer
 // / one reaches a read outside the header's buffer in an Assimp without pull request #7029, CVE-2026-129478.
-// / Its header must end ;base64, from v4.4.8, which is how a glTF writer writes one, because a reader may read any other as a path.
+// / Its header must end ;base64, which is how a glTF writer writes one, because a reader may read any other as a path.
 // / A buffer must be a data URI, because a buffer is the geometry & one named by a path is read from that path into the model made.
 // / An image may also be a plain file name, which finds nothing beside a model alone in its folder.
 // / Assimp reads a uri as a data URI where it begins with data: in lower case, & as a path otherwise, so only that spelling is one.
-// / It was the Model pipeline's describeUnsafeGltfUri() until v4.3.9.
 function gateGltfUnsafeUri($uriHead, $uriIsLonger, $uriIsBuffer) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -71,7 +67,7 @@ function gateGltfUnsafeUri($uriHead, $uriIsLonger, $uriIsBuffer) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / The glTF gate program's entry point. A function to judge what a glTF names outside itself, from v4.3.2.
+// / The glTF gate program's entry point. A function to judge what a glTF names outside itself, from v5.1.6.
 // / Accepts the staged gltf or glb & the path a copy would be written to, which this program never uses, in that order.
 // / Returns the verdict & its reason, in that order. The verdict is pass or refuse, or unable where the file could not be read.
 // / A glb's header must say glTF 2, & its length, its JSON's & its binary chunk's must each end inside the file, because Assimp trusts
@@ -79,7 +75,6 @@ function gateGltfUnsafeUri($uriHead, $uriIsLonger, $uriIsBuffer) {
 // / nothing, because it is the glb's own binary chunk.
 // / The JSON is read whole by gateReadJson(), which refuses a key named twice in one object, & one larger than gateReadBudget() is
 // / refused. A glb keeps its geometry outside its JSON, so it converts at any size.
-// / It was the Model pipeline's checkGltfReferences() until v4.3.9.
 // / The function is longer than most, so its first return value is its sanity check.
 function gateGltfModel($stagedPath, $copyPath) {
   // / Set variables.

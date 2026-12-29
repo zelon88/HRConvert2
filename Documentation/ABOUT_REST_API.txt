@@ -14,8 +14,7 @@ v3.7.4.
 This plain text file describes the REST API, how it works, and how to make use of it.
 
 HARDWARE REQUIREMENTS ...
-This application requires at least a Raspberry Pi Model B+ or greater.
-This application will run on just about any x86 or x64 computer.
+See the application's README, where its requirements are kept & checked.
 
 DEPENDENCY REQUIREMENTS ...
 The authoritative list of dependencies is Resources/Contract/depends.php & nothing else. Run  php convertCore.php -v  to see what this installation has.
@@ -33,7 +32,8 @@ scripting & automation tools.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --About File Sharing Operations--
 
-File sharing can be implemented entirely client-side by submitting a 'download' POST request which returns a URL that can be copied to the user's clipboard.
+File sharing can be implemented entirely client-side by submitting a 'download' POST request with the session's tokens, which returns the address of
+each file it names. The address can be copied to the user's clipboard, & whoever holds it can fetch the file until the file is removed.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -41,8 +41,11 @@ File sharing can be implemented entirely client-side by submitting a 'download' 
 
 HRConvert2 supports inputs through POST and GET requests.
 All requests should be submitted to convertCore.php & all POST requests must be encoded as "multipart/form-data".
-If Token1 and Token2 are not submitted via POST input, then convertGui1.php will be displayed prompting for file uploads.
-If Token1 and Token2 are both submitted via POST input, then convertGui2.php will be displayed providing conversion options.
+A request that asks for no operation is answered with a page. It is convertGui1.php, prompting for file uploads, or convertGui2.php, providing
+conversion options, where the address carries showFiles. The tokens do not choose the page. They say whose files it lists.
+A request that asks for an operation is answered in lines of text & never with a page. The first line is the document type.
+If Token1 and Token2 do not verify, or are not submitted, a page is drawn in a new session with a pair of its own, & from v4.5.0 a request
+that works on files is refused with error 38 & does nothing. A signed in user's request goes on, because those files are the user's.
 The included GUIs make extensive use of JQuery + Ajax to submit requests & process responses.
 GUI files cannot handle API requests and will generate an error if they receive API requests.
 All API inputs are sanitized by the core for special characters to prevent malicious or unintentional code injection.
@@ -53,11 +56,15 @@ To use HRConvert2 via POST & GET requests only:
   2. Submit a file upload along with Token1 and Token2 to convertCore.php via "multipart/form-data" POST input.
   3. Submit an uploaded filename, a new filename, a file extension, Token1, Token2, and a valid set of conversion options to convertCore.php via POST input.
   4. The core will return a filename to the file that was created, or an error that can be checked against ERROR_DESCRIPTIONS.txt.
-  5. Submit a download request for the filename that the core provided to you in the last step.
-  6. The core will return a relative URL to the file that will remain valid for --File Deletion Age Threshold-- set in config.php, after which it will be removed.
+  5. Submit a download request for the filename that the core provided to you in the last step, along with Token1 and Token2.
+  6. The core will return the address of the file, from v4.5.0, on a line of its own. It is relative to the address of convertCore.php & remains
+     valid for --File Deletion Age Threshold-- set in config.php, after which the file will be removed. Fetch it with a GET request.
+Every request in steps 2, 3 & 5 carries both tokens. One without them is refused with error 38.
+A pair names one session for as long as its files are kept, from v4.5.0. Until then the server's midnight began an empty one for it.
 
 Where the administrator has turned accounts on, a caller may sign in after step 1 & present its key with every request after it,
-& where every visitor must sign in, it must. See Signing In below & ABOUT_AUTHENTICATION.txt.
+& where every visitor must sign in, it must. There a request for an operation that signs nobody in is refused with error 40, from v4.5.0.
+See Signing In below & ABOUT_AUTHENTICATION.txt.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -69,12 +76,12 @@ The following is a list of supported GET inputs with description & supported val
       GUI Operation, but with no header images or introduction text.
       Display the minimal amount of GUI elements to accomplish the mission.
       Set this input to any value to trigger the UI to display the least amount of elements that is possible.
-      This input can also be specified by POST request, but GET will always take precedence.
+      Reachable through GET only.
 
   showFiles
       Tell the GUI to display uploaded files (convertGui2.php).
       If this is not specified, the upload page is displayed instead (convertGui1.php).
-      Valid tokens must be supplied via POST along with this request.
+      The files listed are those of the session whose tokens are supplied via POST along with this request.
 
   fileListOnly
       Return the file list as a FRAGMENT rather than as a whole document.
@@ -87,7 +94,7 @@ The following is a list of supported GET inputs with description & supported val
       script library, so it must never carry a second copy of either. Sending one redefines
       the helper mid flight & re-runs its ready handler, which fetches the fragment again.
       That is a request loop, & every pass destroys the click handlers the previous pass
-      registered. Reachable through GET or POST. GET always takes precedence.
+      registered. Reachable through GET only.
 
   gui
       GUI Operation, with all GUI features
@@ -140,13 +147,13 @@ The following is a list of supported POST inputs, organized into sections based 
           This input is used whenever a user intends to use HRConvert2.
           This input is provided to the user by HRConvert2 via a hidden form field.
           This value must be stored & resubmitted with every subsequent request that is part of the same session.
-          Set this input to the value of the hidden form field from convertGui1.php that has an 'id' of 'Token1'.
+          Set this input to the value of a hidden form field of the page that has a 'name' of 'Token1'.
       Token2
           String.
           This input is used whenever a user intends to use HRConvert2.
           This input is provided to the user by HRConvert2 via a hidden form field.
           This value must be stored & resubmitted with every subsequent request that is part of the same session.
-          Set this input to the value of the hidden form field from convertGui1.php that has an 'id' of 'Token2'.
+          Set this input to the value of a hidden form field of the page that has a 'name' of 'Token2'.
 
   Signing In
       Where accounts are off, these are ignored. Every action is answered with one line of JSON under the key SignIn,
@@ -213,6 +220,11 @@ The following is a list of supported POST inputs, organized into sections based 
           Multipart file field, or file[] for several files at once.
           This input is used to upload files. An upload happens whenever a file is posted with
           valid tokens, & no other input is needed to trigger it.
+          From v4.5.0 the reply answers each file in a line of its own, in the order they were sent. A file
+          that was kept is answered with the name it was kept under, which is the next free one, such as
+          name_1.txt, where the session holds a file of its name. One that was not is answered with a line
+          of markup that says why. See Lines Of Markup below.
+          An upload of which no file was kept ends with error 18.
           An upload fails with error 18 when the listener refuses it, because the disk holding the
           session has --Storage Reserve-- megabytes free or less, or would have once it was written,
           or because it would take a signed in user past --User Storage Quota--.
@@ -221,6 +233,11 @@ The following is a list of supported POST inputs, organized into sections based 
           This input is used at any time to download user files.
           This input is used to generate file URLs for sharing operations.
           Set this input to a name or list of names to use for input files.
+          The reply names the address of each file, one to a line, from v4.5.0, such as
+            DATA/<two names of 18 characters, with a slash between them>/report%20one.pdf
+          An address is relative to that of convertCore.php, & its last part is written as an address is.
+          A file that is gone, or could not be prepared, is named in a line of markup after them. Where no file
+          could be, the reply ends with error 19.
       filesToDelete
           String or JSON Array.
           This input is used at any time to delete user files.
@@ -253,12 +270,31 @@ The following is a list of supported POST inputs, organized into sections based 
           XPS list both, so docx to pptx is the Markup family's alone, & Pandoc makes it whatever is named. The
           Stream family reads only the stream formats, m3u8 & ts, & writes the audio & video formats.
       The reply to a conversion names each file written, one per line, among lines of markup, as every reply does.
-          From v4.4.9, where two pipelines convert a pair & the first failed on a file, the second may convert it.
-          The reply then names that file again in one more line of markup, after the names:
-            <hrc2-notice data-kind="second-choice" data-file="NAME" data-lacks="WORD"></hrc2-notice>
-          NAME is the file's name, with &, quotes, <, > & ! written as entities. WORD is what the file may lack, such
-          as animation, & is empty where the pipeline names nothing. A caller that reads only the lines that name a
-          file, as every line holding a tag is passed by, sees no change.
+          A file that was not converted for a reason its user can act on is named in a line of markup, from v4.5.0.
+          Where nothing was converted the reply ends with error 21, after those lines.
+          An infected file is removed from the session, unless --User Virus Scanning-- is TRUE, & the others go on.
+
+  Lines Of Markup
+      A caller that reads only the lines that name a file, & passes by every line holding a tag, needs none of these.
+          In each, NAME is the file's name, with &, quotes, <, > & ! written as entities.
+      <hrc2-notice data-kind="second-choice" data-file="NAME" data-lacks="WORD"></hrc2-notice>
+          A conversion's reply, from v4.4.9. Two pipelines convert the pair, the first failed on the file, & the second
+          made it. It follows the names. WORD is what the file may lack, such as animation, & is empty where the
+          pipeline names nothing.
+      <hrc2-notice data-kind="left-out" data-file="NAME" data-lacks=""></hrc2-notice>
+          The reply to a download, a conversion or any other operation, from v4.5.0. The operation went on without the
+          file, because it is no longer in the session or could not be used. It follows the names. Until v4.5.0 a file
+          that was gone ended the whole request.
+      <hrc2-notice data-kind="KIND" data-file="NAME" data-limit="NUMBER"></hrc2-notice>
+          From v4.5.0. NUMBER is the most there may be, & is empty where no number belongs to the reason. KIND is one of
+          these, & a caller that meets another takes it as failed.
+            unsupported  An upload. The file is of a type this server does not take.
+            failed       An upload. The file was not kept for another reason, which is in the server's log.
+            infected     An upload or a conversion. The scanner found the file infected.
+            too-many     A conversion. The file holds more pictures or pages than the NUMBER one conversion takes.
+            too-large    A conversion. The file takes more memory than an image is allowed.
+            cut-short    A fetch. The file is larger than the NUMBER of bytes this server fetches, & the first part
+                         of it was kept.
 
   Image Conversions
       height
@@ -288,7 +324,7 @@ The following is a list of supported POST inputs, organized into sections based 
       archive
           String.
           This input is used during Archive Operations (excluding conversions).
-          Set this input to any value to trigger archive operations.
+          The included interfaces send it with an archive request. It triggers nothing. filesToArchive does.
       userfilename
           String.
           This input is used during Archive Operations (excluding conversions).
@@ -299,10 +335,11 @@ The following is a list of supported POST inputs, organized into sections based 
           String.
           This name is all lower case. The core reads $_POST['archextension'] & nothing else.
           This input is used during Archive Operations (excluding conversions).
-          Set this input to an extension to use for the output file.
+          Set this input to an extension to use for the output file. It is one --Supported Archive Formats-- in config.php
+          lists that the Archiver pipeline writes.
       filesToArchive
           String or JSON Array.
-          This input is used during Archive Operations (excluding conversions).
+          This input is used during Archive Operations (excluding conversions) & is what triggers one.
           Set this input to a name or list of names to use for input files.
 
   Extract Operations
@@ -327,6 +364,7 @@ The following is a list of supported POST inputs, organized into sections based 
           The tokens are kept & the rest is sanitized as a typed filename is. The extension is never changed,
           & a name that is taken is given the next free one, so no file is ever written over.
           A pattern holding a control character is refused. A request that renamed nothing ends with error 33.
+          From v4.5.0 a character is one in every alphabet. Until then the 64 were bytes, so a pattern in Japanese held 21.
       filesToStrip
           String or JSON Array.
           This input is used during Strip Metadata Operations & is what triggers one.
@@ -362,7 +400,8 @@ The following is a list of supported POST inputs, organized into sections based 
       pdfworkSelected
           String or JSON Array.
           This input is used during OCR Operations.
-          Set this input to a name or list of names to use for input files.
+          Set this input to a name or list of names to use for input files. A file whose format --Supported OCR Formats-- in
+          config.php does not list is left out & named in a line of markup, & the rest are read.
       userpdfconvertfilename
           String.
           This input is used during OCR Operations.
@@ -372,7 +411,8 @@ The following is a list of supported POST inputs, organized into sections based 
       pdfextension
           String.
           This input is used during OCR Operations.
-          Set this input to an extension to use for the output file.
+          Set this input to an extension to use for the output file. It is pdf, or one --Supported Document Output Formats-- in
+          config.php lists.
       method
           Integer, 0, 1 or 2.
           This input is used during OCR Operations.
@@ -399,6 +439,11 @@ The following is a list of supported POST inputs, organized into sections based 
           The interface's scan buttons post scantype & filesToScan & nothing else. To scan every
           file, name every file. The button names clamscanbutton, scancorebutton & scanallbutton
           are not read by the core.
+          The reply to a scan names nothing. What it found is in User_Consolidated_Virus_Scan_Report.txt, which it
+          writes in the session. A file the scanner gave no verdict is said there to be one that was not scanned, &
+          never one that is clean.
+          Requires --User Virus Scanning-- in config.php. When it is off, the reply is the sentence
+          Scanning files is disabled on this server.  from v4.5.0. Until then it was empty.
 
   Remote File Operations
       userURLDownload
@@ -406,6 +451,9 @@ The following is a list of supported POST inputs, organized into sections based 
           This input is used to fetch a file from a remote address into the session.
           It is read as an address rather than sanitized as a filename, & every check a stream
           address receives is applied to it before anything is fetched.
+          From v4.5.0 the reply is the name of the file, on a line of its own, or error 39 with the reason. A file larger
+          than --URL Download Maximum Bytes-- is cut there, & a line of markup says so. Until then the reply was a
+          sentence & a whole page.
           Requires --Allow User URL Download-- in config.php.
       streamBaseURL
           String.

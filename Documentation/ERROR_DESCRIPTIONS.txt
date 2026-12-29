@@ -10,15 +10,14 @@ APPLICATION INFORMATION ...
 The HRProprietary Engine provides a coherent application environment. It is bundled with an application rather than installed beside one.
 
 FILE INFORMATION ...
-v3.9.7.
+v3.9.7ur.
 This plain text file contains descriptions of all the native error messages contained in or produced by the HRConvert2 Diablo engine.
 These descriptions should give administrators a starting point for debugging problems with HRConvert2 installations.
 Each section in this file contains information about a different error message. The first one is an example to demonstrate the structure of this file.
 Details about each section are below.
 
 HARDWARE REQUIREMENTS ...
-This application requires at least a Raspberry Pi Model B+ or greater.
-This application will run on just about any x86 or x64 computer.
+See the application's README, where its requirements are kept & checked.
 
 DEPENDENCY REQUIREMENTS ...
 What the Engine itself needs is Resources/Engine/depends.php, & --setup installs it with the application's own half. Run  php <entry point> -v  to see what an installation has.
@@ -268,6 +267,7 @@ ERROR MESSAGE
 FILE
   convertCore.php
   app.php
+  dynoCore.php
 
 FATAL
   YES
@@ -291,6 +291,7 @@ ERROR MESSAGE
 FILE
   convertCore.php
   app.php
+  dynoCore.php
 
 FATAL
   YES
@@ -299,12 +300,16 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  PHP's timezone is not one this PHP recognizes. It comes from date.timezone in php.ini, or
-  from the system default when that is unset, & config.php has no setting for it.
+  PHP's timezone is not one this PHP recognizes. It comes from date.timezone in php.ini, & is UTC
+  where that is unset, & config.php has no setting for it.
   Every log entry, every session directory & every deletion threshold is derived from the
   time, so an unknown timezone makes all three untrustworthy rather than merely wrong.
   Set date.timezone in php.ini to a name PHP recognizes, such as America/New_York.
   A list of names is available from timedatectl list-timezones.
+  Every zone PHP runs with is accepted, from v4.5.0. Until then one whose abbreviation is a number,
+  such as America/Sao_Paulo or Asia/Dubai, raised this error, though PHP knew it.
+  PHP itself uses UTC in the place of a name it does not know, so what is left to raise this is a
+  name it takes & cannot read, such as one of the files a distribution keeps its zones beside.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -315,6 +320,7 @@ ERROR MESSAGE
 FILE
   convertCore.php
   app.php
+  dynoCore.php
 
 FATAL
   YES
@@ -363,6 +369,7 @@ ERROR MESSAGE
 FILE
   convertCore.php
   app.php
+  dynoCore.php
 
 FATAL
   YES
@@ -384,6 +391,7 @@ ERROR MESSAGE
 FILE
   convertCore.php
   app.php
+  dynoCore.php
 
 FATAL
   YES
@@ -405,6 +413,7 @@ ERROR MESSAGE
 FILE
   convertCore.php
   app.php
+  dynoCore.php
 
 FATAL
   YES
@@ -454,6 +463,7 @@ ERROR MESSAGE
 
 FILE
   convertCore.php
+  dynoCore.php
   Resources/Engine/engine.php
 
 FATAL
@@ -642,6 +652,9 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
+  An upload was answered & no file of it was kept. From v4.5.0 each file of an upload is answered in a line of its own, by the name it
+  was kept under or by a notice that says why it was not, & this error follows only where none was. ABOUT_REST_API lists the notices.
+  ERROR 6000 through 6004 before this one says what happened to each file.
   The path to the Data directory specified in the --Data Storage Directory-- section of the config.php file does not exist or cannot be accessed.
   This may be the result of incorrect file permission levels on the directory where Data is stored.
   This may be the result of incorrect user or group associations for the www-data user or group.
@@ -668,6 +681,8 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
+  A file that was asked for could not be prepared for its download. From v4.5.0 the address of each file that was is printed before this
+  error, one to a line.
   The user submitted a request to download a file that does not exist.
   The user submitted a request that was incorrect, malformed, or corrupt.
   The user has requested to download a file that was deleted for exceeding the --File Deletion Age Threshold-- specified in config.php.
@@ -697,6 +712,7 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
+  config.php does not list its type or the format it was asked for. A warning before this one says which.
   The user submitted a request to archive a file that does not exist.
   The user submitted a request that was incorrect, malformed, or corrupt.
   The user has requested to archive a file that was deleted for exceeding the --File Deletion Age Threshold-- specified in config.php.
@@ -727,6 +743,7 @@ LOGGED
 
 ERROR DESCRIPTION
   A conversion produced nothing, so the request was ended.
+  Its type is not in --Allowed Conversion Types-- in config.php. A warning before this one says so.
   The entry above this one says why, under the number the pipeline raised, such as 7001 for a document, & its description says what to check.
   A converter that failed on the file, one killed for going over the memory ceiling it was given, a file the session no longer holds because it outlived --File Deletion Age Threshold--, & a file that was never uploaded are the usual causes.
   Sessions are kept in Sessions in the data location, which only the web server account may write. -fp gives each managed location its owner & mode. See Documentation/ABOUT_MANAGED_LOCATIONS.txt.
@@ -749,6 +766,7 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
+  config.php does not list its type, or the format it was asked to read or to write. A warning before this one says which.
   The user submitted a request to OCR a file that does not exist.
   The user submitted a request that was incorrect, malformed, or corrupt.
   The user has requested to OCR a file that was deleted for exceeding the --File Deletion Age Threshold-- specified in config.php.
@@ -1006,6 +1024,7 @@ LOGGED
 
 ERROR DESCRIPTION
   A selection of archives was sent to be extracted & no file was placed from any of them.
+  Its type is not in --Allowed Conversion Types-- in config.php. A warning before this one says so.
   The name of every file that was placed is printed before this error, one per line, so an interface still lists what it can.
   The user asked to extract a file that does not exist, or one deleted for exceeding the --File Deletion Age Threshold-- specified in config.php.
   The user submitted a request that was incorrect, malformed, or corrupt.
@@ -1057,7 +1076,7 @@ LOGGED
 
 ERROR DESCRIPTION
   A selection of files was sent to have their metadata stripped & no clean copy was made of any of them.
-  The Metadata pipeline raised one of 41000 through 41008, or a warning names each file & why it was refused.
+  The Metadata pipeline raised one of 41000 through 41009, or a warning names each file & why it was refused.
   No Metadata pipeline could be reached. ERROR 34006 precedes this one.
   A clean copy is made beside each file, so nothing a user holds is changed when this error fires.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -1122,9 +1141,78 @@ LOGGED
 
 ERROR DESCRIPTION
   From v4.4.8. A selection of models was sent to have a picture drawn of each, & no picture was drawn of any of them.
+  Its type is not in --Allowed Conversion Types-- in config.php. A warning before this one says so.
   The Preview pipeline raised one of 9200 through 9208, or a warning names each file & why it was refused.
   No Preview pipeline could be reached. ERROR 34006 precedes this one.
   A picture is drawn beside each model, so nothing a user holds is changed when this error fires.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-38, <SESSION_IDENTIFIER>: The tokens this request sent did not verify, so nothing was done! Load the page again, & send both of its tokens with every request.
+
+FILE
+  convertCore.php
+
+FATAL
+  YES
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.5.0. A request that works on a session's files sent no tokens, one of the two, or a pair that was not made with this
+  installation's secret. The tokens are the session, so without them it cannot be told whose files are meant, & nothing was done.
+  A page that was open while --rotate-secret replaced the secret holds such a pair, & its session has ended. Load the page again.
+  A caller of the API that leaves a token out ends here too. ABOUT_REST_API says where the two are found.
+  A signed in user's files are in that user's own folder whatever tokens a page holds, so such a request goes on.
+  Until v4.5.0 such a request was served in a session that began with it & that nobody could reach, & an upload was answered as one that
+  went well. Purple_Team NCR-0078.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-39, <SESSION_IDENTIFIER>: Fetch Failed! <REASON>
+
+FILE
+  convertCore.php
+
+FATAL
+  YES
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.5.0. A user asked this server to fetch a file from an address, & no file was fetched.
+  <REASON> is what the user is shown. Fetching is turned off by --Allow User URL Download--, the session has fetched as many files as
+  --URL Downloads Per Session-- allows, or the fetch was refused or failed. WARNINGS ABOUT FETCHING A URL FOR A USER lists those.
+  A fetch that is refused because this server is busy does not end here. It is answered as every operation refused for its budget is.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-40, <SESSION_IDENTIFIER>: Every visitor must sign in here, & this request signed nobody in, so nothing was done! Sign in, & send the key it gives you with every request.
+
+FILE
+  convertCore.php
+
+FATAL
+  YES
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.5.0. --Allow Anonymous Visitors-- is FALSE, & a request for an operation carried no sign in key, or one that signs nobody in.
+  A page that was still open when its sign in ended asks this way, & its user signs in again. A caller of the API that does not sign in
+  ends here too. ABOUT_REST_API says how one signs in.
+  Where nobody can sign in, because the accounts cannot be read, ERROR 43000 or ERROR 43002 precedes this one.
+  Until v4.5.0 such a request was answered with nothing, so a script took an upload that was dropped for one that was kept, & a page told
+  its user to try another name. Purple_Team NCR-0078.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -1193,7 +1281,8 @@ LOGGED
 
 ERROR DESCRIPTION
   A virus, malware, or potentially unwanted program was detected.
-  ClamAV has determined that this file is infected or suspicious.
+  The scanner --Default Virus Scanner-- names found this file infected.
+  The file is removed unless --User Virus Scanning-- is TRUE.
   This error only occurs during virus scans.
   This error only occurs if --Virus Scanning-- is enabled in config.php.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -1330,7 +1419,9 @@ LOGGED
 ERROR DESCRIPTION
   The scanner pipeline was reached & did not finish. The file was NOT scanned.
   Usually the chosen scanner is not installed, or is too old. --setup --check-depends says which.
-  The file is neither passed nor removed. A scan that did not run is not a clean result.
+  The file is not passed. A scan that did not run is not a clean result.
+  A file a user asked to convert stays in the session, & 5002 ends the request. A file that was uploaded is not kept, from v4.5.0, & 6003
+  follows. Until then it stayed, & the user was told that it had not been uploaded.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -1520,6 +1611,9 @@ ERROR DESCRIPTION
   From v4.2.7 the libreoffice sandbox profile sets RequireSandbox, so --Require Sandbox-- &
   --Require Sandbox On Docker-- do not decide this. Until then it occurred only where the one that
   applies was TRUE, & setting it to FALSE ran documents unprotected.
+  From v5.1.7 the shared LibreOffice module refuses a conversion no sandbox was built for itself, whatever
+  the application's profile says, so an application whose libreoffice profile sets no RequireSandbox is
+  refused too. Until then it ran LibreOffice unsandboxed there, limited & with a private profile.
   A WARNING!!! above it, from the sandbox, names the profile. Install bubblewrap, or repair it.
   Run  php convertCore.php -v  as root & read the Sandbox line.
   This error is not fatal but the file that causes it will be skipped.
@@ -1556,31 +1650,6 @@ ERROR DESCRIPTION
   relevant setting to FALSE ran it unprotected.
   This error is not fatal but the file that causes it will be skipped.
   From v4.2.8 the Document pipeline does not try a refused conversion again, so this is written once & 7001 does not follow it.
-----------------------------------------------------------------------------------------------------------------------------------------------------------------
-
-
-----------------------------------------------------------------------------------------------------------------------------------------------------------------
-ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-2006, <SESSION_IDENTIFIER>: A document conversion was refused because no private LibreOffice profile could be made!
-
-FILE
-  /Resources/Pipelines/Shared/libreOffice.php
-
-FATAL
-  NO
-
-LOGGED
-  YES
-
-ERROR DESCRIPTION
-  No sandbox could be built, running without one is permitted, & the private folder LibreOffice is
-  given for its profile on that path could not be made in the temporary directory.
-  A conversion without a sandbox is never run on a shared profile path, because any account on the
-  host could make that folder first & a LibreOffice profile can carry macros. That document is
-  refused & nothing else changes.
-  The temporary directory, or the one TMPDIR names, may be missing, full, or not writable by the
-  account running the conversion.
-  Building the sandbox removes the need for the folder entirely. Run -v, which reports it.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -1666,6 +1735,8 @@ ERROR DESCRIPTION
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
   ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-3002, <SESSION_IDENTIFIER>: File <FILE_NAME> does not exist!
+  RETIRED AT v4.5.0. This number is no longer raised. The Engine's verifyFile() refuses a file that is gone, with a warning that
+  names it, before a download looks for it, & error 3001 follows. The number is reserved & not reused.
 
 FILE
   /convertCore.php
@@ -1970,11 +2041,9 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  The application has become corrupt.
-  This error only occurs during virus scans.
-  This error only occurs if --Virus Scanning-- is enabled in config.php.
-  This error is in place to maintain syntactical integrity of the codebase.
-  Logically this error should never be triggered, because a scan that fails or finds a virus halts execution before this point.
+  --Virus Scanning-- is TRUE in config.php, & the scanner reached no verdict on a file a user asked to convert, so nothing is converted &
+  the request ends here. ERROR 505 or 506 before this one says why.
+  --Default Virus Scanner-- names the scanner, & -v says whether it is installed & whether its pipeline verified.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -1986,17 +2055,17 @@ FILE
   /convertCore.php
 
 FATAL
-  YES
+  NO
 
 LOGGED
   YES
 
 ERROR DESCRIPTION
-  The application has become corrupt.
-  This error only occurs during virus scans.
-  This error only occurs if --Virus Scanning-- is enabled in config.php.
-  This error is in place to maintain syntactical integrity of the codebase.
-  Logically this error should never be triggered, because a scan that fails or finds a virus halts execution before this point.
+  --Virus Scanning-- is TRUE in config.php, & the scanner found a file infected that a user asked to convert. ERROR 500 before this one
+  names the copy it was found in.
+  From v4.5.0 the file is not converted, the user is told which file it was, & the other files of the request are still converted. The file
+  leaves the session with its copy, unless --User Virus Scanning-- is TRUE, which leaves both for the user to scan.
+  Until then the file stayed whatever the setting was, the request ended here, & the user was not told which file it was.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -2124,8 +2193,8 @@ LOGGED
 
 ERROR DESCRIPTION
   The user is attempting to upload a file format that is explicitly disallowed due to the threat it poses to the server.
-  This error is non-fatal because it contained within a loop that still has to continue processing the rest of the files uploaded by the user.
-  The file that causes this error will be skipped.
+  Its extension is one no upload may have, or one no setting of config.php lists.
+  The file is skipped, & the rest of the upload goes on. From v4.5.0 the user is told which file it was.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -2160,17 +2229,16 @@ FILE
   /convertCore.php
 
 FATAL
-  YES
+  NO
 
 LOGGED
   YES
 
 ERROR DESCRIPTION
-  The application has become corrupt.
-  This error only occurs during virus scans.
-  This error only occurs if --Virus Scanning-- is enabled in config.php.
-  This error is in place to maintain syntactical integrity of the codebase.
-  Logically this error should never be triggered, because a scan that fails or finds a virus halts execution before this point.
+  --Virus Scanning-- is TRUE & --User Virus Scanning-- is FALSE in config.php, & the scanner reached no verdict on a file that was
+  uploaded. ERROR 505 or 506 before this one says why.
+  From v4.5.0 the file is not kept, the user is told which file it was, & the other files of the upload go on.
+  --Default Virus Scanner-- names the scanner, & -v says whether it is installed & whether its pipeline verified.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -2182,17 +2250,15 @@ FILE
   /convertCore.php
 
 FATAL
-  YES
+  NO
 
 LOGGED
   YES
 
 ERROR DESCRIPTION
-  The application has become corrupt.
-  This error only occurs during virus scans.
-  This error only occurs if --Virus Scanning-- is enabled in config.php.
-  This error is in place to maintain syntactical integrity of the codebase.
-  Logically this error should never be triggered, because a scan that fails or finds a virus halts execution before this point.
+  --Virus Scanning-- is TRUE & --User Virus Scanning-- is FALSE in config.php, & the scanner found a file infected that was uploaded. ERROR
+  500 before this one names it.
+  The file is removed. From v4.5.0 the user is told which file it was, & the other files of the upload go on.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -2272,7 +2338,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-8000, <SESSION_IDENTIFIER>: The image converter produced no file after <ADDITIONAL_DATA> attempt(s)!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-8000, <SESSION_IDENTIFIER>: The image converter produced no file after <ADDITIONAL_DATA> attempt(s)!<ADDITIONAL_DATA>
 
 FILE
   Resources/Pipelines/Image/pipeline.php
@@ -2284,6 +2350,9 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
+  From v4.5.0 this error, 8005 & 8007 end with the reason where ImageMagick gave one a user can act on, & the user is told it. It holds
+  more pictures than one conversion takes, which is one fewer than the list-length of the policy the pipeline carries, or it takes more
+  memory than an image is allowed. Any other failure gives none, because what ImageMagick says of it is for whoever runs the server.
   ImageMagick ran & left no file. From v4.3.1 it is asked again only where a signal stopped it,
   as many times as --File Operation Retry Count-- allows. Until then it was asked that many times whatever happened.
   Until v4.0.6 this read The image converter timed out! No time limit ever caused it, & one more attempt was made after it.
@@ -2361,8 +2430,8 @@ ERROR DESCRIPTION
   missing or cannot be run. Where bubblewrap refuses a sandbox twice, -fp lifts the restriction,
   unless --Allow Unprivileged Namespaces-- is FALSE. It never lifts it for an attempt cut short,
   or to cover a copy that is missing or cannot be run.
-  A container blocks the required syscalls unless it was started with the correct options.
-  See --Require Sandbox-- & --Require Sandbox On Docker-- in config.php.
+  A container blocks what the sandbox requires unless it was started with the options that
+  --Require Sandbox On Docker-- in config.php names. See --Require Sandbox-- there as well.
   From v4.2.7 a sandbox profile that sets RequireSandbox is refused whatever those settings say.
   The libreoffice, calibre, inkscape, resvg, dia, pymeshlab & ffmpeg profiles set it, because each
   tool reads a file an upload names by its path, & -v names them beside Sandbox required.
@@ -2418,7 +2487,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-8005, <SESSION_IDENTIFIER>: ImageMagick held <NUMBER> of the <NUMBER> pages of the PDF & ended with <STATUS>, so no picture of it was handed over!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-8005, <SESSION_IDENTIFIER>: ImageMagick held <NUMBER> of the <NUMBER> pages of the PDF & ended with <STATUS>, so no picture of it was handed over!<ADDITIONAL_DATA>
 
 FILE
   Resources/Pipelines/Image/pipeline.php
@@ -2469,7 +2538,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-8007, <SESSION_IDENTIFIER>: ImageMagick ended with <STATUS>, so the picture it left was not handed over!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-8007, <SESSION_IDENTIFIER>: ImageMagick ended with <STATUS>, so the picture it left was not handed over!<ADDITIONAL_DATA>
 
 FILE
   Resources/Pipelines/Image/pipeline.php
@@ -2508,7 +2577,7 @@ LOGGED
 ERROR DESCRIPTION
   From v4.4.9 a webp is made of a PDF of 128 pages at most, which is the most ImageMagick reads by their numbers under the pipeline's
   policy. PDFInfo counted more, so ImageMagick was not run & nothing was converted. Split the PDF, or make a tif of it, which holds as
-  many pages as the memory an image is allowed has room for.
+  many pages as the memory an image is allowed has room for. From v4.5.0 the user is told the most there may be.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -2877,8 +2946,10 @@ ERROR DESCRIPTION
   From v4.4.8. The blender sandbox profile sets RequireSandbox, so Blender never runs without a sandbox, whatever --Require
   Sandbox-- & --Require Sandbox On Docker-- say, because a scene names other files by a path & Blender's readers of obj & ply are
   C++. Nothing was run.
-  In Docker, start the container with  --cap-add SYS_ADMIN  so it can build the sandbox. Run  php convertCore.php -v  to see
-  whether the sandbox works, & -fp to repair it.
+  In Docker, start the container with  --security-opt seccomp=unconfined --security-opt apparmor=unconfined  so it can build the
+  sandbox. An Ubuntu host needs a profile of its own as well. ABOUT_NETWORK_ISOLATION.txt has both. Until v4.5.0 this said
+  --cap-add SYS_ADMIN, which never builds one. Run  php convertCore.php -v  to see whether the sandbox works. On a server that is no
+  container, -fp repairs it.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -3083,8 +3154,10 @@ LOGGED
 ERROR DESCRIPTION
   From v4.4.8. The blender sandbox profile sets RequireSandbox, so Blender never runs without a sandbox, whatever the settings
   say. Nothing was run.
-  In Docker, start the container with  --cap-add SYS_ADMIN  so it can build the sandbox. Run  php convertCore.php -v  to see
-  whether the sandbox works, & -fp to repair it.
+  In Docker, start the container with  --security-opt seccomp=unconfined --security-opt apparmor=unconfined  so it can build the
+  sandbox. An Ubuntu host needs a profile of its own as well. ABOUT_NETWORK_ISOLATION.txt has both. Until v4.5.0 this said
+  --cap-add SYS_ADMIN, which never builds one. Run  php convertCore.php -v  to see whether the sandbox works. On a server that is no
+  container, -fp repairs it.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -3775,9 +3848,12 @@ ERROR DESCRIPTION
   rather than an archive.
   Rar INPUT is unaffected. 7-Zip extracts rar archives normally, provided the rar codec is
   present. See error 13007 for that case.
-  The rar utility is a commercial product from RARLAB & is not packaged by Debian or Ubuntu.
-  The binary that is commonly installed is a trial copy which prints a registration notice
-  into the log on every archive it creates. That notice is harmless & is not an error.
+  The rar utility is a commercial product from RARLAB. Debian packages it in non-free & Ubuntu
+  in multiverse, & both packages carry RARLAB's own trial copy, as its download does. Until v5.1.7
+  this said neither distribution packages it. The trial copy prints a registration notice into the
+  log on every archive it creates. That notice is harmless & is not an error.
+  RARLAB's licence allows 40 days of trial use, & whoever keeps RAR longer needs a licence from
+  RARLAB. This application buys none, & says so from v5.1.7. Purple_Team WO-0006.
   Install it from https://www.rarlab.com/download.htm
   The minimum is the MinimumVersion of its entry in Resources/Contract/depends.php.
   Check the installed version by running  rar  with no arguments in a terminal.
@@ -3889,7 +3965,7 @@ ERROR DESCRIPTION
   The pipeline failed to process, format, or inject the necessary files into the workspace prior to compiling.
   The host environment may be running low on transient space or has encountered storage block access restrictions.
   An internal file system failure may have occurred while attempting to duplicate a pre-baked target image asset.
-  The global $BootloadersDir configuration path might point to a structure lacking readable directory boundaries.
+  Mkisofs may have gone since it was found, or the folder the archive was extracted to may be gone.
   HRConvert2 throws this alert to stop mkisofs from compiling incomplete structural configurations.
   Verify host platform conditions and ensure appropriate storage tracking limits are assigned to scratch paths.
   This restriction acts as a processing firewall to safeguard filesystem parameters from empty calculations.
@@ -3990,7 +4066,7 @@ ERROR MESSAGE
   ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-14000, <SESSION_IDENTIFIER>: The file <FILE_NAME> failed first stage validation!
   RETIRED AT v4.0.0. This number is no longer raised. A file that fails first stage validation is a
   request this application handled correctly, so it is refused with a warning that names the file,
-  which WARNINGS ABOUT A SESSION'S FILES holds. The operation then
+  which WARNINGS ABOUT TAKING A FILE FROM A SESSION holds. The operation then
   reports the file it skipped under its own number, & the rest of the request carries on. Until
   v4.0.0 this error halted every request that carried one such file. The number is reserved & not
   reused.
@@ -4020,29 +4096,35 @@ ERROR MESSAGE
   ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-14001, <SESSION_IDENTIFIER>: Could not delete stale file <PATH_NAME>!
 
 FILE
-  /convertCore.php
+  Resources/Engine/engine.php
 
 FATAL
-  YES
+  NO
 
 LOGGED
   YES
 
 ERROR DESCRIPTION
-  The path to the Data directory specified in the --Data Storage Directory-- section of the config.php file does not exist or cannot be accessed.
+  A copy an earlier request staged in the served folder could not be deleted, so a new one could not take its place.
+  It costs that file alone, from v4.5.0. The operation reports the file it skipped under its own number, & the rest of the
+  request carries on. Until then this halted the whole request.
   The web server account needs read access to the installation, & read & write access to DATA in the hosted location.
   This may be the result of incorrect file permission levels on the directory where the application is installed.
   This may be the result of incorrect user or group associations for the www-data user or group.
-  The device where data is stored has an insufficient amount of storage space available.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
   ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-14002, <SESSION_IDENTIFIER>: The file <FILE_NAME> failed second stage validation!
+  RETIRED AT v4.5.0. This number is no longer raised. A file that is gone is a request this
+  application handled correctly, so it is refused with a warning that names the file, which
+  WARNINGS ABOUT TAKING A FILE FROM A SESSION holds. The operation then reports the file it skipped under its
+  own number, & the rest of the request carries on. Until v4.5.0 this error halted every request
+  that named one such file. The number is reserved & not reused.
 
 FILE
-  /convertCore.php
+  Resources/Engine/engine.php
 
 FATAL
   YES
@@ -4064,7 +4146,7 @@ ERROR MESSAGE
   ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-14003, <SESSION_IDENTIFIER>: The file <FILE_NAME> failed third stage validation!
 
 FILE
-  /convertCore.php
+  Resources/Engine/engine.php
 
 FATAL
   YES
@@ -4114,7 +4196,7 @@ ERROR MESSAGE
   ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-14005, <SESSION_IDENTIFIER>: The output for <FILE_NAME> would replace the original, so it was refused!
 
 FILE
-  /convertCore.php
+  Resources/Engine/engine.php
 
 FATAL
   NO
@@ -4138,7 +4220,7 @@ ERROR MESSAGE
   ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-14006, <SESSION_IDENTIFIER>: No free name was found for the output of <FILE_NAME>, so it was refused!
 
 FILE
-  /convertCore.php
+  Resources/Engine/engine.php
 
 FATAL
   NO
@@ -4987,7 +5069,11 @@ WARNINGS ABOUT SCANNING FILES FOR A USER
   The Scan pipeline raises these, from /Resources/Pipelines/Scan/pipeline.php.
     WARNING!!! <SCANNER> could not scan <FILE_NAME> for a user.
       The scanner reached no verdict on that file. The report says the file could not be scanned, & never that it is clean.
-      The scanner's own warning, or -v, says why. A scan that reached no verdict on any file ends with error 23.
+      The scanner's own warning, or -v, says why. A scan that reached no verdict on any file still gives its report, whose last line says
+      that the scan did not run.
+    WARNING!!! A user asked for a scan of a file & no verdict was reached. <ADDITIONAL_DATA>
+      From v4.5.0. The scanner ran & said nothing of that file. What follows is what the report says, that the file is no longer in the
+      session, or that the scanner gave no verdict on it. Until then such a file was reported clean. Purple_Team NCR-0075.
     WARNING!!! Potentially infected file detected at <FILE_NAME>!
       The scanner found the file infected. The report says so, & the file is left where it is for the user to see.
       A workflow's Scan step that finds one ends the workflow, so nothing is made from the file.
@@ -5757,10 +5843,13 @@ ERROR DESCRIPTION
   On Ubuntu 23.10 & later the AppArmor restriction applies too, & -v says whether every sandbox
   runs HRConvert2's own copy of bubblewrap, which the hrconvert2-bwrap profile -fp writes is
   attached to. --setup --update-depends installs the copy.
-  Some container runtimes also block the namespaces bubblewrap requires.
-  Running HRConvert2 inside Docker may require adding the SYS_ADMIN capability, or a seccomp profile that permits unshare.
+  Container runtimes also block what bubblewrap requires. In Docker, start the container with
+  --security-opt seccomp=unconfined --security-opt apparmor=unconfined . An Ubuntu host needs a profile of its own as well.
+  ABOUT_NETWORK_ISOLATION.txt has both. Until v4.5.0 this named the SYS_ADMIN capability, which never builds a sandbox.
   Verify the sandbox works by running the following as the web server user, which must exit silently.
-  bwrap --unshare-all --ro-bind /usr /usr --proc /proc --dev /dev --tmpfs /tmp /usr/bin/true
+  bwrap --unshare-all --ro-bind /usr /usr --ro-bind-try /lib /lib --ro-bind-try /lib64 /lib64 --proc /proc --dev /dev --tmpfs /tmp /usr/bin/true
+  In a container put  --ro-bind /proc /proc  in place of  --proc /proc , which the kernel refuses wherever Docker covers a part of
+  /proc. The Engine tries the one & then the other, from v4.5.0.
   Where the kernel restricts unprivileged namespaces, run /usr/local/libexec/hrconvert2/bwrap in place of bwrap.
   Set the Allowed Conversion Types configuration entry to exclude Scad if this server cannot support the sandbox.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -5994,6 +6083,7 @@ ERROR MESSAGE
 
 FILE
   convertCore.php
+  dynoCore.php
 
 FATAL
   YES
@@ -6022,6 +6112,7 @@ ERROR MESSAGE
 
 FILE
   convertCore.php
+  dynoCore.php
 
 FATAL
   YES
@@ -6319,7 +6410,8 @@ ERROR DESCRIPTION
   Either the live configuration or the one in the downloaded release could not be read.
   The live file is at Resources/config.php inside the installation directory.
   The www-data:www-data user:group needs read access to both.
-  The downloaded release may be incomplete, or may not contain a configuration file at all.
+  The downloaded release may be incomplete. One that brings no config.php is given the installation's own, whole, from v5.1.8,
+  & then this names the installation's, which could not be read.
   Nothing was changed. The installation is untouched.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -6363,10 +6455,9 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  The merge succeeded but the result could not be written back to the staged release.
-  The staged release lives in the system temporary directory at this point.
-  The disk holding that directory may be full.
-  The temporary directory may be mounted read only or with noexec restrictions.
+  The merge succeeded, or the installation's config.php was read whole, but it could not be written to the staged release.
+  The staged release lives in a folder beside the installation at this point.
+  The disk holding that folder may be full.
   Nothing was changed. The installation is untouched.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -6592,6 +6683,8 @@ ERROR DESCRIPTION
   Confirm with  php convertCore.php -v
   The most likely cause is a configuration merge that produced a file the new core rejects,
   which happens when a setting changed meaning rather than merely changing name.
+  A release that brings no config.php adds the settings it needs with its own --config --repair, from v5.1.8. One it could not
+  add stops the new release from answering, & a WARNING above this error holds what that command said.
   The second most likely cause is a release that is genuinely broken.
   The WARNING entries above this error record what was attempted.
   Pin the previous version in config.php if the newest release cannot be installed.
@@ -7382,6 +7475,9 @@ ERROR DESCRIPTION
   A fresh installation that has never run a command as root has no secret yet. The installer runs
   as root & creates it, & so does  sudo php convertCore.php -fp
   The data location may have been emptied or replaced by hand since the last command run as root.
+  --Application Name String-- may have been changed in config.php since then. The secret's file is
+  named after it, so one of the new name is made by the next command run as root, & every session
+  ends, as with --rotate-secret.
   Secrets may have lost its role, root:www-data 0750, so the web server user cannot enter it,
   while the copy at the top of the data location is gone too. -fp gives the folder its role again
   & writes both copies.
@@ -7693,7 +7789,8 @@ ERROR DESCRIPTION
   The Resources directory is not writable by this account.
   The filesystem is full or read only.
   A configuration is NEVER written in place. It is staged, checked, & only then moved, so a
-  configuration that would not parse never reaches the installation.
+  configuration that would not parse never reaches the installation. From v5.1.8 the check of a changed
+  one is also what it sets, as 32019 says.
   This error is not fatal. The existing configuration is untouched & remains in service.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -8003,6 +8100,56 @@ ERROR DESCRIPTION
 
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-32018, <SESSION_IDENTIFIER>: A staged configuration could not be compared with <PATH> & was discarded! <REASON>
+
+FILE
+  Resources/Engine/Cores/setupCore.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  Before a repair, a reset or a change by hand puts its new config.php in place, PHP loads the file
+  that is there & the new one, each in a process of its own, & what the two set is compared.
+  One of them could not be loaded to its end, so what the change would do is not known.
+  The reason is what PHP said. It names the file as it is where that is the one that did not load.
+  A setting whose value calls a function this PHP does not have, or a file that ends PHP before its
+  last line, does this. So does a PHP that cannot start another PHP.
+  This error is not fatal. The new file was discarded, & config.php is untouched & in service.
+  Change the setting in config.php by hand & run the command again.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-32019, <SESSION_IDENTIFIER>: A staged configuration was discarded, because of what PHP makes of it! <REASON>
+
+FILE
+  Resources/Engine/Cores/setupCore.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  A repair, a reset or a change by hand would have changed a setting it was not asked to change, or
+  would not have set one it was. Each such setting is named, on the screen & in the reason.
+  PHP loaded the file that is there & the new one, & this is what it made of the two. No value is shown.
+  A setting --config cannot see as one is the usual cause: one inside an if, one written behind another
+  in a single statement, as  $One = $Two = 5;  is, or one that a file config.php includes sets.
+  A repair takes such a setting for missing, & would have added it at its default beneath your own.
+  This error is not fatal. The new file was discarded, & config.php is untouched & in service.
+  Write each setting named as a statement of its own, such as  $DeleteThreshold = 0;  & run it again.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
 DEPENDENCY STATUS
   misconfigured
 
@@ -8143,11 +8290,13 @@ ERROR MESSAGE
   ERROR!!! HRConvert2-34000, A pipeline configuration cannot be loaded directly!
   ERROR!!! HRConvert2-34000, A pipeline converter cannot be loaded directly!
   ERROR!!! HRConvert2-34000, A pipeline component cannot be loaded directly!
+  ERROR!!! <APPLICATION_NAME>-34000, A pipeline component cannot be loaded directly!
 
 FILE
   /Resources/Pipelines/<PIPELINE_NAME>/pipelineConfig.php
   /Resources/Pipelines/<PIPELINE_NAME>/pipeline.php
   /Resources/Pipelines/Shared/<MODULE_NAME>.php
+  /Resources/Pipelines/Gates/<PROGRAM_NAME>.php
 
 FATAL
   YES
@@ -8167,6 +8316,9 @@ ERROR DESCRIPTION
   Do not write a new index.html file. Copy an existing one from elsewhere in the installation.
   Until v3.9.9 the Pipeline Core raised this too, as The Pipeline Core component cannot be loaded directly.
   It is an Engine core now & raises Engine-35000 like the others.
+  From v5.1.6 a gate program's refusal names the application as an error does: the name config.php gives it, else the name
+  its entry point declares, else Application. Opened directly nothing has named it, so it says Application-34000. Every other
+  file of the library still says HRConvert2-34000.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -9450,11 +9602,11 @@ WARNINGS ABOUT FETCHING A URL FOR A USER
     WARNING!!! A URL download was requested & the feature is disabled.
     WARNING!!! A session reached its URL download limit of <COUNT>.
     WARNING!!! A user requested download did not complete. <REASON>
-      <REASON> is what the user is shown. The address was refused because it resolves to a private, reserved or loopback
-      address, its name could not be resolved or it did not pass inspection. The address was accepted & nothing could be
-      fetched from it, which includes a server that answered with an error page, a redirect, or more than the ceiling.
-      The fetched file was refused by a scanner, could not be scanned, names no file type, is a type this server does not
-      handle, or could not be placed in the session. Or the address was not one, & says why in the words of a base address.
+      <REASON> is what the user is shown, under ERROR 39 from v4.5.0. The address was refused because it resolves to a private,
+      reserved or loopback address, its name could not be resolved or it did not pass inspection. The address was accepted & nothing
+      could be fetched from it, which includes a server that answered with an error page, a redirect, or more than the ceiling.
+      The fetched file was refused by a scanner, could not be scanned, names no file type, is a type or has a name this server
+      does not handle, or could not be placed in the session. Or the address was not one, & says why in the words of a base address.
   The Engine raises these, from Resources/Engine/engine.php.
     WARNING!!! --URL Download Maximum Bytes-- is not a whole number of 0 or more, so the default of <BYTES> bytes is used.
       From v4.1.7. 0 is no ceiling, as config.php says, & anything that is not a whole number is two gigabytes, & never no ceiling.
@@ -9466,6 +9618,9 @@ WARNINGS ABOUT FETCHING A URL FOR A USER
     WARNING!!! The tally of files this session fetched could not be written. <ADDITIONAL_DATA>
       From v4.4.9. How many files a session has fetched is kept in a plain file with one name in the session's folder, which the
       kernel reads & writes without following anything at the name. What follows says why it did not. The fetch goes ahead either way.
+    WARNING!!! A folder to fetch into could not be made in <FOLDER>, so nothing was fetched.
+      From v5.1.8. A request that fetches has a folder of its own beside its session, or where a command has no session in the system's
+      temporary folder. The data location may be full, or not writable by the web server's account. Error 1000 or 1001 says more.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -10085,6 +10240,11 @@ WARNINGS ABOUT ACCOUNTS
   A warning carries no error number & never halts anything. Each says what happened & what was done about it.
   Every one of these is from v4.2.0. An address is never written to a log. A username is, because an administrator needs it.
   The Authentication Core raises these, from Resources/Engine/Cores/authenticationCore.php.
+    WARNING!!! A password kept with Argon2id could not be checked, because this PHP has no Argon2id. An administrator's --account --password gives the account one every PHP can check.
+      From v5.1.7. The account's password was hashed by a PHP that has Argon2id, & the web server's PHP was built without it, so
+      the sign in is refused as a wrong password is. The command line's PHP hashes with bcrypt over an HMAC from v5.1.7, which every
+      PHP checks, so a password an administrator gives the account at the command line signs in. Until then an account made there
+      could meet this & be told only that its credentials were wrong. HRConvert2 v4.4.4 found it, where one PHP was built by hand.
     WARNING!!! The accounts salt at <FILE_PATH> could not be read or made, so no account can be found.
       The salt names every record in Accounts, so without it no account can be found & nobody can sign in. It is made once, by
       the first request that needs it. Run  sudo php convertCore.php -fp , which gives Accounts to the web server account. A
@@ -10149,6 +10309,13 @@ WARNINGS ABOUT ACCOUNTS
       From v4.2.3. A signed in user chose how long their files are kept, & their account could not be changed. They are told it
       could not be saved, & their files are kept as long as before. Run  sudo php convertCore.php -fp , which gives Accounts to
       the web server account. A full disk refuses it too.
+    WARNING!!! The appearance <USERNAME> chose could not be saved, because their account could not be written.
+      From v5.1.7. A signed in user's page kept the interface, the language or the color they chose in their account, &
+      their account could not be read or changed. Their page says it could not be done right now, & puts the choice back. Where the
+      account could not be opened, locked or read, it is left as it was, & their pages are drawn as before. Run -fp as root, which
+      gives Accounts to the web server account. A full disk refuses it too, & can end the write part way. The Engine empties an
+      account's record before it writes it, so a write ended part way leaves a record the Engine cannot read, & nobody can sign in
+      to the account until its record is put back, such as from a backup.
     WARNING!!! The password of <USERNAME> could not be changed, because their account could not be written.
       From v5.0.0. A signed in user gave the password they have & a new one, & their account could not be changed. They are
       told it could not be done right now, & the password they had still signs in. Run -fp as root, which gives Accounts to the
@@ -10184,6 +10351,13 @@ WARNINGS ABOUT ACCOUNTS
     WARNING!!! The encryption keys a sign in kept could not be opened as its key was exchanged, so its page must sign in again before anything at the user level is read or written.
       A sign in keeps its user's keys wrapped for the key its page holds, & they did not open with that key. The sign in's record was
       changed on the disk, or written by another installation. Nothing was read with them, & they are let go at the next exchange.
+    WARNING!!! The encryption keys a sign in kept could not be wrapped for a pass it gave, so an upload the pass signs in cannot be sealed at the user level, & its page must sign in again.
+      From v5.1.7 a pass for an upload keeps the keys of the sign in that asked for it, wrapped for the pass's own secret.
+      They did not open with the key that asked, or could not be wrapped, so the pass was given without them. An upload it signs in
+      is refused where it would be sealed at the user level, & its page is asked to sign in again.
+    WARNING!!! The encryption keys the pass of an upload by <USERNAME> keeps could not be opened, so its page is asked to sign in again.
+      From v5.1.7. The pass signed the upload in after its key was spent while it was sent, & the keys the pass keeps did not
+      open with it. The sign in's record was changed on the disk, or written by another installation. Nothing was sealed with them.
     WARNING!!! The password of <USERNAME> was not changed, because their encryption keys could not be wrapped under the new one.
       Their record of keys cannot be read, which is error 43004, or the Encryption Core or PHP's sodium extension is unavailable. A key
       wrapped under neither password would be lost, so the password they have is kept. Put right what 43004 or  php <ENTRY_POINT> -v  says.
@@ -10215,6 +10389,30 @@ WARNINGS ABOUT ACCOUNTS
       A password reset, or an administrator's --account --password, locked every key of the account, as it always does, & recovery
       keys are forbidden, so every seal made for a recovery key was let go too, & nothing can unlock those keys. The files they seal
       can be deleted & not read. This is what forbidding recovery keys means, & ABOUT_ENCRYPTION.txt says so.
+  The Authentication Core raises these about an administrator's page, from v5.1.7. ABOUT_AUTHENTICATION.txt says what it sees & changes.
+    WARNING!!! The account <USERNAME> is not an administrator's, & its page asked for what only an administrator may do. It was refused.
+      A page signed in as an account that is not an admin's sent account-confirm, account-disable, account-enable or account-signout.
+      An application draws no such page for it, so the page was changed, or the account was made a user's at the command line while it
+      was signed in as an admin. Nothing was changed, & the password it sent was neither checked nor counted. Many of these are
+      somebody trying. Disable the account with  sudo php <ENTRY_POINT> --account --disable <USERNAME>  until it is settled.
+    WARNING!!! The account <USERNAME> was changed by the administrator <ADMINISTRATOR> on a page: <CHANGE>.
+      A record of what an admin's page changed, as --account's is. <CHANGE> is confirm, disable, enable or signout. disable,
+      enable & signout ended every sign in the account had. Nothing was wrong, unless <ADMINISTRATOR> did not do it, in which case
+      somebody holds their password: change it, which ends every sign in they have.
+    WARNING!!! The account <USERNAME> could not be changed by the administrator <ADMINISTRATOR>, because it could not be opened.
+    WARNING!!! The account <USERNAME> could not be changed by the administrator <ADMINISTRATOR>, because it could not be written.
+      The admin's password was right, & the account's record could not be opened, or could not be written whole, so it is as it was.
+      The page is told it could not be done right now. Run  sudo php <ENTRY_POINT> -fp , which gives Accounts to the web server
+      account. A full disk refuses it too.
+    WARNING!!! Every account was asked for by a request whose signed in account is not an administrator's, so it was handed none.
+      The application asked the Engine to describe every account for a page that is not an admin's. An application asks only for
+      a page it draws for an admin alone, so this is a fault in the application. Report it, with the log around it.
+    WARNING!!! An administrator's page asked for every account, & the Authentication Manager, which lists them, is unavailable, so none were shown.
+      Resources/Engine/Managers/authenticationManager.php is missing or does not report the version this Engine requires, & the
+      warning before this one says which. --account needs it too. Restore it from the matching release.
+    WARNING!!! The account recorded at <FILE_PATH> could not be read, so an administrator's page was not shown it.
+      A file in Accounts/Users named as an account's record is not one this core can read: it is a link, larger than any record,
+      or not a record at all. Every other account is shown. Restore it from a backup, or set it aside if it is not an account's.
   The Email Core raises these, from Resources/Engine/Cores/emailCore.php.
     WARNING!!! The email sender <ADDRESS> set by --Email Sender-- cannot be used, so the host's mail system names the sender.
       --Email Sender-- is not one plain address. The email is still sent, from whatever address the mail system uses.
@@ -10243,7 +10441,8 @@ WARNINGS ABOUT ACCOUNTS
     WARNING!!! Command line invocation. The account <USERNAME> was added by an administrator.
     WARNING!!! Command line invocation. The account <USERNAME> & its files were removed by an administrator.
       A record of what --account changed, kept where the web server logs, beside the sign ins it changed. <CHANGE> is confirm,
-      disable, enable, admin, user or password. Nothing was wrong.
+      disable, enable, admin, user or password. Nothing was wrong. From v5.1.1 disable & enable end every sign in the
+      account had, as password does.
     WARNING!!! The encryption keys of the removed account <USERNAME> could not be taken away from <FILE_PATH>.
       From v5.1.0. The account & its spaces are gone, & the record of its keys is left. Nothing it sealed is left to open, so the
       record opens nothing. Take it away by hand.
@@ -10966,10 +11165,13 @@ WARNINGS ABOUT THE CONVERSIONS ADDED IN V4.2.5
       A conversion's own folder, whose name begins with a dot, was left beside the staged file, or from v4.4.9 beside the session's own folder,
       where the Archive, Extractor, Identify, Metadata, OCR, PDF, Preview & Scad pipelines work. The sweep removes it as it removes a session.
   The LaTeX pipeline raises these, from Resources/Pipelines/LaTeX/pipeline.php, from v4.4.9.
+    WARNING!!! TeX's log was not read, so why it stopped is not known. <ADDITIONAL_DATA>
+      From v4.5.0. The log is read only where it is a plain file with one name, & what follows says what it was. Error 45000 follows
+      without TeX's reason.
     WARNING!!! The PDF TeX left was refused, so it was not moved to <FILE_NAME>. <ADDITIONAL_DATA>
     WARNING!!! The PDF TeX left could not be copied as a plain file to <FILE_NAME>. <ADDITIONAL_DATA>
-      The PDF leaves the work folder only as a plain file with something in it, & what follows says why this one did not. Error 45003
-      follows.
+      The PDF leaves the work folder only as a plain file with something in it, copied from the file that was examined, & what follows
+      says why this one did not. Error 45003 follows, & nothing is left where the PDF would have been.
   The Data pipeline raises these, from Resources/Pipelines/Data/pipeline.php.
     WARNING!!! A data conversion tool could not be started. PHP may have proc_open disabled.
       Dasel or yq was not run, & error 44000 or a shape or XML error follows. PHP's disable_functions setting is the usual cause.
@@ -11318,6 +11520,41 @@ WARNINGS ABOUT LIBRARIES
       The upload was whole & could not be given its name, though nothing had the name. The disk may keep no second name for a file
       & refused a rename too, or something mounted inside the library stands between the two. The upload is taken away & the
       user is told it did not finish.
+    WARNING!!! An upload to the library <LIBRARY> could not be kept whole on its disk, at <PATH>, so it was not kept.
+      From v5.1.8. An upload has its name only once the disk has said that it holds all of it. This disk did not say so, for one of
+      the reasons the same warning of a file written over gives below: it may have no room left for the web server account, as where
+      an NFS server holds that account to a quota, which the free space of the share does not show, or it may be failing, or php.ini
+      may name fsync in disable_functions. The upload is taken away & the user is told it did not finish, so they keep their own.
+    WARNING!!! A copy of the file <PATH> could not be kept whole on its disk, at <PATH>, so it was not kept.
+      From v5.1.8. Each file of a copy is held to its disk as an upload is, for the same reasons, because what was copied may be
+      deleted next. Nothing of the copy is left where it was going, what was being copied is as it was, & the user is told it is
+      unavailable.
+    WARNING!!! A file written to the library <LIBRARY> could not be put in place of the file it was written over from <PATH>.
+      From v5.1.7. A write over a file that is there was whole in the space's incoming folder, & the file it was written over
+      was still there, & the rename that puts one in place of the other was refused. Something mounted inside the library may stand
+      between the two. From v5.1.8 it is also what is said on a share that has the file set aside first, as SMB does, where the
+      file could not be set aside, because a program on another computer may have it open, or where something took its name in the
+      moment nothing had it, & the file was then put back beside it under a numbered name. What was written is taken away, the file it
+      would have replaced is as it was, & the page is told it did not finish. Documentation/ABOUT_APPS.txt says how an app writes.
+    WARNING!!! A file written to the library <LIBRARY> could not be kept whole on its disk, at <PATH>, so it was not written.
+      From v5.1.8. What a page sends to be written over a file is handed to the disk before anything touches the file, & the
+      disk did not say that it holds all of it. It may have no room left for the web server account, as where an NFS server holds that
+      account to a quota, which the free space of the share does not show, or it may be failing. PHP asks the disk with fsync(), so
+      disable_functions in php.ini must not name fsync. What was written is taken away, the file it would have replaced is as it was,
+      & the page is told it did not finish.
+    WARNING!!! Writing a file over another in the library <LIBRARY> answered <OUTCOME>, which its own sanity check does not bear out, so it was answered upload-failed.
+      From v5.1.7. writeStorageFileOver()'s own sanity check failed, which nothing a page sends can cause. Nothing was put in
+      place of the file but what its outcome says. Report it, with the log around it.
+    WARNING!!! A file that was to be written over could not be held in a way its own check bears out, so it was not written over.
+      From v5.1.8. A write over a file holds it, by a lock on a file of its own, while it is compared with the version the write
+      expects & while what was written is put in its place, as holdStorageFile() says. Its own sanity check failed, which nothing a page
+      sends can cause. Nothing was written over the file, what was written is taken away, & the page is told the file is unavailable.
+      Report it, with the log around it.
+    WARNING!!! A file could not be written over, because the lock that holds it meanwhile could not be made in <FOLDER>. Run -fp as root, which makes that folder & gives it to the web server account.
+      From v5.1.8. A write over a file takes a lock on a file of its own in Libraries, in the data location, wherever the library
+      it is in is kept, so two writes at once never both replace one version of it. Libraries is missing, is a link, cannot be written by
+      the web server account, or is on a disk that is full. Nothing was written over the file, what was written is taken away, & the
+      page is told the file is unavailable.
     WARNING!!! A file could not be sent, because something was written before its headers.
       A download must be the first & only thing a request writes. Something the application or a PHP setting wrote came first, so
       nothing was sent & the browser is answered in JSON instead. It is a fault in the application or in PHP's configuration.
@@ -11530,6 +11767,8 @@ ERROR DESCRIPTION
   happens only where the disk refuses a new name, or the record beside it could not be read. It keeps its own times, & the folder it
   is in is given the time it was found. Nothing of it was lost, & nothing takes it away, because the sweep never takes a folder whose
   name ends .encrypting. Move the file into its space by hand, & take the folder away after it. See Documentation/ABOUT_ENCRYPTION.txt.
+  From v5.1.8 a write over a file sets it aside the same way on a share that will not have it replaced while it is open, as
+  SMB will not, so this may be said of a file nothing was encrypting. What to do is the same. See Documentation/ABOUT_APPS.txt.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -11557,9 +11796,40 @@ ERROR DESCRIPTION
 
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-53008, <SESSION_IDENTIFIER>: The file <PATH> is compressed, & PHP's zlib extension is not loaded, so it could not be read. Install or enable it, then run -v.
+
+FILE
+  Resources/Engine/Cores/storageCore.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v5.1.7. A library whose Compression is on, or offered & chosen, keeps a file it compresses at the second version of
+  the Encryption Core's format, which PHP's zlib extension is needed to read. A download, a copy that must read the file, or a walk
+  that must seal it again found such a file, & zlib is not loaded, so the file was answered unavailable, or passed over, & nothing it
+  holds was handed on. The file is whole, & is read again as soon as zlib is loaded. A distribution builds zlib into PHP, so it is
+  missing only from a PHP built without it, or one whose configuration leaves it out.
+  Install or enable PHP's zlib extension, then run  php <ENTRY_POINT> -v , whose Libraries section fails a library that compresses
+  until it is loaded. See Documentation/ABOUT_ENCRYPTION.txt.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR NUMBER RESERVATION
-  53000 through 53019 are reserved for the Encryption Core, from v5.1.0. 53000 through 53007 are raised, & are documented
-  above. 53008 through 53019 are currently unused.
+  53000 through 53019 are reserved for the Encryption Core, from v5.1.0. 53000 through 53008 are raised, & are documented
+  above, 53008 from v5.1.7. 53009 through 53019 are currently unused.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR NUMBER RESERVATION
+  53000 through 53019 are reserved for the Encryption Core, from v5.1.0. 53000 through 53008 are raised, & are documented
+  above, 53008 from v5.1.7. 53009 through 53019 are currently unused.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -11571,6 +11841,9 @@ WARNINGS ABOUT ENCRYPTION
     WARNING!!! An upload to the library <LIBRARY> could not be encrypted into <PATH>, so it was not kept.
       The upload arrived whole & could not be encrypted into the space's incoming folder, usually because the disk is full or the
       web server account cannot write the folder. Nothing was kept, & the user is told the upload did not finish.
+    WARNING!!! A file written to the library <LIBRARY> could not be encrypted into <PATH>, so it was not written.
+      From v5.1.7. The same as the warning above, for a write over a file that is there. The file it would have replaced is as
+      it was, & the page is told it did not finish.
     WARNING!!! The file <PATH> needs the data key <KEY>, which is not the one in Secrets, so it could not be read.
     WARNING!!! The file <PATH> needs the data key <KEY>, which is not the one in Secrets, so it was not copied.
       The file's library records a key that is not the data key here, which encrypted it. The data key was replaced, or the library
@@ -11597,7 +11870,8 @@ WARNINGS ABOUT ENCRYPTION
       A run of --storage --encrypt, or from v5.1.0 a page sealing its space with its user's key, stopped, or was stopped,
       while a file was set aside, or could not put one back, which was error 53006, & the next run, page or sweep put the file back
       from the record beside it, where it was, beside it under a numbered name, or at the top of its space where its folder is gone.
-      It is as it was, & the next run or page encrypts it.
+      It is as it was, & the next run or page encrypts it. From v5.1.8 it may be a file a page was writing over on a share, as
+      SMB, that was stopped before what was written had its name. The file is as it was, & the page was never told it was written.
     WARNING!!! A file set aside to be encrypted from a folder in the trash of the library <LIBRARY> was put in that trash as an entry of its own, named <NAME>, because the folder was put back or deleted forever while the file was set aside.
     WARNING!!! A file set aside to be encrypted from a folder in the trash of the library <LIBRARY> was put back at <PATH>, because the folder was put back or deleted forever while the file was set aside, & it could not be put in the trash.
       The trash entry that held the folder went while the file was set aside. A folder put back & a folder deleted forever leave the
@@ -11696,6 +11970,27 @@ WARNINGS ABOUT ENCRYPTION
     WARNING!!! The level of encryption chosen for a space in the library <LIBRARY> could not be recorded in <PATH>, so it was left as it was. The web server account must be able to write <FOLDER>.
       Its user chose a level in Settings, & the record could not be written in the space's own folder, usually because the disk is full
       or the folder is not the web server account's. The space is at the level it was at before, & the page says the choice was not saved.
+  The Storage Core raises these about compressing what is written to a library, from v5.1.7. ABOUT_ENCRYPTION.txt says how a
+  file is compressed.
+    WARNING!!! Nothing written to the library <LIBRARY> is compressed, because <REASON>.
+      <REASON> is one of these.
+        its Compression is not off, on or offered
+        its Compression is offered, which only a personal library may be
+        it keeps no file encrypted, & a file is compressed only as it is encrypted
+      --Libraries-- gives the library a Compression that cannot be used, so nothing written to it is compressed, & every file is written
+      as it would be without one. Give it off, on, or offered for a personal library alone, & on or offered only where its Encryption, or
+      its EncryptionUpTo, is install or user. A library at none is best compressed by its disk. -v says the same, & fails nothing.
+    WARNING!!! Whether a space chose to be compressed, at <PATH>, cannot be read, so what is written to it is not compressed. Choosing in Settings records it again.
+      The record of whether the space's user chose to compress what they add is a link, is not a plain file with one name, or says neither
+      on nor off, so what is written to the space is not compressed, which is what nobody chose. It is said once in a process. Its user
+      choosing in Settings records it again, or taking it away leaves the space as its user never chose.
+    WARNING!!! Whether a space in the library <LIBRARY> is compressed could not be recorded in <PATH>, so it was left as it was. The web server account must be able to write <FOLDER>.
+      Its user chose in Settings, & the record could not be written in the space's own folder, usually because the disk is full or the
+      folder is not the web server account's. The space is as it was before, & the page says the choice was not saved.
+    WARNING!!! What is written to the library <LIBRARY> is not compressed, because PHP's zlib extension is not loaded. Run -v to see what is missing.
+      The library compresses what is written to it, or a space of it whose user chose to does, & PHP's zlib extension is not loaded, so
+      each file is written uncompressed, which is read as every file was before compression. It is said once in a process for each
+      library. A file compressed already cannot be read until zlib is loaded, which is error 53008, & -v fails the library.
   The Encryption Core raises this, from Resources/Engine/Cores/encryptionCore.php.
     WARNING!!! The staged copy of the data key at <PATH> could not be removed. <REASON>
       -fp makes the data key under a name of its own beside it, & takes that name away once the key has its own. It could not be
@@ -11712,6 +12007,49 @@ WARNINGS ABOUT ENCRYPTION
       cannot be read until that key is restored, which would leave the files the key here encrypted unread.
     WARNING!!! A storage command was refused for an unauthorized user.
       --storage is root's & the web server account's, because every library is that account's.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+WARNINGS ABOUT APPS
+  A warning carries no error number & never halts anything. Each says what happened & what was done about it.
+  Every one of these is from v5.1.7, which brought the App Core. The App Core raises no numbered error, & no block is reserved
+  for it. A request for an app's file that cannot be answered is answered 404, 403 or 405, & is no warning, because any request may ask
+  for anything. Documentation/ABOUT_APPS.txt says what an app is & how one is served.
+  The App Core raises these, from Resources/Engine/Cores/appCore.php.
+    WARNING!!! The application's list of accepted apps is not a list, so no app was accepted.
+    WARNING!!! The application's list of accepted apps names <NAME>, which is not a plain name. It was refused.
+    WARNING!!! The application's list of accepted apps pins <NAME> to something that is not a version. It was refused.
+      The list is $EngineAcceptedApps, which Resources/Contract/app-engine-config.php sets. A name is a capital letter & up to 31 letters &
+      digits, & a version is v & three numbers. A bad entry costs that entry & nothing else.
+    WARNING!!! The app <NAME> was refused, because <REASON>.
+      The application accepts the app, & its folder, Resources/Apps/<NAME>, cannot be served, so it is not offered & none of its files is
+      sent. It is said once a request that asks for it, & -v says the same in its Apps section. <REASON> is one of these.
+        Resources/Apps is not a folder. Its folder is not there, or is a link or a file. Put the app's folder back from the release.
+        It holds a file, a link or a folder no app may hold, which it names, or more than an app may. An app holds folders & html, js,
+        css, json, svg, png, webp & woff2 files, & nothing else, at most 256 of them, each of at most 8 MiB & 64 MiB in all, in folders
+        at most 8 deep. Each folder's index.html is passed over. Take out what it names, or put the app back from the release.
+        Its folder, or one in it, cannot be read. The web server account must be able to read the installation.
+        It has no manifest, or its manifest is a link, a folder or larger than 16 KiB.
+        Its manifest is not JSON naming each of Name, Version, Title, Description, Author, License, Entry, Icon & Permissions once,
+        & from v5.1.8 Opens once where it asks to open files, & nothing else. Its manifest names another app. It reports a
+        version the application does not require. Its manifest's Title, Description, Author or License is not text an app may show. Its
+        Entry is not a page, or its Icon not a picture, an app may hold. It asks for something no app may have, or asks twice. From
+        v5.1.8, its manifest's Opens is not 1 to 16 kinds of file, each once, beside the open permission: an app that asks to
+        open files names the kinds it opens, & only such an app names them. Its manifest names a page or an icon it does not hold.
+      An app the application pins at another version is one that was changed or replaced since its release. Put back the release's.
+    WARNING!!! A page that frames an app was drawn after its headers were sent, so it could not be sent the policy that keeps its frames on this site, & no app was framed.
+      Something the application or a PHP setting wrote before the page began. The page says the app could not be opened safely, &
+      offers the way back to the App Launcher. It is a fault in the application or in PHP's configuration.
+    WARNING!!! One of an app's files could not be sent, because something was written before its headers.
+      An app's file must be the first & only thing a request writes, so it is never sent without the policy that keeps it in a sandbox.
+      It is a fault in the application or in PHP's configuration.
+  The Engine raises these, from answerAppWhenAsked() in Resources/Engine/engine.php.
+    WARNING!!! An app's file was asked for & the App Core could not be loaded, so it was answered unavailable. Run -v to see why.
+      The application pins an App Core, & Resources/Engine/Cores/appCore.php is missing or reports another version. The frame that asked
+      is answered 503 in one sentence, & never a page of the application. -v names the App Core's line. Put it back from the release.
+    WARNING!!! One of an app's files was not sent whole.
+      The App Core opened the file & wrote less of it than it holds, usually because the browser went away while it was sent.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -11970,7 +12308,7 @@ WARNINGS ABOUT THE COMMAND LINE
       Every program the command starts would then say getcwd() failed. Entering the root cannot fail on a working host.
   The Engine raises this, from Resources/Engine/engine.php, as it prints -h or --help-all.
     WARNING!!! The help holds a row with no option or nothing to describe it, & is printed as it is.
-      From v5.1.1ur, in HRConvert2 v4.4.4. The table the help prints is written in engine.php, & a row of it names no option or says
+      From v5.1.7, taken from HRConvert2 v4.4.4. The table the help prints is written in engine.php, & a row of it names no option or says
       nothing of one. Only an edit to engine.php can cause it. The help is printed anyway, so the operator still reads every other
       row. Put engine.php back from the application's release.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -12129,12 +12467,14 @@ WARNINGS ABOUT SESSIONS
   The Engine raises these, from Resources/Engine/engine.php.
     WARNING!!! A link was found where a folder a request makes belongs, at <FILE_PATH>. It was removed, & a folder is made in its place.
     WARNING!!! A link was found where a folder a request makes belongs, at <FILE_PATH>. It could not be removed.
-      From v4.4.9. StreamTemp & each folder the application names in $EngineSessionFolders are folders of the Engine's own, inside the one
+      From v5.1.7. Each folder the application names in $EngineSessionFolders is a folder of the Engine's own, inside the one
       a user's files are kept in, so a link there is removed as a link, & what it led to is not touched. Error 1001 follows the second.
   The kernel raises this, from Resources/Kernel/kernel.php.
     WARNING!!! A session token arrived & did not verify, so a new session was issued. The token was <NUMBER> characters. A stale bookmark, a rotated install secret, or a request built by something other than this interface will all do this.
       A request carried a session token the install secret did not sign, so neither half of it is trusted, & the request is given a new
       session without the old one's files. A first visit carries no token & is not warned about.
+      A token is signed for the day its session began, from v4.5.0. One an earlier release signed says no day, so each page that was open
+      as v4.5.0 was installed raises this until it is opened again, & its files are swept as any other session's are.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -12213,6 +12553,27 @@ WARNINGS ABOUT MANAGERS
 
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+WARNINGS ABOUT TAKING A FILE FROM A SESSION
+  A warning carries no error number & never halts anything. Each says what happened & what was done about it.
+  The Engine raises these, from Resources/Engine/engine.php, from v5.1.8, for whichever application or pipeline asked for a file. They were
+  the application's own until then. A name a user sent is never trusted, so a refusal is the Engine working.
+    WARNING!!! The file <FILE_NAME> failed first stage validation & was refused.
+      The name is not a file in the session that this server handles. The operation reports the file it skipped under its own number,
+      & the rest of the request carries on. Until v4.0.0 this was error 14000, which halted the whole request.
+    WARNING!!! The file <FILE_NAME> is not in this session & was refused.
+      From v4.5.0. The file is gone, because it outlived --File Deletion Age Threshold--, or because another page of the session deleted
+      or renamed it. The operation reports the file it skipped under its own number, & the rest of the request carries on. An application
+      names it in its answer as well, as takeFilesLeftOut() hands it over. Until then this was error 14002, which halted the whole request.
+    WARNING!!! The file <FILE_NAME> could not be copied as a plain file & was refused. <ADDITIONAL_DATA>
+      A file is copied out of the session only where it is a plain file with one name, & the copy is made from the file that was
+      examined, from v5.1.7. What follows says why this one was not. The operation reports the file it skipped under its own number,
+      & the rest of the request carries on.
+    WARNING!!! The Files pipeline could not be loaded, so no file list could be built.
+      The Files pipeline does the work on disk for a session's files, & it is missing or is not the version pinned. -v says which.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
 WARNINGS ABOUT DATA LOCATIONS
   A warning carries no error number & never halts anything. Each says what happened & what was done about it.
   The Engine raises these, from Resources/Engine/engine.php. The data location config.php names is the primary, & --Additional Data
@@ -12245,7 +12606,7 @@ WARNINGS ABOUT DATA LOCATIONS
       a fraction or something other than a number, so the default of 60 is used until it is corrected. 0 sweeps nothing.
     WARNING!!! The session folder <NAME> the application contract names is not a name a global can carry, or is the Engine's, so it is not made.
       $EngineSessionFolders names the folders each session holds, & each is kept in a global of its name. This one does not begin with
-      a capital letter, holds a character a name cannot, or is StreamTemp, which the Engine makes itself. Correct it in the contract.
+      a capital letter, holds a character a name cannot, or is StreamTemp, which was the Engine's until v5.1.8. Correct it in the contract.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -12263,6 +12624,7 @@ WARNINGS ABOUT THE LISTENER
     WARNING!!! A manager socket message failed decryption or replay validation & was discarded.
       A message did not open with the key derived from the install secret, or repeated one already accepted. A process holding a key
       from before a rotation does this until it is restarted, & so does anything writing to the socket that is not this application.
+      From v5.1.8 it is not said of the looking glass's question, or of a job saying which pipeline it runs, that only came too late.
     WARNING!!! The manager socket directory at <FOLDER> is not writable by this account. Run -fp as root to correct it.
     WARNING!!! The manager socket directory at <FOLDER> is not usable.
     WARNING!!! The socket folder <FOLDER> was created & could not be given to <ACCOUNT>. <ADDITIONAL_DATA>
@@ -12427,7 +12789,10 @@ WARNINGS ABOUT BUILDING A SANDBOX
       The Engine tried each bubblewrap it may use, as the web server account where root asked, & each refused. What follows is each
       reason, & then what answers it. That is -fp, which installs the AppArmor profile an unprivileged user namespace needs,
       --setup --update-depends, which installs the application's own bubblewrap, or -v run as root, which says why its own could not
-      start. Until then a tool that needs a sandbox is refused, & one that may run without runs without.
+      start. In a container it is the options the container is started with, from v4.5.0, because nothing inside one can change them.
+      Until then a tool that needs a sandbox is refused, & one that may run without runs without.
+      From v4.5.0 one that was refused a /proc of its own is asked again for a sandbox that shares the /proc here, read only. Where the
+      second attempt failed for a reason of its own that is named too, after  sharing the /proc here .
     WARNING!!! A stream download was not attempted, because no sandbox could be built.
       A stream's first bytes are fetched with curl inside a sandbox, & none could be built, so nothing was fetched.
     WARNING!!! A sandbox's scratch folders could not be held to the <NUMBER>M its conversion is allowed, because this bubblewrap cannot give a tmpfs a size, no mount could be made around the sandbox & no resource scope can be made. Bubblewrap 0.7.0 or later can.
@@ -12487,8 +12852,9 @@ WARNINGS ABOUT COMMANDS
     WARNING!!! A clean was refused for an unauthorized user.
     WARNING!!! An account command was refused for an unauthorized user.
     WARNING!!! A listener command was refused for an unauthorized user.
-      -c, --account & the listener's commands, -l, -k, --kill-all-workers & --kill-every-worker, are root's & the web server account's.
-      The command exits 1.
+    WARNING!!! The looking glass was refused for an unauthorized user.
+      -c, --account, --status --watch, from v5.1.8, & the listener's commands, -l, -k, --kill-all-workers & --kill-every-worker, are
+      root's & the web server account's. The command exits 1.
     WARNING!!! A service unit installation was refused for an unauthorized user.
       --setup --install-service is root's. --setup is refused to everybody else before this is reached, so it should never be raised.
     WARNING!!! The command <COMMAND> was refused because <FOLDER> is not the installation & lacks <NAMES>.
@@ -12521,8 +12887,10 @@ WARNINGS ABOUT READING config.php
   The Setup Core raises these, from Resources/Engine/Cores/setupCore.php, as --config reads a configuration file.
     WARNING!!! The configuration file at <FILE_PATH> could not be read.
     WARNING!!! The configuration file at <FILE_PATH> is empty.
+    WARNING!!! The configuration file at <FILE_PATH> could not be read, because this PHP has no tokenizer.
     WARNING!!! The configuration file at <FILE_PATH> ends inside an unterminated assignment.
       --config reads the whole file before it repairs, resets or reports anything, & this one could not be read as a configuration.
+      The third is about PHP & not about the file. Install PHP's tokenizer extension, which most builds of PHP hold already.
       The last means an assignment never reached the semicolon that ends it, so the setting it began is lost. Nothing was done.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -12711,6 +13079,10 @@ WARNINGS ABOUT UPDATING
   The Setup Core raises these, from Resources/Engine/Cores/setupCore.php, as -u updates the application. The new release is staged
   beside the installation in a folder only root can change, validated with -v, & kept, & the installation it replaces is kept in
   --Backup Location--. 29017, 29018, 31018 & 31019 are the updater's errors.
+    WARNING!!! The new release could not add the settings it needs to config.php. Its --config --repair said: <ADDITIONAL_DATA>
+      From v5.1.8. An update to a release that brings no config.php keeps the installation's, whole, & has the new release add
+      the settings it needs that the file lacks. It could not add every one, because the file has no section for one or the release
+      holds no default for it. The release then refuses to answer, & 29017 says the update was rolled back. Nothing is lost.
     WARNING!!! The updated installation failed validation. Rolling back.
       The new release did not pass -v once it was in place, so the installation it replaced is put back. 29017 or 29018 after it says
       whether that worked.
@@ -12951,8 +13323,9 @@ WARNINGS ABOUT SERVED LOCATIONS
     WARNING!!! No served location is set inside the hosted location, so no protection file could be checked.
     WARNING!!! The exposure check could not run, because no served location is set inside the hosted location.
     WARNING!!! A served location is not set, so its protection file could not be checked.
-      The contract names no served location, or config.php sets none inside the folder the web server serves. Nothing is protected
-      & nothing is proven. Correct the setting, or the contract.
+      The contract gives a location the served role, & config.php sets none inside the folder the web server serves. Nothing is protected
+      & nothing is proven. Correct the setting, or the contract. An application whose contract gives no location the role is not warned,
+      from v5.1.8. -v & -fp say not served for it.
     WARNING!!! The <LOCATION> protection file at <FILE_PATH> did not match this release & was rewritten. If downloads or share links were returning a server error, that is now corrected.
       A web request keeps each protection file current, & this one was another release's.
     WARNING!!! --Maintain HTAccess-- is disabled, so the <LOCATION> protection file this application wrote at <FILE_PATH> was removed. The server configuration is now carrying these rules alone. Run the -fp argument & read the <LOCATION> exposure line to confirm the tree is still protected.
@@ -13072,6 +13445,26 @@ WARNINGS ABOUT THE WORKER & REQUEST MANAGERS
 
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+WARNINGS ABOUT THE LOOKING GLASS
+  A warning carries no error number & never halts anything. Each says what happened & what was done about it.
+  The looking glass raises these, from Resources/Engine/Managers/lookingGlass.php, as --status --watch begins or ends, from v5.1.8. It
+  writes nothing while it is open. ABOUT_MANAGERS says how it works.
+    WARNING!!! A row this application adds to the looking glass was left out. $EngineLookingGlassRows gives it <REASON>.
+      The contract names a row that is not fit to draw, & the others are drawn. --Engine Looking Glass Rows-- in engineConfig.php says
+      what a label, a kind, a function & a word have to be.
+    WARNING!!! The account <ACCOUNT> does not exist on this host, so nothing can ask the listener for the looking glass.
+      Root never asks the listener itself. The web server account does, & this host has none by the name given.
+    WARNING!!! The process that asks the listener for the looking glass could not be started.
+      The host had no process or no socket to give. Every figure is a dash, & another is tried five seconds later.
+    WARNING!!! The process that asks for the looking glass could not become the web server account & nothing more, so the listener was asked nothing.
+      It gives up root before it asks anything, & something of root's stayed with it, so it ended instead.
+    WARNING!!! This command was handed a terminal on a handle PHP cannot close, so nobody was let ask the listener for the looking glass, because the web server account must never hold root's terminal. Run it from another shell.
+      A process of the web server account that holds root's terminal could read what root types there. PHP closes every handle it knows
+      of, & what started root's shell left the terminal open on one it does not. A plain login, or sudo from one, leaves none.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
 WARNINGS ABOUT THE ENVIRONMENT MANAGER
   A warning carries no error number & never halts anything. Each says what happened & what was done about it.
   The Environment Manager raises these, from Resources/Engine/Managers/environmentManager.php, as root, from its timer or
@@ -13114,6 +13507,9 @@ WARNINGS ABOUT SCANNING WITH CLAMAV & SCANCORE
       limit, from v4.3.5, which Scan's figure in --Maximum Per Conversion Runtime-- sets.
     WARNING!!! The chunk size configured for ScanCore is more than a quarter of its memory limit. ScanCore holds about three chunks at once, so a file larger than one chunk would exhaust its memory. A quarter is used instead. Set the chunk size to a quarter of the memory limit or less in config.php.
       The scan goes on with a chunk a quarter of the memory limit.
+    WARNING!!! The log ScanCore wrote as it scanned <FILE_NAME> could not be read, so what it found is not known in full. <ADDITIONAL_DATA>
+      From v5.1.8. ScanCore reports on its console & in a log of its own, & both are read. What follows says why the log was not. What
+      the console said still counts, & a file it said nothing of is reported as not scanned in full, & never as clean.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -13176,6 +13572,10 @@ WARNINGS ABOUT IMAGEMAGICK, OCR & MODELS
     WARNING!!! The command that produced no file was: <COMMAND>
     WARNING!!! Neither utility produced any output at all. The command was found & run, & it printed nothing on either stream.
       A model conversion left no file. The first names the command, which reproduces the failure, & the second says it printed nothing.
+    WARNING!!! ImageMagick would not report its configuration path, so <FOLDER> was located by search. Confirm it is the directory this build actually reads.
+      A pipeline that runs ImageMagick covers the policy the installed one reads with the policy it carries, inside the sandbox.
+      ImageMagick did not say where its own is, so the folder was found by looking. Where this build reads another, the host's own
+      policy is in force beside the pipeline's. The shared module imageMagickDecoders.php raises this, from v5.1.8.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -13213,12 +13613,14 @@ WARNINGS ABOUT DOCUMENTS & LIBREOFFICE
     WARNING!!! LibreOffice could not be given a copy of <FILE_NAME>, so it read the original. Nothing held the name it writes, so nothing was replaced.
       LibreOffice names its output after its input, so it reads a copy of its own where the original's name would be overwritten. The
       copy could not be made, & no file held the name, so the original was read.
+    WARNING!!! A document conversion was refused, because <FILE_NAME> is not a plain file with one name, so LibreOffice was given no copy of it & never read it.
+      From v5.1.7 a copy is made only of a plain file with one name, from the file that was examined, & the original is never read in
+      its place where it is anything else. The pipeline that asked reports the conversion that failed under its own number.
     WARNING!!! LibreOffice was killed while it converted <FILE_NAME>. One killed inside a per conversion ceiling has almost always run out of the memory it was given. With --Enhanced Logging Verbosity-- on, the Conversion Limit entry names that ceiling, & --Maximum Per Conversion Resources-- in config.php sets the most each type may be given.
       The conversion failed, & the message says what to raise.
-    WARNING!!! A private LibreOffice profile could not be removed from <FOLDER>.
     WARNING!!! A copy LibreOffice read could not be removed from <FOLDER>.
-      Each conversion has a profile of its own & reads a copy of its own, & each is removed afterwards. One left is removed with the
-      session, & a copy is a second copy of a user's file until then.
+      Each conversion reads a copy of its own, which is removed afterwards. One left is removed with the session, & is a second
+      copy of a user's file until then. Until v5.1.7 an unsandboxed conversion's private profile was removed the same way.
     WARNING!!! A persistent LibreOffice listener is running as process <NUMBER>. It is no longer used & is an unsandboxed parsing surface. Remove it from rc.local or the container entrypoint.
       An older install guide started soffice as a listener at boot. Nothing uses it, & anything that reaches it is parsed outside any
       sandbox. Stop it, & remove what starts it.
@@ -13257,12 +13659,13 @@ WARNINGS ABOUT STREAMS, OPENSCAD, VIDEO & ARCHIVES
 WARNINGS ABOUT INTERFACES & LANGUAGE PACKS
   A warning carries no error number & never halts anything. Each says what happened & what was done about it.
   The core raises these, from convertCore.php, as it picks the interface & the language a page is built with. An interface that
-  cannot be used falls back to the default, & a language pack that cannot be used falls back to the default language.
+  cannot be used falls back to the one --Default GUI-- names, from v4.5.0, & then to Default. A language pack that cannot be used falls
+  back to the default language.
     WARNING!!! GUI <GUI> does not exist at <FOLDER>.
     WARNING!!! GUI <GUI> is missing its <FOLDER> folder.
     WARNING!!! GUI <GUI> is missing one or more required files.
     WARNING!!! GUI <GUI> reports version <VERSION> but this core requires <VERSION>.
-      The interface asked for, or the one --Default GUI-- names, cannot be used, so the default is used instead. Its Resources folder &
+      The interface asked for, or the one --Default GUI-- names, cannot be used, so the next one is. Its Resources folder &
       the folders in it are part of it, because a page without them has no style & no script. An interface must be the version the
       core requires exactly, because one from another release may render wrongly either way.
     WARNING!!! The style file for GUI <GUI> supplied no default button code. Buttons will render unstyled.
@@ -13283,22 +13686,12 @@ WARNINGS ABOUT A SESSION'S FILES
   A warning carries no error number & never halts anything. Each says what happened & what was done about it.
   The core raises these, from convertCore.php, as it lists, uploads, renames & works on the files of a session. A name a user sent is
   never trusted, so a refusal is the core working. WARNINGS ABOUT FILES has the Files pipeline's.
-    WARNING!!! The file <FILE_NAME> failed first stage validation & was refused.
-      The name is not a file in the session that this server handles. The operation reports the file it skipped under its own number,
-      & the rest of the request carries on. Until v4.0.0 this was error 14000, which halted the whole request.
-    WARNING!!! The file <FILE_NAME> could not be copied as a plain file & was refused. <ADDITIONAL_DATA>
-      A file is copied out of the session only where it is a plain file with one name, & the copy is made from the file that was
-      examined, from v4.4.9. What follows says why this one was not. The operation reports the file it skipped under its own number,
-      & the rest of the request carries on.
     WARNING!!! The file <FILE_NAME> is not a file in the session this server handles, so it was not renamed.
     WARNING!!! The pattern gave <FILE_NAME> a name this server does not accept, so it was not renamed.
       A rename is made only of a file in the session, & only to a name sanitize() leaves as it is. The other files are renamed.
     WARNING!!! An upload was refused. <ADDITIONAL_DATA>
       The listener was asked whether the upload may be written, & refused. What follows is why, which is a disk within its storage
       reserve, or no answer while --Require Resource Awareness-- is TRUE.
-    WARNING!!! The Files pipeline is not available, so nothing was uploaded.
-    WARNING!!! The Files pipeline could not be loaded, so no file list could be built.
-      The Files pipeline does the work on disk for a session's files, & it is missing or is not the version pinned. -v says which.
     WARNING!!! A sort order this application does not understand was asked for, so the files are listed by name.
     WARNING!!! The files in this session could not be described, so the list shows no sizes or times.
       The list is shown regardless, as these say.
@@ -13315,6 +13708,22 @@ WARNINGS ABOUT THE CORE'S FEATURES
       whether the Workflow Core verified.
     WARNING!!! An identification was requested & the feature is disabled.
       A page asked to identify files, & the setting that allows it is off, so nothing was identified.
+    WARNING!!! A virus scan was requested & the feature is disabled.
+      From v4.5.0. --User Virus Scanning-- is FALSE, so nothing was scanned, & the user was told so. Until then such a request was answered
+      with nothing, as a scan that ran is.
+    WARNING!!! <OPERATION> was requested & --Allowed Conversion Types-- in config.php does not list its type, so nothing was done.
+      Extracting an archive belongs to Archive, a picture of a model to Model, & OCR needs both OCR & Document. Every other name here is a
+      type itself. A page offers only what is allowed, so an open page from before the list was changed asks this way, & so does a caller of
+      the API.
+    WARNING!!! <OPERATION> was requested & no format was named for what it makes, so nothing was done.
+      A caller of the API sent files to be archived without archextension, or files to be read by OCR without pdfextension.
+    WARNING!!! <OPERATION> was asked for a file in <FORMAT>, which --<SETTING>-- in config.php does not list, so nothing was done.
+      An archive of files is made in a format --Supported Archive Formats-- lists. OCR writes pdf, & each format --Supported Document Output
+      Formats-- lists. A page & a workflow offer nothing else, so an open page from before the list was changed asks this way, & so does a
+      caller of the API.
+    WARNING!!! The file <FILE> was left out of OCR, because --Supported OCR Formats-- in config.php does not list its format.
+      The rest of the files it was asked to read were read. A page offers OCR only for a file it reads, so this one was asked for as the one
+      above was.
     WARNING!!! ImageMagick would not report its configuration path, so <FOLDER> was located by search. Confirm it is the directory this build actually reads.
       The policy the application writes for ImageMagick goes where ImageMagick reads its configuration. ImageMagick did not say where
       that is, so the folder was found by looking. A policy written where this build does not read does nothing.

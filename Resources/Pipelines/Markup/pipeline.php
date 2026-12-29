@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.5.
+// / v5.1.7.
 // / The Markup pipeline's converter. pipelineCore.php loads it only to dispatch a Markup conversion.
 // / Error block 48000 through 48005 belongs to this pipeline.
 // / Pandoc & XeLaTeX come from verifiedToolPath().
@@ -84,7 +84,7 @@ function markupFirstError($outputLines) {
 // / Pandoc runs with --sandbox, so it reads the document it is handed & nothing else, not an image, an include or a page off the network.
 // / Its heap is held to 512 MiB, & the Engine's time limit for Markup stops it, because the Pandoc manual says a reader can take pathologically
 // / long over some documents, & recommends both for a document a stranger wrote. The time limit is --Maximum Per Conversion Runtime--'s from
-// / v4.3.5, & --Markup Conversion Timeout-- is retired.
+// / v5.1.7, & --Markup Conversion Timeout-- is retired.
 // / A PDF is typeset by XeLaTeX, which Pandoc runs in a folder of its own on the tmpfs. LaTeX in a document reaches it, so TeX is set paranoid
 // / & refused a shell, exactly as the LaTeX pipeline sets it, with the command rather than the sandbox, so it holds where no sandbox could be built too.
 // / The function is longer than most, so it returns the six value contract, whose first value is its sanity check.
@@ -128,7 +128,7 @@ function convertMarkup($pathname, $newPathname, $extension) {
       errorEntry('Bubblewrap is missing or non functional, so this markup conversion cannot be isolated!', 48002, FALSE); }
     else {
       if ($Verbose) logEntry('Converting a markup document.');
-      // / Attempt the conversion, & stop at the first attempt that leaves a file. From v4.3.1 a converter that ran to its end
+      // / Attempt the conversion, & stop at the first attempt that leaves a file. From v5.1.7 a converter that ran to its end
       // / & left none is not asked again, because it would leave none again, & one a signal stopped is, as pipelineRetryIsDue() decides.
       // / A document that ran out of time is not attempted again, because it would run out of time again.
       while (!$timedOut && pipelineRetryIsDue($newPathname, $stopper, $exitStatus)) {

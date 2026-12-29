@@ -17,18 +17,22 @@ the levels & the level each user may choose, the data key & where it is kept, a 
 kept, what an administrator allows of recovery keys, the format every encrypted file is written in, what each library & each space
 records, what an upload, a download & a copy do, --storage --encrypt & how a user's page converts what their library held before,
 backing up & restoring, what -v & -fp say, & what each level does not protect against, & from v5.1.0 how each name is sealed.
+From v5.1.7 it says that a pass for an upload keeps a user's keys, as the sign in that gave it does.
 The Encryption Core is new in v5.1.0, from HRCloud3's copy of the Engine, which added it & changed the Storage & Authentication
 Cores with it, for each user's own key, the level each user chooses, --Recovery Keys-- & sealed names.
+From v5.1.7 a file may be compressed as it is encrypted, as the format's second version, which HRCloud3 v1.1.1 brought to its copy of
+the Engine. See --Compression--.
 ENGINE_RECONCILIATION_HRCLOUD3.txt records each change. ABOUT_AUTHENTICATION.txt says how each user's key is kept.
 For how a library is kept, see ABOUT_STORAGE.txt. For each warning & error, see ERROR_DESCRIPTIONS.txt.
 
 HARDWARE REQUIREMENTS ...
-This application requires at least a Raspberry Pi Model B+ or greater.
-This application will run on just about any x86 or x64 computer.
+See the application's README, where its requirements are kept & checked.
 
 DEPENDENCY REQUIREMENTS ...
 PHP's sodium extension, which the Engine's half of the dependency manifest names as PHP Sodium. PHP has carried it since 7.2.
 PHP 8.1 or later, from v5.1.0, because a key & what --storage --encrypt sets aside are handed to the disk with fsync().
+PHP's zlib extension, from v5.1.7, which the Engine's half of the dependency manifest names as PHP Zlib, for a library that
+compresses. A distribution builds it into PHP, & no package brings it alone.
 
 <3 Open-Source
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -59,6 +63,10 @@ A PERSONAL LIBRARY AT THE USER LEVEL KEEPS EVERY FILE ENCRYPTED WITH ITS USER'S 
 key of their own as they sign in, wrapped under their password, & only their sign in holds it open. A copy of the data location &
 the installation together, Secrets & the data key included, opens nothing a user's key sealed. A user who forgets their password &
 resets it has their key locked, & only the recovery key they chose to make unlocks it. See --The User Level--.
+
+A FILE MAY BE COMPRESSED AS IT IS ENCRYPTED, from v5.1.7, where its library's Compression is on, or is offered & its
+user chose it. Each chunk is compressed on its own before it is sealed, so a range still opens only the chunks it needs, & nothing
+is ever compressed with anything another file or another user holds. See --Compression--.
 
 A USER MAY RAISE THEIR OWN SPACE, from v5.1.0, as far as an administrator lets them, & an administrator says whether a user
 may make a recovery key, must make one, or may not. See --Levels-- & --Recovery Keys--.
@@ -195,7 +203,9 @@ sealed with XChaCha20-Poly1305 under a key BLAKE2b derives from the page's secre
 in's identifier bound to the seal. The sign in keeps only the SHA-256 of the page's secret, so its record opens nothing, & a copy of
 the accounts folder opens no key. Each exchange wraps them again for the page's new key, & keeps them for the key before it for the
 grace that key is good for. A request a library answers reads the page's key again & opens them, & they are shredded once it is
-answered.
+answered. From v5.1.7 each pass a sign in gives for an upload keeps them too, wrapped the same way for the pass's own secret,
+of which the sign in keeps only the SHA-256, so the upload the pass signs in is sealed with its user's key once its page's key is
+spent. They leave the sign in's record with the pass. See ABOUT_AUTHENTICATION.txt.
 
 A NEW PASSWORD WRAPS EVERY KEY AGAIN. A user who changes their own password has every key it opens wrapped under the new one, with a
 new salt, before the account takes it, & the wrap under the one before is kept as Previous. A change cut short at any moment leaves
@@ -261,14 +271,18 @@ Files page says why their writes are held. Where they are forbidden, it says wha
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --The File Format--
 
+THE FORMAT IS CALLED HRPCrypt, from v5.1.7, for the eight bytes every file of it begins with. Version 1 seals
+each chunk as it is given, & version 2, from v5.1.7, may compress each first. Both are HRPCrypt.
+
 AN ENCRYPTED FILE IS A HEADER OF 128 BYTES, THEN ITS CHUNKS. Every number is little endian.
 
   Offset   Bytes   What it is
   0        8       HRPCRYPT
-  8        1       The format's version, 1.
+  8        1       The format's version, 1, or 2 for a file written compressed, from v5.1.7.
   9        1       The domain, which says what seals the file's key. 1 is a key of 32 bytes the header names, the data key
                    or a user's own key, from v5.1.0. Every other value is kept for other ways of sealing it.
-  10       2       Zero, kept for later.
+  10       2       Zero, kept for later, at version 1. At version 2 the method, 1 for raw deflate, & the dictionary, 0 for
+                   none, which is the only one there is.
   12       4       The chunk size, 65536.
   16       8       The length of what was stored.
   24       8       The identifier of the key that sealed the file's key.
@@ -293,13 +307,90 @@ a chunk, given chunks it never had, or given another file's header, does not ope
 
 A FILE OF N BYTES TAKES 128 + N + 16 FOR EVERY CHUNK, so 144 bytes for an empty one & 0.025% more for a large one.
 
+A FILE WRITTEN COMPRESSED IS VERSION 2, from v5.1.7. Its header is the same but for its version & its method, & each of
+its chunks is sealed exactly as at version 1, by its index, the whole header & whether it is the last, but what is sealed is a mark
+of one byte & then the chunk, kept as it was where the mark is 0, & deflated, raw, where it is 1. A chunk is deflated only where that
+makes it smaller. Its seal is the chunk's 16 byte tag, so a chunk takes 1 + what it keeps + 16 bytes, & chunks are no longer all the
+same size. So after the last chunk comes its index, one entry of 8 bytes for each chunk, where that chunk ends, counted from the end of
+the header, & then a footer of 16 bytes, HRPINDEX & the count of chunks. A chunk begins where the one before it ends, & the first where
+the header ends, so a range reads two entries & then only the chunks it needs, as at version 1.
+
+  The header                128 bytes, version 2, method 1, dictionary 0.
+  Each chunk                Sealed: a mark, 0 kept or 1 deflated, & what it keeps. Then its 16 byte tag.
+  The index                 8 bytes a chunk, where each ends, counted from the end of the header.
+  The footer                HRPINDEX & the count of chunks, 8 bytes each.
+
+A file of version 2 holds at least one byte, & takes at most 128 + N + 25 for every chunk + 16, where no chunk shrank, which is what
+a file that may be compressed is measured as against the quota & the reserve. A file of one chunk is written at version 2 only where
+that makes it smaller, so a small file that does not shrink is written at version 1, exactly as it would be otherwise.
+
 A FILE IS TAKEN FOR AN ENCRYPTED ONE ONLY WHERE ALL OF THIS HOLDS: its header is in this format, every byte kept for later is zero,
 it is exactly the size a file of the length it names takes, & it names a key its library records. One that names such a key &
-is not that size is damaged. Anything else is plain, & is read & sent as exactly what was stored, so a file a user stored that
+is not that size is damaged. From v5.1.7 a file of version 2 is the size it should be where its footer names its count of
+chunks, its last entry says its chunks end where its index begins, & its chunks take no less than a mark & a tag each & no more
+than that & its length. Each other entry is judged as its chunk is read, & one that leads anywhere but to the chunk it names leads to
+something that does not open, so a damaged index is a damaged file & never a wrong one. Anything else is plain, & is read & sent as exactly what was stored, so a file a user stored that
 happens to begin as one does, or one another installation encrypted, is that user's file as it was.
 
 NOTHING THAT DOES NOT OPEN IS EVER HANDED ON. A chunk is opened, & so checked, before any of it is written. A file that is damaged,
-or needs a key that is not the data key here, is answered unavailable & is a warning naming it.
+or needs a key that is not the data key here, is answered unavailable & is a warning naming it. From v5.1.7 a chunk of
+version 2 that opens & bears any mark but 0 or 1, or does not hold exactly what a chunk at its index holds once it is inflated, is
+damaged too. A chunk is inflated no further than a chunk holds, so nothing in a file can make it take more memory than a chunk.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--Compression--
+
+A LIBRARY MAY HAVE WHAT IS WRITTEN TO IT COMPRESSED, from v5.1.7, with Compression in its settings.
+
+  'Compression' => 'off'      Nothing is compressed. The default.
+  'Compression' => 'on'       Each file written to a space of the library at the install or the user level is compressed.
+  'Compression' => 'offered'  For a personal library alone. Each user turns it on or off for their own space in Settings, with the
+                              Storage Core's compress action, & it is off until they do. Their choice is Compression, on or off, in
+                              their space's own folder, beside Level.
+
+ONLY WHAT IS ENCRYPTED IS COMPRESSED. A file is compressed as it is encrypted, inside the format, so a library at none whose users
+may raise their space to no level compresses nothing, & a Compression there is a warning. A library at none keeps every file exactly
+as it was given, which other programs reading the disk may count on, & the disk's own compression, as btrfs & ZFS offer, compresses
+it faster than PHP can. A library above none is the one a disk's compression cannot help, because what is encrypted does not shrink.
+
+WHAT IS WRITTEN FROM THEN ON IS COMPRESSED, & WHAT IS THERE ALREADY IS KEPT AS IT IS. An upload, a copy that is encrypted or encrypted
+again, --storage --encrypt & each user's page converting their space each write a file compressed where its space compresses, because
+each writes the file anyway. A file already sealed with the key its space writes with is kept as it is, compressed or not, & a copy of
+one is its bytes as they are. Turning compression off writes nothing again, & every file stays readable, at either version.
+
+A FILE WHOSE NAME SAYS IT IS COMPRESSED ALREADY IS NOT TRIED. A picture, a film, a song, an archive & a document that is a compressed
+container, as a .docx, an .epub or a .zip, are written at version 1, uncompressed, because deflate would only spend time on them. Any
+other file is tried, so a name that misleads costs only the time of a try. A file a walk reaches whose name cannot be read, as what an
+entry of the trash holds, is tried too.
+
+EACH CHUNK IS COMPRESSED ON ITS OWN, WITH NO DICTIONARY. A chunk is deflated alone, at level 6, so nothing of one file, of another, or
+of another user's, is ever compressed with it, & what it takes on the disk says nothing of anything else. A dictionary built from a
+user's own files would save a little more, about 2.6 points of a text's size in what HRCloud3 measured, & it is left out, because:
+  it would let root learn what a user's files hold. Root may put a file of its choosing in a user's space, which their page seals, &
+  the room it takes would say whether what root guessed is in the dictionary, which is made of what the user stored. That is exactly
+  what the user level is for keeping from root;
+  a file deleted for good would live on in the dictionary;
+  every dictionary would have to be kept as long as anything was compressed with it.
+The header keeps a byte for a dictionary, which is 0, & a file that names another is not taken for one of this format.
+
+A LONGER FILE THAT DOES NOT SHRINK COSTS LITTLE. Every chunk is deflated where that makes it smaller, & kept as it was where it does
+not. After four chunks in a row that do not shrink, only every sixteenth is tried, until one does, so a file that shrinks after a part
+that does not still shrinks. A file of more than one chunk that does not shrink at all takes 9 bytes a chunk & 16 more than at version
+1, 0.014% of it.
+
+WHAT IT SHOWS. The disk shows how far each 64 KiB of a compressed file shrank, which a file encrypted & not compressed does not show,
+though never what it holds. A file's size already shows nearly as much, & a dictionary is what would have turned it into a way to
+read a user's files. An administrator who would rather not show it leaves Compression off, & offered lets each user choose.
+
+SPEED. On the machine HRCloud3 v1.1.1 was tested on, from memory to memory on one core, text was compressed & encrypted at about 64 MB
+a second, to 28% of its size, & read back at about 245, where a file encrypted & not compressed was written at about 600 & read at
+about 550. A file that does not shrink was written about a third slower than at version 1, & read about a tenth slower. A Raspberry
+Pi is several times slower than that, so a library that compresses is one whose disk is worth more than its upload's speed.
+
+A COMPRESSED FILE NEEDS PHP'S ZLIB EXTENSION TO BE READ. Where it is missing, nothing more is compressed, which is a warning once in a
+process for each library, & a file compressed already is answered unavailable, & is ERROR 53008, until it is loaded. -v fails a
+library whose Compression is on or offered there.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -389,7 +480,7 @@ every file of the space unavailable. -fp reads only what libraries record, becau
 AN UPLOAD IS ENCRYPTED AS IT IS TAKEN FROM WHERE PHP KEPT IT, into the space's incoming folder, & is put in place once it is
 whole, as every upload is. What was uploaded never reaches the library's disk unencrypted, & where PHP kept it is taken away as
 soon as it is encrypted rather than when the request ends. It is measured against the quota & the reserve as the size it takes
-once it is encrypted.
+once it is encrypted, & from v5.1.7, where it may be compressed, as the most a compressed file of its length takes.
 
 A DOWNLOAD IS DECRYPTED AS IT IS SENT. Its length, its Content-Length & a range are each what the user stored. Only the chunks a
 range needs are read, & the chunk it begins in must open before anything is sent, so a file damaged there is answered
@@ -412,6 +503,9 @@ A COPY IS ENCRYPTED OR DECRYPTED AS IT GOES, so each file is sealed with a key w
   Into any other library          An encrypted file is decrypted. A plain file is copied as it is.
   A file that cannot be read      Damaged, needing another data key, locked or sealed with a key the sign in does not keep, stops the
                                   copy, & it is never put in place.
+  Into a space that compresses    From v5.1.7, a copy that is encrypted, or encrypted again, is compressed, but a file whose
+                                  name says it is compressed already. One copied as it is keeps its bytes, compressed or not. A copy
+                                  that may be compressed is measured as the most a compressed copy takes.
 A FILE ENCRYPTED AGAIN IS OPENED A CHUNK AT A TIME & SEALED AGAIN AT ONCE under a new file key & a new nonce prefix, so no more than
 one chunk of what was stored is ever held, & a chunk that does not open stops it.
 
@@ -554,6 +648,8 @@ ARE ENCRYPTED & WHERE THE DATA KEY IS.
     Home                        OK, personal, users may raise it to the user level, /srv/home
     Vault                       OK, personal, encrypted, its names sealed, /DATA/HRCloud3/Libraries/Vault, on the disk its data key is on
     Mine                        OK, personal, encrypted with each user's key, its names sealed, /DATA/HRCloud3/Libraries/Mine
+    Docs                        OK, personal, encrypted, its names sealed, each user may have their files compressed as they are
+                                written, /DATA/HRCloud3/Libraries/Docs
     Data key                    OK, key 0123456789abcdef, root:www-data 0640. Back it up with the libraries
     Recovery keys               Offered
     Trash                       Emptied after 30 day(s)
@@ -568,7 +664,9 @@ ARE ENCRYPTED & WHERE THE DATA KEY IS.
   v5.1.0 one its users may raise to either, where it cannot be used, & where its mode or group is wrong. Only root & the
   web server account may look in Secrets, so for any other account it is not judged.
   From v5.1.0 a library says how far its users may raise it, & is judged at that level as well as its own, & says why where
-  its EncryptionUpTo cannot be used. Recovery keys say what --Recovery Keys-- is, where a library is at, or lets its users raise it to,
+  its EncryptionUpTo cannot be used. From v5.1.7 a library says its files are compressed as they are written, that each
+  user may have theirs compressed, or why its Compression cannot be used, which fails nothing, & fails where its Compression is on or
+  offered & PHP's zlib extension is not loaded, because a file compressed already cannot be read then. Recovery keys say what --Recovery Keys-- is, where a library is at, or lets its users raise it to,
   the user level, & never fail.
 
 -fp SAYS WHAT IT DID WITH THE KEY, after the install secret.
@@ -599,10 +697,16 @@ ENCRYPTION AT THE INSTALL LEVEL PROTECTS A DISK, NOT A SERVER. These are its lim
                           size to within a few bytes & when it was changed are not. See --Sealed Names--.
   An upload in flight     PHP keeps an upload in its temporary folder unencrypted until it is encrypted. Put that folder on a disk
                           no copy is taken of.
+  Compression             From v5.1.7, a file compressed shows on the disk how far each 64 KiB of it shrank. See
+                          --Compression--.
   One key at a time       Secrets holds one data key, so files two keys encrypted can never both be read. -fp refuses to make the
                           second.
   Moving a file           A file is not bound to its name or its library, so whoever can write the disk can swap two encrypted files,
-                          or put an older copy of one back. Each opens as what it is.
+                          or put an older copy of one back. Each opens as what it is. One they put there that is not encrypted is
+                          read as it is too, because a library may hold both, so a file that opens is no proof of who wrote it.
+  A level a user chose    From v5.1.0 it is recorded beside their files, so whoever can write the disk can take the record away, &
+                          what is written after is kept at the library's Encryption. On a disk somebody else runs, such as their
+                          network share, set Encryption itself to the level you want. config.php keeps that, & no library's disk does.
 
 ENCRYPTION AT THE USER LEVEL PROTECTS A USER'S FILES FROM A COPY OF THE SERVER, from v5.1.0. A copy of the data location,
 the installation & Secrets, the data key included, opens nothing a user's key sealed without their password or their recovery key.
@@ -628,12 +732,16 @@ These are its limits.
 
 AN APPLICATION KEEPS ITS LIBRARIES ENCRYPTED with these, beside what ABOUT_STORAGE.txt says it offers libraries with.
 
-  $RequiredEncryptionCoreVersion = 'v5.1.0';   In its entry point, as every Engine core is pinned exactly.
+  $RequiredEncryptionCoreVersion                  In its entry point, as every Engine core is pinned, at the version
+                                                  encryptionCore.php declares. A pin is exact, so it moves with the core.
   'Encryption' => 'install'                       In a library's settings, in the setting StorageLibraries names.
   'Encryption' => 'user'                          In a personal library's settings, from v5.1.0, where the application
-                                                  pins the Authentication Core at v5.1.0 too, which keeps each user's key.
+                                                  pins the Authentication Core too, which keeps each user's key.
   'EncryptionUpTo' => 'user'                      In a personal library's settings, from v5.1.0, to let each user raise
                                                   their own space from its Encryption up to the level it names.
+  'Compression' => 'on'                           In a library's settings, from v5.1.7, to compress what is written
+                                                  to it as it is encrypted, or 'offered', in a personal library's, to let each
+                                                  user choose, which a page does with the Storage Core's compress action.
   RecoveryKeys                                    The setting the application's $EngineSettingNames maps to --Recovery Keys--,
                                                   from v5.1.0, in the Engine's half of config.php.
 
@@ -654,4 +762,6 @@ ERROR BLOCK 53000 THROUGH 53019 IS THE ENCRYPTION CORE'S. See ERROR_DESCRIPTIONS
   Decrypting        A command that decrypts what a library holds back to plain files. Copying each into a library at none does.
   Rotating          Encrypting every file with a new data key, or with a user's newest key.
   Lowering          Sealing what a user's key sealed with the data key again, where a library is taken from user to install.
+  Compressing       From v5.1.7, compressing what a space already holds, where it is not written again for any other
+                    reason. What is written from then on is compressed.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

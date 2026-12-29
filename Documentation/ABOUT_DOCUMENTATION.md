@@ -17,8 +17,8 @@ This application provides a highly accessible, unauthenticated web interface ena
 
 | Metric | Minimum Operational Requirements |
 | :--- | :--- |
-| **Hardware** | Raspberry Pi Model B+ (or any standard x86 / x64 architecture computing platform) |
-| **Environment** | Debian Linux + Apache Web Server v2.4 + PHP v8.0 or greater |
+| **Hardware** | See the application's README, where its requirements are kept & checked. |
+| **Environment** | Debian Linux + Apache Web Server v2.4 + PHP v8.1 or greater |
 
 > ⚙️ **Core Dependencies:** The authoritative list of dependencies is `Resources/Contract/depends.php` and nothing else. Run `php convertCore.php -v` to see what this installation has.
 
@@ -67,7 +67,7 @@ The `.md` file is the user manual you actually *want* to read. It takes the exac
 ---
 
 ### 📏 The Plain Text Layout
-Every `.txt` file opens with the same header between two rules of 160 dashes: `COPYRIGHT INFORMATION ...`, `LICENSE INFORMATION ...`, `APPLICATION INFORMATION ...`, `FILE INFORMATION ...`, `HARDWARE REQUIREMENTS ...`, `DEPENDENCY REQUIREMENTS ...` and `<3 Open-Source`. Every section after it is a rule, a `--Title--`, a blank line, the body and a closing rule, with one blank line between sections. A subheading inside a body is written the same way in sentence case. `ABOUT_DOCUMENTATION.txt` has the full layout, and `python3 Documentation/Build/hrconvert2-doccheck.py`, run from the installation root, checks every `.txt` file against it.
+Every `.txt` file opens with the same header between two rules of 160 dashes: `COPYRIGHT INFORMATION ...`, `LICENSE INFORMATION ...`, `APPLICATION INFORMATION ...`, `FILE INFORMATION ...`, `HARDWARE REQUIREMENTS ...`, `DEPENDENCY REQUIREMENTS ...` and `<3 Open-Source`. Every section after it is a rule, a `--Title--`, a blank line, the body and a closing rule, with one blank line between sections. A subheading inside a body is written the same way in sentence case. `ABOUT_DOCUMENTATION.txt` has the full layout, and `python3 Documentation/Build/engine-doccheck.py`, run from the installation root, checks every `.txt` file against it.
 
 ### 💡 Pro-Tip for Contributors
 When extending the HRConvert2 documentation library, always write your raw technical data into the `.txt` template first to lock down your authoritative facts. Once the engineering specs are concrete, let your creativity flow into the matching `.md` layout to bring it to life!

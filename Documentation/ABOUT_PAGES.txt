@@ -14,7 +14,8 @@ v5.0.0.
 This file documents the Page Core, which builds a page for a browser from the components of an interface. It describes what an
 interface holds, how one inherits from the base, how the interface, the language & the color of a page are chosen, how a page is
 built, & how a fault in a page is traced to the one file that caused it.
-The Page Core is new in v5.0.0. HRCloud3 built it, & the Engine took it at that release.
+The Page Core is new in v5.0.0. HRCloud3 built it, & the Engine took it at that release. From v5.1.7 the pages of a
+signed in user are drawn with the interface, the language & the color their account keeps.
 For the values an application names in its contract, see ABOUT_ENGINE_CONTRACT.txt. For each warning & error, see ERROR_DESCRIPTIONS.txt.
 
 HARDWARE REQUIREMENTS ...
@@ -109,13 +110,29 @@ EACH IS A LADDER, & THE FIRST RUNG THAT CAN BE USED WINS.
   Language    The one the request asked for, then DefaultLanguage, then English.
   Color       The one the request asked for, then DefaultColor, then the first the interface offers.
 
+WHAT A SIGNED IN USER'S ACCOUNT KEEPS STANDS ON THE REQUEST'S RUNG, FROM v5.1.7. A user
+keeps an interface, a language & a color in their account as ABOUT_AUTHENTICATION.txt's --The
+Appearance A Signed In User Keeps-- says, & the Authentication Core names them as Appearance in
+$SignedInAccount, which savedPageChoices() reads. Each the account keeps is asked for in place of
+the request's where it is offered: an interface SupportedInterfaces names, a language
+SupportedLanguages names, & a color pageColorsOffered() lists for the interface chosen. One it does
+not keep, or that is not offered, leaves the request's on the rung, without a word, so a page that
+carries its choices from page to page is drawn as before until its user keeps one, & a choice an
+administrator stops offering is used again once it is offered again. On the request's rung it is
+held to what the request's choice is: it is a rung only where users may choose, & one that is
+offered & cannot be used is a warning, & DefaultInterface or DefaultLanguage is tried next.
+A visitor's page, & every request the Authentication Core did not judge, as on the command line,
+is drawn with what the request asked for alone.
+
 A REQUEST'S CHOICE IS A RUNG ONLY WHERE THE ADMINISTRATOR ALLOWS IT & OFFERS IT. The administrator
 offers interfaces, languages & colors with SupportedInterfaces, SupportedLanguages & SupportedColors,
 & lets users choose with AllowUserSelectableInterface, AllowUserSelectableLanguage &
 AllowUserSelectableColor. Each is a shared name in $EngineSettingNames, & the setting it names is
 the application's, so an application calls them what it likes. The base & English are always
 offered, because they are the last rungs. An empty list of colors offers every color the interface
-does.
+does. So does a list that names none of the colors the interface offers, so a page is always drawn in a
+color of its interface's. pageColorsOffered() lists what is offered, from v5.1.7, which
+choosePageColor() did itself until then.
 
 A REQUEST ASKING FOR WHAT IS NOT OFFERED IS PASSED OVER WITHOUT A WORD. Choosing is not an error.
 

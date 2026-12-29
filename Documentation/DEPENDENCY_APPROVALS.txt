@@ -1,23 +1,22 @@
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 COPYRIGHT INFORMATION ...
-HRConvert2, Copyright on 10/30/2026 by Justin Grimes, www.github.com/zelon88
+HRProprietary Engine, Copyright on 10/30/2026 by Justin Grimes, www.github.com/zelon88
 
 LICENSE INFORMATION ...
 This project is protected by the GNU GPLv3 Open-Source license.
 https://www.gnu.org/licenses/gpl-3.0.html
 
 APPLICATION INFORMATION ...
-This application is designed to provide a web-interface for converting file formats on a server for users of any web browser without authentication.
+The HRProprietary Engine provides a coherent application environment. It is bundled with an application rather than installed beside one.
 
 FILE INFORMATION ...
-v5.1.0.
+v5.1.8.
 This plain text file is the dependency approval record for the application itself.
-It is written by Documentation/Build/hrconvert2-approvals.py. Every factual field is read from the dependency manifest & is rewritten by that tool. Every audit answer & every note is written by a person & is kept across a refresh.
+It is written by Documentation/Build/engine-approvals.py. Every factual field is read from the dependency manifest & is rewritten by that tool. Every audit answer & every note is written by a person & is kept across a refresh.
 The procedure these questions come from is in Documentation/ABOUT_DEPENDENCIES.txt.
 
 HARDWARE REQUIREMENTS ...
-This application requires at least a Raspberry Pi Model B+ or greater.
-This application will run on just about any x86 or x64 computer.
+See the application's README, where its requirements are kept & checked.
 
 DEPENDENCY REQUIREMENTS ...
 The authoritative list of dependencies is Resources/Engine/depends.php & Resources/Contract/depends.php, the Engine's half & the application's, & nothing else. Run  php convertCore.php -v  to see what this installation has.
@@ -223,18 +222,31 @@ the half of the dependency manifest it is read from.
 
   Approval record
     Status                                        ADOPTED
-    Approved on                                   12/22/2026
+    Approved on                                   12/25/2026
     Expires on                                    01/01/2028
-    Audited by                                    Claude Opus 5.6 for Justin Grimes (@zelon88)
+    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
     Audit outcome                                 PASSED WITH CONDITIONS
-    Notes or Conditions                           Approved as the Engine builds its sandboxes in canon v5.1.7 & HRConvert2 v4.4.9. The folder an upload is in
-                                                  is bound last, & nothing is mounted beneath /in, /out or /work. That order keeps CVE-2026-87766 out of reach
-                                                  where a distribution's package still carries it, as Ubuntu's do, so a change to it, or a profile that mounts
-                                                  beneath those folders, needs a fresh audit first. The sandbox's own root & /dev are read only. Holds at 0.8
-                                                  or later, where every sandbox carries --disable-userns. On 0.4 to 0.7, which the manifest's floor still
-                                                  admits & Ubuntu 22.04 carries, a sandbox cannot stop a tool making user namespaces. Never installed or run
-                                                  setuid. A fresh audit is due when Ubuntu ships its fix for CVE-2026-87766, when the manifest's floor moves,
-                                                  or when the Engine changes the flags every sandbox carries.
+    Notes or Conditions                           Approved as canon v5.1.7 & v5.2.1 build their sandboxes, & as HRConvert2 v4.4.9 & HRProtect v1.0.1 build
+                                                  theirs, which is as v5.1.7 does. The folder an upload is in is bound last, & nothing is mounted beneath /in,
+                                                  /out or /work. That order keeps CVE-2026-87766 out of reach where a distribution's package still carries it,
+                                                  as Ubuntu's do, so a change to it, or a profile that mounts beneath those folders, needs a fresh audit
+                                                  first. The sandbox's own root & /dev are read only. A sandbox has a /proc of its own wherever the kernel
+                                                  allows one, & from 0.8 carries --disable-userns there. In v5.2.1, where the kernel refuses one, as in a
+                                                  container whose /proc Docker covers in part, a sandbox shares the /proc it stands in, read only, without
+                                                  --disable-userns, & -v says so. A tool in that one can read the names, command lines, mounts & connections
+                                                  of every process in the container, & so the folder of any conversion running at the same moment, whose name
+                                                  is also where that visitor's downloads are staged for a browser to fetch. It can also make a user namespace
+                                                  & keep every capability in it. It can read no other process's memory, environment or open files, write
+                                                  nothing in /proc & signal no other process. A tool that opens a path a file names, which is why a profile
+                                                  sets RequireSandbox, can be pointed at those command lines & mounts without being taken over. That is
+                                                  approved for every profile, because v5.1.7 builds no sandbox in such a container, refuses every
+                                                  RequireSandbox profile there & runs every other tool unprotected by default. On 0.4 to 0.7, which the
+                                                  manifest's floor still admits & Ubuntu 22.04 carries, a sandbox cannot stop a tool making user namespaces
+                                                  either way. Where root builds a sandbox, as HRProtect builds every scanner's, the tool's files are root's, &
+                                                  /proc/sys is bound read only over its /proc. HRConvert2 v4.4.9 binds no /proc/sys, & builds no sandbox as
+                                                  root for a file someone sent it. Never installed or run setuid. A fresh audit is due when Ubuntu ships its
+                                                  fix for CVE-2026-87766, when the manifest's floor moves, or when the Engine changes the flags it builds a
+                                                  sandbox with, either way, or how it chooses between them.
 
   Manifest facts, read from Resources/Engine/depends.php
     Binary                                        bwrap
@@ -255,48 +267,63 @@ the half of the dependency manifest it is read from.
                                                   the host, so every other approval in these records leans on this one.
     1b Recent CVEs, issues or exploits            CVE-2026-87766, GHSA-pxhw-h44j-8pfx: during setup, a file or folder bubblewrap creates beneath content it
                                                   has already mounted can follow a symlink in that content onto the host. It is fixed in 0.12.0, which Debian
-                                                  12 took whole on 12/21/2026, as 0.12.0-1~deb12u1. Ubuntu still lists 22.04, 24.04 & 26.04 vulnerable, after
-                                                  USN-8779-2 withdrew its fix. The Engine is not exposed on either: every mount point is made before the
-                                                  folder an upload is in is bound, which is always last, & nothing is mounted beneath that folder.
-                                                  CVE-2026-41163 & CVE-2020-5291 affect a setuid bubblewrap alone, which nothing here installs.
-    1c Development activity & breakage risk       Active, with 0.13.1 of October 2026 the newest. 0.12.0 reworked how a sandbox is set up & dropped setuid
-                                                  mode, & Debian 12 went to it from 0.8.0 in one update, so a server or an image that takes its updates has it
-                                                  already. The Engine's flags built the same sandbox on 0.9.0, 0.12.0 & 0.13.1. verifySandboxLauncher() proves
-                                                  a sandbox can be built before any tool runs in one, so a launcher that can no longer build one is reported
-                                                  by -v, & the settings decide whether a tool runs without it.
+                                                  12 carries as 0.12.0-1~deb12u1. On 12/25/2026 Ubuntu still lists 22.04, 24.04 & 26.04 vulnerable, with no
+                                                  fixed package. The Engine is not exposed either way it builds a sandbox: every mount point is made before
+                                                  the folder an upload is in is bound, which is always last, & nothing is mounted beneath that folder. A
+                                                  shared /proc is the kernel's, bound whole before any of them, & /proc/sys over it where root builds the
+                                                  sandbox. CVE-2026-41163 & CVE-2020-5291 affect a setuid bubblewrap alone, which nothing here installs.
+                                                  Nothing has been fixed upstream since 0.13.1.
+    1c Development activity & breakage risk       Active, with 0.13.1 of October 2026 the newest, & nothing on its main branch since but a --umask option.
+                                                  0.12.0 reworked how a sandbox is set up & dropped setuid mode, & Debian 12 went to it from 0.8.0 in one
+                                                  update. The Engine's flags built the same sandboxes on 0.6.1, 0.9.0, 0.12.0 & 0.13.1, with a /proc of its
+                                                  own & with a shared one. verifySandboxLauncher() proves a sandbox can be built before any tool runs in one,
+                                                  so a launcher that can build neither kind is reported by -v, & the settings decide whether a tool runs
+                                                  without it.
     1d What it needs to function                  Unprivileged user namespaces, which a kernel may restrict. Ubuntu 23.10 & later grant one only to a program
                                                   under an AppArmor profile that allows it, so on such a host every sandbox runs the Engine's own copy of
-                                                  bwrap, under the profile attached to that copy. A container needs the options the Dockerfile names. Below
-                                                  0.7.0 it also needs util-linux's mount & unshare, which Prlimit's approval covers. No network, no service &
-                                                  no state of its own. It runs the tool it is handed & nothing else.
+                                                  bwrap, under the profile attached to that copy. A container needs --security-opt seccomp=unconfined &
+                                                  --security-opt apparmor=unconfined, or what ABOUT_NETWORK_ISOLATION.txt gives in their place from v5.2.1, &
+                                                  a /proc of its own needs --security-opt systempaths=unconfined as well. Below 0.7.0 it also needs
+                                                  util-linux's mount & unshare, which Prlimit's approval covers. No network, no service & no state of its own.
+                                                  It runs the tool it is handed & nothing else.
     1e Can it be sandboxed or isolated            It is the sandbox. limitCommand() holds it & everything beneath it to the resource ceiling of the tool it
                                                   runs. Where no sandbox can be built, a tool whose profile sets RequireSandbox is refused, & any other is
                                                   refused or run unprotected as --Require Sandbox-- decides, or --Require Sandbox On Docker-- in a container,
-                                                  which runs it unprotected by default.
+                                                  which runs it unprotected by default. Docker covers parts of a container's /proc unless it is told not to,
+                                                  so with the two options v5.1.7 still builds no sandbox there, & v5.2.1 builds one that shares that /proc.
     1f Security options & hardened configuration  Every sandbox carries --unshare-all, --die-with-parent & --new-session, the system's folders read only, &
                                                   the Engine's own passwd, group & machine-id where it can make them. Its own root & /dev are read only, so a
-                                                  tool writes in /tmp, /run, /dev/shm & the folder it was handed, & nowhere else. --unshare-user &
-                                                  --disable-userns are added where the launcher builds them, which is 0.8 & later. The network is shared only
-                                                  with a call that asks for it, & then with no resolver. Seen from inside each of the 26 profiles' sandboxes:
-                                                  no capability, no network, no way to make a user namespace from 0.9.0, & of the host's folders the system's
-                                                  alone, read only. No seccomp filter is passed.
+                                                  tool writes in /tmp, /run, /dev/shm & the folder it was handed, & nowhere else. The network is shared only
+                                                  with a call that asks for it, & then with no resolver. With a /proc of its own a sandbox carries
+                                                  --unshare-user & --disable-userns from 0.8. Sharing one, from v5.2.1, it carries --unshare-user alone,
+                                                  because --disable-userns writes beneath /proc/sys, which is read only there. Seen from inside, either way:
+                                                  no capability, no network, & of the host's folders the system's alone, read only. With a /proc of its own,
+                                                  no other process, & no user namespace from 0.8. Sharing one, every process in the container, by its name,
+                                                  command line, mounts & connections, & the numbers of the descriptors its own account's processes hold, &
+                                                  none of their memory, environment or files; & a user namespace, one deep & with no map, in which a program
+                                                  keeps every capability it asks for. A tool is handed every descriptor its command was started with. No
+                                                  seccomp filter is passed.
     1g Could another dependency do this better    No. It is the sandbox Flatpak relies on, & it needs no service & no privilege. A seccomp filter passed to it
-                                                  would narrow what a tool may ask of the kernel, & is worth a work order of its own.
+                                                  that refuses new user namespaces, as Flatpak's does, would hold a tool that shares /proc as --disable-userns
+                                                  holds one elsewhere, & is worth the work order the audit of 12/10 proposed.
     1h Origin & supply chain risk                 The containers project on GitHub, maintained by Simon McVittie & others, & installed from each
                                                   distribution's signed archive. The Engine's copy is the system's binary, compared by hash whenever -fp or -v
                                                   checks it, & reported BEHIND once the system's binary changes.
     1i Dependency traps for existing installs     On Ubuntu 23.10 & later a sandbox needs the Engine's copy & its AppArmor profile, which --setup
                                                   --install-depends installs, & -fp reports a copy that is MISSING, UNSAFE, NOT RUNNABLE, ORPHANED or BEHIND.
                                                   A fix to the system's bubblewrap reaches no sandbox until --setup --update-depends refreshes the copy. A
-                                                  container builds no sandbox unless it was started with the options the Dockerfile names. Below 0.8 a sandbox
-                                                  cannot stop a tool making user namespaces.
+                                                  container builds no sandbox unless it was started with the options the documents name. From v5.2.1 a
+                                                  container started with them builds one where v5.1.7 built none, so a conversion that was refused there, or
+                                                  ran unprotected, runs in a sandbox that shares the container's /proc. Below 0.8 a sandbox cannot stop a tool
+                                                  making user namespaces.
     2a System package versus a source build       The system package, because each distribution's archive carries its fixes & the AppArmor profile attaches to
-                                                  a copy of it: 0.9.0-1ubuntu0.3 on Ubuntu 24.04 & 0.12.0-1~deb12u1 on Debian 12. A source build is not needed
-                                                  while the Engine's mount order keeps CVE-2026-87766 out of reach.
+                                                  a copy of it: 0.9.0-1ubuntu0.3 on Ubuntu 24.04, 0.6.1-1ubuntu0.3 on Ubuntu 22.04 & 0.12.0-1~deb12u1 on
+                                                  Debian 12. A source build is not needed while the Engine's mount order keeps CVE-2026-87766 out of reach.
     2b Build flags, libraries & features          The distributions' builds. Ubuntu 24.04 installs it without the setuid bit, & nothing here adds one.
     2c Minimum version & version edge cases       The manifest says 0.4. Below 0.7.0 the Engine builds its sandbox inside util-linux's mount & unshare, which
-                                                  was run on Ubuntu 22.04 with its own 0.6.1. --disable-userns needs 0.8, & CVE-2026-87766 is fixed in 0.12.0.
-                                                  Raising the floor to 0.8 is proposed to the Owner, & would leave Ubuntu 22.04's 0.6.1 short of it.
+                                                  was run with Ubuntu 22.04's 0.6.1 on a host & in a container. --disable-userns needs 0.8, & CVE-2026-87766
+                                                  is fixed in 0.12.0. Raising the floor to 0.8 is proposed to the Owner, & would leave Ubuntu 22.04's 0.6.1
+                                                  short of it.
     2d Licensing implications of the build        LGPL-2.0 or later, & from 0.12.0, which Debian 12 has, LGPL-2.1 or later. It is run as a program & never
                                                   linked, & the products do not redistribute it.
     3a Distribution method                        The distribution's package, from the manifest's entry.
@@ -816,6 +843,52 @@ the half of the dependency manifest it is read from.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--PHP Zlib--
+
+  Approval record
+    Status                                        NOT YET AUDITED
+    Approved on                                   NOT YET AUDITED
+    Expires on                                    NOT YET AUDITED
+    Audited by                                    NOT YET AUDITED
+    Audit outcome                                 NOT YET AUDITED
+    Notes or Conditions                           NOT YET AUDITED
+
+  Manifest facts, read from Resources/Engine/depends.php
+    Binary                                        -
+    Programs                                      -
+    Install type                                  php-extension
+    Package                                       zlib
+    Minimum version                               -
+    Required                                      NO
+    Subsystem                                     Encryption
+    License                                       PHP-3.01
+    Depends on                                    PHP
+    Source                                        https://www.php.net/manual/en/book.zlib.php
+    Purpose                                       Compresses each file a library that compresses keeps as it is encrypted, & reads it back. Without it nothing more is compressed, & a file compressed already cannot be read.
+
+  Audit answers. Every one is a judgement a person records here.
+    1a Security design is amenable to ours        NOT YET ANSWERED
+    1b Recent CVEs, issues or exploits            NOT YET ANSWERED
+    1c Development activity & breakage risk       NOT YET ANSWERED
+    1d What it needs to function                  NOT YET ANSWERED
+    1e Can it be sandboxed or isolated            NOT YET ANSWERED
+    1f Security options & hardened configuration  NOT YET ANSWERED
+    1g Could another dependency do this better    NOT YET ANSWERED
+    1h Origin & supply chain risk                 NOT YET ANSWERED
+    1i Dependency traps for existing installs     NOT YET ANSWERED
+    2a System package versus a source build       NOT YET ANSWERED
+    2b Build flags, libraries & features          NOT YET ANSWERED
+    2c Minimum version & version edge cases       NOT YET ANSWERED
+    2d Licensing implications of the build        NOT YET ANSWERED
+    3a Distribution method                        NOT YET ANSWERED
+    3b Download source used                       NOT YET ANSWERED
+    3c How an installer obtains this version      NOT YET ANSWERED
+    3d Inspection of any bundled binary or code   NOT YET ANSWERED
+    3e Sanity check of the build system           NOT YET ANSWERED
+    3f Build script provided                      NOT YET ANSWERED
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --Pacman--
 
   Approval record
@@ -866,15 +939,20 @@ the half of the dependency manifest it is read from.
 
   Approval record
     Status                                        ADOPTED
-    Approved on                                   12/22/2026
+    Approved on                                   12/25/2026
     Expires on                                    01/01/2028
-    Audited by                                    Claude Opus 5.6 for Justin Grimes (@zelon88)
+    Audited by                                    Claude Opus 5.5 for Justin Grimes (@zelon88)
     Audit outcome                                 PASSED WITH CONDITIONS
     Notes or Conditions                           Approved as the distribution ships util-linux, for three of its programs, each run with arguments the Engine
-                                                  writes itself: prlimit, & where bubblewrap is older than 0.7.0 mount & unshare. Nothing a user names is read
-                                                  by them: it comes after theirs, as arguments of the sandbox's own command. mount is installed setuid, & is
-                                                  run only in a user namespace unshare has made, where that gives it nothing. Another of util-linux's
-                                                  programs, or one of these with an argument a user supplies, needs a fresh audit.
+                                                  writes itself, as canon v5.1.7 & v5.2.1 run them, & as HRConvert2 v4.4.9 & HRProtect v1.0.1 run them, which
+                                                  is as v5.1.7 does: prlimit, & where bubblewrap is older than 0.7.0 mount & unshare. Nothing a user names is
+                                                  read by them: it comes after theirs, as arguments of the sandbox's own command. prlimit sets the soft & the
+                                                  hard limit alike, so nothing beneath it can raise either, a tool in a sandbox root built included. It holds
+                                                  each process to the whole figure, & where no resource scope can be made, as in a container, it is the only
+                                                  ceiling on a conversion's memory. mount is installed setuid, & is run only in a user namespace unshare has
+                                                  made, where that gives it nothing. In v5.2.1 mount & unshare also run in a container, where a sandbox shares
+                                                  the container's /proc & bubblewrap is older than 0.7.0. Another of util-linux's programs, or one of these
+                                                  with an argument a user supplies, needs a fresh audit.
 
   Manifest facts, read from Resources/Engine/depends.php
     Binary                                        prlimit
@@ -892,25 +970,30 @@ the half of the dependency manifest it is read from.
   Audit answers. Every one is a judgement a person records here.
     1a Security design is amenable to ours        Yes. Each does one small thing the kernel offers an ordinary account, & nothing here gives one a privilege.
     1b Recent CVEs, issues or exploits            None is open in what is run here. 2026's flaws in mount let a local user gain through its setuid bit or a
-                                                  line of /etc/fstab, & neither is used. Ubuntu 24.04's 2.39.3-9ubuntu6.7 & Debian 12's 2.38.1-5+deb12u4 have
-                                                  fixed them, but for CVE-2026-78410, which Ubuntu has yet to judge. Debian still lists CVE-2026-3184, in
-                                                  login, & CVE-2025-14104 & CVE-2022-0563, in chfn & chsh.
+                                                  line of /etc/fstab, & neither is used: mount runs as the root of a user namespace unshare made, where its
+                                                  setuid bit counts for nothing, & no fstab line is read. On 12/25/2026 Ubuntu has yet to judge CVE-2026-78409
+                                                  & CVE-2026-78410, both of them in such mounts. CVE-2026-78408 is nsenter's --join-cgroup, which nothing here
+                                                  runs, & Ubuntu counts no release but 26.04 affected. Debian 12's 2.38.1-5+deb12u4 has fixed all three, &
+                                                  still lists CVE-2026-3184, in login, & CVE-2025-14104 & CVE-2022-0563, in chfn & chsh.
     1c Development activity & breakage risk       Active, with 2.42.4 the newest, & every option used here is years old.
-    1d What it needs to function                  prlimit needs nothing. unshare needs unprivileged user namespaces, which a kernel may refuse, & runs
-                                                  /bin/sh, which runs mount & then becomes bubblewrap. No network & no file.
+    1d What it needs to function                  prlimit needs nothing. unshare needs unprivileged user namespaces, which a kernel or a container may refuse,
+                                                  & runs /bin/sh, which runs mount & then becomes bubblewrap. No network & no file.
     1e Can it be sandboxed or isolated            No. They run outside the sandbox, because they build it & limit it. They read nothing a stranger supplied.
-    1f Security options & hardened configuration  prlimit sets the soft & the hard limit alike, so nothing beneath it can raise it again: tried, & refused. In
-                                                  the sandbox mount & unshare help build, bubblewrap drops every capability & runs the tool as the account
-                                                  that asked.
-    1g Could another dependency do this better    Perhaps systemd's resource scopes, which the Engine uses where it can make one. prlimit is for where it
-                                                  cannot.
+    1f Security options & hardened configuration  prlimit sets the soft & the hard limit alike, so nothing beneath it can raise it again: tried by a tool in
+                                                  sandboxes the web server's account & root built, & refused each time. A data limit counts what each process
+                                                  has allocated to write to, so a tool that starts more processes has the figure in each. In the sandbox mount
+                                                  & unshare help build, bubblewrap drops every capability, & runs the tool as the account that asked, or as
+                                                  the Engine's own account where the sandbox shares /proc.
+    1g Could another dependency do this better    Perhaps systemd's resource scopes, which the Engine uses where it can make one, & which hold a conversion's
+                                                  processes together. prlimit is for where it cannot, which is every container.
     1h Origin & supply chain risk                 The util-linux project at kernel.org, from each distribution's signed archive.
     1i Dependency traps for existing installs     None. Every Debian & Ubuntu has it already. Where prlimit is missing, conversions run without its limits & a
                                                   warning says so.
-    2a System package versus a source build       The system's: 2.39.3-9ubuntu6.7 on Ubuntu 24.04 & 2.38.1-5+deb12u4 on Debian 12.
+    2a System package versus a source build       The system's: 2.39.3-9ubuntu6.7 on Ubuntu 24.04, 2.37.2-4ubuntu3.6 on Ubuntu 22.04 & 2.38.1-5+deb12u4 on
+                                                  Debian 12.
     2b Build flags, libraries & features          The distributions'.
     2c Minimum version & version edge cases       The manifest names no floor. 2.37.2, from Ubuntu 22.04, & 2.39.3 did what is asked of them, & the second
-                                                  route was run on Ubuntu 22.04 with its own bubblewrap 0.6.1.
+                                                  route was run with Ubuntu 22.04's bubblewrap 0.6.1, on a host & in a container.
     2d Licensing implications of the build        GPL-2.0 or later. Each is run as a program & never linked.
     3a Distribution method                        Part of the system. The application installs none of it.
     3b Download source used                       Each distribution's own archive.

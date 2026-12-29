@@ -15,8 +15,7 @@ v4.0.1.
 This file contains a list of itemized changes made in each iteration of the application.
 
 HARDWARE REQUIREMENTS ... 
-This application requires at least a Raspberry Pi Model B+ or greater.
-This application will run on just about any x86 or x64 computer.
+See the application's README, where its requirements are kept & checked.
 
 DEPENDENCY REQUIREMENTS ... 
 The authoritative list of dependencies is Resources/Engine/depends.php & Resources/Contract/depends.php, the Engine's half & the application's, & nothing else. Run  php convertCore.php -v  to see what this installation has.
@@ -24,6 +23,40 @@ The authoritative list of dependencies is Resources/Engine/depends.php & Resourc
 <3 Open-Source
 -----------------------------------------------------------------------------------
 
+
+--------------------
+COMMIT 12/26/2026
+v4.5.0 - What reading v4.4.9 by hand found is put right, the Engine is canon's v5.2.1, & a session lasts past midnight.
+
+-v4.5.0.
+-An upload takes the next free name, & its answer names each file as it was kept or says why it was not. Until v4.5.0 a second file of a name was written over the first. Purple_Team NCR-0074.
+-A file its scanner gave no verdict is reported as not scanned, & why, & never as clean. A scan that is off is refused in words. Purple_Team NCR-0075.
+-A session keeps its files as the server's day turns, & every time zone PHP runs with is accepted. Each open session ends, once, as this is installed. Purple_Team NCR-0076.
+-A request for several files goes on without one that is gone, & both interfaces name it. Purple_Team NCR-0078.
+-A request for files whose tokens do not verify is refused, 38, & so is one that signs nobody in where every visitor must sign in, 40. Purple_Team NCR-0078.
+-A fetch is answered in one line, with the file's name or 39 & the reason, & its box is on the upload page. Purple_Team NCR-0078.
+-An infected file found as it is converted is named & leaves the session, unless --User Virus Scanning-- is on, & the files after it are converted. Purple_Team NCR-0078.
+-The logo comes back to the same files, & no address on a page holds a token. Start Over empties what was uploaded since the page was drawn. Purple_Team NCR-0078.
+-A rename pattern & the names in a workflow are counted in characters, a result given no name loses its last extension alone, --Default GUI-- is tried before Default & a language that is not text is refused. Purple_Team NCR-0078.
+-A download is answered with the address of each file, as ABOUT_REST_API said it was.
+-The shipped config.php is the one the Engine writes. Its three model lists name what is read & written, & the comments of twelve settings say what is so. No setting is new. A server without Blender offers none of Blender's formats. Purple_Team NCR-0077.
+-Fix a conversion type an administrator turned off still being done when a request asked for it, & a format taken out of three lists still being read or written. NCR-0079.
+-Fix a converter that had been taken over being able to choose where a fetched file, or the Engine's own page, is written. NCR-0073.
+-Fix a scan going by whatever stood where ScanCore's log should be. NCR-0082.
+-A container started as README.md says builds its sandbox. Started as it said until now, none did, so most conversions were refused there & the rest ran unprotected. A sandbox that is given no /proc of its own, as in a container, shares the one it stands in, read only, & -v says so. The documents say what this costs & give the profile an Ubuntu host needs. Purple_Team NCR-0018 & NCR-0086.
+-The Docker check judges what -v says of the image, & libtool comes from ftp.gnu.org. Purple_Team NCR-0071.
+-A pair Blender cannot convert is no longer asked of Blender first. Purple_Team NCR-0068.
+-What a picture's transparency hides is white in a format that holds none, an OpenEXR & a Radiance HDR are read as light, a gif of 64 pictures or more is identified, & a user is told that an animation is too long or a picture takes too much memory. Purple_Team NCR-0061.
+-A page reloaded again before it is back stays signed in, & a page being left trades no key. Purple_Team NCR-0066 & NCR-0045.
+-The Engine, its library & its tests are canon's v5.2.1. Twelve functions the core carried are the Engine's. ENGINE_RECONCILIATION_HRCONVERT2.txt names each file HRConvert2 is ahead of canon in.
+-New with the Engine: --status --watch, & an update that names each setting it drops. --pipeline --check-depends names what the Model & Scad pipelines run.
+-The tools in Documentation/Build are engine-*, as canon names them. The six hrconvert2-* names they had still run them.
+-New, hrconvert2-image-check.py, hrconvert2-test-config-cli.php, hrconvert2-test-image-cli.php, hrconvert2-test-requests-cli.php & canon's newer suites. The end to end test has Parts 7 to 9, & holds each page to engine-headers.txt. Purple_Team CAPA-0001.
+-hrconvert2-faults.txt's F141 to F170 are new, & hrconvert2-plant-faults.py skips a fault whose settings the installation has otherwise.
+-A header says where the requirements are kept & names no hardware, in each file this version changed, as CODING_CONVENTIONS has it.
+-The core, both interfaces, every language pack, the manifest & the contract are v4.5.0. A file of canon's keeps canon's version, & the header of one HRConvert2 is ahead in says ur. config.php stays v4.2.8.
+-The approval records take Bubblewrap's approval 5, & 6 for Blender & Preview, & Prlimit's 2 from Purple_Team's dependency register, by its approval_check.py.
+-ERROR_DESCRIPTIONS gains 38 to 40, 32018, 32019 & 53008, & loses 2006, which nothing raises. ABOUT_APPS is new, & the other documents follow. INSTALLATION_INSTRUCTIONS says what an upgrade asks for.
 
 --------------------
 COMMIT 12/23/2026

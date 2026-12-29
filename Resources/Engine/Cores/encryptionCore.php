@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.1.0.
+// / v5.1.7.
 // / The Encryption Core, one of the Engine's cores, from v5.1.0.
 // / It encrypts what the Storage Core keeps in a library an administrator puts at the install level or the user level, & decrypts it as it is read.
 // / A file is encrypted in chunks of 64 KiB, each sealed with XChaCha20-Poly1305 on its own, so any part of a file can be read &
@@ -20,6 +20,10 @@
 // / same header, which names it in the same way, so the format is the same. A user's key is wrapped under their password with Argon2id,
 // / under the key a sign in's page holds for as long as it is signed in, & under their recovery key, an X25519 key pair whose secret
 // / half only the user keeps, where they made one. reencryptFileStream() moves a file from the data key to a user's key, a chunk at a time.
+// / From v5.1.7 a file may be written compressed, as the format's second version, where the Storage Core asks for it.
+// / Each chunk is compressed on its own with PHP's zlib, before it is sealed, & an index after the last chunk says where each begins, so a
+// / Range request still opens only the chunks it asks for. compressFileStream() & recompressFileStream() write it, & every function that
+// / reads a file reads either version.
 // / The application pins it exactly via $RequiredEncryptionCoreVersion. The Engine loads it with loadEncryptionCore() wherever a library
 // / or a file needs it, & -fp loads it to make the data key.
 // / Error block 53000 through 53019 is reserved for the Encryption Core.
@@ -40,7 +44,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A c
 
 // / -----------------------------------------------------------------------------------
 // / The version of this component. Read by the application without executing this file.
-$EncryptionCoreVersion = 'v5.1.0';
+$EncryptionCoreVersion = 'v5.1.7';
 // / -----------------------------------------------------------------------------------
 
 
@@ -50,10 +54,15 @@ $EncryptionCoreVersion = 'v5.1.0';
 // / Magic opens every encrypted file. Version is the format's, & Domain says which key seals each file's key, 1 being the
 // / installation's data key. A file is a header of HeaderBytes, then its chunks, each ChunkBytes of what was stored, the last fewer
 // / or none, & each followed by a seal of TagBytes. A file's own key is SealedBytes once it is sealed in its header.
+// / From v5.1.7 a file may be written as CompressedVersion, whose header names Method, the way each chunk was compressed,
+// / which is 1 for raw deflate, & no dictionary. Each chunk is MarkBytes saying how it is kept, 0 as it was & 1 deflated at Level, then
+// / what it keeps, sealed as one. After the last chunk an index holds EntryBytes for each, where it ends, counted from the end of the
+// / header, & then FooterBytes, IndexMagic & the count of chunks.
 function encryptionFormat() {
   // / Set variables.
   $EncryptionFormat = array();
-  $EncryptionFormat = array('Magic' => 'HRPCRYPT', 'Version' => 1, 'Domain' => 1, 'HeaderBytes' => 128, 'ChunkBytes' => 65536, 'TagBytes' => 16, 'SealedBytes' => 48);
+  $EncryptionFormat = array('Magic' => 'HRPCRYPT', 'Version' => 1, 'Domain' => 1, 'HeaderBytes' => 128, 'ChunkBytes' => 65536, 'TagBytes' => 16, 'SealedBytes' => 48,
+    'CompressedVersion' => 2, 'Method' => 1, 'Level' => 6, 'MarkBytes' => 1, 'EntryBytes' => 8, 'FooterBytes' => 16, 'IndexMagic' => 'HRPINDEX');
   return $EncryptionFormat; }
 // / -----------------------------------------------------------------------------------
 
@@ -66,6 +75,17 @@ function encryptionIsAvailable() {
   $EncryptionIsAvailable = (extension_loaded('sodium') && function_exists('sodium_crypto_aead_xchacha20poly1305_ietf_encrypt')
     && function_exists('sodium_crypto_aead_xchacha20poly1305_ietf_decrypt') && function_exists('sodium_crypto_generichash') && function_exists('sodium_memzero'));
   return $EncryptionIsAvailable; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether this PHP can compress & read back a compressed file as this core does, from v5.1.7.
+// / Accepts nothing. Returns TRUE where PHP's zlib extension is loaded & offers raw deflate.
+// / A file is compressed only where this is TRUE as it is written, & one that was cannot be read where it is FALSE.
+function compressionIsAvailable() {
+  // / Set variables.
+  $CompressionIsAvailable = FALSE;
+  $CompressionIsAvailable = (extension_loaded('zlib') && function_exists('gzdeflate') && function_exists('gzinflate') && defined('ZLIB_ENCODING_RAW'));
+  return $CompressionIsAvailable; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -180,6 +200,27 @@ function encryptedFileBytes($plainBytes) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to say the most a file of some length can take once it is written compressed, from v5.1.7.
+// / Accepts the length. Returns the bytes, or -1 where a file of that length cannot be encrypted.
+// / It is what a file takes where no chunk shrank, each kept as it was beside its mark, its seal & its entry in the index, & the
+// / index's footer. It is more than encryptedFileBytes() says, so a write that may be compressed is measured with it, & a write
+// / that is not compressed takes less. A file is compressed only where its first chunk shrinks, so few ever take this much.
+function compressedFileBytesAtMost($plainBytes) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $MostBytes = -1;
+  $encryptionFormat = array();
+  $chunkCount = 0;
+  $encryptionFormat = encryptionFormat();
+  if (encryptedFileBytes($plainBytes) > 0) {
+    $chunkCount = max(1, intdiv($plainBytes + $encryptionFormat['ChunkBytes'] - 1, $encryptionFormat['ChunkBytes']));
+    $MostBytes = encryptedFileBytes($plainBytes) + $chunkCount * ($encryptionFormat['MarkBytes'] + $encryptionFormat['EntryBytes']) + $encryptionFormat['FooterBytes']; }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $encryptionFormat, $chunkCount, $plainBytes);
+  return $MostBytes; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to read exactly some bytes from an open handle, or fewer only where it ends.
 // / Accepts the handle & the bytes. Returns what was read.
 // / One fread() may hand back less than was asked for, so it is asked again until what was read is whole, the handle ends, or it
@@ -231,6 +272,8 @@ function dataKeyId($dataKey) {
 // / in that order.
 // / Hash is the header's BLAKE2b-256, which every chunk is bound to, so a chunk opens only under the header it was sealed with.
 // / Bound is every byte the file's sealed key is bound to, which is everything before the nonce that sealed it.
+// / From v5.1.7 Version is the format's version the header names, 1, or 2 where the file is compressed. What reads the file
+// / adds where a compressed file's index begins, as Table, & the bytes its chunks take, as Stored.
 function describeEncryptionHeader($headerBytes, $plainBytes) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -244,7 +287,7 @@ function describeEncryptionHeader($headerBytes, $plainBytes) {
     try { $headerHash = sodium_crypto_generichash($headerBytes, '', 32); }
     catch (Throwable $hashError) { $headerHash = ''; } }
   if (is_string($headerHash) && strlen($headerHash) === 32) {
-    $EncryptionHeader = array('Length' => $plainBytes, 'KeyId' => bin2hex(substr($headerBytes, 24, 8)), 'Prefix' => substr($headerBytes, 32, 16),
+    $EncryptionHeader = array('Length' => $plainBytes, 'Version' => ord($headerBytes[8]), 'KeyId' => bin2hex(substr($headerBytes, 24, 8)), 'Prefix' => substr($headerBytes, 32, 16),
       'Bound' => substr($headerBytes, 0, 48), 'WrapNonce' => substr($headerBytes, 48, 24), 'SealedKey' => substr($headerBytes, 72, $encryptionFormat['SealedBytes']),
       'Hash' => $headerHash, 'Chunks' => max(1, intdiv($plainBytes + $encryptionFormat['ChunkBytes'] - 1, $encryptionFormat['ChunkBytes'])));
     $HeaderWasDescribed = TRUE; }
@@ -260,7 +303,8 @@ function describeEncryptionHeader($headerBytes, $plainBytes) {
 // / as describeEncryptionHeader() describes it & the file's key, in that order.
 // / The file's key & the prefix of every chunk's nonce are random. The key is sealed in the header by the data key, with every byte
 // / before it bound to the seal, so a header whose length, prefix or key identifier was changed opens no key at all.
-// / Returns a sanity check, because it is longer than 35 lines. The header is whole & the file's key is 32 bytes where it was made.
+// / From v5.1.7 it writes the first version of the format, as it always did, through makeEncryptionHeaderAt().
+// / Returns a sanity check, because makeEncryptionHeaderAt() does. The header is whole & the file's key is 32 bytes where it was made.
 function makeEncryptionHeader($plainBytes, $dataKey, $keyId) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -268,16 +312,41 @@ function makeEncryptionHeader($plainBytes, $dataKey, $keyId) {
   $HeaderBytes = $FileKey = '';
   $EncryptionHeader = array();
   $encryptionFormat = array();
-  $countBytes = $keyIdBytes = $boundBytes = $wrapNonce = $sealedKey = '';
+  $encryptionFormat = encryptionFormat();
+  list ($HeaderWasMade, $HeaderBytes, $EncryptionHeader, $FileKey, $HeaderIsJudged) = makeEncryptionHeaderAt($plainBytes, $dataKey, $keyId, $encryptionFormat['Version']);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $HeaderWasMade, $HeaderBytes, $EncryptionHeader, $FileKey & $HeaderIsJudged are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $encryptionFormat, $plainBytes, $dataKey, $keyId);
+  return array($HeaderWasMade, $HeaderBytes, $EncryptionHeader, $FileKey, $HeaderIsJudged); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to write the header of a file about to be encrypted at one version of the format, & to choose the key its chunks are
+// / sealed with, from v5.1.7.
+// / Accepts the length of what is stored, the data key, its identifier & the version, 1, or 2 for a file written compressed. Returns
+// / whether it was made, the header's bytes, the header as describeEncryptionHeader() describes it & the file's key, in that order.
+// / It is the header makeEncryptionHeader() wrote before v5.1.7. At version 2 the two bytes after the domain name the method,
+// / raw deflate, & no dictionary, & are bound to the file's sealed key with the rest, so a header changed to name another opens no key.
+// / Returns a sanity check, because it is longer than 35 lines. The header is whole & the file's key is 32 bytes where it was made.
+function makeEncryptionHeaderAt($plainBytes, $dataKey, $keyId, $formatVersion) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $HeaderWasMade = $HeaderIsJudged = FALSE;
+  $HeaderBytes = $FileKey = '';
+  $EncryptionHeader = array();
+  $encryptionFormat = array();
+  $countBytes = $keyIdBytes = $boundBytes = $wrapNonce = $sealedKey = $methodBytes = '';
   $headerWasDescribed = $sealWasMade = FALSE;
   $sealError = NULL;
   $encryptionFormat = encryptionFormat();
   $countBytes = encryptionCountBytes($plainBytes);
+  if ($formatVersion === $encryptionFormat['Version']) $methodBytes = "\x00\x00";
+  else if ($formatVersion === $encryptionFormat['CompressedVersion']) $methodBytes = chr($encryptionFormat['Method'])."\x00";
   if (is_string($keyId) && preg_match('/^[a-f0-9]{16}$/D', $keyId) === 1) $keyIdBytes = (string)hex2bin($keyId);
-  if ($countBytes !== '' && strlen($keyIdBytes) === 8 && is_string($dataKey) && strlen($dataKey) === 32 && encryptedFileBytes($plainBytes) > 0 && encryptionIsAvailable()) {
+  if ($methodBytes !== '' && $countBytes !== '' && strlen($keyIdBytes) === 8 && is_string($dataKey) && strlen($dataKey) === 32 && encryptedFileBytes($plainBytes) > 0 && encryptionIsAvailable()) {
     try {
       $FileKey = random_bytes(32);
-      $boundBytes = $encryptionFormat['Magic'].chr($encryptionFormat['Version']).chr($encryptionFormat['Domain'])."\x00\x00".pack('V', $encryptionFormat['ChunkBytes']).$countBytes.$keyIdBytes.random_bytes(16);
+      $boundBytes = $encryptionFormat['Magic'].chr($formatVersion).chr($encryptionFormat['Domain']).$methodBytes.pack('V', $encryptionFormat['ChunkBytes']).$countBytes.$keyIdBytes.random_bytes(16);
       $wrapNonce = random_bytes(24);
       $sealedKey = sodium_crypto_aead_xchacha20poly1305_ietf_encrypt($FileKey, $boundBytes, $wrapNonce, $dataKey);
       $sealWasMade = TRUE; }
@@ -289,10 +358,11 @@ function makeEncryptionHeader($plainBytes, $dataKey, $keyId) {
     purgeSensitiveMemory($EnableMemoryProtection, $FileKey, $HeaderBytes, $EncryptionHeader);
     $FileKey = $HeaderBytes = '';
     $EncryptionHeader = array(); }
-  $HeaderIsJudged = ($HeaderWasMade === (strlen($HeaderBytes) === $encryptionFormat['HeaderBytes'] && strlen($FileKey) === 32 && isset($EncryptionHeader['Hash'])));
+  $HeaderIsJudged = ($HeaderWasMade === (strlen($HeaderBytes) === $encryptionFormat['HeaderBytes'] && strlen($FileKey) === 32 && isset($EncryptionHeader['Hash'])
+    && ($EncryptionHeader['Version'] ?? 0) === $formatVersion));
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $HeaderWasMade, $HeaderBytes, $EncryptionHeader, $FileKey & $HeaderIsJudged are not purged, because they are the return values.
-  purgeSensitiveMemory($EnableMemoryProtection, $encryptionFormat, $countBytes, $keyIdBytes, $boundBytes, $wrapNonce, $sealedKey, $headerWasDescribed, $sealWasMade, $sealError, $plainBytes, $dataKey, $keyId);
+  purgeSensitiveMemory($EnableMemoryProtection, $encryptionFormat, $countBytes, $keyIdBytes, $boundBytes, $wrapNonce, $sealedKey, $methodBytes, $headerWasDescribed, $sealWasMade, $sealError, $plainBytes, $dataKey, $keyId, $formatVersion);
   return array($HeaderWasMade, $HeaderBytes, $EncryptionHeader, $FileKey, $HeaderIsJudged); }
 // / -----------------------------------------------------------------------------------
 
@@ -304,31 +374,72 @@ function makeEncryptionHeader($plainBytes, $dataKey, $keyId) {
 // / takes, & cut where it is in the format & is not that size, as a file cut short or added to is. A header is in the format only
 // / where its magic, its version, its domain & its chunk size are this core's & every byte it keeps for later is zero. The header
 // / of a cut file carries its key's identifier alone, & a length too large to hold is a cut file.
+// / From v5.1.7 a header may name the compressed version, with raw deflate & no dictionary, & such a file is whole where
+// / readCompressedIndex() finds its index whole & it holds at least one byte, & is described with Table & Stored as well.
 function readEncryptionHeader($fileHandle, $fileBytes) {
   // / Set variables.
   global $EnableMemoryProtection;
   $HeaderState = 'plain';
   $EncryptionHeader = array();
   $encryptionFormat = $chunkBytes = array();
-  $headerBytes = '';
-  $lengthIsUsable = $headerWasDescribed = FALSE;
-  $plainBytes = 0;
+  $headerBytes = $methodBytes = '';
+  $lengthIsUsable = $headerWasDescribed = $indexIsWhole = FALSE;
+  $plainBytes = $formatVersion = $tableStart = $storedBytes = 0;
   $encryptionFormat = encryptionFormat();
   if (is_resource($fileHandle) && is_int($fileBytes) && $fileBytes >= $encryptionFormat['HeaderBytes'] && @fseek($fileHandle, 0) === 0)
     $headerBytes = readEncryptionBytes($fileHandle, $encryptionFormat['HeaderBytes']);
-  if (strlen($headerBytes) === $encryptionFormat['HeaderBytes']) $chunkBytes = unpack('V', substr($headerBytes, 12, 4));
+  if (strlen($headerBytes) === $encryptionFormat['HeaderBytes']) list ($chunkBytes, $formatVersion, $methodBytes) = array(unpack('V', substr($headerBytes, 12, 4)), ord($headerBytes[8]), substr($headerBytes, 10, 2));
   if (is_array($chunkBytes) && isset($chunkBytes[1]) && (int)$chunkBytes[1] === $encryptionFormat['ChunkBytes'] && substr($headerBytes, 0, 8) === $encryptionFormat['Magic']
-    && ord($headerBytes[8]) === $encryptionFormat['Version'] && ord($headerBytes[9]) === $encryptionFormat['Domain'] && substr($headerBytes, 10, 2) === "\x00\x00"
-    && substr($headerBytes, 120, 8) === str_repeat("\x00", 8)) {
+    && (($formatVersion === $encryptionFormat['Version'] && $methodBytes === "\x00\x00") or ($formatVersion === $encryptionFormat['CompressedVersion'] && $methodBytes === chr($encryptionFormat['Method'])."\x00"))
+    && ord($headerBytes[9]) === $encryptionFormat['Domain'] && substr($headerBytes, 120, 8) === str_repeat("\x00", 8)) {
     $HeaderState = 'cut';
     list ($lengthIsUsable, $plainBytes) = encryptionBytesCount(substr($headerBytes, 16, 8));
-    if ($lengthIsUsable && encryptedFileBytes($plainBytes) === $fileBytes) list ($headerWasDescribed, $EncryptionHeader) = describeEncryptionHeader($headerBytes, $plainBytes);
+    if ($lengthIsUsable && $formatVersion === $encryptionFormat['CompressedVersion'] && $plainBytes > 0) list ($indexIsWhole, $tableStart, $storedBytes) = readCompressedIndex($fileHandle, $fileBytes, $plainBytes);
+    if ($lengthIsUsable && (($formatVersion === $encryptionFormat['Version'] && encryptedFileBytes($plainBytes) === $fileBytes) or $indexIsWhole))
+      list ($headerWasDescribed, $EncryptionHeader) = describeEncryptionHeader($headerBytes, $plainBytes);
+    if ($headerWasDescribed && $indexIsWhole) list ($EncryptionHeader['Table'], $EncryptionHeader['Stored']) = array($tableStart, $storedBytes);
     if ($headerWasDescribed) $HeaderState = 'whole';
     else $EncryptionHeader = array('KeyId' => bin2hex(substr($headerBytes, 24, 8))); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $HeaderState & $EncryptionHeader are not purged, because they are the return values.
-  purgeSensitiveMemory($EnableMemoryProtection, $encryptionFormat, $chunkBytes, $headerBytes, $lengthIsUsable, $headerWasDescribed, $plainBytes, $fileHandle, $fileBytes);
+  purgeSensitiveMemory($EnableMemoryProtection, $encryptionFormat, $chunkBytes, $headerBytes, $methodBytes, $lengthIsUsable, $headerWasDescribed, $indexIsWhole, $plainBytes, $formatVersion, $tableStart, $storedBytes, $fileHandle, $fileBytes);
   return array($HeaderState, $EncryptionHeader); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether the index a compressed file ends with is whole, from v5.1.7.
+// / Accepts an open handle on the file, at any position, the file's size & the length its header names. Returns whether it is whole,
+// / where its index begins & the bytes its chunks take, in that order.
+// / A file of a length holds one entry in its index for each chunk, so where its index begins is known from its size alone. It is whole
+// / where its footer is IndexMagic & the count of its chunks, its last entry says its chunks end where its index begins, & its chunks
+// / take no less than a mark & a seal for each, & no more than that & the length, so nothing a file of that length could not hold is
+// / ever read. Each entry before the last is judged as its chunk is read.
+function readCompressedIndex($fileHandle, $fileBytes, $plainBytes) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $IndexIsWhole = FALSE;
+  $TableStart = $StoredBytes = 0;
+  $encryptionFormat = array();
+  $tailBytes = '';
+  $endIsUsable = $countIsUsable = FALSE;
+  $chunkCount = $lastEnd = $footerCount = $chunkOverhead = 0;
+  $encryptionFormat = encryptionFormat();
+  if (is_resource($fileHandle) && is_int($fileBytes) && is_int($plainBytes) && $plainBytes > 0 && encryptedFileBytes($plainBytes) > 0) {
+    $chunkCount = intdiv($plainBytes + $encryptionFormat['ChunkBytes'] - 1, $encryptionFormat['ChunkBytes']);
+    $chunkOverhead = $encryptionFormat['MarkBytes'] + $encryptionFormat['TagBytes'];
+    $TableStart = $fileBytes - $encryptionFormat['FooterBytes'] - $chunkCount * $encryptionFormat['EntryBytes'];
+    $StoredBytes = $TableStart - $encryptionFormat['HeaderBytes'];
+    if ($StoredBytes >= $chunkCount * $chunkOverhead && $StoredBytes <= $plainBytes + $chunkCount * $chunkOverhead && @fseek($fileHandle, $TableStart + ($chunkCount - 1) * $encryptionFormat['EntryBytes']) === 0)
+      $tailBytes = readEncryptionBytes($fileHandle, $encryptionFormat['EntryBytes'] + $encryptionFormat['FooterBytes']);
+    if (strlen($tailBytes) === $encryptionFormat['EntryBytes'] + $encryptionFormat['FooterBytes'] && substr($tailBytes, 8, 8) === $encryptionFormat['IndexMagic']) {
+      list ($endIsUsable, $lastEnd) = encryptionBytesCount(substr($tailBytes, 0, 8));
+      list ($countIsUsable, $footerCount) = encryptionBytesCount(substr($tailBytes, 16, 8)); }
+    $IndexIsWhole = ($endIsUsable && $countIsUsable && $lastEnd === $StoredBytes && $footerCount === $chunkCount); }
+  if (!$IndexIsWhole) list ($TableStart, $StoredBytes) = array(0, 0);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $IndexIsWhole, $TableStart & $StoredBytes are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $encryptionFormat, $tailBytes, $endIsUsable, $countIsUsable, $chunkCount, $lastEnd, $footerCount, $chunkOverhead, $fileHandle, $fileBytes, $plainBytes);
+  return array($IndexIsWhole, $TableStart, $StoredBytes); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -427,41 +538,256 @@ function cryptEncryptionChunk($sealChunk, $chunkBytes, $chunkIndex, $chunkIsLast
 // / The header is written first, then each chunk as it is read & sealed, so no more than one chunk is ever held at once. The handle
 // / read from must give exactly the length named & nothing after it, or what was written is not taken for a whole file, so a file
 // / that grew or shrank while it was read is never kept as though it were whole.
-// / Returns a sanity check, because it is longer than 35 lines. The bytes written are what a file of that length takes where it is whole.
+// / From v5.1.7 writeEncryptedStream() writes it, at the first version of the format, as this function did before.
+// / Returns a sanity check, because writeEncryptedStream() does. The bytes written are what a file of that length takes where it is whole.
 function encryptFileStream($sourceHandle, $plainBytes, $targetHandle, $dataKey, $keyId) {
   // / Set variables.
   global $EnableMemoryProtection;
   $StreamWasEncrypted = $StreamIsJudged = FALSE;
   $BytesWritten = 0;
-  $encryptionFormat = $encryptionHeader = array();
-  $headerBytes = $fileKey = $plainChunk = $sealedChunk = $trailingByte = '';
-  $headerWasMade = $headerIsJudged = $chunkWasSealed = $streamFailed = $chunkIsLast = FALSE;
-  $chunkIndex = $chunkLength = 0;
+  $streamWasCompressed = FALSE;
+  list ($StreamWasEncrypted, $BytesWritten, $StreamIsJudged, $streamWasCompressed) = writeEncryptedStream($sourceHandle, array(), '', $plainBytes, $targetHandle, $dataKey, $keyId, FALSE);
+  $StreamIsJudged = ($StreamIsJudged && !$streamWasCompressed && (!$StreamWasEncrypted or $BytesWritten === encryptedFileBytes($plainBytes)));
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $StreamWasEncrypted, $BytesWritten & $StreamIsJudged are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $streamWasCompressed, $sourceHandle, $plainBytes, $targetHandle, $dataKey, $keyId);
+  return array($StreamWasEncrypted, $BytesWritten, $StreamIsJudged); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to encrypt what an open handle holds into another, compressing each chunk where that saves room, from v5.1.7.
+// / Accepts the handle read from, the length it holds, the handle written to, the data key & its identifier.
+// / Returns whether the whole file was written, how many bytes were, a sanity check & whether it was written compressed, in that order.
+// / It is encryptFileStream() for a space that compresses what is written to it. writeEncryptedStream() writes the second version of
+// / the format where the first chunk shrinks, & the first version, exactly as encryptFileStream() would, where it does not.
+// / Returns a sanity check, because writeEncryptedStream() does. The bytes written are what the version written takes where it is whole.
+function compressFileStream($sourceHandle, $plainBytes, $targetHandle, $dataKey, $keyId) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $StreamWasEncrypted = $StreamIsJudged = $StreamWasCompressed = FALSE;
+  $BytesWritten = 0;
+  list ($StreamWasEncrypted, $BytesWritten, $StreamIsJudged, $StreamWasCompressed) = writeEncryptedStream($sourceHandle, array(), '', $plainBytes, $targetHandle, $dataKey, $keyId, TRUE);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $StreamWasEncrypted, $BytesWritten, $StreamIsJudged & $StreamWasCompressed are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $sourceHandle, $plainBytes, $targetHandle, $dataKey, $keyId);
+  return array($StreamWasEncrypted, $BytesWritten, $StreamIsJudged, $StreamWasCompressed); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to find where one chunk of a compressed file is kept, from its index, from v5.1.7.
+// / Accepts the handle on the file, its header as readEncryptionHeader() describes it & the chunk's index. Returns where its sealed chunk
+// / begins in the file & how many bytes it takes, in that order, or two zeros where its entries cannot be used.
+// / The first chunk begins where the header ends, & each other where the chunk before it ends. A chunk takes no less than a mark & a
+// / seal, no more than those & a whole chunk, & ends no further than Stored, so a damaged entry is never followed past what the file
+// / holds, & a chunk read from the wrong place does not open.
+function compressedChunkPlace($fileHandle, $encryptionHeader, $chunkIndex) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $ChunkStart = $ChunkBytes = 0;
+  $encryptionFormat = array();
+  $entryBytes = '';
+  $startIsUsable = $endIsUsable = FALSE;
+  $tableStart = $storedBytes = $chunkBegins = $chunkEnds = 0;
   $encryptionFormat = encryptionFormat();
-  if (is_resource($sourceHandle) && is_resource($targetHandle)) list ($headerWasMade, $headerBytes, $encryptionHeader, $fileKey, $headerIsJudged) = makeEncryptionHeader($plainBytes, $dataKey, $keyId);
-  if ($headerWasMade && $headerIsJudged && @fwrite($targetHandle, $headerBytes) === strlen($headerBytes)) {
-    $BytesWritten = strlen($headerBytes);
-    for ($chunkIndex = 0; $chunkIndex < $encryptionHeader['Chunks'] && !$streamFailed; $chunkIndex++) {
-      redeclare($chunkIsLast, ($chunkIndex === $encryptionHeader['Chunks'] - 1));
-      redeclare($chunkLength, $chunkIsLast ? $plainBytes - $chunkIndex * $encryptionFormat['ChunkBytes'] : $encryptionFormat['ChunkBytes']);
-      shredEncryptionBytes($plainChunk);
-      $plainChunk = readEncryptionBytes($sourceHandle, $chunkLength);
-      if (strlen($plainChunk) !== $chunkLength) $streamFailed = TRUE;
-      else {
-        shredEncryptionBytes($sealedChunk);
-        list ($chunkWasSealed, $sealedChunk) = cryptEncryptionChunk(TRUE, $plainChunk, $chunkIndex, $chunkIsLast, $encryptionHeader['Prefix'], $encryptionHeader['Hash'], $fileKey);
-        if (!$chunkWasSealed or @fwrite($targetHandle, $sealedChunk) !== strlen($sealedChunk)) $streamFailed = TRUE;
-        else $BytesWritten += strlen($sealedChunk); } }
-    // / A handle that holds more than the length it was said to hold is not the file it was said to be.
-    if (!$streamFailed) $trailingByte = readEncryptionBytes($sourceHandle, 1);
-    if ($trailingByte !== '') $streamFailed = TRUE;
-    $StreamWasEncrypted = (!$streamFailed && @fflush($targetHandle) && $BytesWritten === encryptedFileBytes($plainBytes)); }
-  $StreamIsJudged = (!$StreamWasEncrypted or $BytesWritten === encryptedFileBytes($plainBytes));
-  shredEncryptionBytes($plainChunk);
+  $tableStart = (int)($encryptionHeader['Table'] ?? 0);
+  $storedBytes = (int)($encryptionHeader['Stored'] ?? -1);
+  if (is_resource($fileHandle) && is_int($chunkIndex) && $chunkIndex >= 0 && $tableStart > $encryptionFormat['HeaderBytes'] && $storedBytes >= 0
+    && @fseek($fileHandle, $tableStart + max(0, $chunkIndex - 1) * $encryptionFormat['EntryBytes']) === 0) $entryBytes = readEncryptionBytes($fileHandle, ($chunkIndex === 0) ? $encryptionFormat['EntryBytes'] : 2 * $encryptionFormat['EntryBytes']);
+  if ($chunkIndex === 0 && strlen($entryBytes) === $encryptionFormat['EntryBytes']) {
+    list ($startIsUsable, $chunkBegins) = array(TRUE, 0);
+    list ($endIsUsable, $chunkEnds) = encryptionBytesCount($entryBytes); }
+  else if (strlen($entryBytes) === 2 * $encryptionFormat['EntryBytes']) {
+    list ($startIsUsable, $chunkBegins) = encryptionBytesCount(substr($entryBytes, 0, $encryptionFormat['EntryBytes']));
+    list ($endIsUsable, $chunkEnds) = encryptionBytesCount(substr($entryBytes, $encryptionFormat['EntryBytes'], $encryptionFormat['EntryBytes'])); }
+  if ($startIsUsable && $endIsUsable && $chunkEnds <= $storedBytes && $chunkEnds - $chunkBegins >= $encryptionFormat['MarkBytes'] + $encryptionFormat['TagBytes']
+    && $chunkEnds - $chunkBegins <= $encryptionFormat['MarkBytes'] + $encryptionFormat['ChunkBytes'] + $encryptionFormat['TagBytes']) list ($ChunkStart, $ChunkBytes) = array($encryptionFormat['HeaderBytes'] + $chunkBegins, $chunkEnds - $chunkBegins);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $ChunkStart & $ChunkBytes are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $encryptionFormat, $entryBytes, $startIsUsable, $endIsUsable, $tableStart, $storedBytes, $chunkBegins, $chunkEnds, $fileHandle, $encryptionHeader, $chunkIndex);
+  return array($ChunkStart, $ChunkBytes); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to read what one opened chunk of a compressed file keeps, from v5.1.7.
+// / Accepts the chunk as it was opened & the length it holds. Returns whether it was read & what it holds, in that order.
+// / Its mark is 0 where it was kept as it was, & 1 where it was deflated, which is inflated no further than the length it holds. Any other
+// / mark, or a chunk that does not hold exactly that length once it is read, is not read, & nothing it holds is handed on. A deflated
+// / chunk cannot be read where PHP's zlib extension is missing.
+function openChunkBody($chunkBody, $chunkLength) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $BodyWasOpened = FALSE;
+  $PlainChunk = '';
+  $chunkMark = -1;
+  $keptBytes = $inflatedBytes = '';
+  if (is_string($chunkBody) && strlen($chunkBody) >= 1 && is_int($chunkLength) && $chunkLength > 0) {
+    $chunkMark = ord($chunkBody[0]);
+    $keptBytes = substr($chunkBody, 1); }
+  if ($chunkMark === 0) $PlainChunk = $keptBytes;
+  else if ($chunkMark === 1 && compressionIsAvailable()) {
+    $inflatedBytes = @gzinflate($keptBytes, $chunkLength);
+    if (is_string($inflatedBytes)) $PlainChunk = $inflatedBytes; }
+  $BodyWasOpened = (($chunkMark === 0 or $chunkMark === 1) && strlen($PlainChunk) === $chunkLength);
+  if (!$BodyWasOpened) shredEncryptionBytes($PlainChunk);
+  if (!is_string($PlainChunk)) $PlainChunk = '';
+  shredEncryptionBytes($keptBytes);
+  shredEncryptionBytes($inflatedBytes);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $BodyWasOpened & $PlainChunk are not purged, because they are the return values. The chunk handed in is purged here as every
+  // / argument is, which leaves the caller's own copy for the caller to shred.
+  purgeSensitiveMemory($EnableMemoryProtection, $chunkMark, $keptBytes, $inflatedBytes, $chunkBody, $chunkLength);
+  return array($BodyWasOpened, $PlainChunk); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to read & open one chunk of an encrypted file at either version of the format, from v5.1.7.
+// / Accepts the handle on the file, its header as readEncryptionHeader() describes it, the file's key & the chunk's index. Returns whether
+// / it was opened & what it holds, in that order.
+// / A chunk of the first version is where its index puts it, & one of the compressed version where the file's index says, as
+// / compressedChunkPlace() finds it, & is read as openChunkBody() reads it. A header described before v5.1.7 names no Version, &
+// / is the first. Each chunk is opened, & so checked, before anything it holds is handed on, & one that does not open, or that does not
+// / hold exactly what a chunk at that index holds, hands on nothing.
+function readEncryptedChunk($fileHandle, $encryptionHeader, $fileKey, $chunkIndex) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $ChunkWasRead = FALSE;
+  $PlainChunk = '';
+  $encryptionFormat = array();
+  $sealedChunk = $chunkBody = '';
+  $headerIsUsable = $chunkIsLast = $chunkWasOpened = $bodyWasOpened = FALSE;
+  $formatVersion = $chunkLength = $chunkStart = $chunkBytes = 0;
+  $encryptionFormat = encryptionFormat();
+  $headerIsUsable = (is_resource($fileHandle) && is_array($encryptionHeader) && isset($encryptionHeader['Length'], $encryptionHeader['Chunks'], $encryptionHeader['Prefix'], $encryptionHeader['Hash'])
+    && is_int($chunkIndex) && $chunkIndex >= 0 && $chunkIndex < (int)$encryptionHeader['Chunks']);
+  $formatVersion = (int)($encryptionHeader['Version'] ?? $encryptionFormat['Version']);
+  if ($headerIsUsable) {
+    $chunkIsLast = ($chunkIndex === (int)$encryptionHeader['Chunks'] - 1);
+    $chunkLength = $chunkIsLast ? (int)$encryptionHeader['Length'] - $chunkIndex * $encryptionFormat['ChunkBytes'] : $encryptionFormat['ChunkBytes'];
+    if ($formatVersion === $encryptionFormat['Version']) list ($chunkStart, $chunkBytes) = array($encryptionFormat['HeaderBytes'] + $chunkIndex * ($encryptionFormat['ChunkBytes'] + $encryptionFormat['TagBytes']), $chunkLength + $encryptionFormat['TagBytes']);
+    else if ($formatVersion === $encryptionFormat['CompressedVersion']) list ($chunkStart, $chunkBytes) = compressedChunkPlace($fileHandle, $encryptionHeader, $chunkIndex); }
+  if ($chunkBytes > 0 && @fseek($fileHandle, $chunkStart) === 0) $sealedChunk = readEncryptionBytes($fileHandle, $chunkBytes);
+  if ($chunkBytes > 0 && strlen($sealedChunk) === $chunkBytes) list ($chunkWasOpened, $chunkBody) = cryptEncryptionChunk(FALSE, $sealedChunk, $chunkIndex, $chunkIsLast, $encryptionHeader['Prefix'], $encryptionHeader['Hash'], $fileKey);
+  if ($chunkWasOpened && $formatVersion === $encryptionFormat['Version']) list ($bodyWasOpened, $PlainChunk) = array(TRUE, $chunkBody);
+  else if ($chunkWasOpened) list ($bodyWasOpened, $PlainChunk) = openChunkBody($chunkBody, $chunkLength);
+  $ChunkWasRead = ($bodyWasOpened && is_string($PlainChunk) && strlen($PlainChunk) === $chunkLength);
+  if (!$ChunkWasRead) shredEncryptionBytes($PlainChunk);
+  if (!is_string($PlainChunk)) $PlainChunk = '';
+  shredEncryptionBytes($chunkBody);
   shredEncryptionBytes($sealedChunk);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $encryptionFormat, $encryptionHeader, $headerBytes, $fileKey, $plainChunk, $sealedChunk, $trailingByte, $headerWasMade, $headerIsJudged, $chunkWasSealed, $streamFailed, $chunkIsLast, $chunkIndex, $chunkLength, $sourceHandle, $plainBytes, $targetHandle, $dataKey, $keyId);
-  return array($StreamWasEncrypted, $BytesWritten, $StreamIsJudged); }
+  // / $ChunkWasRead & $PlainChunk are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $encryptionFormat, $sealedChunk, $chunkBody, $headerIsUsable, $chunkIsLast, $chunkWasOpened, $bodyWasOpened, $formatVersion, $chunkLength, $chunkStart, $chunkBytes, $fileHandle, $encryptionHeader, $fileKey, $chunkIndex);
+  return array($ChunkWasRead, $PlainChunk); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to write an encrypted file at either version of the format, from a plain handle or from an encrypted file, from v5.1.7.
+// / Accepts the handle read from, the header of the encrypted file it is, or an empty list where it is plain, that file's own key, the
+// / length a plain handle holds, the handle written to, the key the new file's key is sealed with, its identifier & whether to compress.
+// / Returns whether the whole file was written, how many bytes were, a sanity check & whether it was written compressed, in that order.
+// / It is what encryptFileStream() & reencryptFileStream() did before v5.1.7. A plain handle is read in order, & must hold
+// / exactly the length named & nothing after it. An encrypted file is read a chunk at a time, at either version, by readEncryptedChunk(),
+// / & a chunk that does not open stops it, so nothing changed is ever sealed again as though it were what was stored. An encrypted file
+// / must be exactly as long as its header says, & where it is compressed, end with the footer its index ends with & nothing after it.
+// / A file is written compressed only where it is asked for, PHP's zlib extension is here & it holds anything. A file of one chunk is
+// / written compressed only where its chunk deflated is smaller by more than a compressed file's mark, entry & footer take, & is written
+// / at the first version, exactly as it would be otherwise, where it is not. Each chunk of a compressed file is deflated where that makes
+// / it smaller, & kept as it was where it does not, beside its mark, so a longer file that does not shrink takes 9 bytes a chunk & 16 more
+// / than it would otherwise. After four chunks in a row that do not shrink, only every sixteenth is tried, until one does, so a file that
+// / cannot be compressed costs little more to write, & one that shrinks after a part that does not still shrinks. Where each chunk ends is kept in a temporary stream as it is written, & copied after
+// / the last as the file's index. One chunk of what was stored is held at a time, in each form it takes on its way.
+// / Returns a sanity check, because it is longer than 35 lines. The bytes written are what the version written takes where it is whole.
+function writeEncryptedStream($sourceHandle, $sourceHeader, $sourceFileKey, $plainBytes, $targetHandle, $dataKey, $keyId, $compressChunks) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $StreamWasWritten = $StreamIsJudged = $StreamWasCompressed = FALSE;
+  $BytesWritten = 0;
+  $encryptionFormat = $encryptionHeader = array();
+  $headerBytes = $fileKey = $plainChunk = $packedChunk = $chunkBody = $sealedChunk = $trailingByte = '';
+  $sourceIsSealed = $headerWasMade = $headerIsJudged = $chunkWasRead = $chunkWasSealed = $streamFailed = $chunkIsLast = $chunkIsTried = FALSE;
+  $chunkIndex = $chunkLength = $chunkCount = $formatVersion = $storedBytes = $missedInARow = $indexBytes = $expectedBytes = $sourceVersion = 0;
+  $fileLength = -1;
+  $indexHandle = NULL;
+  $encryptionFormat = encryptionFormat();
+  $formatVersion = $encryptionFormat['Version'];
+  $sourceIsSealed = (is_array($sourceHeader) && count($sourceHeader) > 0);
+  if ($sourceIsSealed) $sourceVersion = (int)($sourceHeader['Version'] ?? $encryptionFormat['Version']);
+  if ($sourceIsSealed && isset($sourceHeader['Length'], $sourceHeader['Chunks'], $sourceHeader['Prefix'], $sourceHeader['Hash'])) $fileLength = (int)$sourceHeader['Length'];
+  else if (!$sourceIsSealed && is_int($plainBytes)) $fileLength = $plainBytes;
+  if ($fileLength >= 0 && encryptedFileBytes($fileLength) > 0 && is_resource($sourceHandle) && is_resource($targetHandle)) {
+    $chunkCount = max(1, intdiv($fileLength + $encryptionFormat['ChunkBytes'] - 1, $encryptionFormat['ChunkBytes']));
+    $chunkLength = ($chunkCount === 1) ? $fileLength : $encryptionFormat['ChunkBytes'];
+    // / The first chunk is read before the header is written, because a file of one chunk is compressed only where it shrinks.
+    if ($sourceIsSealed) list ($chunkWasRead, $plainChunk) = readEncryptedChunk($sourceHandle, $sourceHeader, $sourceFileKey, 0);
+    else list ($plainChunk, $chunkWasRead) = array(readEncryptionBytes($sourceHandle, $chunkLength), TRUE);
+    $chunkWasRead = ($chunkWasRead && strlen($plainChunk) === $chunkLength);
+    if ($chunkWasRead && $compressChunks === TRUE && $fileLength > 0 && compressionIsAvailable()) {
+      $packedChunk = @gzdeflate($plainChunk, $encryptionFormat['Level'], ZLIB_ENCODING_RAW);
+      if ($chunkCount > 1 or (is_string($packedChunk) && strlen($packedChunk) + $encryptionFormat['MarkBytes'] + $encryptionFormat['EntryBytes'] + $encryptionFormat['FooterBytes'] < $chunkLength))
+        $formatVersion = $encryptionFormat['CompressedVersion']; }
+    if ($formatVersion === $encryptionFormat['CompressedVersion']) $indexHandle = @fopen('php://temp/maxmemory:1048576', 'w+b');
+    if ($chunkWasRead && ($formatVersion === $encryptionFormat['Version'] or is_resource($indexHandle)))
+      list ($headerWasMade, $headerBytes, $encryptionHeader, $fileKey, $headerIsJudged) = makeEncryptionHeaderAt($fileLength, $dataKey, $keyId, $formatVersion); }
+  if ($headerWasMade && $headerIsJudged && @fwrite($targetHandle, $headerBytes) === strlen($headerBytes)) {
+    $BytesWritten = strlen($headerBytes);
+    for ($chunkIndex = 0; $chunkIndex < $chunkCount && !$streamFailed; $chunkIndex++) {
+      redeclare($chunkIsLast, ($chunkIndex === $chunkCount - 1));
+      redeclare($chunkLength, $chunkIsLast ? $fileLength - $chunkIndex * $encryptionFormat['ChunkBytes'] : $encryptionFormat['ChunkBytes']);
+      // / The first chunk was read already, & each after it is read as its turn comes.
+      if ($chunkIndex > 0) {
+        shredEncryptionBytes($plainChunk);
+        if ($sourceIsSealed) list ($chunkWasRead, $plainChunk) = readEncryptedChunk($sourceHandle, $sourceHeader, $sourceFileKey, $chunkIndex);
+        else list ($plainChunk, $chunkWasRead) = array(readEncryptionBytes($sourceHandle, $chunkLength), TRUE); }
+      if (!$chunkWasRead or strlen($plainChunk) !== $chunkLength) {
+        $streamFailed = TRUE;
+        continue; }
+      shredEncryptionBytes($chunkBody);
+      if ($formatVersion === $encryptionFormat['Version']) $chunkBody = $plainChunk;
+      else {
+        redeclare($chunkIsTried, ($missedInARow < 4 or $chunkIndex % 16 === 0));
+        if ($chunkIndex > 0) shredEncryptionBytes($packedChunk);
+        if ($chunkIndex > 0 && $chunkIsTried) $packedChunk = @gzdeflate($plainChunk, $encryptionFormat['Level'], ZLIB_ENCODING_RAW);
+        if ($chunkIsTried && is_string($packedChunk) && strlen($packedChunk) < $chunkLength) list ($chunkBody, $missedInARow) = array("\x01".$packedChunk, 0);
+        else {
+          $chunkBody = "\x00".$plainChunk;
+          if ($chunkIsTried) $missedInARow++; } }
+      shredEncryptionBytes($sealedChunk);
+      list ($chunkWasSealed, $sealedChunk) = cryptEncryptionChunk(TRUE, $chunkBody, $chunkIndex, $chunkIsLast, $encryptionHeader['Prefix'], $encryptionHeader['Hash'], $fileKey);
+      if (!$chunkWasSealed or @fwrite($targetHandle, $sealedChunk) !== strlen($sealedChunk)) $streamFailed = TRUE;
+      else {
+        $BytesWritten += strlen($sealedChunk);
+        $storedBytes += strlen($sealedChunk);
+        if ($formatVersion === $encryptionFormat['CompressedVersion'] && @fwrite($indexHandle, encryptionCountBytes($storedBytes)) !== $encryptionFormat['EntryBytes']) $streamFailed = TRUE; } }
+    // / A handle that holds more than it was said to hold is not the file it was said to be. A plain one is read on from its last chunk,
+    // / an encrypted one from where its header says it ends, & a compressed one from its footer, which must still be where its index ends.
+    if (!$streamFailed && $sourceIsSealed && $sourceVersion === $encryptionFormat['CompressedVersion']) {
+      if (@fseek($sourceHandle, (int)($sourceHeader['Table'] ?? 0) + $chunkCount * $encryptionFormat['EntryBytes']) !== 0
+        or readEncryptionBytes($sourceHandle, $encryptionFormat['FooterBytes']) !== $encryptionFormat['IndexMagic'].encryptionCountBytes($chunkCount)) $streamFailed = TRUE; }
+    else if (!$streamFailed && $sourceIsSealed && @fseek($sourceHandle, encryptedFileBytes($fileLength)) !== 0) $streamFailed = TRUE;
+    if (!$streamFailed) $trailingByte = readEncryptionBytes($sourceHandle, 1);
+    if ($trailingByte !== '') $streamFailed = TRUE;
+    // / A compressed file's index follows its last chunk, & its footer ends it.
+    if (!$streamFailed && $formatVersion === $encryptionFormat['CompressedVersion']) {
+      if (@rewind($indexHandle)) $indexBytes = (int)@stream_copy_to_stream($indexHandle, $targetHandle);
+      if ($indexBytes !== $chunkCount * $encryptionFormat['EntryBytes'] or @fwrite($targetHandle, $encryptionFormat['IndexMagic'].encryptionCountBytes($chunkCount)) !== $encryptionFormat['FooterBytes']) $streamFailed = TRUE;
+      else $BytesWritten += $indexBytes + $encryptionFormat['FooterBytes']; }
+    $expectedBytes = ($formatVersion === $encryptionFormat['Version']) ? encryptedFileBytes($fileLength) : $encryptionFormat['HeaderBytes'] + $storedBytes + $chunkCount * $encryptionFormat['EntryBytes'] + $encryptionFormat['FooterBytes'];
+    $StreamWasCompressed = ($formatVersion === $encryptionFormat['CompressedVersion']);
+    $StreamWasWritten = (!$streamFailed && @fflush($targetHandle) && $BytesWritten === $expectedBytes); }
+  if (is_resource($indexHandle)) fclose($indexHandle);
+  $StreamIsJudged = (!$StreamWasWritten or ($BytesWritten === $expectedBytes && $BytesWritten <= max(encryptedFileBytes($fileLength), compressedFileBytesAtMost($fileLength))));
+  if (!$StreamWasWritten) $StreamWasCompressed = FALSE;
+  shredEncryptionBytes($plainChunk);
+  shredEncryptionBytes($packedChunk);
+  shredEncryptionBytes($chunkBody);
+  shredEncryptionBytes($sealedChunk);
+  shredEncryptionBytes($fileKey);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $StreamWasWritten, $BytesWritten, $StreamIsJudged & $StreamWasCompressed are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $encryptionFormat, $encryptionHeader, $headerBytes, $fileKey, $plainChunk, $packedChunk, $chunkBody, $sealedChunk, $trailingByte, $sourceIsSealed, $headerWasMade, $headerIsJudged, $chunkWasRead,
+    $chunkWasSealed, $streamFailed, $chunkIsLast, $chunkIsTried, $chunkIndex, $chunkLength, $chunkCount, $formatVersion, $storedBytes, $missedInARow, $indexBytes, $expectedBytes, $sourceVersion, $fileLength, $indexHandle, $sourceHandle, $sourceHeader,
+    $sourceFileKey, $plainBytes, $targetHandle, $dataKey, $keyId, $compressChunks);
+  return array($StreamWasWritten, $BytesWritten, $StreamIsJudged, $StreamWasCompressed); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -474,6 +800,8 @@ function encryptFileStream($sourceHandle, $plainBytes, $targetHandle, $dataKey, 
 // / chunk opened, & the bytes asked for are ignored, so an empty file that was tampered with is told apart from one that is whole.
 // / Where the handle written to is PHP's output, each chunk is flushed, so a browser receives a long file as it is read, & a browser
 // / that went away stops it.
+// / From v5.1.7 each chunk is read by readEncryptedChunk(), so a compressed file is read as one that is not, & a range of
+// / one opens only the chunks it asks for too, as its index says where each is.
 // / Returns a sanity check, because it is longer than 35 lines. The bytes written are what was asked for where every one was written.
 function decryptFileRange($fileHandle, $encryptionHeader, $fileKey, $firstByte, $lastByte, $targetHandle, $flushOutput) {
   // / Set variables.
@@ -481,49 +809,42 @@ function decryptFileRange($fileHandle, $encryptionHeader, $fileKey, $firstByte, 
   $RangeWasDecrypted = $RangeIsJudged = FALSE;
   $BytesWritten = 0;
   $encryptionFormat = array();
-  $sealedChunk = $plainChunk = $sentPart = '';
-  $chunkWasOpened = $rangeFailed = $chunkIsLast = $rangeIsUsable = FALSE;
+  $plainChunk = $sentPart = '';
+  $chunkWasOpened = $rangeFailed = $rangeIsUsable = FALSE;
   $chunkIndex = $firstChunk = $lastChunk = $chunkLength = $partStart = $partEnd = $bytesAsked = 0;
   $encryptionFormat = encryptionFormat();
   $rangeIsUsable = (is_resource($fileHandle) && is_resource($targetHandle) && is_array($encryptionHeader) && isset($encryptionHeader['Length'], $encryptionHeader['Chunks'], $encryptionHeader['Prefix'], $encryptionHeader['Hash'])
     && is_int($firstByte) && is_int($lastByte));
   if ($rangeIsUsable && $encryptionHeader['Length'] === 0) {
     // / A file of nothing holds one chunk of nothing, sealed as the last, which is opened & writes nothing.
-    if (@fseek($fileHandle, $encryptionFormat['HeaderBytes']) === 0) $sealedChunk = readEncryptionBytes($fileHandle, $encryptionFormat['TagBytes']);
-    list ($chunkWasOpened, $plainChunk) = cryptEncryptionChunk(FALSE, $sealedChunk, 0, TRUE, $encryptionHeader['Prefix'], $encryptionHeader['Hash'], $fileKey);
+    list ($chunkWasOpened, $plainChunk) = readEncryptedChunk($fileHandle, $encryptionHeader, $fileKey, 0);
     $RangeWasDecrypted = ($chunkWasOpened && $plainChunk === ''); }
   else if ($rangeIsUsable && $firstByte >= 0 && $lastByte >= $firstByte && $lastByte < $encryptionHeader['Length']) {
     $bytesAsked = $lastByte - $firstByte + 1;
     $firstChunk = intdiv($firstByte, $encryptionFormat['ChunkBytes']);
     $lastChunk = intdiv($lastByte, $encryptionFormat['ChunkBytes']);
     for ($chunkIndex = $firstChunk; $chunkIndex <= $lastChunk && !$rangeFailed; $chunkIndex++) {
-      redeclare($chunkIsLast, ($chunkIndex === $encryptionHeader['Chunks'] - 1));
-      redeclare($chunkLength, $chunkIsLast ? $encryptionHeader['Length'] - $chunkIndex * $encryptionFormat['ChunkBytes'] : $encryptionFormat['ChunkBytes']);
-      shredEncryptionBytes($sealedChunk);
+      redeclare($chunkLength, ($chunkIndex === $encryptionHeader['Chunks'] - 1) ? $encryptionHeader['Length'] - $chunkIndex * $encryptionFormat['ChunkBytes'] : $encryptionFormat['ChunkBytes']);
       shredEncryptionBytes($plainChunk);
       shredEncryptionBytes($sentPart);
-      if (@fseek($fileHandle, $encryptionFormat['HeaderBytes'] + $chunkIndex * ($encryptionFormat['ChunkBytes'] + $encryptionFormat['TagBytes'])) !== 0) $rangeFailed = TRUE;
+      list ($chunkWasOpened, $plainChunk) = readEncryptedChunk($fileHandle, $encryptionHeader, $fileKey, $chunkIndex);
+      if (!$chunkWasOpened or strlen($plainChunk) !== $chunkLength) $rangeFailed = TRUE;
       else {
-        $sealedChunk = readEncryptionBytes($fileHandle, $chunkLength + $encryptionFormat['TagBytes']);
-        list ($chunkWasOpened, $plainChunk) = cryptEncryptionChunk(FALSE, $sealedChunk, $chunkIndex, $chunkIsLast, $encryptionHeader['Prefix'], $encryptionHeader['Hash'], $fileKey);
-        if (!$chunkWasOpened or strlen($plainChunk) !== $chunkLength) $rangeFailed = TRUE;
-        else {
-          redeclare($partStart, ($chunkIndex === $firstChunk) ? $firstByte - $chunkIndex * $encryptionFormat['ChunkBytes'] : 0);
-          redeclare($partEnd, ($chunkIndex === $lastChunk) ? $lastByte - $chunkIndex * $encryptionFormat['ChunkBytes'] : $chunkLength - 1);
-          $sentPart = ($partStart === 0 && $partEnd === $chunkLength - 1) ? $plainChunk : substr($plainChunk, $partStart, $partEnd - $partStart + 1);
-          if (@fwrite($targetHandle, $sentPart) !== strlen($sentPart)) $rangeFailed = TRUE;
-          else $BytesWritten += strlen($sentPart);
-          if ($flushOutput === TRUE) {
-            @fflush($targetHandle);
-            flush();
-            if (connection_aborted() !== 0) $rangeFailed = TRUE; } } } }
+        redeclare($partStart, ($chunkIndex === $firstChunk) ? $firstByte - $chunkIndex * $encryptionFormat['ChunkBytes'] : 0);
+        redeclare($partEnd, ($chunkIndex === $lastChunk) ? $lastByte - $chunkIndex * $encryptionFormat['ChunkBytes'] : $chunkLength - 1);
+        $sentPart = ($partStart === 0 && $partEnd === $chunkLength - 1) ? $plainChunk : substr($plainChunk, $partStart, $partEnd - $partStart + 1);
+        if (@fwrite($targetHandle, $sentPart) !== strlen($sentPart)) $rangeFailed = TRUE;
+        else $BytesWritten += strlen($sentPart);
+        if ($flushOutput === TRUE) {
+          @fflush($targetHandle);
+          flush();
+          if (connection_aborted() !== 0) $rangeFailed = TRUE; } } }
     $RangeWasDecrypted = (!$rangeFailed && $BytesWritten === $bytesAsked); }
   $RangeIsJudged = (!$RangeWasDecrypted or $BytesWritten === $bytesAsked);
   shredEncryptionBytes($sentPart);
   shredEncryptionBytes($plainChunk);
-  shredEncryptionBytes($sealedChunk);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $encryptionFormat, $sealedChunk, $plainChunk, $sentPart, $chunkWasOpened, $rangeFailed, $chunkIsLast, $rangeIsUsable, $chunkIndex, $firstChunk, $lastChunk, $chunkLength, $partStart, $partEnd, $bytesAsked, $fileHandle, $encryptionHeader, $fileKey, $firstByte, $lastByte, $targetHandle, $flushOutput);
+  purgeSensitiveMemory($EnableMemoryProtection, $encryptionFormat, $plainChunk, $sentPart, $chunkWasOpened, $rangeFailed, $rangeIsUsable, $chunkIndex, $firstChunk, $lastChunk, $chunkLength, $partStart, $partEnd, $bytesAsked, $fileHandle, $encryptionHeader, $fileKey, $firstByte, $lastByte, $targetHandle, $flushOutput);
   return array($RangeWasDecrypted, $BytesWritten, $RangeIsJudged); }
 // / -----------------------------------------------------------------------------------
 
@@ -532,26 +853,17 @@ function decryptFileRange($fileHandle, $encryptionHeader, $fileKey, $firstByte, 
 // / Accepts the handle on the file, its header, the file's key & the chunk's index. Returns TRUE when it opens.
 // / A download checks the first chunk it sends before it sends anything, so a file damaged there is answered as unavailable, rather
 // / than sent as a download that stops.
+// / From v5.1.7 the chunk is read by readEncryptedChunk(), so the chunk of a compressed file must open & read back whole too.
 function encryptedChunkOpens($fileHandle, $encryptionHeader, $fileKey, $chunkIndex) {
   // / Set variables.
   global $EnableMemoryProtection;
   $ChunkOpens = FALSE;
-  $encryptionFormat = array();
-  $sealedChunk = $plainChunk = '';
-  $chunkIsLast = $chunkWasOpened = FALSE;
-  $chunkLength = 0;
-  $encryptionFormat = encryptionFormat();
-  if (is_resource($fileHandle) && is_array($encryptionHeader) && isset($encryptionHeader['Length'], $encryptionHeader['Chunks'], $encryptionHeader['Prefix'], $encryptionHeader['Hash'])
-    && is_int($chunkIndex) && $chunkIndex >= 0 && $chunkIndex < $encryptionHeader['Chunks']) {
-    $chunkIsLast = ($chunkIndex === $encryptionHeader['Chunks'] - 1);
-    $chunkLength = $chunkIsLast ? $encryptionHeader['Length'] - $chunkIndex * $encryptionFormat['ChunkBytes'] : $encryptionFormat['ChunkBytes'];
-    if (@fseek($fileHandle, $encryptionFormat['HeaderBytes'] + $chunkIndex * ($encryptionFormat['ChunkBytes'] + $encryptionFormat['TagBytes'])) === 0) $sealedChunk = readEncryptionBytes($fileHandle, $chunkLength + $encryptionFormat['TagBytes']);
-    list ($chunkWasOpened, $plainChunk) = cryptEncryptionChunk(FALSE, $sealedChunk, $chunkIndex, $chunkIsLast, $encryptionHeader['Prefix'], $encryptionHeader['Hash'], $fileKey);
-    $ChunkOpens = ($chunkWasOpened && strlen($plainChunk) === $chunkLength); }
+  $plainChunk = '';
+  list ($ChunkOpens, $plainChunk) = readEncryptedChunk($fileHandle, $encryptionHeader, $fileKey, $chunkIndex);
   shredEncryptionBytes($plainChunk);
-  shredEncryptionBytes($sealedChunk);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $encryptionFormat, $sealedChunk, $plainChunk, $chunkIsLast, $chunkWasOpened, $chunkLength, $fileHandle, $encryptionHeader, $fileKey, $chunkIndex);
+  // / $ChunkOpens is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $plainChunk, $fileHandle, $encryptionHeader, $fileKey, $chunkIndex);
   return $ChunkOpens; }
 // / -----------------------------------------------------------------------------------
 
@@ -562,50 +874,41 @@ function encryptedChunkOpens($fileHandle, $encryptionHeader, $fileKey, $chunkInd
 // / It is how a file the data key encrypted comes to be encrypted with its user's key. Each chunk is opened, & so checked, & sealed again
 // / under a new file key at once, so no more than one chunk of what was stored is ever held, & a chunk that does not open stops it, so
 // / nothing changed is ever sealed again as though it were what was stored. The file read must be exactly as long as its header says.
-// / Returns a sanity check, because it is longer than 35 lines. The bytes written are what a file of that length takes where it is whole.
+// / From v5.1.7 writeEncryptedStream() writes it, at the first version of the format, from a file at either version, so a
+// / compressed file is written again as one that is not, & must be exactly as long as its header & its index say.
+// / Returns a sanity check, because writeEncryptedStream() does. The bytes written are what a file of that length takes where it is whole.
 function reencryptFileStream($sourceHandle, $sourceHeader, $sourceFileKey, $targetHandle, $dataKey, $keyId) {
   // / Set variables.
   global $EnableMemoryProtection;
   $StreamWasReencrypted = $StreamIsJudged = FALSE;
   $BytesWritten = 0;
-  $encryptionFormat = $encryptionHeader = array();
-  $headerBytes = $fileKey = $sealedChunk = $plainChunk = $resealedChunk = $trailingByte = '';
-  $headerWasMade = $headerIsJudged = $chunkWasOpened = $chunkWasSealed = $streamFailed = $chunkIsLast = FALSE;
-  $chunkIndex = $chunkLength = 0;
-  $plainBytes = -1;
-  $encryptionFormat = encryptionFormat();
-  if (is_array($sourceHeader) && isset($sourceHeader['Length'], $sourceHeader['Chunks'], $sourceHeader['Prefix'], $sourceHeader['Hash'])) $plainBytes = (int)$sourceHeader['Length'];
-  if ($plainBytes >= 0 && is_resource($sourceHandle) && is_resource($targetHandle) && @fseek($sourceHandle, $encryptionFormat['HeaderBytes']) === 0)
-    list ($headerWasMade, $headerBytes, $encryptionHeader, $fileKey, $headerIsJudged) = makeEncryptionHeader($plainBytes, $dataKey, $keyId);
-  if ($headerWasMade && $headerIsJudged && $encryptionHeader['Chunks'] === (int)$sourceHeader['Chunks'] && @fwrite($targetHandle, $headerBytes) === strlen($headerBytes)) {
-    $BytesWritten = strlen($headerBytes);
-    for ($chunkIndex = 0; $chunkIndex < $encryptionHeader['Chunks'] && !$streamFailed; $chunkIndex++) {
-      redeclare($chunkIsLast, ($chunkIndex === $encryptionHeader['Chunks'] - 1));
-      redeclare($chunkLength, $chunkIsLast ? $plainBytes - $chunkIndex * $encryptionFormat['ChunkBytes'] : $encryptionFormat['ChunkBytes']);
-      shredEncryptionBytes($sealedChunk);
-      $sealedChunk = readEncryptionBytes($sourceHandle, $chunkLength + $encryptionFormat['TagBytes']);
-      if (strlen($sealedChunk) !== $chunkLength + $encryptionFormat['TagBytes']) $streamFailed = TRUE;
-      else {
-        shredEncryptionBytes($plainChunk);
-        list ($chunkWasOpened, $plainChunk) = cryptEncryptionChunk(FALSE, $sealedChunk, $chunkIndex, $chunkIsLast, $sourceHeader['Prefix'], $sourceHeader['Hash'], $sourceFileKey);
-        if (!$chunkWasOpened or strlen($plainChunk) !== $chunkLength) $streamFailed = TRUE;
-        else {
-          shredEncryptionBytes($resealedChunk);
-          list ($chunkWasSealed, $resealedChunk) = cryptEncryptionChunk(TRUE, $plainChunk, $chunkIndex, $chunkIsLast, $encryptionHeader['Prefix'], $encryptionHeader['Hash'], $fileKey);
-          if (!$chunkWasSealed or @fwrite($targetHandle, $resealedChunk) !== strlen($resealedChunk)) $streamFailed = TRUE;
-          else $BytesWritten += strlen($resealedChunk); } } }
-    // / A file that holds more than its header says is not the file its header describes.
-    if (!$streamFailed) $trailingByte = readEncryptionBytes($sourceHandle, 1);
-    if ($trailingByte !== '') $streamFailed = TRUE;
-    $StreamWasReencrypted = (!$streamFailed && @fflush($targetHandle) && $BytesWritten === encryptedFileBytes($plainBytes)); }
-  $StreamIsJudged = (!$StreamWasReencrypted or $BytesWritten === encryptedFileBytes($plainBytes));
-  shredEncryptionBytes($sealedChunk);
-  shredEncryptionBytes($plainChunk);
-  shredEncryptionBytes($resealedChunk);
+  $streamWasCompressed = FALSE;
+  list ($StreamWasReencrypted, $BytesWritten, $StreamIsJudged, $streamWasCompressed) = writeEncryptedStream($sourceHandle, (is_array($sourceHeader) ? $sourceHeader : array()), $sourceFileKey, -1, $targetHandle, $dataKey, $keyId, FALSE);
+  $StreamIsJudged = ($StreamIsJudged && !$streamWasCompressed && (!$StreamWasReencrypted or $BytesWritten === encryptedFileBytes((int)($sourceHeader['Length'] ?? -1))));
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $encryptionFormat, $encryptionHeader, $headerBytes, $fileKey, $sealedChunk, $plainChunk, $resealedChunk, $trailingByte, $headerWasMade, $headerIsJudged, $chunkWasOpened, $chunkWasSealed,
-    $streamFailed, $chunkIsLast, $chunkIndex, $chunkLength, $plainBytes, $sourceHandle, $sourceHeader, $sourceFileKey, $targetHandle, $dataKey, $keyId);
+  // / $StreamWasReencrypted, $BytesWritten & $StreamIsJudged are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $streamWasCompressed, $sourceHandle, $sourceHeader, $sourceFileKey, $targetHandle, $dataKey, $keyId);
   return array($StreamWasReencrypted, $BytesWritten, $StreamIsJudged); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to encrypt an encrypted file again under another key, compressing each chunk where that saves room, from v5.1.7.
+// / Accepts the handle on the encrypted file, its header, its own key, the handle written to, the key it is to be sealed with now & that
+// / key's identifier. Returns whether the whole file was written, how many bytes were, a sanity check & whether it was written
+// / compressed, in that order.
+// / It is reencryptFileStream() for a space that compresses what is written to it, from a file at either version, as
+// / writeEncryptedStream() writes it.
+// / Returns a sanity check, because writeEncryptedStream() does. The bytes written are what the version written takes where it is whole.
+function recompressFileStream($sourceHandle, $sourceHeader, $sourceFileKey, $targetHandle, $dataKey, $keyId) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $StreamWasReencrypted = $StreamIsJudged = $StreamWasCompressed = FALSE;
+  $BytesWritten = 0;
+  list ($StreamWasReencrypted, $BytesWritten, $StreamIsJudged, $StreamWasCompressed) = writeEncryptedStream($sourceHandle, (is_array($sourceHeader) ? $sourceHeader : array()), $sourceFileKey, -1, $targetHandle, $dataKey, $keyId, TRUE);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $StreamWasReencrypted, $BytesWritten, $StreamIsJudged & $StreamWasCompressed are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $sourceHandle, $sourceHeader, $sourceFileKey, $targetHandle, $dataKey, $keyId);
+  return array($StreamWasReencrypted, $BytesWritten, $StreamIsJudged, $StreamWasCompressed); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

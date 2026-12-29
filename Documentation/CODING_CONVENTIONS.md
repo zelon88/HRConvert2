@@ -15,7 +15,7 @@ The HRProprietary Engine provides a coherent application environment. It is bund
 
 | Metric | Minimum Operational Requirements |
 | :--- | :--- |
-| **Hardware** | Raspberry Pi Model B+ (or any standard x86 / x64 architecture computing platform) |
+| **Hardware** | See the application's README, where its requirements are kept & checked. |
 | **Environment** | Debian Linux + Apache Web Server v2.4 + PHP v8.0 or greater |
 
 > ⚙️ **Core Dependencies:** What the Engine itself needs is `Resources/Engine/depends.php`, and `--setup` installs it with the application's own half. Run `php <entry point> -v` to see what an installation has.

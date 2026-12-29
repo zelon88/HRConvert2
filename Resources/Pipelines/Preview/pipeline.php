@@ -12,8 +12,8 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.9.
-// / The Preview pipeline, from v4.4.8. pipelineCore.php loads it only to dispatch a Preview operation.
+// / v5.1.8.
+// / The Preview pipeline, from v5.1.7. pipelineCore.php loads it only to dispatch a Preview operation.
 // / Error block 9200 through 9219 belongs to this pipeline.
 // / It declares the Blender shared module, which Pipeline Core loads before it.
 // / It is an operation pipeline, which takes a selection of models & draws a picture of each one, with Blender, beside it in the session.
@@ -22,8 +22,8 @@
 // / It is dispatched by runOperationPipeline('Preview'), never through convert().
 // / Blender reads the model with the importer its format names, frames it with a camera of its own & draws it with Workbench, through
 // / Mesa with no GPU, or with Cycles on the processor, inside the sandbox, as a jpg or a webp.
-// / Files are scanned through runVirusScan(), & verifyFile(), previewOperationFormats() & placeSessionFile() are the core's.
-// / judgeInputAtGate() is the Pipeline Core's & cleanFiles() & removeGateFolder() the Engine's.
+// / Files are scanned through runVirusScan(). judgeInputAtGate() & previewOperationFormats() are the Pipeline Core's, & verifyFile(),
+// / placeSessionFile(), cleanFiles() & removeGateFolder() the Engine's.
 // / See Documentation/ABOUT_PIPELINE_COMPONENTS.txt for the contracts this file obeys.
 // /
 // / <3 Open-Source
@@ -37,7 +37,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 
 
 // / -----------------------------------------------------------------------------------
-// / A function to give the part of Blender's program that draws a picture of a scene, from v4.4.8.
+// / A function to give the part of Blender's program that draws a picture of a scene, from v5.1.7.
 // / Accepts nothing. Returns the Python, which follows blenderSceneProgram()'s & reads the input, the picture, the renderer & the format
 // / from its arguments.
 // / It frames every part of the scene that can be drawn, from above & to one side, with a camera of its own, & draws the first frame of
@@ -128,20 +128,20 @@ PYTHON;
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to draw one picture of one model, in a folder of its own, & place it in the session, from v4.4.8.
+// / A function to draw one picture of one model, in a folder of its own, & place it in the session, from v5.1.7.
 // / Accepts Blender's path, the verified copy of the model, the model's extension, the name the picture is given, the picture's format &
 // / the renderer, in that order.
 // / Returns whether a picture was placed, the name it was placed under & whether anything went wrong, in that order.
 // / The model is copied into the folder's in folder as input & its extension, so Blender reads no name a user chose, & the picture is
 // / written to its out folder. Blender is shown the one, read only, & the other. The kernel's copyFileWithoutFollowing() copies it, from
-// / v4.4.9, as verifyFile() copies one.
+// / v5.1.7, as verifyFile() copies one.
 // / The gate judges the copy first, where the pipeline names a program for its format, & Blender reads what the gate passed or the copy
 // / it wrote. A model the gate refused, or could not judge, is not drawn, & the Gate Core has said why.
 // / Where Workbench draws nothing, as where Mesa is missing, Cycles draws the picture instead, with a warning, because a subsystem that
 // / can fall back falls back before it errors.
 // / Blender runs through runPipelineCommand(), so a picture a run the time limit stopped or a signal ended left is removed by
 // / discardInterruptedOutput() before it can be placed.
-// / The folder is one makeSessionWorkFolder() makes beside the session's & removeWorkFolder() takes away, from v4.4.9, whatever happened in it.
+// / The folder is one makeSessionWorkFolder() makes beside the session's & removeWorkFolder() takes away, from v5.1.7, whatever happened in it.
 function previewOneModel($blenderBinary, $verifiedCopy, $fileExtension, $pictureName, $pictureFormat, $rendererName) {
   // / Set variables.
   global $Verbose, $DirSep, $Lol, $Lolol, $EnableMemoryProtection;
@@ -199,7 +199,7 @@ function previewOneModel($blenderBinary, $verifiedCopy, $fileExtension, $picture
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to draw a picture of each model of a selection, beside it, from v4.4.8.
+// / A function to draw a picture of each model of a selection, beside it, from v5.1.7.
 // / Accepts the models, the name to give each picture, the picture's format, which is jpg or webp, & the method, which is the renderer,
 // / workbench or cycles, in that order.
 // / Returns whether any picture was drawn, whether anything went wrong & the name of every picture it drew, in that order.

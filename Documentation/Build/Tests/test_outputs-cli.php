@@ -1,6 +1,7 @@
 <?php
-// HRProprietary Engine, from v5.1.0ur. The suite of how the OCR & LaTeX pipelines take what their tools leave, & of the pages of a PDF the
-// OCR & Image pipelines hand over, from HRConvert2 v4.4.9, for Purple_Team NCR-0040, NCR-0046, NCR-0047 & NCR-0051 & HOLD-0008.
+// HRProprietary Engine v5.1.7ur. The suite of how the OCR & LaTeX pipelines take what their tools leave, & of the pages of a PDF the
+// OCR & Image pipelines hand over, from HRConvert2 v4.4.9, for Purple_Team NCR-0040, NCR-0046, NCR-0047 & NCR-0051, HOLD-0008 & HOLD-0009.
+// From HRConvert2 v4.5.0 it is the suite of how a picture is asked for, & why one is refused, as well, for NCR-0061.
 //
 //   sudo bash Documentation/Build/Tests/contained.sh php Documentation/Build/Tests/test_outputs-cli.php [TREE]
 // Run it from the root of the application under test. A tree named after it is tested instead, & must be that root.
@@ -15,8 +16,10 @@
 // link as each thing a tool writes, with the user's folder on the same filesystem as the temporary location & on another, & holds that
 // nothing is followed. Part 3 does the same for LaTeX. Part 4 makes a picture of a PDF's pages with the Image pipeline, & counts a PDF's
 // pages as Image, OCR & the PDF pipeline do. Part 5 has ImageMagick end with 1 beside a picture it left, as the Image, Trace & Identify
-// pipelines run it.
-// A tree from before v4.4.9 has none of the functions its pages are counted & read by, so what is not there is not lifted & the rest runs.
+// pipelines run it. Part 6, from HRConvert2 v4.5.0, holds that a clear part of a picture is put on white where the format holds none, that a
+// picture of light is read & written as one, that the reason a picture was refused for is kept for its user, & that Identify asks for the
+// first picture of an animation it may not list.
+// A tree from before v5.1.7 has none of the functions its pages are counted & read by, so what is not there is not lifted & the rest runs.
 //
 // It writes only beneath its scratch folder & the second filesystem, & removes nothing there but what the code under test removes.
 
@@ -47,7 +50,7 @@ $VirusScan = FALSE;
 $DirSep = DIRECTORY_SEPARATOR;
 $Lol = PHP_EOL;
 $Lolol = PHP_EOL.PHP_EOL;
-// The flag the kernel sets for writing at a file's end, which OCR used until v4.4.9, so the suite reads an earlier tree too.
+// The flag the kernel sets for writing at a file's end, which OCR used until v5.1.7, so the suite reads an earlier tree too.
 $Append = FILE_APPEND;
 $CoreLoaded = TRUE;
 $SleepTimer = 0;
@@ -59,7 +62,6 @@ $ConvertLoc = '';
 $SesHash = 'a-day';
 $SesHash2 = 'a-session';
 $PermissionLevels = 0755;
-$StopCounter = 1;
 $EnablePerConversionLimits = TRUE;
 $TestLog = array();
 // What each command was handed to run in a sandbox with: its profile, the folder shown beside its files & its variables.
@@ -121,7 +123,7 @@ while [ "$#" -gt 0 ]; do
     xc:)
       if [ "$OUTPUTS_PLAN" = toolarge ]; then if [ -n "$marker" ]; then printf "%s %s\n" "${marker%% *}" "$held"; fi; echo "magick: width or height exceeds limit" >&2; exit 1; fi
       shift; continue;;
-    [Pp][Dd][Ff]:*|GIF:*|XPM:*|PNG:*)
+    [Pp][Dd][Ff]:*|GIF:*|XPM:*|PNG:*|EXR:*|HDR:*)
       in="${1#*:}"; number=
       case "$in" in *"["*"]") number="${in##*[}"; number="${number%]}"; in="${in%[*}"; asked=yes;; esac
       content=$(cat "$in"); word=
@@ -144,6 +146,7 @@ case "$out" in [A-Z]*:*) out="${out#*:}";; esac
 echo "$out" >> "$OUTPUTS_WROTE"
 if [ "$held" -eq 0 ]; then echo "magick: no images for write" >&2; if [ "$OUTPUTS_PLAN" = lostpages ]; then exit 0; fi; exit 1; fi
 if [ "$OUTPUTS_PLAN" = used ]; then echo "magick: cache resources exhausted" >&2; exit 1; fi
+if [ "$OUTPUTS_PLAN" = says ]; then echo "$OUTPUTS_SAYS" >&2; exit "$OUTPUTS_ENDS"; fi
 if [ -n "$marker" ]; then printf "%s %s\n" "${marker%% *}" "$held"; fi
 if [ "$OUTPUTS_PLAN" = black ]; then echo BLACK > "$out"; echo "magick: cache resources exhausted" >&2; exit 1; fi
 if [ "$OUTPUTS_PLAN" = warned ]; then echo "magick: a word about a tag it does not know" >&2; fi
@@ -168,6 +171,7 @@ image="$1"; out="$2.txt"; echo "$out" >> "$OUTPUTS_WROTE"
 second=no; case "$(cat "$image")" in *"PAGE NUMBER 2") second=yes;; esac
 case "$OUTPUTS_PLAN" in
   slow) sleep 1.1;;
+  muchtext) head -c "$OUTPUTS_BYTES" /dev/zero | tr "\\000" x > "$out"; exit 0;;
   halfread) if [ "$second" = yes ]; then printf "PAGE NUM" > "$out"; echo "Error during processing." >&2; exit 1; fi;;
   pagetextlink) if [ "$second" = yes ]; then ln -s "$OUTPUTS_SECRET" "$out"; exit 0; fi;;
   combinedlink) if [ "$second" = yes ]; then case "${2##*/}" in *-*) ln -s "$OUTPUTS_SECRET" "${2%-*}.txt";; *) ln -s "$OUTPUTS_SECRET" "$(dirname "$2")/document.txt";; esac; fi;;
@@ -225,14 +229,15 @@ liftFunctionsInto('oc', $workFolderFile, definedIn($workFolderFile, array('makeW
 liftFunctionsInto('oc', $decodersFile, definedIn($decodersFile, array('readPdfPageCount')), array());
 liftFunctionsInto('oc', $ocrFile, definedIn($ocrFile, array('runOcrTool', 'readScanPages', 'ocrFiles')), array('unlink', 'rename'));
 liftFunctionsInto('im', $decodersFile, definedIn($decodersFile, array('readPdfPageCount')), array());
-liftFunctionsInto('im', $imageFile, array('convertImages'), array('unlink'));
+liftFunctionsInto('im', $imageFile, definedIn($imageFile, array('imageRefusalReason', 'convertImages')), array('unlink'));
 liftFunctionsInto('tr', $traceFile, array('traceReduceImage'), array());
 liftFunctionsInto('tr', $workFolderFile, array('makeWorkFolder', 'runInWorkFolder', 'removeWorkFolder'), array('proc_open'));
 // Identify is asked what it makes of an answer, so what runs its tools is a stand-in that answers with what a check gives it. It asks no
 // ImageMagick without the policy it carries, which a function lifted out of its folder does not find, so it is told the policy is there.
-$ToolAnswer = array();
+// Where a check gives it more than one, each time it is asked it answers with the next, & what it was asked is kept.
+$ToolAnswer = $ToolAnswers = $ToolAsked = array();
 eval('namespace id; function is_file($path) { return basename((string)$path) === \'policy.xml\' or \is_file($path); }');
-eval('namespace id; function identifyRunTool($toolCommand, $filePath, $scratchFolder, $sandboxProfile, $policyFolder, $policyVariables, $outputLimit) { global $ToolAnswer; return $ToolAnswer; }');
+eval('namespace id; function identifyRunTool($toolCommand, $filePath, $scratchFolder, $sandboxProfile, $policyFolder, $policyVariables, $outputLimit) { global $ToolAnswer, $ToolAnswers, $ToolAsked; $ToolAsked[] = $toolCommand; return count($ToolAnswers) > 0 ? array_shift($ToolAnswers) : $ToolAnswer; }');
 // identifyAskImageMagick() names identifyIsFrameLine() to array_filter(), which looks for it outside any namespace.
 liftFunctions($identifyFile, array('identifyIsFrameLine'), array());
 liftFunctionsInto('id', $identifyFile, array('identifyCleanText', 'identifyAskImageMagick'), array());
@@ -342,7 +347,7 @@ foreach (array('1.9' => array('as long as each other', 3, 3), '1.10' => array('t
   $given = ocrTogether('p1-together-'.str_replace('.', '-', $number), array('first.pdf' => 'SCAN:'.$firstCount.':ALPHA', 'second.pdf' => 'SCAN:'.$secondCount.':BRAVO'));
   check($number.' two scans in one request, '.$shape.', each give their own pages, all of them, once, & nothing else', $given === array(namedPages('ALPHA', $firstCount), namedPages('BRAVO', $secondCount)), json_encode($given)); }
 
-// A second scan of a name the session read before, in the same folders. HOLD-0008 ground 3 & NCR-0051.
+// A second scan of a name the session read before, in the same folders. HOLD-0008 ground 3, HOLD-0009 ground 2 & NCR-0051.
 foreach (array('1.12' => array('fewer pages', 5, 3), '1.13' => array('more pages', 1, 3)) as $number => list ($shape, $firstCount, $secondCount)) {
   $given = ocrTogether('p1-again-'.str_replace('.', '-', $number), array('scan.pdf' => 'SCAN:'.$firstCount.':ALPHA'));
   writeScratchFile($ConvertTempDir.'scan.pdf', 'SCAN:'.$secondCount.':BRAVO', 0644);
@@ -351,7 +356,7 @@ foreach (array('1.12' => array('fewer pages', 5, 3), '1.13' => array('more pages
   $given[] = namedPagesIn((string)@file_get_contents($ConvertDir.'again.txt'));
   check($number.' a second scan of a name the session read before gives its own pages, with '.$shape.' than the first', $given === array(namedPages('ALPHA', $firstCount), namedPages('BRAVO', $secondCount)), json_encode($given)); }
 
-// What is not every page is not a scan's text. ImageMagick 7.1.2-36 ends with 0 where it drew one page of several. HOLD-0008 ground 1 & NCR-0046.
+// What is not every page is not a scan's text. ImageMagick 7.1.2-36 ends with 0 where it drew one page of several. HOLD-0008 & HOLD-0009, ground 1, & NCR-0046.
 list ($succeeded, $output, $userFolder, $held) = ocrOnce('p1-lost', 'scan.pdf', 'SCAN:3', 'txt', 2, 'lostpages', FALSE);
 check('1.14 a scan ImageMagick draws one page of, & ends with 0, hands over nothing, & 15005 says so', !$succeeded && $output === NULL && errorsNumbered($held, 15005) === 1, var_export($output, TRUE).' '.implode(' | ', array_slice($held, -4)));
 list ($succeeded, $output, $userFolder, $held) = ocrOnce('p1-nocount', 'scan.pdf', 'SCAN:3', 'txt', 2, 'nocount', FALSE);
@@ -363,6 +368,16 @@ check('1.16 a scan of 1001 pages is refused before one is drawn, & 15019 says so
 foreach (array('noroom' => 'ImageMagick could not write whole', 'halfread' => 'Tesseract could not read whole') as $plan => $what) {
   list ($succeeded, $output, $userFolder, $held) = ocrOnce('p1-'.$plan, 'scan.pdf', 'SCAN:3', 'txt', 2, $plan, FALSE);
   check('1.22 a page '.$what.', which ended with 1, is not taken for the page, & no part of the scan is handed over', !$succeeded && $output === NULL && errorsNumbered($held, 15005) === 1, var_export($output, TRUE).' '.implode(' | ', array_slice($held, -4))); }
+// The text of one scan is kept in memory until its last page is read, so the pages together may give 32 MiB & no more. A page's text is
+// followed by a line break. Purple_Team NCR-0070 found the limit held by no suite.
+$scanGives = array();
+foreach (array(16777215, 16777216, 33554434) as $pageBytes) {
+  putenv('OUTPUTS_BYTES='.$pageBytes);
+  list ($succeeded, $output, $userFolder, $held) = ocrOnce('p1-muchtext-'.$pageBytes, 'scan.pdf', 'SCAN:2', 'txt', 2, 'muchtext', FALSE);
+  $scanGives[$pageBytes] = array($succeeded, is_string($output) ? strlen($output) : 0, errorsNumbered($held, 15005), count(preg_grep('/^WARNING!!! The text Tesseract read from page [12] of 2 was refused\. /', $held)));
+  unset($output); }
+check('1.24 a scan whose pages together give 32 MiB of text is handed over, & one a byte longer, or whose first page alone is, is refused, & 15005 says so',
+  $scanGives === array(16777215 => array(TRUE, 33554432, 0, 0), 16777216 => array(FALSE, 0, 1, 1), 33554434 => array(FALSE, 0, 1, 1)), json_encode($scanGives));
 $ScanRuntime = 1;
 list ($succeeded, $output, $userFolder, $held) = ocrOnce('p1-slow', 'scan.pdf', 'SCAN:4', 'txt', 2, 'slow', FALSE);
 $calls = takeCalls();
@@ -451,7 +466,7 @@ list ($succeeded, $userFolder, $held) = latexOnce('loglink', 'loglink', FALSE);
 check('3.3 a link XeLaTeX left as its log is never read, so nothing it points at reaches the error', !$succeeded && errorsNumbered($held, 45000) === 1 && count(preg_grep('/SECRET/', $held)) === 0, implode(' | ', array_slice($held, -4)));
 
 // ------------------------------------------------------------------------------------------------------------------------------------
-// Part 4. A picture of a PDF's pages, by the Image pipeline. HOLD-0008 ground 1, NCR-0046 & NCR-0047.
+// Part 4. A picture of a PDF's pages, by the Image pipeline. HOLD-0008 & HOLD-0009, ground 1, NCR-0046 & NCR-0047.
 function pictureOnce($caseName, $fileContents, $outputExtension, $plan, $inputName = 'paper.pdf') {
   global $askedPath;
   $tempFolder = makeFolder(scratchPath('image/'.$caseName.'/temp'), 0755);
@@ -550,18 +565,19 @@ foreach (array('paper.pdf' => 8005, 'paper.gif' => 8000) as $inputName => $error
   list ($succeeded, $output, $held) = pictureOnce('toolarge-'.$errorNumber, 'SCAN:3', 'webp', 'toolarge', $inputName);
   $calls = takeCalls();
   check('4.21 where they take more, ImageMagick ends there, once, no webp of '.$inputName.' is handed over, & '.$errorNumber.' says so', !$succeeded && $output === NULL && errorsNumbered($held, $errorNumber) === 1 && isset($calls['magick']) && $calls['magick'] === 1, json_encode($calls).' '.implode(' | ', array_slice($held, -3))); }
-// -v & -fp say where a pipeline that is installed is missing a policy it carries. Image has two.
-eval('namespace pc; function policyAnswerMemory(...$asked) { return array(FALSE, FALSE, \'unchecked\'); }');
-eval('namespace pc; function resolveImageMagickConfigDir() { return \'\'; }');
-eval('namespace pc; function glob($pattern) { return array(); }');
-eval('namespace pc; function retirePolicyFile(...$asked) { \notHere(\'retirePolicyFile\'); }');
-liftFunctionsInto('pc', $tree.'/convertCore.php', array('verifyImageMagickPolicy'), array());
-foreach (array('' => array(TRUE, 'absent'), 'Image/Policy' => array(FALSE, 'not carried'), 'Image/PolicyWebp' => array(FALSE, 'not carried'), 'OCR/Policy' => array(FALSE, 'not carried'), 'Trace/Policy' => array(FALSE, 'not carried'), 'Identify/Policy' => array(FALSE, 'not carried')) as $missingPolicy => $wanted) {
-  $InstLoc = makeFolder(scratchPath('carried-'.str_replace('/', '-', $missingPolicy)), 0755);
-  foreach (array('Image/Policy', 'Image/PolicyWebp', 'OCR/Policy', 'Trace/Policy', 'Identify/Policy') as $policyFolder) {
-    writeScratchFile(makeFolder($InstLoc.'/Resources/Pipelines/'.dirname($policyFolder), 0755).'/pipeline.php', '<?php', 0644);
-    if ($policyFolder !== $missingPolicy) writeScratchFile(makeFolder($InstLoc.'/Resources/Pipelines/'.$policyFolder, 0755).'/policy.xml', '<policymap/>', 0644); }
-  check('4.22 the check of the policies says '.$wanted[1].' where '.($missingPolicy === '' ? 'each is there & the host has none of its own' : $missingPolicy.' is missing'), \pc\verifyImageMagickPolicy(FALSE) === $wanted, json_encode(\pc\verifyImageMagickPolicy(FALSE))); }
+// -v & -fp say where a pipeline that is installed is missing a policy it carries. Image has two. The check is the application's own, so a
+// tree that holds no convertCore.php is not asked.
+if (is_file($tree.'/convertCore.php')) {
+  eval('namespace pc; function policyAnswerMemory(...$asked) { return array(FALSE, FALSE, \'unchecked\'); }');
+  eval('namespace pc; function glob($pattern) { return array(); }');
+  eval('namespace pc; function retirePolicyFile(...$asked) { \notHere(\'retirePolicyFile\'); }');
+  liftFunctionsInto('pc', $tree.'/convertCore.php', array('verifyImageMagickPolicy'), array());
+  foreach (array('' => array(TRUE, 'absent'), 'Image/Policy' => array(FALSE, 'not carried'), 'Image/PolicyWebp' => array(FALSE, 'not carried'), 'OCR/Policy' => array(FALSE, 'not carried'), 'Trace/Policy' => array(FALSE, 'not carried'), 'Identify/Policy' => array(FALSE, 'not carried')) as $missingPolicy => $wanted) {
+    $InstLoc = makeFolder(scratchPath('carried-'.str_replace('/', '-', $missingPolicy)), 0755);
+    foreach (array('Image/Policy', 'Image/PolicyWebp', 'OCR/Policy', 'Trace/Policy', 'Identify/Policy') as $policyFolder) {
+      writeScratchFile(makeFolder($InstLoc.'/Resources/Pipelines/'.dirname($policyFolder), 0755).'/pipeline.php', '<?php', 0644);
+      if ($policyFolder !== $missingPolicy) writeScratchFile(makeFolder($InstLoc.'/Resources/Pipelines/'.$policyFolder, 0755).'/policy.xml', '<policymap/>', 0644); }
+    check('4.22 the check of the policies says '.$wanted[1].' where '.($missingPolicy === '' ? 'each is there & the host has none of its own' : $missingPolicy.' is missing'), \pc\verifyImageMagickPolicy(FALSE) === $wanted, json_encode(\pc\verifyImageMagickPolicy(FALSE))); } }
 $InfoAnswer = '';
 eval('namespace pg; function runPageTool(...$asked) { global $InfoAnswer; return array(TRUE, $InfoAnswer); }');
 liftFunctionsInto('pg', $pdfFile, array('countPdfPages'), array());
@@ -600,5 +616,69 @@ foreach (array(array('5.7 every frame is counted where ImageMagick ended with 0'
   $ToolAnswer = array(TRUE, TRUE, $frames, $wasCut, $status);
   list (, $facts, $note) = \id\identifyAskImageMagick($toolFolder.'/magick', $toolFolder.'/magick', $toolFolder);
   check($label, (isset($facts['Frames']) ? $facts['Frames'] : NULL) === $wantedFrames && $note === $wantedNote, json_encode(array($facts, $note))); }
+
+// ------------------------------------------------------------------------------------------------------------------------------------
+// Part 6. How a picture is asked for, & why one is refused, from HRConvert2 v4.5.0. NCR-0061.
+// What a clear part of a picture hides is put on white in each format that holds no transparency, & left clear in each that does.
+foreach (array('jpg', 'jpeg', 'jpe', 'pnm', 'pbm', 'pgm', 'ppm', 'pcx', 'j2k', 'hdr', 'cin', 'eps') as $extension) {
+  list ($succeeded, $output, $held) = pictureOnce('white-'.$extension, 'SCAN:1', $extension, 'none', 'paper.gif');
+  $asked = (string)file_get_contents($askedPath);
+  check('6.1 a clear part of a picture is put on white in a '.$extension, $succeeded && strpos($asked, ' -background white -alpha remove ') !== FALSE && strpos($asked, '-background none') === FALSE, $asked); }
+foreach (array('png', 'gif', 'webp', 'tif', 'ico', 'avif', 'jp2', 'pdf', 'exr', 'tga') as $extension) {
+  list ($succeeded, $output, $held) = pictureOnce('clear-'.$extension, 'SCAN:1', $extension, 'none', 'paper.gif');
+  $asked = (string)file_get_contents($askedPath);
+  check('6.2 & is left clear in a '.$extension, $succeeded && strpos($asked, ' -background none ') !== FALSE && strpos($asked, '-alpha remove') === FALSE, $asked); }
+// A picture of light is turned into shades as it is read, before anything else is done to it, & a picture is turned into light for an OpenEXR
+// once everything else is.
+foreach (array('EXR' => ' -set colorspace RGB -colorspace sRGB -background ', 'HDR' => ' -colorspace sRGB -background ') as $readAs => $wanted) {
+  $ReadAs = $readAs;
+  list ($succeeded, $output, $held) = pictureOnce('light-'.$readAs, 'SCAN:1', 'png', 'none', 'paper.'.strtolower($readAs));
+  $asked = (string)file_get_contents($askedPath);
+  check('6.3 what the '.$readAs.' decoder reads is turned from light into shades first', $succeeded && preg_match('/paper\.'.strtolower($readAs).'\[0\]'.preg_quote($wanted, '/').'/', $asked) === 1, $asked); }
+$ReadAs = 'PNG';
+list ($succeeded, $output, $held) = pictureOnce('shades', 'SCAN:1', 'jpg', 'none', 'paper.png');
+$asked = (string)file_get_contents($askedPath);
+check('6.4 & a picture of shades is left as it is', $succeeded && strpos($asked, 'colorspace') === FALSE, $asked);
+list ($succeeded, $output, $held) = pictureOnce('to-light', 'SCAN:1', 'exr', 'none', 'paper.png');
+$asked = (string)file_get_contents($askedPath);
+check('6.5 an OpenEXR is written with the light the picture shows', $succeeded && preg_match('/ -colorspace RGB EXR:\S+$/m', $asked) === 1, $asked);
+$ReadAs = '';
+// Why a picture was refused is kept as $ConversionRefusal, for the core to tell its user, & is said in the log beside the error it has always
+// been. What ImageMagick & its encoders say is given here as each was seen to say it, on 7.1.2-38 under the limit an image is allowed.
+function refusedOnce($caseName, $said, $endedWith, $extension = 'png', $fileContents = 'SCAN:1') {
+  global $ConversionRefusal;
+  $ConversionRefusal = array();
+  putenv('OUTPUTS_SAYS='.$said);
+  putenv('OUTPUTS_ENDS='.$endedWith);
+  list ($succeeded, $output, $held) = pictureOnce('refused-'.$caseName, $fileContents, $extension, ($said === '' && $endedWith === 0 ? 'none' : 'says'), 'paper.gif');
+  return array($succeeded, $ConversionRefusal, implode(' | ', preg_grep('/^ERROR!!!/', $held))); }
+$listLimit = preg_match('/name="list-length" value="([0-9]+)"/', (string)@file_get_contents(dirname($imageFile).'/Policy/policy.xml'), $listFound) === 1 ? (int)$listFound[1] : 0;
+list ($succeeded, $refusal, $raised) = refusedOnce('many', 'magick: list length exceeds limit `/in/paper.gif\' @ error/cache.c/OpenPixelCache/3990.', 1);
+check('6.6 a picture that holds too many is refused with the most one conversion takes, which is one fewer than its policy lists', !$succeeded && $listLimit > 1 && $refusal === array('Kind' => 'too-many', 'Limit' => $listLimit - 1) && strpos($raised, '8000') !== FALSE && strpos($raised, (string)($listLimit - 1)) !== FALSE, json_encode($refusal).' '.$raised);
+foreach (array('ImageMagick\'s own cache' => array('magick: cache resources exhausted `/in/paper.gif\' @ error/cache.c/OpenPixelCache/4217.', 1), 'the avif encoder' => array('magick: Encoder plugin generated an error: Encoding problem: Failed to allocate mbmi_ext_info->frame_base (8.5002)', 1),
+  'the jxl encoder' => array('./lib/jxl/image.cc:94: JXL_CHECK: bytes_.get()', 134), 'the question asked of a webp' => array('magick: width or height exceeds limit `1000000000x1\' @ error/xc.c/ReadXCImage/144.', 1), 'the kernel, with KILL,' => array('', 137)) as $who => list ($said, $endedWith)) {
+  list ($succeeded, $refusal, $raised) = refusedOnce('large-'.md5($who), $said, $endedWith);
+  check('6.7 one that '.$who.' has no memory left for is refused as too large', !$succeeded && $refusal === array('Kind' => 'too-large', 'Limit' => 0) && strpos($raised, 'It takes more memory than an image is allowed.') !== FALSE, json_encode($refusal).' '.$raised); }
+foreach (array('a file it cannot read' => array('magick: improper image header `/in/paper.gif\' @ error/gif.c/ReadGIFImage/1002.', 1), 'a picture wider than its policy allows' => array('magick: width or height exceeds limit `/in/paper.gif\' @ error/cache.c/OpenPixelCache/3981.', 1), 'nothing it says' => array('', 1)) as $what => list ($said, $endedWith)) {
+  list ($succeeded, $refusal, $raised) = refusedOnce('other-'.md5($what), $said, $endedWith);
+  check('6.8 one refused for '.$what.' is given no reason it does not have', !$succeeded && $refusal === array() && strpos($raised, 'It ') === FALSE, json_encode($refusal).' '.$raised); }
+list ($succeeded, $refusal, $raised) = refusedOnce('none', '', 0);
+check('6.9 & one that was made leaves none', $succeeded && $refusal === array(), json_encode($refusal));
+$ConversionRefusal = array();
+list ($succeeded, $output, $held) = pictureOnce('too-long', 'SCAN:'.($listLimit + 1), 'webp', 'none');
+check('6.10 a PDF of more pages than a webp is made of is refused with the most there may be', !$succeeded && $ConversionRefusal === array('Kind' => 'too-many', 'Limit' => $listLimit), json_encode($ConversionRefusal));
+// Identify asks for the first picture alone where it may not list them all, & says that the count it gives is the least it may be.
+$frameLimit = preg_match('/name="list-length" value="([0-9]+)"/', (string)@file_get_contents(dirname($identifyFile).'/Policy/policy.xml'), $frameFound) === 1 ? (int)$frameFound[1] : 0;
+$tooLong = array(TRUE, TRUE, 'identify: list length exceeds limit `/in/magick\' @ error/cache.c/OpenPixelCache/3990.', FALSE, 1);
+$ToolAsked = array();
+$ToolAnswers = array($tooLong, array(TRUE, TRUE, "GIF|10|20|sRGB|8\n", FALSE, 0));
+$ToolAnswer = array(TRUE, FALSE, '', FALSE, 1);
+list (, $facts, $note) = \id\identifyAskImageMagick($toolFolder.'/magick', $toolFolder.'/magick', $toolFolder);
+check('6.11 an animation Identify may not list is asked for its first picture alone', count($ToolAsked) === 2 && substr($ToolAsked[1], -5) === "'[0]'" && ($facts['Format'] ?? '') === 'GIF' && ($facts['Width'] ?? 0) === 10, json_encode(array($ToolAsked, $facts)));
+check('6.12 & its count is the fewest its policy refuses to list, & is said to be a minimum', $frameLimit > 1 && ($facts['Frames'] ?? NULL) === $frameLimit && $note === 'The image has more frames than Identify counts, so the frame count is a minimum.', json_encode(array($frameLimit, $facts, $note)));
+$ToolAsked = array();
+$ToolAnswers = array(array(TRUE, TRUE, 'identify: improper image header `/in/magick\'', FALSE, 1));
+list (, $facts, $note) = \id\identifyAskImageMagick($toolFolder.'/magick', $toolFolder.'/magick', $toolFolder);
+check('6.13 one it cannot read is asked for once, & is said to be one it could not read', count($ToolAsked) === 1 && $facts === array() && $note === 'ImageMagick could not read this image.', json_encode(array($ToolAsked, $facts, $note)));
 
 finish('test_outputs');

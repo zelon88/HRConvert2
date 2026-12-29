@@ -14,8 +14,7 @@ v3.8.8.
 This plain text file describes the manager processes, what each one is responsible for, and why a manager is not the same thing as a Core.
 
 HARDWARE REQUIREMENTS ...
-This application requires at least a Raspberry Pi Model B+ or greater.
-This application will run on just about any x86 or x64 computer.
+See the application's README, where its requirements are kept & checked.
 
 DEPENDENCY REQUIREMENTS ...
 A manager requires PHP & a filesystem that supports unix sockets. Nothing else.
@@ -45,7 +44,9 @@ coreManager.php is the core-manager role, the listener, which starts & supervise
 three. It keeps the name for historical reasons. The roles are core-manager,
 resource-manager, worker-manager & request-manager.
 
-TWO FILES THERE ARE NOT ROLES. environmentManager.php is root's, & only root loads it.
+THREE FILES THERE ARE NOT ROLES. environmentManager.php is root's, & only root loads it.
+lookingGlass.php draws what the listener holds for --status --watch, from v5.1.8, & is loaded for
+that command alone. See --About The Looking Glass--.
 authenticationManager.php is a library of the Authentication Core's, from v4.2.0. The Engine pins
 it with the four roles, & any process of the web server account loads it when it needs it. The
 resource-manager loads it to keep a user's quota & to sweep accounts after it sweeps the data
@@ -71,7 +72,8 @@ A virus scanner dispatching workers wants sockets, budgets, worker tracking & su
                     reclaims it, refuses a write a disk has no room for, keeps the worker
                     registry & the session map, & finds a worker that has outlived its
                     expected runtime. From v4.2.0 it refuses a write that would take a signed
-                    in user past their quota, & sweeps accounts.
+                    in user past their quota, & sweeps accounts. From v5.1.8 it counts how the
+                    work of every job ended, & answers the looking glass.
 
   worker-manager    Ends the worker it is told to end. It keeps no registry of its own & is
                     the only role that acts on a process without negotiation.
@@ -80,7 +82,8 @@ A virus scanner dispatching workers wants sockets, budgets, worker tracking & su
                     request & forwards it, so a budget request reaches the resource-manager
                     without a worker ever addressing it. A worker may ask for a budget, return
                     or extend one, ask which data location its session uses, & ask whether a
-                    write that takes no budget, such as an upload, may go ahead.
+                    write that takes no budget, such as an upload, may go ahead. From v5.1.8 it
+                    may also say which pipeline it runs, which nobody waits for an answer to.
 
 A manager that is not running is not an error. Conversions run without resource awareness &
 every budget request is approved. --Require Resource Awareness-- inverts that for an
@@ -217,6 +220,8 @@ See ABOUT_PIPELINE_COMPONENTS.txt, contract 5, before writing a pipeline that us
 
   php convertCore.php -l          Start the listener. It forks & returns.
   php convertCore.php --status    Report what is running, & the budget.
+  php convertCore.php --status --watch
+                                  Watch it live, from v5.1.8. See --About The Looking Glass--.
   php convertCore.php -k          Stop the listener & every manager it started.
 
 A container has no systemd, so the entrypoint starts the listener directly when the
@@ -244,4 +249,116 @@ told of it. It is in no manager's state, holds no token of the budget, & -k does
 The managers run as the web server's account & track that account's work. A worker root starts
 does root's work, & root believes nothing that account can write, so such a worker is the
 application's to watch & to stop.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--About The Looking Glass--
+
+--status --watch DRAWS WHAT A RUNNING ENGINE IS DOING, ABOUT ONCE A SECOND, FROM v5.1.8.
+
+  sudo php convertCore.php --status --watch
+
+  HRConvert2, Engine v5.1.8           19:24:07
+  Up 3d 04:12:55                     view only
+
+  ENGINE
+  Budget    [###########--------]   63% used
+  Load      [#######------------]   37%
+  Memory    [###########--------]   61%
+
+  JOBS NOW  4
+  Video        [#####----------]  0:42 of 2:00
+  Model        [#--------------]  0:08 of 2:00
+  Document     [---------------]  0:03 of 2:00
+  Job          [---------------]  0:01 of 2:00
+
+  SINCE 12/18 15:11
+  Done          1,284   Failed              11
+  Fell back         6   Gate refused         9
+  Deferred         17   Ended by force       0
+
+  MANAGERS
+  Core             ok   Resource            ok
+  Worker           ok   Request             ok
+
+  DISKS
+  Disk 1    412 GB free of 931 GB           ok
+
+Ctrl-C ends it, & so does q & Enter. Root & the web server user may run it. Where its output is not a
+terminal it prints one plain frame, with no control characters, & ends.
+
+WHAT EACH FIGURE IS.
+  Up               How long the listener has been running.
+  Budget           The share of what may be given to jobs that the jobs & the pressure the host is
+                   under have taken. At 100% nothing is left to give, & the next job is deferred.
+  Load             The one minute load average over the number of processors, so it can pass 100%.
+                   Load, memory & the disks are what the Resource Manager last measured, which it
+                   does each --Resource Poll Interval--.
+  Jobs now         Each job, by the pipeline it runs now, how long it has run & how long it may. One
+                   that has named no pipeline, as a download from an address has none, is Job. Ten
+                   are drawn at most, the oldest first.
+  Done, Failed     Conversions & operations that gave a result, & that did not. An operation is
+                   counted once, however many files it was handed. A stream is counted as it starts.
+  Fell back        Conversions another pipeline finished once the first had failed. Each is done too.
+  Gate refused     Files a gate program refused. A conversion that ends so is counted here, & not as
+                   failed, because the file was what was wrong.
+  Deferred         Jobs the budget, or a disk within its reserve, sent away.
+  Ended by force   Jobs that outlived the time they were given, or that --kill-all-workers ended. One
+                   that -k ended by its name, or that the kernel did, is in no count.
+  Since            When the counting began, which is when the Resource Manager last started. The
+                   counts are kept in its memory, so they begin again with it.
+  Managers         ok, frozen where its process is stopped & not ended, late where the Resource
+                   Manager is running & has not answered for two seconds, or gone.
+  Disks            Each disk holding a data location, by number. ok, low, spent or unknown, as
+                   ABOUT_RESOURCE_RATE_LIMITING.txt says.
+
+SIX RULES HOLD IT, & A CHANGE TO IT KEEPS EVERY ONE.
+
+1. ANYONE MAY BE SHOWN IT. A picture of it could be posted in public. It draws numbers, times,
+   versions & fixed words from the code. It never draws a file's name or format, a folder, an account,
+   an address, a session, a workflow's name, a process number, the machine's name or a line of the log.
+   Of a job it draws the pipeline alone. The application's name is the one its code gives, because
+   $ApplicationName is a setting & holds whatever an administrator wrote there.
+   The side that draws checks what it is handed. A value is a whole number within its bounds, or a word
+   on a list in the code, & anything else is a dash. So a field added later shows nothing until somebody
+   lists it, & nobody else's text reaches a terminal root may be sitting at.
+
+2. IT ONLY LOOKS. It asks the Resource Manager a question that changes nothing. It opens no port,
+   writes no file, & has no key that stops or changes anything but itself.
+
+3. THE INSTANCE DOES NOT FEEL IT. One question is out at a time, & the next waits for its answer, so a
+   manager that is busy or held up is asked nothing more. It is asked of the Resource Manager straight,
+   because the Core Manager waits on whoever it asks & a job would wait behind it. Nothing is written in
+   the log for one, whatever --Enhanced Logging Verbosity-- says. A job says which pipeline it runs with
+   a message nobody answers, & hands its counts back with its budget, so no job waits for either.
+
+4. ROOT'S TERMINAL STAYS ROOT'S. Where root runs it, root's own process draws. The one that asks is a
+   fork that closed every handle it was given, left root's session & became the web server account for
+   good, & it writes its answers down a pipe. Where a terminal is left open on a handle PHP cannot close,
+   nobody is let ask.
+
+5. IT SAYS WHAT IT DOES NOT KNOW. A figure nobody measured is a dash & never a zero, which is the mistake
+   --About The Budget-- names twice. An answer that is late is shown with its age. With no listener, or
+   one that still runs an earlier release, it says which.
+
+6. THE TERMINAL IS LEFT AS IT WAS FOUND, however it ends but by kill -9, which no process can answer.
+   It draws on the terminal's second screen & changes none of its settings. Each line typed meanwhile is
+   read & thrown away, so none is left for the shell to run. One begun & not ended with Enter waits at the
+   shell's prompt, where a signal from elsewhere ended it. After kill -9,  reset  puts the terminal back.
+
+AN APPLICATION ADDS ROWS OF ITS OWN in $EngineLookingGlassRows, in its contract. Each has a fixed label, a
+kind of value & a function that gives it, & the Engine checks & writes the value, so an application
+cannot show a name by mistake. The kinds are a count, a share, a time, a length of time & a word from a
+list. --Engine Looking Glass Rows-- in engineConfig.php says how each is written.
+
+  $EngineLookingGlassRows = array(
+    'Files scanned' => array('Kind' => 'count', 'Function' => 'scannedFileCount'),
+    'Last scan' => array('Kind' => 'time', 'Function' => 'lastScanTime'),
+    'Signatures' => array('Kind' => 'word', 'Function' => 'signatureState', 'Words' => array('current', 'old')));
+
+An application that hands its work downward opens no listener, so it is seen through its own rows alone.
+Whoever runs the command asks each function, root included, because what an application keeps may be
+root's alone. So a function answers at once, changes nothing & writes nothing to a log.
+
+test_looking_glass-cli.php holds it to all six, on a listener it starts & a terminal of its own.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

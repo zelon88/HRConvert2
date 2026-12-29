@@ -7,7 +7,7 @@
 # / https://www.gnu.org/licenses/gpl-3.0.html
 # /
 # / FILE INFORMATION ...
-# / v4.1.7.
+# / v4.5.0.
 # / This file builds & publishes the HRConvert2 Docker image automatically.
 # / Place it at .github/workflows/docker-build.yml in the repository root.
 # /
@@ -38,6 +38,16 @@
 # / Each runner pushes its image by digest, & one last job joins the two digests under the tags.
 # / Each architecture keeps a cache of its own, so one never evicts the other.
 # / A pull request builds & smoke tests both, & publishes neither.
+# /
+# / AN IMAGE THAT LACKS WHAT IT IS MEANT TO HAVE FAILS THE SMOKE TEST, FROM v4.5.0, & nothing is published after that.
+# / What -v says of the image is judged by Documentation/Build/hrconvert2-image-check.py. Until then the test asked whether
+# / the page answers & printed what -v says for a reader, so an image without FFMPEG passed, & so did one whose every
+# / command refused, Purple_Team NCR-0071. hrconvert2-test-image-cli.php beside it runs the step below on such reports.
+# / mayLack is the whole list of what each architecture's image may be without, by the names -v uses. Blender & Rar are in
+# / neither image. Isohybrid has no build for arm64.
+# / The sandbox is not on it, so an image that cannot build one fails, Purple_Team NCR-0018. GitHub's machines are Ubuntu
+# / hosts, whose kernel lets a container build it only once the host has an AppArmor profile that permits it. The test loads
+# / the one INSTALLATION_INSTRUCTIONS.txt gives for such a host, & starts the image as README.md says to on one.
 # /
 # / WHAT IT DOES NOT DO.
 # / It does not update the version stamps inside the source. Those are still edited by
@@ -70,9 +80,11 @@ jobs:
           - platform: linux/amd64
             runner: ubuntu-latest
             cache: linux-amd64
+            mayLack: Blender,Rar
           - platform: linux/arm64
             runner: ubuntu-24.04-arm
             cache: linux-arm64
+            mayLack: Blender,Rar,Isohybrid
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
@@ -95,14 +107,29 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.cache }}
           cache-to: type=gha,scope=${{ matrix.cache }},mode=max
 
+      # / What an administrator of an Ubuntu host does once, on the host, as root. It confines nothing. A container started under
+      # / it may make the namespace the sandbox needs, & every other program on the machine is restricted as before.
+      - name: Let a container build the sandbox on this machine
+        run: |
+          sudo tee /etc/apparmor.d/hrconvert2-docker > /dev/null <<'END'
+          abi <abi/4.0>,
+          include <tunables/global>
+          profile hrconvert2-docker flags=(unconfined) {
+            userns,
+          }
+          END
+          sudo apparmor_parser -r /etc/apparmor.d/hrconvert2-docker
+
       # / The container is polled rather than slept at, & every diagnostic runs whatever
       # / happened. The step runs under bash -e, so a failing command would end the script
       # / before the diagnostics that explain it.
       # / A question asked of the container says whether it is running before it is asked, &
       # / reports the answer's exit code.
+      # / What -v says is judged once it is printed. A container that cannot be asked has said nothing, which does not pass.
+      # / The container is started with the options README.md gives for an Ubuntu host.
       - name: Smoke test
         run: |
-          docker run -d --name hrc2test -p 8080:80 --cap-add SYS_ADMIN temp-test-image
+          docker run -d --name hrc2test -p 8080:80 --security-opt seccomp=unconfined --security-opt apparmor=hrconvert2-docker temp-test-image
           testPassed=0
           for attempt in $(seq 1 60); do
             if [ -z "$(docker ps --filter name=hrc2test --filter status=running -q)" ]; then
@@ -125,13 +152,21 @@ jobs:
           echo "::endgroup::"
           containerRuns=0
           if [ -n "$(docker ps --filter name=hrc2test --filter status=running -q)" ]; then containerRuns=1; fi
+          imageReport=''
+          imagePassed=0
           echo "::group::What the image reports about itself"
           if [ "$containerRuns" -eq 1 ]; then
             askExitCode=0
-            docker exec hrc2test php /var/www/html/HRProprietary/HRConvert2/convertCore.php -v 2>&1 || askExitCode=$?
+            imageReport="$(docker exec hrc2test php /var/www/html/HRProprietary/HRConvert2/convertCore.php -v 2>&1)" || askExitCode=$?
+            printf '%s\n' "$imageReport"
             echo "-v ended with exit code ${askExitCode}."
           else
             echo "The container is not running, so it could not be asked."
+          fi
+          echo "::endgroup::"
+          echo "::group::Whether the image has what it is meant to have"
+          if printf '%s\n' "$imageReport" | python3 -I -B Documentation/Build/hrconvert2-image-check.py --may-lack='${{ matrix.mayLack }}'; then
+            imagePassed=1
           fi
           echo "::endgroup::"
           echo "::group::HRConvert2 log"
@@ -143,7 +178,10 @@ jobs:
             echo "The container is not running, so it could not be asked."
           fi
           echo "::endgroup::"
-          if [ "$testPassed" -ne 1 ]; then
+          if [ "$imagePassed" -ne 1 ]; then
+            echo "::error::The image lacks something it is meant to have. The group named for it above says what."
+          fi
+          if [ "$testPassed" -ne 1 ] || [ "$imagePassed" -ne 1 ]; then
             echo "::error::The smoke test failed. The groups above explain why."
             exit 1
           fi

@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.9.
+// / v5.1.7ur.
 // / The Identify pipeline. pipelineCore.php loads it only to dispatch an Identify operation.
 // / Error block 37000 through 37004 belongs to this pipeline.
 // / Identify is an operation pipeline. It takes a selection of files & changes none of them.
@@ -46,6 +46,9 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / Past either bound the tool is killed, & the caller is told what it printed is partial.
 // / Standard error is read with standard output, because a tool reports trouble there.
 // / Nothing is written to standard input, so a tool asking a question reads an empty answer rather than waiting.
+// / The shell replaces itself with the command, from v5.0.0, so the process killed is the command's first program.
+// / The shell this host has does not do so of its own accord, & the Engine's time limit made timeout bubblewrap's
+// / parent, so killing the shell left timeout & the sandbox under it running until the limit.
 function identifyRunCommand($commandToRun, $outputLimit, $secondsLimit) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -59,7 +62,7 @@ function identifyRunCommand($commandToRun, $outputLimit, $secondsLimit) {
   $deadline = 0.0;
   $pipesReady = 0;
   // / Standard error is joined to standard output by the descriptor rather than by a redirection in the command, so it covers the whole command whatever its shape.
-  // / The shell is told to become the command, from v4.3.5, so the process proc_open() reports is the command's first, which is timeout where the
+  // / The shell is told to become the command, from v5.0.0, so the process proc_open() reports is the command's first, which is timeout where the
   // / Engine's time limit applies. The shell this host has stays between proc_open() & a command otherwise, & killing that shell would leave
   // / timeout running, & the sandbox under it, until the time limit. Every command sandboxCommand() returns is one simple command.
   $commandProcess = @proc_open('exec '.$commandToRun, array(0 => array('file', '/dev/null', 'r'), 1 => array('pipe', 'w'), 2 => array('redirect', 1)), $commandPipes);
@@ -301,7 +304,10 @@ function identifyAskFile($fileBinary, $filePath, $scratchFolder) {
 // / Returns whether the sandbox allowed it, the image facts & any note to make about it, in that order.
 // / The facts are Format, Width, Height, Colorspace, Depth & Frames, & are empty when it could not say.
 // / One line is printed for every frame, so an animation is counted by its lines.
-// / They are taken only where ImageMagick ended with 0, or was stopped because it said enough, from v4.4.9, so a count is never short unsaid.
+// / They are taken only where ImageMagick ended with 0, or was stopped because it said enough, from v5.1.7, so a count is never short unsaid.
+// / An image that holds more frames than the policy lets it list is asked for its first alone, from HRConvert2 v4.5.0, & its count is given
+// / as the least it may be, & said to be. Until then ImageMagick listed none of them, so the report said that it could not read the image.
+// / Purple_Team NCR-0061.
 // / The policy this pipeline carries refuses every delegate & every coder that reaches Ghostscript.
 function identifyAskImageMagick($imageBinary, $filePath, $scratchFolder) {
   // / Set variables.
@@ -313,6 +319,9 @@ function identifyAskImageMagick($imageBinary, $filePath, $scratchFolder) {
   $toolOutput = $policyFolder = '';
   $exitStatus = -1;
   $policyVariables = $frameLines = $frameFields = array();
+  $listIsTooLong = FALSE;
+  // / The fewest frames ImageMagick refuses to list, which is the list-length of the policy this pipeline carries.
+  $frameLimit = 64;
   $policyFolder = dirname(__FILE__).$DirSep.'Policy';
   if (is_file($policyFolder.$DirSep.'policy.xml')) $policyVariables = array('MAGICK_CONFIGURE_PATH' => $policyFolder);
   else $policyFolder = '';
@@ -325,14 +334,20 @@ function identifyAskImageMagick($imageBinary, $filePath, $scratchFolder) {
     warningEntry('The ImageMagick policy the Identify pipeline carries is missing, so no image is examined. Restore the pipeline from the release this installation came from.'); }
   else {
     list ($SandboxAllowed, $toolRan, $toolOutput, $outputWasCut, $exitStatus) = identifyRunTool(escapeshellarg($imageBinary).' identify -ping -format '.escapeshellarg('%m|%w|%h|%[colorspace]|%z\n').' '.escapeshellarg($filePath), $filePath, $scratchFolder, 'imagemagick', $policyFolder, $policyVariables, 262144);
+    // / The frame is escaped apart from the path, so the sandbox finds the path it rewrites.
+    $listIsTooLong = ($SandboxAllowed && $toolRan && (int)$exitStatus !== 0 && stripos((string)$toolOutput, 'list length exceeds limit') !== FALSE);
+    if ($listIsTooLong) {
+      // / The answer before it is shredded first, as redeclare() would, because a list() cannot pass through redeclare().
+      purgeSensitiveMemory($EnableMemoryProtection, $toolOutput);
+      list ($SandboxAllowed, $toolRan, $toolOutput, $outputWasCut, $exitStatus) = identifyRunTool(escapeshellarg($imageBinary).' identify -ping -format '.escapeshellarg('%m|%w|%h|%[colorspace]|%z\n').' '.escapeshellarg($filePath).escapeshellarg('[0]'), $filePath, $scratchFolder, 'imagemagick', $policyFolder, $policyVariables, 262144); }
     $frameLines = array_values(array_filter(preg_split('/\r?\n/', (string)$toolOutput), 'identifyIsFrameLine'));
     if ($toolRan && count($frameLines) > 0 && ((int)$exitStatus === 0 or $outputWasCut)) {
       $frameFields = explode('|', $frameLines[0]);
-      $ImageFacts = array('Format' => identifyCleanText($frameFields[0], 40), 'Width' => (int)$frameFields[1], 'Height' => (int)$frameFields[2], 'Colorspace' => identifyCleanText($frameFields[3], 40), 'Depth' => (int)$frameFields[4], 'Frames' => count($frameLines));
-      if ($outputWasCut) $ImageNote = 'The image has more frames than Identify counts, so the frame count is a minimum.'; }
+      $ImageFacts = array('Format' => identifyCleanText($frameFields[0], 40), 'Width' => (int)$frameFields[1], 'Height' => (int)$frameFields[2], 'Colorspace' => identifyCleanText($frameFields[3], 40), 'Depth' => (int)$frameFields[4], 'Frames' => ($listIsTooLong ? $frameLimit : count($frameLines)));
+      if ($outputWasCut or $listIsTooLong) $ImageNote = 'The image has more frames than Identify counts, so the frame count is a minimum.'; }
     else if ($SandboxAllowed) $ImageNote = 'ImageMagick could not read this image.'; }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $toolRan, $outputWasCut, $toolOutput, $policyFolder, $exitStatus, $policyVariables, $frameLines, $frameFields, $imageBinary, $filePath, $scratchFolder);
+  purgeSensitiveMemory($EnableMemoryProtection, $toolRan, $outputWasCut, $toolOutput, $policyFolder, $exitStatus, $policyVariables, $frameLines, $frameFields, $listIsTooLong, $frameLimit, $imageBinary, $filePath, $scratchFolder);
   return array($SandboxAllowed, $ImageFacts, $ImageNote); }
 // / -----------------------------------------------------------------------------------
 
@@ -654,7 +669,7 @@ function identifyRenderReport($fileRecords, $reportTime) {
 // / Accepts the report & the name asked for without its extension, in that order.
 // / Returns whether it was written & the name it was given, in that order.
 // / A taken name is given the next free one, as every conversion output is, so nothing a user already has is replaced.
-// / The report is written whole under a name nothing could know, from v4.4.9, & then given its own by a link, so a name taken between choosing it
+// / The report is written whole under a name nothing could know, from v5.1.7, & then given its own by a link, so a name taken between choosing it
 // / & writing it fails rather than being followed or replaced. A filesystem that cannot link has it renamed, where the name is still free.
 function identifyWriteReport($reportText, $requestedName) {
   // / Set variables.
@@ -715,7 +730,7 @@ function identifyFiles($FilesToIdentify, $UserFilename, $UserExtension, $WriteRe
   $reportIsWanted = ($WriteReport === TRUE or $WriteReport === 1 or $WriteReport === '1');
   // / Locate & verify every tool before anything is read. Each one is optional.
   $identifyTools = array('File' => verifiedToolPath('File'), 'Image' => verifiedToolPath('ImageMagick'), 'Media' => verifiedToolPath('FFprobe'), 'Pdf' => verifiedToolPath('PDFInfo'), 'Archive' => verifiedToolPath('7-Zip'));
-  // / Every tool writes only into this folder, which is beside the session's from v4.4.9, & it is removed when the files have been identified.
+  // / Every tool writes only into this folder, which is beside the session's from v5.1.7, & it is removed when the files have been identified.
   list ($folderWasMade, $scratchFolder) = makeSessionWorkFolder('identify');
   if (!$folderWasMade) {
     $OperationErrors = TRUE;

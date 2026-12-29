@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.9.
+// / v5.1.8.
 // / The Stream pipeline's converter. pipelineCore.php loads it only to dispatch a Stream conversion.
 // / Error block 21000 through 21002 belongs to this pipeline.
 // / This is the reference implementation of a detached worker pipeline.
@@ -135,7 +135,7 @@ function inspectStreamFile($StreamFile, $ParentURL, $CurrentLayer) {
   if ($CurrentLayer === 0 && !in_array($streamFileExtension, $StreamArray)) $extensionAllowed = FALSE;
   if (in_array('Stream', $SupportedConversionTypes) && in_array('Audio', $SupportedConversionTypes) && $extensionAllowed) {
     // / Read the start of the stream file, which is all a segment's classification reads, & the whole of it only where it is a playlist.
-    // / Each reads a plain file alone, from v4.4.9, as the kernel's readFileWithoutFollowing() reads one, & a file either could not read is refused.
+    // / Each reads a plain file alone, from v5.1.7, as the kernel's readFileWithoutFollowing() reads one, & a file either could not read is refused.
     list ($fileWasRead, $streamFileContents, $readNotice) = readFileWithoutFollowing($StreamFile, $segmentHeadSize);
     // / Classify by content. This is the ONLY place that decision is made. See classifyStreamContent().
     list ($looksLikePlaylist, $looksLikeSegment) = classifyStreamContent($streamFileContents);
@@ -323,7 +323,7 @@ function streamFileWalker($StreamFile) {
           $HaltReason = 'Download failed for '.$streamURIs[$index]['AbsoluteURL'];
           break; }
         // / Classify what actually came back. The URI's extension is irrelevant & untrustworthy.
-        // / It is read only where it is a plain file, from v4.4.9, & no further than a fetch for inspection may be, & nothing read is neither format.
+        // / It is read only where it is a plain file, from v5.1.7, & no further than a fetch for inspection may be, & nothing read is neither format.
         list ($fileWasRead, $downloadedContents, $readNotice) = readFileWithoutFollowing($streamURIs[$index]['LocalPath'], (int)networkPolicy()['MaxInspectionBytes']);
         if (!$fileWasRead) warningEntry('What was fetched from '.$streamURIs[$index]['AbsoluteURL'].' could not be read, so it is refused. '.$readNotice);
         list ($streamURIs[$index]['IsPlaylist'], $streamURIs[$index]['IsSegment']) = classifyStreamContent($downloadedContents);
@@ -389,7 +389,7 @@ function convertStreams($pathname, $newPathname) {
   $ConversionSuccess = $ConversionErrors = FALSE;
   $ffmpegVersionIsValid = $inspectionFailed = $streamBudgetExhausted = FALSE;
   $allStreamURIs = $seenURLs = array();
-  $haltReason = $httpString = $returnData = $ffmpegCommand = $pinnedHosts = $pinnedHostsFile = $outputExtension = $streamCodec = '';
+  $haltReason = $httpString = $returnData = $ffmpegCommand = $pinnedHosts = $pinnedHostsFile = $fetchFolder = $outputExtension = $streamCodec = '';
   $commandMayRun = FALSE;
   $streamRecord = array();
   // / The six value pipeline contract. A stream is the reference case for a pipeline whose
@@ -442,7 +442,7 @@ function convertStreams($pathname, $newPathname) {
         .$streamCodec.' '.escapeshellarg($newPathname);
       // / This command is sandboxed, & bwrap is PID 1 in the PID namespace --unshare-all creates.
       // / When bwrap dies the kernel kills every process inside, & it lives exactly as long as its child.
-      // / The identifier captured is timeout's, from v4.3.5, which lives exactly as long as bwrap, & bwrap dies with it.
+      // / The identifier captured is timeout's, from v5.0.0, which lives exactly as long as bwrap, & bwrap dies with it.
       // / It is the right handle, so waitForStream & terminateWorkerProcess work unchanged.
       // / The network is granted, because a stream is fetched from a remote address.
       // / The namespace binds the resolver configuration only when the network is granted.
@@ -468,20 +468,22 @@ function convertStreams($pathname, $newPathname) {
         // / is worth proving where it lands rather than trusting where it came from.
         if (!preg_match('/^[a-z0-9]([a-z0-9.-]{0,252}[a-z0-9])?$/i', (string)$streamRecord['URLHost'])) continue;
         redeclare($pinnedHosts, $pinnedHosts.(string)$streamRecord['URLIP'].' '.(string)$streamRecord['URLHost'].PHP_EOL); }
-      // / The file is written to the fetch folder under a name of its own, so no file of the user's is overwritten & two conversions never share one.
-      // / bwrap reads it as it starts, which is after the shell has handed back the job's identifier, so it is left for the session's cleanup rather than removed here.
-      $pinnedHostsFile = networkPolicy()['FetchTemp'].$DirSep.'pinned-'.bin2hex(random_bytes(8)).'.hosts';
-      @file_put_contents($pinnedHostsFile, $pinnedHosts);
+      // / The file is written to the request's fetch folder under a name of its own, so no file of the user's is overwritten & two conversions never share one.
+      // / bwrap reads it as it starts, which is after the shell has handed back the job's identifier, so it is left for the sweep rather than removed here.
+      $fetchFolder = fetchFolder();
+      $pinnedHostsFile = $fetchFolder.$DirSep.'pinned-'.bin2hex(random_bytes(8)).'.hosts';
+      if ($fetchFolder !== '') @file_put_contents($pinnedHostsFile, $pinnedHosts);
       // / The playlist is the input & is bound read only.
       // / The segments it names are fetched over the granted network, by the addresses pinned above.
       // / sandboxCommand returns whether the command may run & the command, in that order.
       list ($commandMayRun, $ffmpegCommand) = sandboxCommand($ffmpegCommand, $pathname, $newPathname, TRUE, 'ffmpeg', '', array(), $pinnedHostsFile);
       // / The command is backgrounded OUTSIDE the sandbox, so the identifier captured is that of its first program.
-      // / That is timeout, from v4.3.5, because the Engine's time limit goes outside everything, & it is bwrap's parent.
+      // / That is timeout, from v5.0.0, because the Engine's time limit goes outside everything, & it is bwrap's parent.
       // / A supervisor that kills it takes the sandbox down, because bwrap dies with its parent.
       $ffmpegCommand = $ffmpegCommand.' > /dev/null 2>&1 & echo $!';
-      // / A command that may not run is not run, & the launch check below reports it.
-      if ($commandMayRun) $returnData = shell_exec($ffmpegCommand);
+      // / A command that may not run is not run, & the launch check below reports it. Neither is one with nowhere to keep the addresses it is held to, which fetchFolder() warned about.
+      if ($fetchFolder === '') $returnData = '';
+      else if ($commandMayRun) $returnData = shell_exec($ffmpegCommand);
       else warningEntry('The stream converter was not launched, because no sandbox could be built.');
       $StreamPID = (int)trim($returnData);
       // / A PID of 0 means the process never started at all.
@@ -494,7 +496,7 @@ function convertStreams($pathname, $newPathname) {
         errorEntry('The stream converter failed to launch!', 21000, FALSE); } } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $newPathname is not purged, because it is a return value.
-  purgeSensitiveMemory($EnableMemoryProtection, $pinnedHosts, $pinnedHostsFile, $streamRecord, $returnData, $ffmpegCommand, $commandMayRun, $httpString, $allStreamURIs, $seenURLs, $haltReason, $streamBudgetExhausted, $inspectionFailed, $ffmpegVersionIsValid, $pathname, $outputExtension, $streamCodec);
+  purgeSensitiveMemory($EnableMemoryProtection, $pinnedHosts, $pinnedHostsFile, $fetchFolder, $streamRecord, $returnData, $ffmpegCommand, $commandMayRun, $httpString, $allStreamURIs, $seenURLs, $haltReason, $streamBudgetExhausted, $inspectionFailed, $ffmpegVersionIsValid, $pathname, $outputExtension, $streamCodec);
   return array($ConversionSuccess, $ConversionErrors, $newPathname, $Extension, $OutputFilename, $StreamPID); }
 // / -----------------------------------------------------------------------------------
 

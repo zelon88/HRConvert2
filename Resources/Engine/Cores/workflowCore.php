@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.1ur.
+// / v5.2.1.
 // / The Workflow Core, one of the Engine's cores.
 // / A workflow is a list of steps, & each step runs one of the application's operations on files a user selected or an earlier step made.
 // / This file reads, checks & runs workflows, & keeps the status a page reads while one runs.
@@ -43,7 +43,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A c
 
 // / -----------------------------------------------------------------------------------
 // / The version of this component. Read by the application without executing this file.
-$WorkflowCoreVersion = 'v4.3.1ur';
+$WorkflowCoreVersion = 'v5.2.1';
 // / -----------------------------------------------------------------------------------
 
 
@@ -252,6 +252,20 @@ function parseByteSize($sizeValue) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to say whether a text a step gives is no longer than it may be, from v5.2.1.
+// / Accepts the text & the most characters it may have, in that order. Returns TRUE where it is UTF-8 & has no more than that.
+// / A character counts once however many bytes it takes, so a limit means the same in every language.
+function textIsWithin($candidateText, $maximumCharacters) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $TextFits = FALSE;
+  $TextFits = (is_string($candidateText) && preg_match('/^.{0,'.(int)$maximumCharacters.'}$/Dsu', $candidateText) === 1);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $candidateText, $maximumCharacters);
+  return $TextFits; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to read the filter a step narrows its files with.
 // / Accepts the step's number, its Filter & the kinds of file, in that order.
 // / Returns whether it is usable, the filter as the resolver reads it & the problems found, in that order.
@@ -273,10 +287,10 @@ function normalizeStepFilter($stepNumber, $filterEntry, $fileTypes) {
   else {
     foreach (array_keys($filterEntry) as $filterKey) if (!in_array($filterKey, array('Glob', 'Regex', 'Types', 'Extensions', 'MinimumSize', 'MaximumSize'), TRUE)) $FilterProblems[] = 'Step '.$stepNumber.' has a Filter key this format does not know, '.(string)$filterKey.'.';
     if (isset($filterEntry['Glob'])) {
-      if (is_string($filterEntry['Glob']) && $filterEntry['Glob'] !== '' && strlen($filterEntry['Glob']) <= 128 && strpos($filterEntry['Glob'], '/') === FALSE) $NormalizedFilter['Glob'] = $filterEntry['Glob'];
+      if (is_string($filterEntry['Glob']) && $filterEntry['Glob'] !== '' && textIsWithin($filterEntry['Glob'], 128) && strpos($filterEntry['Glob'], '/') === FALSE) $NormalizedFilter['Glob'] = $filterEntry['Glob'];
       else $FilterProblems[] = 'Step '.$stepNumber.' has a Glob that is not a pattern of 1 to 128 characters without a slash.'; }
     if (isset($filterEntry['Regex'])) {
-      if (is_string($filterEntry['Regex']) && $filterEntry['Regex'] !== '' && strlen($filterEntry['Regex']) <= 256 && @preg_match($filterEntry['Regex'], '') !== FALSE) $NormalizedFilter['Regex'] = $filterEntry['Regex'];
+      if (is_string($filterEntry['Regex']) && $filterEntry['Regex'] !== '' && textIsWithin($filterEntry['Regex'], 256) && @preg_match($filterEntry['Regex'], '') !== FALSE) $NormalizedFilter['Regex'] = $filterEntry['Regex'];
       else $FilterProblems[] = 'Step '.$stepNumber.' has a Regex that is not a delimited PCRE pattern of up to 256 characters.'; }
     if (isset($filterEntry['Types'])) {
       if (!is_array($filterEntry['Types']) or count($filterEntry['Types']) === 0) $FilterProblems[] = 'Step '.$stepNumber.' has Types that is not a list of kinds of file.';
@@ -305,6 +319,7 @@ function normalizeStepFilter($stepNumber, $filterEntry, $fileTypes) {
 // / Returns whether they are usable, every option the operation declares with its value & the problems found, in that order.
 // / A choice is one of the values the operation lists, compared without regard to case.
 // / A name is text of up to 64 characters with no slash, no backslash & no leading dot, & the operation makes it safe for a filename.
+// / A disk keeps 255 bytes of a name, so one may take no more than 240, from v5.2.1, which only characters of four bytes each come to.
 // / An integer is a whole number within the bounds the operation declares, & a boolean is true or false.
 // / An option left out takes its default, & one that is required & has no default is a problem.
 function normalizeStepOptions($stepNumber, $operationName, $optionEntries, $optionSchema) {
@@ -333,7 +348,7 @@ function normalizeStepOptions($stepNumber, $operationName, $optionEntries, $opti
         if (in_array($choiceValue, $lowerChoices, TRUE)) {
           $valueIsValid = TRUE;
           $optionValue = $choiceValue; } }
-      else if ($optionType === 'name' && is_string($optionValue)) $valueIsValid = (strlen($optionValue) <= 64 && strpos($optionValue, '/') === FALSE && strpos($optionValue, '\\') === FALSE && strpos($optionValue, '.') !== 0 && preg_match('/[\x00-\x1F\x7F]/', $optionValue) !== 1);
+      else if ($optionType === 'name' && is_string($optionValue)) $valueIsValid = (textIsWithin($optionValue, 64) && strlen($optionValue) <= 240 && strpos($optionValue, '/') === FALSE && strpos($optionValue, '\\') === FALSE && strpos($optionValue, '.') !== 0 && preg_match('/[\x00-\x1F\x7F]/', $optionValue) !== 1);
       else if ($optionType === 'integer' && is_int($optionValue)) $valueIsValid = ((!isset($optionSpec['Minimum']) or $optionValue >= (int)$optionSpec['Minimum']) && (!isset($optionSpec['Maximum']) or $optionValue <= (int)$optionSpec['Maximum']));
       else if ($optionType === 'boolean' && is_bool($optionValue)) $valueIsValid = TRUE;
       if ($valueIsValid) $NormalizedOptions[$optionName] = $optionValue;
@@ -903,7 +918,7 @@ function prepareWorkflowFolder($sessionFolder) {
 // / -----------------------------------------------------------------------------------
 // / A function to write one of a workflow's files.
 // / Accepts the path, the contents & whether the file must not exist yet. Returns TRUE when the contents are in place.
-// / A file that must be new is made by the kernel's createFileWithoutFollowing(), from v4.3.1ur, so it is a claim a second writer cannot also make.
+// / A file that must be new is made by the kernel's createFileWithoutFollowing(), from v5.1.7, so it is a claim a second writer cannot also make.
 // / Any other file is written by its writeFileWithoutFollowing(), which replaces a link rather than writing through it. A reader never sees half of either.
 // / Each is readable only by the account that runs this application.
 function writeWorkflowFile($filePath, $fileContents, $mustBeNew) {
@@ -1207,6 +1222,7 @@ function startWorkflowWorker($jobId, $sessionContext) {
     $workerEnvironment[engineWorkerContextVariable()] = $handedContext;
     $commandParts = array($setsidPath, '-f', $phpPath, $entryPath, '--run-workflow', (string)$jobId);
     $processDescriptors = array(0 => array('file', '/dev/null', 'r'), 1 => array('file', '/dev/null', 'w'), 2 => array('file', '/dev/null', 'w'));
+    // / This does not use sandboxCommand(), because it starts a worker of the application's own code, which is not a dependency.
     $workerProcess = @proc_open($commandParts, $processDescriptors, $processPipes, (string)$InstLoc, $workerEnvironment);
     if (!is_resource($workerProcess)) $StartNotice = 'The worker process could not be created.';
     else {

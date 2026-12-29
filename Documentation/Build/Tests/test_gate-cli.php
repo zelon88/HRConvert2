@@ -41,8 +41,8 @@ function takeLog() { global $TestLog; $held = $TestLog; $TestLog = array(); retu
 function logHas($held, $tier, $text) { return in_array(($tier === 'LOG' ? 'Op-Act: ' : 'WARNING!!! ').$text, $held, TRUE); }
 // Hands back the text of each warning the log held, in order.
 function warningsIn($held) { $found = array(); foreach ($held as $entry) if (strpos($entry, 'WARNING!!! ') === 0) $found[] = substr($entry, 11); return $found; }
-// Counts the lines purgeSensitiveMemory() wrote for objects it dropped.
-function purgeLinesIn($held) { $count = 0; foreach ($held as $entry) if (strpos($entry, 'Op-Act: Dropped unshreddable reference type') === 0) $count++; return $count; }
+// Counts the lines purgeSensitiveMemory() wrote for objects it dropped, however it words one.
+function purgeLinesIn($held) { $count = 0; foreach ($held as $entry) if (strpos($entry, 'Op-Act: Dropped ') === 0) $count++; return $count; }
 // Sets PHP's memory limit, & stops the suite where it could not be set.
 function setMemoryLimit($limitText) { if (ini_set('memory_limit', $limitText) === FALSE) testStop('memory_limit could not be set to '.$limitText.'.'); }
 // Says whether a reason is a phrase a warning can carry: printable, one line & of a sensible length.
@@ -62,6 +62,10 @@ liftFunctions($tree.'/Resources/Kernel/kernel.php', array('purgeSensitiveMemory'
 liftFunctions($tree.'/Resources/Engine/engine.php', array('cleanFiles', 'cleanFolderTree', 'is_dir_empty'), array('unlink', 'rmdir'));
 liftFunctions($tree.'/Resources/Engine/Cores/pipelineCore.php', array('filterAllowlist', 'readPipelineGates', 'judgeInputAtGate'), array());
 liftFunctionsInto('NoGate', $tree.'/Resources/Engine/Cores/pipelineCore.php', array('judgeInputAtGate'), array());
+// The count of how a job's work ended is the Pipeline Core's own, from v5.1.8. Nobody is told here which pipeline runs.
+liftFunctions($tree.'/Resources/Engine/Cores/pipelineCore.php', functionsHeld($tree.'/Resources/Engine/Cores/pipelineCore.php', array('countJobOutcome')), array());
+$JobOutcomes = array();
+function nameRunningJob($pipelineName) { return TRUE; }
 require $tree.'/Resources/Engine/Cores/gateCore.php';
 
 
@@ -143,7 +147,7 @@ check('2.35 gateReadJson() reads the same JSON where the budget holds it', gateR
 unset($heavyJson);
 // gateReadXml()
 list ($xmlDocument, $xmlProblem, $xmlIsJudged) = gateReadXml(scratchFile('blocks/sound.xml', '<?xml version="1.0"?><a><b c="1">text</b></a>'));
-check('2.36 gateReadXml() reads a sound document', $xmlDocument instanceof DOMDocument && $xmlProblem === '' && $xmlIsJudged === TRUE);
+check('2.36 gateReadXml() reads a sound document', $xmlDocument instanceof DOMDocument && $xmlProblem === '' && $xmlIsJudged === TRUE, $xmlProblem);
 foreach (array('doctype' => '<?xml version="1.0"?><!DOCTYPE a><a/>', 'lowercase doctype' => '<?xml version="1.0"?><!doctype a><a/>', 'entity' => '<?xml version="1.0"?><a><!ENTITY x "y"></a>') as $caseName => $caseText) {
   list ($xmlDocument, $xmlProblem, $xmlIsJudged) = gateReadXml(scratchFile('blocks/'.str_replace(' ', '-', $caseName).'.xml', $caseText));
   check('2.37 gateReadXml() refuses a '.$caseName.' before it parses', $xmlDocument === NULL && $xmlProblem === 'it declares a document type, which a model does not need' && $xmlIsJudged === TRUE, $xmlProblem); }
@@ -154,7 +158,7 @@ list ($xmlDocument, $xmlProblem, $xmlIsJudged) = gateReadXml(scratchFile('blocks
 check('2.40 gateReadXml() refuses a document libxml read with a warning', $xmlDocument === NULL && preg_match('/^its XML could not be read, & libxml gave error \d+ on line \d+$/D', $xmlProblem) === 1, $xmlProblem);
 check('2.41 gateReadXml() writes no line a document chose', strpos($xmlProblem, 'forged') === FALSE && reasonIsPrintable($xmlProblem));
 list ($xmlDocument, $xmlProblem, $xmlIsJudged) = gateReadXml(scratchPath('blocks/no-such-file.xml'));
-check('2.42 gateReadXml() says it could not judge a file that is not there', $xmlDocument === NULL && $xmlProblem === 'it could not be read' && $xmlIsJudged === FALSE);
+check('2.42 gateReadXml() says it could not judge a file that is not there', $xmlDocument === NULL && $xmlProblem === 'it could not be read' && $xmlIsJudged === FALSE, $xmlProblem);
 $hugeText = '<?xml version="1.0"?><a><b>'.str_repeat("0.125 0.25 0.5\r\n", 800000).'</b></a>';
 list ($xmlDocument, $xmlProblem, $xmlIsJudged) = gateReadXml(scratchFile('blocks/huge.xml', $hugeText));
 check('2.43 gateReadXml() reads a text longer than 10 MB in pieces, in huge mode', $xmlDocument instanceof DOMDocument && $xmlProblem === '', $xmlProblem.' at '.strlen($hugeText).' bytes');
@@ -163,7 +167,8 @@ list ($xmlDocument, $xmlProblem, $xmlIsJudged) = gateReadXml(scratchFile('blocks
 check('2.44 gateReadXml() reads elements nested 1,000 deep, & leaves the depth to the program', $xmlDocument instanceof DOMDocument && $xmlProblem === '', $xmlProblem);
 list ($xmlDocument, $xmlProblem, $xmlIsJudged) = gateReadXml(scratchFile('blocks/wide.xml', '<?xml version="1.0"?><a>'.str_repeat('<b/>', 650000).'</a>'));
 check('2.45 gateReadXml() weighs a tree before libxml builds it, & refuses one larger than the budget', $xmlDocument === NULL && preg_match('/^it would take about [0-9.]+ MiB once read, & this request has room for [0-9.]+ MiB$/D', $xmlProblem) === 1, $xmlProblem);
-check('2.46 gateReadXml() reads the same tree where the budget holds it', gateReadXml(scratchFile('blocks/wide-small.xml', '<?xml version="1.0"?><a>'.str_repeat('<b/>', 65000).'</a>'))[1] === '');
+list ($xmlDocument, $xmlProblem, $xmlIsJudged) = gateReadXml(scratchFile('blocks/wide-small.xml', '<?xml version="1.0"?><a>'.str_repeat('<b/>', 65000).'</a>'));
+check('2.46 gateReadXml() reads the same tree where the budget holds it', $xmlProblem === '', $xmlProblem);
 setMemoryLimit('64M');
 list ($xmlDocument, $xmlProblem, $xmlIsJudged) = gateReadXml(scratchFile('blocks/big.xml', '<?xml version="1.0"?><a>'.str_repeat('x', 16000000).'</a>'));
 check('2.47 gateReadXml() refuses a document larger than the budget, unread', $xmlDocument === NULL && preg_match('/^it is [0-9.]+ MiB, & this request has room to read [0-9.]+ MiB of it$/D', $xmlProblem) === 1 && $xmlIsJudged === TRUE, $xmlProblem);
@@ -350,7 +355,7 @@ check('5.10 judgeInputAtGate() still opens what is not named where no Gate Core 
 setHooks(array());
 // The real runConversion(), with the candidates a stand-in names, each of whose entry points records what it is handed.
 liftFunctionsInto('Dispatch', $tree.'/Resources/Engine/Cores/pipelineCore.php', array('runConversion'), array('unlink'));
-// The dispatcher asks these of its own Pipeline Core from v5.1.0ur, & each is lifted exactly as the tree has it. Nothing here claims a pair
+// The dispatcher asks these of its own Pipeline Core from v5.1.8, & each is lifted exactly as the tree has it. Nothing here claims a pair
 // by its declaration, so no window opens, & every candidate here succeeds or is never handed the file, so nothing is ever removed.
 liftFunctionsInto('Dispatch', $tree.'/Resources/Engine/Cores/pipelineCore.php', array('readDeclaredPair', 'openConversionWindow', 'beginWindowTurn', 'listFolderNames', 'removeFailedAttempt', 'removeAttemptPath', 'gltfBufferNames'), array('unlink', 'rmdir'));
 liftFunctionsInto('Dispatch', $tree.'/Resources/Kernel/kernel.php', array('getExtension'), array());
@@ -379,18 +384,21 @@ $DispatchCandidates = array('Fake', 'Second');
 $DispatchHanded = array();
 $refuseFile = writeScratchFile($dispatchFolder.'/upload.ref', 'the upload', 0644);
 takeLog();
+$JobOutcomes = array();
 $dispatchResult = \Dispatch\runConversion('Fake', $refuseFile, scratchPath('dispatch/refuse-out.out'), 'out', '', '', '', '');
 $held = takeLog();
 check('5.15 runConversion() never hands a refused upload to any candidate', $DispatchHanded === array() && $dispatchResult[0] === FALSE && $dispatchResult[1] === TRUE, json_encode($DispatchHanded));
 check('5.16 runConversion() leaves a refusal as the gate\'s warning, & raises no error', in_array('The upload upload.ref was not converted, because its made-up rule was broken. The Fake pipeline never opened it.', warningsIn($held), TRUE) && preg_grep('/^ERROR!!! /', $held) === array(), json_encode($held));
+check('5.16a a refusal is counted as refused by the gate, once, & not as failed as well', array_filter($JobOutcomes) === array('GateRefused' => 1), json_encode($JobOutcomes));
 // An upload no candidate's gate could judge is tried with the next candidate, & is 34011 once none is left. No candidate is handed it.
-$DispatchHanded = array();
+$DispatchHanded = $JobOutcomes = array();
 $unableFile = writeScratchFile($dispatchFolder.'/upload.una', 'the upload', 0644);
 takeLog();
 $dispatchResult = \Dispatch\runConversion('Fake', $unableFile, scratchPath('dispatch/unable-out.out'), 'out', '', '', '', '');
 $held = takeLog();
 check('5.17 runConversion() tries the next candidate where a gate could not judge an upload', in_array('The gate could not judge upload.una for the Fake pipeline, so the next pipeline that claims the conversion is tried.', warningsIn($held), TRUE), json_encode($held));
 check('5.18 runConversion() raises 34011 once no candidate\'s gate could judge it, & hands it to none', $DispatchHanded === array() && $dispatchResult[0] === FALSE && count(preg_grep('/^ERROR!!! 34011, /', $held)) === 1, json_encode($held));
+check('5.18a & it is counted as failed, because the file was never refused', array_filter($JobOutcomes) === array('Failed' => 1), json_encode($JobOutcomes));
 // An input no candidate names a program for is handed over as it is.
 $DispatchCandidates = array('Plain');
 $DispatchHanded = array();

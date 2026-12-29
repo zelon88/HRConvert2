@@ -1,5 +1,5 @@
 <?php
-// HRProprietary Engine, from v5.1.0ur. The suite of how the pipelines & a workflow's scan read & write what has a name in a session's folder
+// HRProprietary Engine v5.1.7. The suite of how the pipelines & a workflow's scan read & write what has a name in a session's folder
 // or a conversion's own, from HRConvert2 v4.4.9.
 //
 //   sudo bash Documentation/Build/Tests/contained.sh php Documentation/Build/Tests/test_session_files-cli.php [TREE]
@@ -16,7 +16,7 @@
 // pipelines hand a tool in a folder of their own. Part 7 runs each pipeline that is given such a folder from end to end, & looks where the
 // folder is. Part 8 makes bootable images with a mkisofs & an isohybrid made up for it, & asks for one with no loader to start from. Part 9 holds
 // that PHP raised nothing in any of them.
-// A tree from before v4.4.9 has none of the functions some of this is done by, so what is not there is not lifted & the rest runs.
+// A tree from before v5.1.7 has none of the functions some of this is done by, so what is not there is not lifted & the rest runs.
 //
 // It writes only beneath its scratch folder, & removes nothing there but what the code under test removes.
 
@@ -107,7 +107,7 @@ function markersAreUntouched($markers) {
   return file_get_contents($markers['File']) === $MarkerText && !file_exists($markers['Nothing']) && !is_link($markers['Nothing']) && !file_exists($markers['NoFolder'])
     && array_values(array_diff(scandir($markers['Folder']), array('.', '..'))) === array('kept.txt') && file_get_contents($markers['Folder'].'/kept.txt') === $MarkerText; }
 function isPlainFile($path) { clearstatcache(); $status = @lstat($path); return is_array($status) && ((int)$status['mode'] & 0170000) === 0100000; }
-// Runs what a check is about, & keeps what PHP raised as it ran, where the library would end the suite. A tree from before v4.4.9 has PHP
+// Runs what a check is about, & keeps what PHP raised as it ran, where the library would end the suite. A tree from before v5.1.7 has PHP
 // raise something here, & the checks after it are worth seeing, so check 9.1 holds that PHP raised nothing in any of them.
 $RaisedByPHP = array();
 function asked($work) {
@@ -235,7 +235,7 @@ $shownFolder = makeFolder($toolFolder.'/shown', 0755);
 putenv('RENDER_SHOWN='.$shownFolder);
 // Whether the launcher makes a user namespace of its own decides whose accounts a sandbox can show, & is what a check says.
 $launcherMakesNamespace = TRUE;
-eval('namespace sd; function verifySandboxLauncher() { global $launcherPath, $launcherMakesNamespace; return array($launcherPath, escapeshellarg($launcherPath), FALSE, $launcherMakesNamespace, \'as this check says\'); }');
+eval('namespace sd; function verifySandboxLauncher() { global $launcherPath, $launcherMakesNamespace; return array($launcherPath, escapeshellarg($launcherPath), FALSE, $launcherMakesNamespace, \'as this check says\', \' --ro-bind /as/the/launcher/found /proc\'); }');
 // What a sandbox's scratch folders may hold is test_folders-cli.php's to ask, so what answers here is a stand-in, with words of its own.
 $ScratchAsked = array();
 eval('namespace sd; function sandboxScratchFlags($launcher, $profile, $mode) { global $ScratchAsked; $ScratchAsked[] = array($profile, $mode); return array($launcher.\' --around\', \' --size 4096 --tmpfs\', 1); }');
@@ -279,6 +279,7 @@ check('3.2 its sandbox is built by the launcher sandboxScratchFlags() answers wi
   && preg_match_all('#--size 4096 --tmpfs (/tmp|/run|/dev/shm) #', $asked) === 3 && substr_count($asked, '--tmpfs') === 3, $asked);
 check('3.3 & its root & /dev are read only before the folder it works in is bound, which is bound last', strpos($asked, ' --dir /work --remount-ro /dev --remount-ro / --bind ') !== FALSE && $folderBound !== FALSE
   && strpos($asked, '--remount-ro /') < $folderBound && preg_match('#--(ro-bind|bind|tmpfs|dir|dev|proc) #', substr($asked, $folderBound + 8)) === 0, $asked);
+check('3.9 & its /proc is the one the launcher found it may have, from v5.2.1, & no other', substr_count($asked, ' --ro-bind /as/the/launcher/found /proc --dev /dev ') === 1 && strpos($asked, '--proc /proc') === FALSE, $asked);
 // A render is shown what every other tool is, as sandboxIdentityFlags() says: the Engine's own accounts, groups & machine-id, & a host named
 // sandbox, & runs as the one account they name. Where the launcher cannot make the namespace that takes, the accounts are the host's in every
 // sandbox, & the rest is the Engine's all the same. Purple_Team NCR-0063.
@@ -436,7 +437,10 @@ foreach (array('Model' => 'mo\\placeModelOutput', 'ModelBlender' => 'mb\\placeBl
 $ReportMade = '';
 eval('namespace sr; function userVirusScan($files, $scanner) { global $ReportMade; return array(TRUE, FALSE, FALSE, $ReportMade, basename($ReportMade), array(), array()); }');
 standInFor('sr', array('is_link'));
-liftFunctionsInto('sr', $coreFile, array('findFreeOutputName', 'invokeScanOperation'), array());
+// What names & places a file in a session is the Engine's, from v5.1.8, & was the application's own until then.
+$placingFile = (definedIn($engineFile, array('placeSessionFile')) === array()) ? $coreFile : $engineFile;
+liftFunctionsInto('sr', $placingFile, array('findFreeOutputName'), array());
+liftFunctionsInto('sr', $coreFile, array('invokeScanOperation'), array());
 foreach ($wheres as $where => $userOnOther) foreach (array('nothing', 'link to a file', 'link to nothing', 'folder') as $index => $what) {
   $caseName = 'report-'.(int)$userOnOther.'-'.$index;
   $markers = newMarkers($caseName);
@@ -457,8 +461,8 @@ foreach ($wheres as $where => $userOnOther) foreach (array('nothing', 'link to a
 $Allowed = array('txt', 'csv', 'pdf', 'png', 'jpg', 'zip', '7z', 'iso', 'stl', 'scad');
 $DangerousFiles = array();
 standInFor('ps', array('link', 'rename', 'copyFileWithoutFollowing'));
-eval('namespace ps; function extensionIsDangerous($extension) { return FALSE; }');
-liftFunctionsInto('ps', $coreFile, array('findFreeOutputName', 'placeSessionFile'), array('unlink', 'rename'));
+eval('namespace ps; function extensionIsDangerous($extension) { return FALSE; } function dangerousFileNames() { return array(); } function extensionIsHandled($extension) { return in_array($extension, $GLOBALS[\'Allowed\'], TRUE); }');
+liftFunctionsInto('ps', $placingFile, array('findFreeOutputName', 'placeSessionFile'), array('unlink', 'rename'));
 function placeInSession($caseName, $userOnOther, $atName, $hooks) {
   global $ConvertDir;
   $markers = newMarkers($caseName);
@@ -525,7 +529,7 @@ check('5.19 each name an archive gave one file is given a file of its own, & wha
 
 // Identify's report, which is given the next free name & never replaces a file. Something may take the name as it is written.
 standInFor('ir', array('fopen', 'link', 'rename'));
-liftFunctionsInto('ir', $coreFile, array('findFreeOutputName'), array());
+liftFunctionsInto('ir', $placingFile, array('findFreeOutputName'), array());
 liftFunctionsInto('ir', $identifyFile, array('identifyWriteReport'), array('unlink', 'rename'));
 function reportOnce($caseName, $what, $linksWork) {
   global $ConvertDir;
@@ -607,6 +611,125 @@ foreach (array('plain file', 'link to a file', 'link to nothing', 'FIFO') as $in
   if ($what === 'plain file') check('5.12 a segment fetched for a playlist is read, & the playlist may be converted', $refused === FALSE && warnings($log) === 0, implode(' | ', $log));
   else check('5.13 where what was fetched is a '.$what.' it is refused at once & never read, & a warning says so', $refused === TRUE && $seconds < 1 && count(preg_grep('/^WARNING!!! What was fetched from https:\/\/host\.example\/one\.ts could not be read, so it is refused\. /', $log)) === 1, round($seconds, 1).' s '.implode(' | ', $log)); }
 
+// What a user has the server fetch, from v5.1.8. The network is a stand-in, so what is fetched is what a check says the address answered with, &
+// it is written where the real download writes it. The folder it is written in & the name it is given are the Engine's own.
+if (definedIn($engineFile, array('fetchFolder')) !== array()) {
+  $Answered = array();
+  $keptAllowed = $Allowed;
+  $RequestFetchFolder = '';
+  eval('namespace fu; function normalizeStreamBaseURL($url) { return array(TRUE, $url, \'\'); }');
+  eval('namespace fu; function gatherRemoteHostInfo($url) { return array(FALSE, FALSE, FALSE, FALSE, \'host.example\', \'443\', \'https\', \'192.0.2.1\'); }');
+  eval('namespace fu; function dangerousFileNames() { return array(NULL, \'.php\'); } function extensionIsDangerous($extension) { return in_array($extension, array(\'\', \'php\'), TRUE); } function extensionIsHandled($extension) { return !is_array($GLOBALS[\'Allowed\']) or in_array($extension, $GLOBALS[\'Allowed\'], TRUE); }');
+  eval('namespace fu; function runVirusScan($paths, $scanner) { global $Answered; $Answered[\'Scanned\'] = $paths; return $Answered[\'Verdict\']; }');
+  eval('namespace fu; function sandboxCommand($command, $inputPath, $outputPath, ...$asked) { global $Answered; $Answered[\'Asked\'][] = array($command, $inputPath, $outputPath); return array(TRUE, \'sh -c \'.escapeshellarg(\'printf %s "$2" > "$1"; printf "\\n200\\n"\').\' sh \'.escapeshellarg($outputPath).\' \'.escapeshellarg($Answered[\'Body\'])); }');
+  standInFor('fu', array('link', 'rename', 'copyFileWithoutFollowing'));
+  liftFunctionsInto('fu', $engineFile, array('networkPolicy', 'fetchFolder', 'releaseFetchFolder', 'downloadRemoteFileForInspection', 'findFreeOutputName', 'placeSessionFile', 'fetchUserSuppliedURL'), array('exec', 'unlink', 'rename', 'rmdir'));
+  function engineApplicationSlug() { return 'sessionfiles'; }
+  // The Engine asks whether there is a scanner by this name, & the one it asks is the stand-in above.
+  if (!function_exists('runVirusScan')) { function runVirusScan(...$arguments) { testStop('runVirusScan() was reached, & this suite answers for it everywhere.'); } }
+  // Fetches one address into a session of its own, & says what came back, what the session holds, what is beside it & the markers.
+  function fetchOnce($caseName, $userOnOther, $address, $atName, $hooks = array()) {
+    global $ConvertDir, $Answered;
+    $markers = newMarkers('fetch-'.$caseName);
+    newSessions('fetch-'.$caseName);
+    $ConvertDir = userFolderOf('fetch-'.$caseName, $userOnOther).'/';
+    $Answered = array('Body' => 'WHAT WAS FETCHED', 'Verdict' => array(TRUE, FALSE, array(), ''), 'Asked' => array());
+    if ($atName === 'folder') makeFolder($ConvertDir.'paper.txt', 0755);
+    else putAt($ConvertDir.'paper.txt', $atName, $markers);
+    setHooks($hooks === array() ? array() : $hooks($ConvertDir.'paper.txt', $markers));
+    takeLog();
+    $answer = asked(function () use ($address) { global $ConvertDir; return \fu\fetchUserSuppliedURL($address, $ConvertDir); });
+    setHooks(array());
+    clearstatcache();
+    $held = array_values(array_diff(scandir($ConvertDir), array('.', '..')));
+    sort($held);
+    return array($answer, $held, foldersBeside(), $markers, takeLog()); }
+  $Allowed = array('txt');
+  foreach ($wheres as $where => $userOnOther) foreach (array('nothing', 'file', 'link to a file', 'link to nothing', 'folder') as $index => $what) {
+    list ($answer, $held, $beside, $markers, $log) = fetchOnce((int)$userOnOther.'-'.$index, $userOnOther, 'https://host.example/a/paper.txt?b=c', $what);
+    $wanted = ($what === 'nothing' ? 'paper.txt' : 'paper_1.txt');
+    check('5.23 a fetched file is placed as '.$wanted.' where its name has '.($what === 'nothing' ? 'nothing' : 'a '.$what).', & nothing is left beside the session, on '.$where, $answer === array(TRUE, $ConvertDir.$wanted, 'Fetched '.$wanted.' from host.example.') && isPlainFile($ConvertDir.$wanted)
+      && file_get_contents($ConvertDir.$wanted) === 'WHAT WAS FETCHED' && lstat($ConvertDir.$wanted)['nlink'] === 1 && $held === ($what === 'nothing' ? array('paper.txt') : array('paper.txt', 'paper_1.txt')) && $beside === array() && markersAreUntouched($markers), json_encode(array($answer, $held, $beside)).' '.implode(' | ', $log)); }
+  $askedFolder = dirname((string)field(field($Answered['Asked'], 0), 2));
+  check('5.24 it is fetched into a folder of the request\'s own beside the session, which no other name could be guessed for', count($Answered['Asked']) === 1 && dirname($askedFolder) === $ConvertLoc.'/'.$SesHash && preg_match('/^\.fetch-[0-9a-f]{16}$/D', basename($askedFolder)) === 1
+    && strpos(field($Answered['Asked'][0], 0), escapeshellarg($Answered['Asked'][0][2])) !== FALSE && !is_dir($askedFolder), json_encode($Answered['Asked']));
+  foreach ($wheres as $where => $userOnOther) foreach (array('file', 'link to a file', 'link to nothing') as $index => $what) {
+    $taker = function ($name, $markers) use ($what, $userOnOther) {
+      return array('link' => function ($arguments, $count) use ($name, $what, $markers, $userOnOther) { clearstatcache(); if ((!$userOnOther or $count > 1) && !is_link($name) && !file_exists($name)) putAt($name, $what, $markers); return NULL; }); };
+    list ($answer, $held, $beside, $markers, $log) = fetchOnce('taken-'.(int)$userOnOther.'-'.$index, $userOnOther, 'https://host.example/paper.txt', 'nothing', $taker);
+    check('5.25 & as paper_1.txt where a '.$what.' took its name as it was placed, on '.$where, $answer[0] === TRUE && $answer[1] === $ConvertDir.'paper_1.txt' && file_get_contents($ConvertDir.'paper_1.txt') === 'WHAT WAS FETCHED' && $held === array('paper.txt', 'paper_1.txt') && $beside === array() && markersAreUntouched($markers), json_encode(array($answer, $held)).' '.implode(' | ', $log)); }
+  list ($answer, $held, $beside) = fetchOnce('unhandled', FALSE, 'https://host.example/paper.pdf', 'nothing');
+  check('5.26 a format this application does not handle is not kept, & nothing is left of it', $answer === array(FALSE, '', 'This server does not handle pdf files.') && $held === array() && $beside === array(), json_encode(array($answer, $held, $beside)));
+  $Allowed = NULL;
+  list ($answer, $held, $beside) = fetchOnce('refused', FALSE, 'https://host.example/paper.php', 'nothing');
+  check('5.27 nor is a name no file of a user\'s may have, where the application lists no formats', $answer === array(FALSE, '', 'This server does not keep a file by the name that address gives it.') && $held === array() && $beside === array(), json_encode(array($answer, $held, $beside)));
+  list ($answer, $held, $beside) = fetchOnce('unnamed', FALSE, 'https://host.example/', 'nothing');
+  check('5.28 & an address that names no file has what it answers kept under a name & a type of its own', $answer[0] === TRUE && count($held) === 1 && preg_match('/^download-[0-9a-f]{8}\.download$/D', $held[0]) === 1 && $beside === array(), json_encode(array($answer, $held, $beside)));
+  $Allowed = array('txt');
+  $ScanURLDownloads = TRUE;
+  newSessions('fetch-threat');
+  $ConvertDir = userFolderOf('fetch-threat', FALSE).'/';
+  $Answered = array('Body' => 'WHAT WAS FETCHED', 'Verdict' => array(TRUE, TRUE, array('Found something.'), 'ScanCore'), 'Asked' => array());
+  $answer = asked(function () { global $ConvertDir; return \fu\fetchUserSuppliedURL('https://host.example/paper.txt', $ConvertDir); });
+  check('5.29 one the scanner refuses is not kept, & nothing is left of it either', $answer === array(FALSE, '', 'The fetched file was refused by the ScanCore scanner & was not kept.') && foldersBeside() === array() && array_values(array_diff(scandir($ConvertDir), array('.', '..'))) === array(), json_encode($answer).' '.json_encode(foldersBeside()));
+  $ScanURLDownloads = FALSE;
+  // The folder itself. A request has one, & keeps it for as long as something is in it.
+  newSessions('fetch-folder');
+  $RequestFetchFolder = '';
+  $first = asked(function () { return array(\fu\fetchFolder(), \fu\fetchFolder()); });
+  writeScratchFile($first[0].'/pinned.hosts', 'an address', 0600);
+  $kept = asked(function () { return \fu\releaseFetchFolder(); });
+  $stillThere = is_dir($first[0]);
+  setAside($first[0].'/pinned.hosts');
+  $released = asked(function () { return \fu\releaseFetchFolder(); });
+  clearstatcache();
+  $second = asked(function () { return \fu\fetchFolder(); });
+  check('5.30 a request fetches into one folder, nobody else may open it, it stays while it holds a file & goes with the last, & what is fetched after has a new one', $first[0] !== '' && $first[0] === $first[1] && $kept === FALSE && $stillThere && $released === TRUE && !is_dir($first[0])
+    && is_dir($second) && $second !== $first[0] && (fileperms($second) & 0777) === 0700 && dirname($second) === $ConvertLoc.'/'.$SesHash, json_encode(array($first, $second, $kept, $released)));
+  // A link where the folder was is not one, & nothing is ever written through it.
+  $markers = newMarkers('fetch-link');
+  setAside($second);
+  linkTo($markers['Folder'], $second);
+  $third = asked(function () { return \fu\fetchFolder(); });
+  check('5.31 a link where it was is not used, & another folder is made', $third !== $second && is_dir($third) && !is_link($third) && markersAreUntouched($markers), $third);
+  $RequestFetchFolder = '';
+  $ConvertLoc = writeScratchFile(scratchPath('sessions/no-folder'), 'a file', 0600);
+  takeLog();
+  $none = asked(function () { return \fu\fetchFolder(); });
+  $log = takeLog();
+  $Answered = array('Body' => 'WHAT WAS FETCHED', 'Verdict' => array(TRUE, FALSE, array(), ''), 'Asked' => array());
+  $download = asked(function () { return \fu\downloadRemoteFileForInspection('https://host.example/paper.txt', 'host.example', '443', '192.0.2.1', 'https', 'user-1'); });
+  check('5.32 where none can be made nothing is fetched, & a warning says so', $none === '' && count(preg_grep('/^WARNING!!! A folder to fetch into could not be made in .*, so nothing was fetched\.$/', $log)) === 1 && $download === array(TRUE, '', TRUE) && $Answered['Asked'] === array(), json_encode(array($none, $download)).' '.implode(' | ', $log));
+  $EngineFetchTemp = makeFolder(scratchPath('sessions/named'), 0700);
+  check('5.33 one the contract names is used as it is, & is not taken away', asked(function () { return \fu\fetchFolder(); }) === $EngineFetchTemp && asked(function () { return \fu\releaseFetchFolder(); }) === TRUE && is_dir($EngineFetchTemp));
+  $EngineFetchTemp = NULL;
+  $Allowed = $keptAllowed; }
+
+// What ScanCore wrote in a log of its own as it scanned. ScanCore is a stand-in that says nothing on the console, & leaves at the log's name
+// what a check says. A log that is no plain file, or that is longer than ScanCore writes one, is one nothing was read from. A FIFO still there
+// four seconds later is written to, so that a tree that waits for one goes on.
+$scanCoreFile = $tree.'/Resources/Pipelines/ScanCore/pipeline.php';
+$MaxLogSize = 65536;
+$scratchLocation = makeFolder(scratchPath('scancore/scratch'), 0755);
+$EngineSettingNames = array('ScannerScratchFolder' => 'scratchLocation');
+$LogIs = '';
+// The pipeline finds ScanCore beside itself, & lifted it is not where it was.
+eval('namespace sk; function dirname($path, ...$levels) { global $scanCoreFile; return strpos((string)$path, "eval()\'d code") !== FALSE ? \dirname($scanCoreFile) : \dirname($path, ...$levels); }');
+eval('namespace sk; function applicationSetting($name, $default) { global $EngineSettingNames; return isset($EngineSettingNames[$name]) ? $GLOBALS[$EngineSettingNames[$name]] : $default; } function printableText($text, $oneLine) { return $text; } function scanCoreFootprint() { return array(268435456, 67108864); }');
+eval('namespace sk; function sandboxCommand($command, $inputPath, $outputPath, ...$asked) { global $LogIs, $markers; $what = array(\'plain file\' => \'cat "$2" > "$1"\', \'link\' => \'ln -s "$2" "$1"\', \'FIFO\' => \'mkfifo "$1"; (sleep 4; [ -p "$1" ] && echo > "$1") > /dev/null 2>&1 &\', \'folder\' => \'mkdir "$1"\', \'nothing\' => \':\', \'long file\' => \'head -c 1200000 /dev/zero | tr "\\0" "x" > "$1"; cat "$2" >> "$1"\'); return array(TRUE, \'sh -c \'.escapeshellarg($what[$LogIs]).\' sh \'.escapeshellarg($outputPath).\' \'.escapeshellarg($GLOBALS[\'scanText\'])); }');
+liftFunctionsInto('sk', $scanCoreFile, array('readScanCoreLines', 'scanWithScanCore'), array('exec', 'unlink'));
+$scannedFile = writeScratchFile(makeFolder(scratchPath('scancore/user'), 0755).'/paper.txt', 'a file', 0644);
+$scanText = writeScratchFile(scratchPath('scancore/found.txt'), "12:00:00 Infected: /in/paper.txt ( Eicar )\n\n12:00:01 Found 1 infected files.\n", 0644);
+foreach (array('plain file' => 'infected', 'nothing' => 'clean', 'link' => 'incomplete', 'FIFO' => 'incomplete', 'long file' => 'incomplete', 'folder' => 'incomplete') as $LogIs => $wantedVerdict) {
+  takeLog();
+  $began = microtime(TRUE);
+  list ($scanCompleted, $threatWasFound, $findings, $verdicts) = asked(function () use ($scannedFile) { return \sk\scanWithScanCore(array($scannedFile)); });
+  $seconds = microtime(TRUE) - $began;
+  $log = takeLog();
+  check('5.34 where the log a scan left is '.($LogIs === 'nothing' ? 'not there' : 'a '.$LogIs).', the file is '.$wantedVerdict.', at once, & a warning says so where the log could not be read', field(field($verdicts, $scannedFile), 'Verdict') === $wantedVerdict && $threatWasFound === ($wantedVerdict === 'infected') && $scanCompleted === ($wantedVerdict !== 'incomplete')
+    && $seconds < 3 && warnings(preg_grep('/^WARNING!!! The log ScanCore wrote as it scanned paper\.txt could not be read, so what it found is not known in full\. \S/', $log)) === ($wantedVerdict === 'incomplete' ? 1 : 0) && ($LogIs === 'folder' or array_values(array_diff(scandir($scratchLocation), array('.', '..'))) === array()), json_encode(array($scanCompleted, $threatWasFound, $findings, $verdicts, round($seconds, 2))).' '.implode(' | ', $log)); }
+$EngineSettingNames = array();
+
 // ------------------------------------------------------------------------------------------------------------------------------------
 // Part 6. What a pipeline copies into a folder of its own, for a tool to read. Each name there is one anything could know, so each is run with
 // something that took the name just before the copy. No tool runs: each pipeline is told it has no sandbox or no gate.
@@ -622,6 +745,15 @@ function takeNamesAsCopied($what, $markers) {
   setHooks(array('copy' => function ($arguments) use ($take) { $take($arguments[1]); }, 'copyFileWithoutFollowing' => function ($arguments) use ($take) { $take($arguments[1]); },
     'writeFileWithoutFollowing' => function ($arguments) use ($take) { $take($arguments[0]); })); }
 $BootloadersDir = $tree.'/Resources/Bootloaders';
+// The boot files are an application's own, & the Engine's Example ships none, so a tree without them is given one for each name read here. Each that
+// the Archive pipeline pins is taken for what it pins for as long as it is as it was written, by its hash, & a file changed since is not.
+$PinnedStandIns = array();
+if (!is_dir($BootloadersDir)) {
+  $BootloadersDir = makeFolder(scratchPath('bootloaders-made-up'), 0755);
+  foreach (array('isolinux/isolinux.bin' => 'isolinux', 'isolinux/extra/ldlinux.c32' => '', 'blank_efi_2880.img' => 'blank_efi') as $bootName => $assetName) {
+    makeFolder(dirname($BootloadersDir.'/'.$bootName), 0755);
+    writeScratchFile($BootloadersDir.'/'.$bootName, 'A BOOT FILE, '.$bootName, 0644);
+    if ($assetName !== '' && preg_match('/\''.$assetName.'\'\s*=> array\(\'asset\' => [^,]+,\s*\'hash\' => \'([0-9a-f]{64})\'\)/', (string)file_get_contents($archiveFile), $pinFound) === 1) $PinnedStandIns[hash_file('sha256', $BootloadersDir.'/'.$bootName)] = $pinFound[1]; } }
 $StagedUpload = '';
 foreach (array('pd', 'me', 'pv', 'ar') as $namespaceName) standInFor($namespaceName, array('copy', 'copyFileWithoutFollowing', 'writeFileWithoutFollowing'));
 eval('namespace pd; function verifiedToolPath($toolName) { return \'/opt/stand-in/pdfunite\'; }');
@@ -694,13 +826,14 @@ foreach (array_keys($workers) as $namespaceName) {
   eval('namespace '.$namespaceName.'; function runPipelineCommand($command) { global $SandboxAsked, $ToolDoes; $asked = end($SandboxAsked); return array(\'\', (int)$ToolDoes($asked[0], $asked[1], $asked[2])); }');
   liftFunctionsInto($namespaceName, $workFolderFile, $folderMakers, array());
   if (in_array($namespaceName, array('wo', 'wi'), TRUE)) continue;
-  eval('namespace '.$namespaceName.'; function extensionIsDangerous($extension) { return FALSE; }');
-  liftFunctionsInto($namespaceName, $coreFile, array('findFreeOutputName', 'placeSessionFile'), array('unlink', 'rename')); }
+  eval('namespace '.$namespaceName.'; function extensionIsDangerous($extension) { return FALSE; } function dangerousFileNames() { return array(); } function extensionIsHandled($extension) { return in_array($extension, $GLOBALS[\'Allowed\'], TRUE); }');
+  liftFunctionsInto($namespaceName, $placingFile, array('findFreeOutputName', 'placeSessionFile'), array('unlink', 'rename')); }
 foreach (array('wo', 'wm', 'wv') as $namespaceName) eval('namespace '.$namespaceName.'; function copyFileWithoutFollowing(...$asked) { \atTheMoment(); return \copyFileWithoutFollowing(...$asked); }');
 foreach (array('wa', 'wx') as $namespaceName) {
   eval('namespace '.$namespaceName.'; function extractionLimits() { return array(TRUE, 0, 0); }');
   eval('namespace '.$namespaceName.'; function describeByteCount($count) { return $count.\' bytes\'; }');
   eval('namespace '.$namespaceName.'; function extractArchiveContained($archive, $contents, ...$asked) { global $ArchiveHolds; \atTheMoment(); foreach ($ArchiveHolds as $name => $text) { @mkdir(dirname($contents.\'/\'.$name), 0755, TRUE); if (is_array($text)) { count($text) === 0 ? mkdir($contents.\'/\'.$name) : symlink($text[0], $contents.\'/\'.$name); continue; } file_put_contents($contents.\'/\'.$name, $text); if (basename($name) === \'isolinux.bin\') chmod($contents.\'/\'.$name, 0444); } return array(TRUE, \'\', 16, 1); }'); }
+eval('namespace wa; function hash_file($algorithm, $path) { global $PinnedStandIns; $held = \hash_file($algorithm, $path); return isset($PinnedStandIns[$held]) ? $PinnedStandIns[$held] : $held; }');
 // What the archive holds, each a file's text, a folder where it is an empty list, or a link to what a list names. A boot file in it is read only, as
 // it is in one made of a disc.
 $ArchiveHolds = array('inside.txt' => 'FROM THE ARCHIVE');
@@ -865,6 +998,21 @@ writeScratchFile($BootloadersDir.'/blank_efi_2880.img', $blank, 0644);
 foreach (array('brings none' => array(), 'brings a loader' => array('boot/grub/efi.img' => 'A LOADER')) as $brought => $holds) {
   list ($succeeded, $failed, $name, $image, $log) = imageOnce('pinned-'.strlen($brought), 'iso_gpt-boot', '', 'nothing', $holds + $own);
   check('8.11 a hybrid is refused where our boot file is not what its pin says, & 13105 says so, where the archive '.$brought, $succeeded === FALSE && errorsNumbered($log, 13105) === 1 && $SandboxAsked === array(), json_encode(array($succeeded, $name, $image)).' '.implode(' | ', array_slice($log, -3))); }
+// An application that ships no boot files, as the Example & HRDyno ship none, makes each image that needs none of them, from v5.1.8, & no other.
+// Until then it made none, whatever the archive brought, & 13106 said so. Purple_Team NCR-0070.
+$bringsBoth = array('isolinux/isolinux.bin' => 'THE USER\'S OWN', 'boot/grub/efi.img' => 'A LOADER');
+foreach (array('names a folder that is not there' => scratchPath('bootloaders-nowhere'), 'names no folder' => '') as $ownSays => $ownFolder) {
+  $BootloadersDir = $ownFolder;
+  $madeOf = $refusedOf = array();
+  foreach (array_merge(array('iso_mbr-boot'), $UefiKinds) as $kindNumber => $kind) {
+    list ($succeeded, $failed, $name, $image, $log) = imageOnce('without-'.strlen($ownSays).'-'.$kindNumber, $kind, '', 'nothing', $bringsBoth + $own);
+    if ($succeeded !== TRUE or $failed !== FALSE or $name !== 'paper.iso' or $image !== 'AN IMAGE' or ($kindNumber === 0 && $BootFileSeen !== array(array(TRUE, TRUE, 'THE USER\'S OWN')))
+      or ($kindNumber > 0 && $LoaderSeen !== array(array('boot/grub/efi.img', 'A LOADER')))) $madeOf[] = $kind.' '.json_encode(array($succeeded, $name, $image)).' '.implode(' | ', array_slice($log, -2)); }
+  foreach (array(array('iso_mbr-boot', $own), array('iso_gpt-boot', $own), array('iso_gpt-boot', $bringsBoth + $own)) as $caseNumber => $refusedCase) {
+    list ($succeeded, $failed, $name, $image, $log) = imageOnce('without-ours-'.strlen($ownSays).'-'.$caseNumber, $refusedCase[0], '', 'nothing', $refusedCase[1]);
+    if ($succeeded !== FALSE or errorsNumbered($log, 13105) !== 1 or $SandboxAsked !== array() or array_diff(scandir($ConvertDir), array('.', '..')) !== array()) $refusedOf[] = $refusedCase[0].' '.json_encode(array($succeeded, $name)).' '.implode(' | ', array_slice($log, -2)); }
+  check('8.12 an application that '.$ownSays.' of its own boot files makes each image whose archive brings what it starts from', $madeOf === array(), implode(' || ', $madeOf));
+  check('8.13 & refuses each that needs a file of its own, which 13105 says', $refusedOf === array(), implode(' || ', $refusedOf)); }
 $BootloadersDir = $realBootloaders;
 
 // ------------------------------------------------------------------------------------------------------------------------------------

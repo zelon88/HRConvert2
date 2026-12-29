@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.5.
+// / v5.1.8.
 // / The SVG pipeline's converter. pipelineCore.php loads it only to dispatch an SVG conversion.
 // / Error block 25000 through 25002 belongs to this pipeline.
 // / Inkscape & Resvg come from verifiedToolPath().
@@ -58,14 +58,14 @@ function svgRenderWithResvg($pathname, $newPathname, $height, $width) {
     if (!empty($width) && is_numeric($width) && $width > 0) $sizeArgument = ' --width '.escapeshellarg((string)(int)$width);
     else if (!empty($height) && is_numeric($height) && $height > 0) $sizeArgument = ' --height '.escapeshellarg((string)(int)$height);
     // / Build & sandbox the command once. It does not change between retries. A drawing that never finishes is stopped by the Engine's
-    // / time limit for SVG, from v4.3.5, which --Maximum Per Conversion Runtime-- sets. It was 120 seconds of this pipeline's own.
+    // / time limit for SVG, from v5.1.7, which --Maximum Per Conversion Runtime-- sets. It was 120 seconds of this pipeline's own.
     $resvgCommand = escapeshellarg($resvgBinary).' --sans-serif-family '.escapeshellarg('DejaVu Sans').' --serif-family '.escapeshellarg('DejaVu Serif')
       .' --monospace-family '.escapeshellarg('DejaVu Sans Mono').' --font-family '.escapeshellarg('DejaVu Sans').$sizeArgument.' '.escapeshellarg($pathname).' '.escapeshellarg($newPathname);
     list ($commandMayRun, $resvgCommand) = sandboxCommand($resvgCommand, $pathname, $newPathname, FALSE, 'resvg');
     // / Where no sandbox may be built, Inkscape is asked, & refuses with this pipeline's own error.
     if ($commandMayRun) {
       if ($Verbose) logEntry('Rendering SVG with Resvg.');
-      // / Attempt the render, & stop at the first attempt that leaves a file. From v4.3.1 a converter that ran to its end
+      // / Attempt the render, & stop at the first attempt that leaves a file. From v5.1.7 a converter that ran to its end
       // / & left none is not asked again, because it would leave none again, & one a signal stopped is, as pipelineRetryIsDue() decides.
       while (pipelineRetryIsDue($newPathname, $stopper, $exitStatus)) {
         // / If the last attempt failed, wait a moment before trying again.
@@ -97,7 +97,7 @@ function svgRenderWithResvg($pathname, $newPathname, $height, $width) {
 // / An SVG or an SVGZ becoming a PNG, with no size or one dimension, is rendered by Resvg first, from v4.2.5, & by Inkscape where Resvg did not.
 function convertSVG($pathname, $newPathname, $extension, $height, $width) {
   // / Set variables.
-  global $Verbose, $Lol, $Lolol, $StopCounter, $SleepTimer, $EnableMemoryProtection;
+  global $Verbose, $Lol, $Lolol, $SleepTimer, $EnableMemoryProtection;
   // / The six value pipeline contract. Success, errors, path, extension, filename & PID.
   // / The last two keep their defaults, & $WorkerPID stays 0 unless a detached process is supervised.
   $OutputFilename = basename($newPathname);
@@ -129,7 +129,7 @@ function convertSVG($pathname, $newPathname, $extension, $height, $width) {
       errorEntry('Bubblewrap is missing or non functional, so this SVG conversion cannot be isolated!', 25002, FALSE); }
     else {
       if ($Verbose) logEntry('Converting SVG.');
-      // / Attempt the conversion, & stop at the first attempt that leaves a file. From v4.3.1 a converter that ran to its end
+      // / Attempt the conversion, & stop at the first attempt that leaves a file. From v5.1.7 a converter that ran to its end
       // / & left none is not asked again, because it would leave none again, & one a signal stopped is, as pipelineRetryIsDue() decides.
       while (pipelineRetryIsDue($newPathname, $stopper, $exitStatus)) {
         // / If the last conversion attempt failed, wait a moment before trying again.

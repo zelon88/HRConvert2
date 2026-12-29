@@ -14,8 +14,7 @@ v3.8.9.
 This plain text file is the contract between an application and the Engine it bundles.
 
 HARDWARE REQUIREMENTS ...
-This application requires at least a Raspberry Pi Model B+ or greater.
-This application will run on just about any x86 or x64 computer.
+See the application's README, where its requirements are kept & checked.
 
 DEPENDENCY REQUIREMENTS ...
 The Engine requires PHP. Everything else it uses, it locates at runtime and reports when it cannot find.
@@ -79,6 +78,13 @@ THE INSTALL SECRET & THE SESSION MECHANISM ARE THE KERNEL'S, FROM v4.1.9.
 HRConvert2 derives a session identity from an install secret & a supplied token, with a
 daily parent directory for domain separation, & uses NO COOKIE ANYWHERE. A token cannot be
 replayed into a different day or a different vhost.
+
+A SESSION BELONGS TO THE DAY IT BEGAN, FROM v5.2.1. Its second token says which day that was & is
+signed for it, so the same pair opens the same folders for as long as the sweep keeps them, after
+midnight as before it. The day can be read in the token, & changing it breaks the signature. The
+pair is judged by arithmetic alone, before anything on the disk is asked about. A pair that
+verifies comes back from verifyTokens() as it was sent, & one that does not is replaced by a new
+session's, so an application can tell the two apart. The logfile is still named for today.
 
 That is not a conversion feature. It is stateful identity without client side storage, &
 HRCloud3 would need exactly it for authentication rather than for grouping uploads.
@@ -158,11 +164,17 @@ THE PIPELINE CORE JOINED THE ENGINE IN THE SAME RELEASE. It is Resources/Engine/
 pipelineCore.php, & the list of pipelines it accepts left it for app-engine-config.php, as
 $EngineAcceptedPipelines & $EngineAcceptedSharedModules. It is the Engine's mechanism & the
 application's choice, so the file names no pipeline & the contract names them all.
-THE GATE IS THE ENGINE'S & ITS PROGRAMS ARE THE APPLICATION'S, FROM HRCONVERT2 v4.3.9. The Gate Core
+THE GATE IS THE ENGINE'S & ITS PROGRAMS ARE THE APPLICATION'S, FROM v5.1.0. The Gate Core
 is Resources/Engine/Cores/gateCore.php, & the gate programs it runs live in Resources/Pipelines/Gates.
 The contract names every program the application accepts as $EngineAcceptedGates, each with the
 exact version it must report, & a program it does not name is never read. A pipeline names the
 program for each of its inputs in its own $PipelineGates. See ABOUT_THE_GATE.txt.
+THE APP CORE IS THE ENGINE'S & ITS APPS ARE THE APPLICATION'S, FROM v5.1.7.
+The App Core is Resources/Engine/Cores/appCore.php, & the apps it serves live in Resources/Apps. The
+contract names every app the application accepts as $EngineAcceptedApps, each with the exact version
+its manifest must report, & an app it does not name is never read. An application that pins no App
+Core in $RequiredAppCoreVersion offers no app. The page that frames one is the application's, & is
+named in $EnginePages as any page is. See ABOUT_APPS.txt.
 THE BUILD WRITES THE PINS, FROM v4.0.0. $EnginePinSources in the contract names where each of
 the application's own pins reads its version, such as one file for each interface. The
 Engine knows where its own components live & needs no entry for them. php convertCore.php
@@ -188,8 +200,10 @@ hands each file over as an inert download, & every data location refuses every r
 contract maps the hosted location, its address & the document root as HostedLocation, ServerURL
 & DocumentRoot. A served location must be inside the hosted location & below it, as written. One
 anywhere else is refused, given no role & named MISPLACED, because rules that turn PHP off would
-stop the loader at the hosted location or above it. Without the
-contract the Engine knows no location at all, so the application warns on every request. The contract names a location & can never write a
+stop the loader at the hosted location or above it. An application whose contract gives no
+location the role serves nothing on purpose, so -v & -fp say so, from v5.1.8, & nothing warns of
+it. Without the contract the Engine knows no location at all, so the application warns on every
+request. The contract names a location & can never write a
 rule, as it can never ask for a mode. Environment Core keeps each served
 location's protection file current & proves the rules are in force by fetching a canary, & the
 Engine reports that itself, so $EngineDataPolicyProvider is retired. Two things are the
@@ -233,9 +247,12 @@ HostedLocation, ServerURL & DocumentRoot, & from v4.1.3 StorageWarningPercentage
 StorageReserveMegabytes. From v4.1.4 the Workflow Core reads EnableWorkflows, MaxWorkflowSteps,
 MaxWorkflowFiles, MaxWorkflowRuntime, MaxConcurrentWorkflows, SessionFolder, SessionContext &
 WorkflowLibrary, from v4.1.5 EnableWorkflowBuilder & EnableWorkflowImportExport, from v4.2.2 WorkflowStaging, & from v4.2.4
-AllowedExtensions, every extension the application reads or writes, which the Engine judges a fetched file by. HostedLocation,
-ServerURL, DocumentRoot, SessionFolder, SessionContext & AllowedExtensions name values the application works out as it starts,
-which the map reads the same way. LiftNamespaceRestriction, from v4.0.5, says
+AllowedExtensions, every extension the application reads or writes, which the Engine judges a file by before it is fetched, copied
+out of a session or placed in one. From v5.1.8 it reads DangerousFiles, the names & extensions no file of a user's may have, &
+ModelInputFormats, the models a user may hand over, which the Preview pipeline draws no other than. An application that maps neither
+has the Engine's own refusals & every model that pipeline reads. HostedLocation,
+ServerURL, DocumentRoot, SessionFolder, SessionContext, AllowedExtensions & DangerousFiles name values the application works out as it
+starts, which the map reads the same way. LiftNamespaceRestriction, from v4.0.5, says
 whether -fp may lift the kernel's AppArmor restriction on unprivileged namespaces where
 bubblewrap, run through the application's own copy & the profile attached to it, refuses a
 sandbox twice, & an application that maps nothing permits it. It is never lifted for an attempt
@@ -297,6 +314,12 @@ A unit sets no limit on how long its command runs, so a command put on a schedul
 The Engine's applicationTimerState() says whether a timer is installed, enabled & running, & when
 systemd runs it next, for an application that reports on its own parts.
 A scan takes the host reach, because a scan that could not see a folder would call it clean.
+AN APPLICATION MAY ADD ROWS TO THE LOOKING GLASS, FROM v5.1.8. --status --watch draws what a running
+instance is doing, & $EngineLookingGlassRows names what it shows of the application's own, each row a
+fixed label, a kind of value & the function that gives it. The Engine checks each value against its kind,
+so a name or a path given by mistake is a dash. An application that opens no listener is seen through these
+alone. engineConfig.php says how a row is written, & ABOUT_MANAGERS.txt, under --About The Looking Glass--,
+the six rules that hold what is drawn.
 AN APPLICATION MAY SHOW ITS OWN LOGO ON THE PROTECTION PAGE, FROM v4.3.1. $EngineProtectionLogo names
 a logo of the application's, as a path from the installation's root, & the page that keeps a folder from
 being listed shows it in place of the Engine's. It is kept beside the Engine's own,
@@ -391,7 +414,7 @@ HRConvert2 has.
 THE KERNEL SERVICES ARE WHATEVER Resources/Kernel/kernel.php DEFINES.
 This document listed eight. The linter listed fourteen. The code relied on twenty one. Three
 definitions of one thing drift apart & these had, so the list lives in one place now & that
-place is the file. Checks eight & nineteen of Documentation/Build/hrconvert2-check.py read
+place is the file. Checks eight & nineteen of Documentation/Build/engine-check.py read
 their kernel from it rather than from a list of their own.
 
 The kernel carries its own version stamp, $KernelVersion, so that drift between two
@@ -543,11 +566,13 @@ The entry point calls the kernel's loadEngine(), which verifies the Engine & cal
 startEngine(). That finds the host's architecture, reads the sandbox profiles from the function
 the application names in $EngineSandboxProvider into $EngineSandboxProfiles, gates resource
 awareness, adopts a workflow's session, answers the request, establishes the session in
-establishEngineSession() & loads the Pipeline & Workflow Cores. A session holds StreamTemp & each
+establishEngineSession() & loads the Pipeline & Workflow Cores. A session holds each
 folder the application names in $EngineSessionFolders, & each is a global of the same name holding
 its path. A name must begin with a capital letter, & one that does not, or is StreamTemp, is
-refused with a warning. HRConvert2 names getSandboxProfiles(), & no folder from v4.4.9. Until then it
-named ScadTemp.
+refused with a warning. HRConvert2 names getSandboxProfiles(), & no folder from its v4.4.9. Until
+then it named ScadTemp. What a request fetches is kept in a folder of its own beside its session,
+which fetchFolder() makes as the first file is fetched, from v5.1.8. Until then every session held
+StreamTemp for it.
 
 A SANDBOX PROFILE CAN REQUIRE A SANDBOX, FROM v4.2.7.
 A profile the application supplies may set RequireSandbox, & nothing but TRUE counts. The Engine's
@@ -556,15 +581,12 @@ sandboxCommand() refuses such a profile wherever no sandbox can be built, whatev
 sandboxRequiredProfiles() names every such profile for -v & the operating environment check. It is
 for a tool that reads a file an upload names by its path, which no setting accepts as it accepts the
 risk of a tool's own bugs.
-HRConvert2 sets it on its libreoffice, calibre, inkscape, resvg, dia, trimesh, assimp & ffmpeg
-profiles, & from v4.3.1 on its imagemagick, tesseract & mat2 profiles. The pymeshlab profile took
-the meshlab profile's place in v4.3.7, & the trimesh profile the pymeshlab profile's in v4.4.6. The
-gxps profile, which xpstopdf runs under from v4.4.0, sets it too, because GXPS Utils became a
-dependency --install-depends installs.
+The kit's Example sets it on its libreoffice, calibre, inkscape, resvg, dia & ffmpeg profiles, & from v5.1.7
+on its assimp, trimesh, blender, gxps, imagemagick, tesseract & mat2 profiles, as HRConvert2 v4.4.8 does.
 The application sets its own globals once the Engine has started. A web request is then admitted by
 the kernel's admitWebRequest(), which refuses root & every account but the web server's, halts with
-28005 where there is no Engine & has the Engine's prepareWebRequest() make the folders a session
-needs & clean the data locations. The application serves the request, & the Engine's
+28005 where there is no Engine & has the Engine's prepareWebRequest() clean the data locations &
+then make the folders the session needs. The application serves the request, & the Engine's
 finishWebRequest() closes the connection & reaps a worker the request left running. The application
 calls each, & names none of what they do.
 
@@ -591,8 +613,8 @@ else. A worker is the application's own entry point, & the Engine adopts the ses
 in adoptWorkflowSession() as it starts, before a session's folders are derived. The application
 adopted it until v4.2.4. From v4.1.5 the
 provider may also name SessionFiles, a function listing a session's files as the application's
-pages list them, which gives its workflows the Workflow Core's Select step. HRConvert2 names
-getFiles(). See ABOUT_WORKFLOWS.txt.
+pages list them, which gives its workflows the Workflow Core's Select step. HRConvert2 names the
+Engine's getFiles(). See ABOUT_WORKFLOWS.txt.
 
 AN APPLICATION MAY OFFER ACCOUNTS, FROM v4.2.0.
 The Engine's default is none, $EngineEnableAuthentication FALSE in engineConfig.php, & an application
@@ -658,6 +680,10 @@ administrator sets a library's Encryption to install. It makes no call. The Engi
 library needs it, -fp settles the data key, --storage --encrypt encrypts what a library holds & -v reports
 both. An application that pins no Encryption Core offers no encryption. See ABOUT_ENCRYPTION.txt.
 From v5.1.0 a library above none seals every name too, & the application does nothing more for it.
+From v5.1.7 an administrator may give a library a Compression, on or offered, & each file a library
+above none keeps is compressed as it is encrypted, where the server's PHP carries zlib. The application does
+nothing more for it, but draw a switch for each library that offers it, which sends the Storage Core's compress
+action. See ABOUT_STORAGE.txt.
 
 AN APPLICATION MAY OFFER A TERMS OF SERVICE & A PRIVACY POLICY, FROM v5.1.0.
 The Authentication Core offers the documents an administrator names, & asks a user to agree to them where
@@ -707,14 +733,14 @@ documentation stay the Engine's, & only the value is the application's. A settin
 across several lines, as an array is, is replaced whole. A default is given to the Engine's
 settings alone, in a generated config.php & in a reset, so one named for any other is never written.
 A setting is added in two places, its template & its model, & check thirteen of
-hrconvert2-check.py fails the day the two disagree, a name is in both halves or a default names a
+engine-check.py fails the day the two disagree, a name is in both halves or a default names a
 setting that is not the Engine's. $ConfigVersion in
 the application's half is raised whichever half gains or loses a setting.
 
 SO THE LAST FILE READ WINS, & IT IS NOT THE ADMINISTRATOR'S.
 A name set in config.php & in either Engine configuration file would be decided by the
 Engine, silently, & an administrator changing it would see nothing happen. NO NAME IS SET
-IN BOTH. Check twenty three in hrconvert2-check.py, configs, fails the day one is.
+IN BOTH. Check twenty three in engine-check.py, configs, fails the day one is.
 Until v4.0.0 this document & engineConfig.php said the Engine configuration was read first,
 so that an administrator's setting would win. The code has always read config.php first. No
 name was shared, so nothing was ever overridden, but the protection described did not exist.
@@ -797,10 +823,10 @@ back to aa-remove-unknown, which unloads every profile on the host that is not i
 /etc/apparmor.d, & nothing needs it now that the profile replaces itself by name.
 locateDependency stays in the kernel.
 It was found by a call order check that follows the call graph rather than by reading, &
-Documentation/Build/hrconvert2-check.py is that check.
+Documentation/Build/engine-check.py is that check.
 
 THE ENGINE CALLED TEN APPLICATION FUNCTIONS & THAT WAS A DEBT RATHER THAN A DESIGN.
-CLEARED. Check eight of Documentation/Build/hrconvert2-check.py now fails the build if the
+CLEARED. Check eight of Documentation/Build/engine-check.py now fails the build if the
 Engine calls anything outside the kernel, so the debt cannot reopen without saying so.
 The three groups below are kept because the REASONING is what stops them coming back.
 None of them are deliberate. Each is a function that moved without a helper it quietly
@@ -828,7 +854,7 @@ They fall into three groups & each group has a different answer.
   resolveConversionLimit, resolveConversionRuntime & verifySystemdRun.
   Small & mechanical. resolveConversionLimit reads the application's limit table, so the
   table becomes something the application supplies, the same way sandbox profiles are.
-  resolveConversionRuntime, from v4.3.5, reads the time limit table the same way.
+  resolveConversionRuntime, from v5.0.0, reads the time limit table the same way.
 
   THE REMAINDER.
   verifyDataExposure asks whether a web server is serving a directory it should not be,
@@ -845,8 +871,9 @@ Documentation/ENGINE_MIGRATION_STATUS.txt rather than here, for the reason that 
 above was wrong for several releases.
 
 MANAGER SUBCOMPONENTS ARE POPULATED & Resources/coreManager.php IS GONE.
-getAcceptedManagers names four files under Resources/Engine/Managers & loadEngineManager
-verifies & loads one when a process is dispatched to that role.
+getAcceptedManagers names the four roles' files under Resources/Engine/Managers, with the Authentication
+Manager & the looking glass, which are no roles, & loadEngineManager verifies & loads one when a process
+is dispatched to that role or asks for that library.
 Twenty eight functions of shared machinery went into the Engine rather than into any one
 role, because sockets, budget arithmetic & the worker registry are not a role.
 A process running as one role never parses the other three.
@@ -899,6 +926,9 @@ what the interface shows. $EngineApplicationName is fixed. Everything the Engine
 comes from the identity: unit names, configuration files, sandbox profiles, backup suffixes. An
 operator who renames an installation must not also rename its listener unit & leave the running
 one behind.
+The install secret is the exception. The kernel names its file after $ApplicationName, so a renamed
+installation has none of that name yet. Every page is refused with ERROR 31021 until a command has run
+as root, which makes one, & every session ends, as with --rotate-secret.
 
 The Engine contains no application's name, no entry point & no application version. An Engine
 component refusing a direct request prints Engine-35000 & names nothing else.

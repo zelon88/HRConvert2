@@ -1,21 +1,17 @@
 <?php
 // / -----------------------------------------------------------------------------------
 // / Copyright Information ...
-// / HRConvert2, Copyright on 11/28/2026 by Justin Grimes, www.github.com/zelon88
+// / HRProprietary Engine, Copyright on 11/28/2026 by Justin Grimes, www.github.com/zelon88
 // /
 // / License Information ...
 // / This project is protected by the GNU GPLv3 Open-Source license.
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
-// / Application Information ...
-// / This application is designed to provide a web-interface for converting file formats on
-// / a server for users of any web browser without authentication.
-// /
 // / File Information ...
-// / v4.3.9.
+// / v5.1.6.
 // / The 3DS gate program, which the Gate Core runs on a 3ds before a pipeline that names it opens the file. It converts nothing.
 // / It walks a 3DS's chunks as lib3ds, which MeshLab reads one with, walks them, & passes only one whose chunks fill the chunks that
-// / hold them, whose meshes name only points they hold, & whose keyframer nodes form a tree. DEVELOPMENT_NOTES.txt says why.
+// / hold them, whose meshes name only points they hold, & whose keyframer nodes form a tree. ABOUT_THE_GATE.txt says what it holds a file to.
 // / It is version pinned exactly by the table in Resources/Contract/app-engine-config.php, & loaded once per request, when it is first named.
 // / See Documentation/ABOUT_THE_GATE.txt for the contract every gate program obeys.
 // /
@@ -24,15 +20,16 @@
 
 
 // / -----------------------------------------------------------------------------------
-// / A component may only be loaded by the core.
-if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000, A pipeline component cannot be loaded directly!'.PHP_EOL);
+// / A component may only be loaded by the core. The refusal names the application as applicationLabel() would, which is not loaded
+// / here: the name config.php gives it, else the name its entry point declares, else Application, as a file opened directly says.
+if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! '.((isset($ApplicationName) && is_string($ApplicationName) && $ApplicationName !== '') ? $ApplicationName : ((isset($DefaultApplicationName) && is_string($DefaultApplicationName) && trim($DefaultApplicationName) !== '') ? trim($DefaultApplicationName) : 'Application')).'-34000, A pipeline component cannot be loaded directly!'.PHP_EOL);
 // / -----------------------------------------------------------------------------------
 
 
 // / -----------------------------------------------------------------------------------
 // / What this gate program is. Each is read without executing this file, & the version is matched exactly against the pin in
 // / getAcceptedGatePrograms(). It judges 3ds, by gate3dsModel(), & never rewrites a file.
-$GateProgramVersion = 'v4.3.9';
+$GateProgramVersion = 'v5.1.6';
 $GateProgramFormats = array('3ds');
 $GateProgramEntryPoint = 'gate3dsModel';
 $GateProgramRewrites = FALSE;
@@ -40,7 +37,7 @@ $GateProgramRewrites = FALSE;
 
 
 // / -----------------------------------------------------------------------------------
-// / A function to find the end of a name a 3DS chunk begins with, from v4.3.9.
+// / A function to find the end of a name a 3DS chunk begins with, from v5.1.6.
 // / Accepts the open handle, where the name starts, where its chunk ends & how many bytes lib3ds reads the name into, in that order.
 // / Returns whether the name ends inside both, & where the first byte after its terminating NUL is, in that order.
 // / lib3ds reads a name until its NUL, into a buffer of the size given, so the NUL must be inside the buffer & inside the chunk.
@@ -62,7 +59,7 @@ function gate3dsReadName($modelHandle, $nameStart, $chunkEnd, $nameLimit) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to judge one mesh of a 3DS, from v4.3.9.
+// / A function to judge one mesh of a 3DS, from v5.1.6.
 // / Accepts the open handle, where the mesh's own data starts & where the mesh ends, in that order.
 // / Returns whether the mesh is sound & what is wrong with it, which is empty where nothing is, in that order.
 // / A mesh's chunks must fill it. Its points, point flags, texture coordinates & faces are each a count & a list, which must fit its
@@ -129,7 +126,7 @@ function gate3dsJudgeMesh($modelHandle, $meshStart, $meshEnd) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to judge one keyframer node of a 3DS, from v4.3.9.
+// / A function to judge one keyframer node of a 3DS, from v5.1.6.
 // / Accepts the open handle, where the node's own data starts & where the node ends, in that order.
 // / Returns whether the node is sound, what is wrong with it, its id & its parent's id, in that order. An id is -1 where the node gives none.
 // / A node's chunks must fill it. It may give its id once, as a word, & its header once, as a name & three words, the last of them
@@ -176,7 +173,7 @@ function gate3dsJudgeNode($modelHandle, $nodeStart, $nodeEnd) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / The 3DS gate program's entry point. A function to check a 3DS before lib3ds opens it, from v4.3.9.
+// / The 3DS gate program's entry point. A function to check a 3DS before lib3ds opens it, from v5.1.6.
 // / Accepts the staged 3ds & the path a copy would be written to, which this program never uses, in that order.
 // / Returns the verdict & its reason, in that order. The verdict is pass or refuse, or unable where the file could not be read.
 // / The file is one main chunk, which a 3ds file's, a material library's or a project's magic begins, or a scene's. The chunks lib3ds

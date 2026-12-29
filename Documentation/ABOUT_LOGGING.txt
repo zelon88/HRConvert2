@@ -11,7 +11,8 @@ The HRProprietary Engine provides a coherent application environment. It is bund
 
 FILE INFORMATION ...
 v3.8.9.
-This plain text file describes how HRConvert2 writes a log, and why it writes it that way.
+This plain text file describes how HRConvert2 writes a log, and why it writes it that way. From v5.1.7 it describes how
+the Engine reads it back for an administrator's page too.
 
 HARDWARE REQUIREMENTS ...
 This application requires at least a Raspberry Pi Model B+ or greater.
@@ -313,4 +314,31 @@ where the text is not UTF-8. With its second argument TRUE it also cuts text lon
 bytes, where a character ends, & ends it with three dots.
 
 Whatever logs or prints text it did not choose passes that text through printableText() first.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--About Reading The Log Back--
+
+From v5.1.7 the Engine's recentLogWarnings() reads the newest warnings & errors back out of the log,
+for a page an application draws for an administrator. HRCloud3's Admin page shows the newest 50.
+
+IT READS ONLY WHAT THE ACCOUNT RUNNING IT WRITES. Only the folder the request logs to is read, & in it only a
+logfile named as verifyLogs() names this application's, for today's date or yesterday's. Root's logfiles are in
+Engine & are root's alone, so they are never read, & neither is anything else in the folder.
+
+IT NEVER FOLLOWS ANYTHING. A logfile is read only where it is a plain file with one name. It is opened without
+waiting, so a FIFO named like a logfile holds nothing up, & is refused where the name was swapped for another
+file while it was opened, as readFileWithoutFollowing() refuses one.
+
+IT READS LITTLE. At most 16 logfiles are read, those written last first, & at most the last 128 KiB of each, so
+a logfile grown large is never read whole. A line reading began part of the way through is let go, even where
+what is left of it looks like a whole line. What is kept is trimmed to what was asked for after each logfile.
+
+IT HANDS BACK TEXT. Only a line that begins WARNING!!! or ERROR!!! is kept, as its tier, the time it was written
+& the rest of the line, cut to 500 characters, with whatever is not UTF-8 replaced. A page writes each as text &
+never as markup. The newest is first, by the minute it was written, then by the logfile written last & the
+line written last. A line written before the time was known sorts last.
+
+IT WRITES NOTHING. A page that reads the log would otherwise add to it each time it is drawn. Whether every
+logfile could be read is handed back beside what was read.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

@@ -15,8 +15,8 @@ This application provides a highly accessible, unauthenticated web interface ena
 
 | Metric | Minimum Operational Requirements |
 | :--- | :--- |
-| **Hardware** | Raspberry Pi Model B+ (or any standard x86 / x64 architecture computing platform) |
-| **Environment** | Debian Linux + Apache Web Server v2.4 + PHP v8.0 or greater |
+| **Hardware** | See the application's README, where its requirements are kept & checked. |
+| **Environment** | Debian Linux + Apache Web Server v2.4 + PHP v8.1 or greater |
 
 > ⚙️ **Core Dependencies:** The authoritative list of dependencies is `Resources/Contract/depends.php` and nothing else. Run `php convertCore.php -v` to see what this installation has.
 
@@ -24,7 +24,7 @@ This application provides a highly accessible, unauthenticated web interface ena
 
 ## 📂 1. File Sharing Operations
 
-File sharing can be implemented entirely client-side by submitting a `download` POST request. This returns a structured URL string that can be copied directly to the user's clipboard for external distribution.
+File sharing can be implemented entirely client-side by submitting a `download` POST request with the session's tokens. This returns the address of each file it names, which can be copied directly to the user's clipboard. Whoever holds an address can fetch the file until the file is removed.
 
 ---
 
@@ -37,9 +37,10 @@ The engine supports inputs through explicit **POST** and **GET** requests.
 * **Payload Encoding**: All POST requests must be strictly encoded as `"multipart/form-data"`.
 * **Sanitization Engine**: All API inputs are automatically sanitized by the core engine for special characters to prevent malicious or unintentional code injection. **As a result of sanitization, the target filename may change after upload.**
 
-### 🔄 GUI Fallback Routing Matrix:
-* If `Token1` and `Token2` are **NOT** submitted via POST input $\rightarrow$ `convertGui1.php` is displayed prompting for file uploads.
-* If `Token1` and `Token2` are **BOTH** submitted via POST input $\rightarrow$ `convertGui2.php` is displayed providing conversion options.
+### 🔄 What Answers A Request:
+* A request that asks for **no operation** is answered with a page: `convertGui1.php`, prompting for file uploads, or `convertGui2.php`, providing conversion options, where the address carries `showFiles`. The tokens do not choose the page. They say whose files it lists.
+* A request that asks for **an operation** is answered in lines of text and never with a page. The first line is the document type.
+* If `Token1` and `Token2` do not verify, or are not submitted, a page is drawn in a new session with a pair of its own. From v4.5.0 a request that works on files is refused with error 38 and does nothing. A signed in user's request goes on, because those files are the user's.
 * *Note*: The included browser UIs make extensive use of JQuery + Ajax to submit requests & process responses. GUI files cannot handle direct API requests and will throw an error if they receive raw API requests.
 
 ### 🚀 Programmatic Execution Pipeline:
@@ -47,8 +48,12 @@ The engine supports inputs through explicit **POST** and **GET** requests.
 2. **Upload Target Payload**: Submit a file upload along with `Token1` and `Token2` to `convertCore.php` via POST input.
 3. **Execute Job Task**: Submit the uploaded filename, a new filename, a file extension, `Token1`, `Token2`, and a valid set of conversion options to `convertCore.php` via POST input.
 4. **Read The Result**: The core returns the name of the file it created, or an error that can be checked against `ERROR_DESCRIPTIONS.txt`.
-5. **Request A Download**: Submit a `download` request for the filename the core returned.
-6. **Fetch The File**: The core returns a relative URL that stays valid until the deletion threshold set in `config.php`, after which the file is removed.
+5. **Request A Download**: Submit a `download` request for the filename the core returned, along with `Token1` and `Token2`.
+6. **Fetch The File**: The core returns the address of the file, from v4.5.0, on a line of its own. It is relative to the address of `convertCore.php` and stays valid until the deletion threshold set in `config.php`, after which the file is removed. Fetch it with a GET request.
+
+Every request in steps 2, 3 and 5 carries both tokens. One without them is refused with error 38. A pair names one session for as long as its files are kept, from v4.5.0. Until then the server's midnight began an empty one for it.
+
+Where every visitor must sign in, a request for an operation that signs nobody in is refused with error 40, from v4.5.0. See **Signing In** below.
 
 ---
 
@@ -59,8 +64,8 @@ GET inputs modify structural application flags. While some can be specified via 
 | Parameter | Application Context | Supported Values & Functional Behavior |
 | :--- | :--- | :--- |
 | `noGui` | GUI Operation Modifying Flag | Displays minimal GUI elements. Removes header images and introduction text. Triggered by setting this input to **any value**. |
-| `showFiles` | GUI State Override | Tells the system to display uploaded files (`convertGui2.php`). If not specified, defaults to the upload page (`convertGui1.php`). **Valid tokens must be supplied via POST along with this request.** |
-| `fileListOnly` | File List Refresh | Returns the list of uploaded files rather than a whole page. The interface uses it after an upload. **Valid tokens must be supplied via POST along with this request.** |
+| `showFiles` | GUI State Override | Tells the system to display uploaded files (`convertGui2.php`). If not specified, defaults to the upload page (`convertGui1.php`). The files listed are those of the session whose tokens are supplied via POST along with this request. |
+| `fileListOnly` | File List Refresh | Returns the list of uploaded files rather than a whole page. The interface uses it after an upload. The files listed are those of the session whose tokens are supplied via POST along with this request. |
 | `gui` | UI Interface Selector | Selects the active UI theme. Theme must be installed to the UI folder and defined inside `config.php` (can be enabled/disabled via config). |
 | `language` | Localization Engine | Sets the system language. Input must match an installed code inside the `--Supported Languages--` section of `config.php`. Uses **ISO 639-1** two-letter codes (Except Aramaic which utilizes **ISO 639-3** codes `'aii'` & `'arc'`). |
 | `color` | Visual Palette Selector | Selects active UI color scheme. Input must map to a supported color scheme configuration defined inside `config.php`. |
@@ -77,12 +82,12 @@ POST inputs are organized into distinct functional operational blocks based on p
   * Used whenever a user intends to communicate with HRConvert2.
   * Provided via a hidden form field.
   * Must be stored & resubmitted with every subsequent request that is part of the same session.
-  * *Value*: Match the hidden form field from `convertGui1.php` possessing an `id` of `'Token1'`.
+  * *Value*: Match a hidden form field of the page possessing a `name` of `'Token1'`.
 * `Token2` *(String)*
   * Used whenever a user intends to communicate with HRConvert2.
   * Provided via a hidden form field.
   * Must be stored & resubmitted with every subsequent request that is part of the same session.
-  * *Value*: Match the hidden form field from `convertGui1.php` possessing an `id` of `'Token2'`.
+  * *Value*: Match a hidden form field of the page possessing a `name` of `'Token2'`.
 
 ### 🔐 A2. Signing In
 Where the administrator has turned accounts on, a caller may sign in and present its key with every request after, and where every visitor must sign in, it must. Every action is answered with one line of JSON under the key `SignIn`, after the doctype line that opens every reply: `{"SignIn":{"Outcome":"signed-in","Key":"<96 hexadecimal digits>","Life":30,"Interval":6}}`. `Key` is empty unless the outcome is `signed-in` or `exchanged`. Any action may also be answered `unavailable`. `ABOUT_AUTHENTICATION.txt` describes accounts.
@@ -114,10 +119,13 @@ Where the administrator has turned accounts on, a caller may sign in and present
 ### 🗄️ B. General File Operations
 * `file` *(Multipart file field, or `file[]` for several)*
   * An upload happens whenever a file is posted with valid tokens. No other input is needed to trigger it.
+  * From v4.5.0 the reply answers each file in a line of its own, in the order they were sent. A file that was kept is answered with the name it was kept under, which is the next free one, such as `name_1.txt`, where the session holds a file of its name. One that was not is answered with a line of markup that says why. See **Lines Of Markup** below. An upload of which no file was kept ends with error 18.
   * An upload fails with error 18 when the listener refuses it, because the disk holding the session has `--Storage Reserve--` megabytes free or less, or would have once it was written, or because it would take a signed in user past `--User Storage Quota--`.
 * `download` *(String or JSON Array)*
   * Used at any time to download user files or generate file URLs for sharing operations.
   * *Value*: A target name or string list of names to use for input files.
+  * The reply names the address of each file, one to a line, from v4.5.0, such as `DATA/<two names of 18 characters, with a slash between them>/report%20one.pdf`. An address is relative to that of `convertCore.php`, and its last part is written as an address is.
+  * A file that is gone, or could not be prepared, is named in a line of markup after them. Where no file could be, the reply ends with error 19.
 * `filesToDelete` *(String or JSON Array)*
   * Used at any time to purge user files immediately from temporary hosting storage.
   * *Value*: A target name or string list of names to use for input files.
@@ -139,9 +147,26 @@ Where the administrator has turned accounts on, a caller may sign in and present
   * Several families convert some pairs, & not equally well. docx to pptx is the Document family's & the Markup family's, & only Pandoc makes it.
   * A request that names none, or names a family that does not convert the pair, is converted by the first family whose pipeline does, & the second is warned of in the log.
 * *The reply to a conversion* names each file written, one per line, among lines of markup, as every reply does.
-  * From v4.4.9, where two pipelines convert a pair & the first failed on a file, the second may convert it, & the reply then names that file again in one more line of markup, after the names: `<hrc2-notice data-kind="second-choice" data-file="NAME" data-lacks="WORD"></hrc2-notice>`.
-  * `NAME` is the file's name, with `&`, quotes, `<`, `>` & `!` written as entities. `WORD` is what the file may lack, such as `animation`, & is empty where the pipeline names nothing.
-  * A caller that reads only the lines that name a file, as every line holding a tag is passed by, sees no change.
+  * A file that was not converted for a reason its user can act on is named in a line of markup, from v4.5.0. Where nothing was converted the reply ends with error 21, after those lines.
+  * An infected file is removed from the session, unless `--User Virus Scanning--` is `TRUE`, and the others go on.
+
+### 🏷️ C2. Lines Of Markup
+A caller that reads only the lines that name a file, and passes by every line holding a tag, needs none of these. In each, `NAME` is the file's name, with `&`, quotes, `<`, `>` & `!` written as entities.
+* `<hrc2-notice data-kind="second-choice" data-file="NAME" data-lacks="WORD"></hrc2-notice>`
+  * A conversion's reply, from v4.4.9. Two pipelines convert the pair, the first failed on the file, and the second made it. It follows the names. `WORD` is what the file may lack, such as `animation`, and is empty where the pipeline names nothing.
+* `<hrc2-notice data-kind="left-out" data-file="NAME" data-lacks=""></hrc2-notice>`
+  * The reply to a download, a conversion or any other operation, from v4.5.0. The operation went on without the file, because it is no longer in the session or could not be used. It follows the names. Until v4.5.0 a file that was gone ended the whole request.
+* `<hrc2-notice data-kind="KIND" data-file="NAME" data-limit="NUMBER"></hrc2-notice>`
+  * From v4.5.0. `NUMBER` is the most there may be, and is empty where no number belongs to the reason. `KIND` is one of these, and a caller that meets another takes it as `failed`.
+
+| `KIND` | The reply to | Why |
+| :--- | :--- | :--- |
+| `unsupported` | An upload | The file is of a type this server does not take. |
+| `failed` | An upload | The file was not kept for another reason, which is in the server's log. |
+| `infected` | An upload or a conversion | The scanner found the file infected. |
+| `too-many` | A conversion | The file holds more pictures or pages than the `NUMBER` one conversion takes. |
+| `too-large` | A conversion | The file takes more memory than an image is allowed. |
+| `cut-short` | A fetch | The file is larger than the `NUMBER` of bytes this server fetches, and the first part of it was kept. |
 
 ### 🖼️ D. Image Conversions
 * `height` *(Integer)*
@@ -161,17 +186,16 @@ Where the administrator has turned accounts on, a caller may sign in and present
 
 ### 📦 F. Archive Operations (Excluding Conversions)
 * `archive` *(String)*
-  * Trigger parameter used during Archive Operations.
-  * *Value*: Set this input to **any value** to trigger package compilation workflows.
+  * The included interfaces send it with an archive request. It triggers nothing. `filesToArchive` does.
 * `userfilename` *(String)*
   * Specifies output branding for target packages.
   * *Value*: The designated text name to apply to the generated output file.
   * A name already in the session is given the next free one, such as `name_1`, & the reply names the file that was written.
 * `archextension` *(String)*
   * Defines packaging type compression envelopes.
-  * *Value*: The explicit archive extension to use for the output file.
+  * *Value*: The explicit archive extension to use for the output file. It is one `--Supported Archive Formats--` in `config.php` lists that the Archiver pipeline writes.
 * `filesToArchive` *(String or JSON Array)*
-  * Selects specific items to pack inside the container matrix.
+  * Selects specific items to pack inside the container matrix, and is what triggers an archive.
   * *Value*: A target name or structured string list of filenames to use for input files.
 
 ### 📂 F2. Extract Operations
@@ -183,7 +207,7 @@ Where the administrator has turned accounts on, a caller may sign in and present
 
 ### ✏️ F3. Rename, Strip Metadata, Merge, Split & Preview Operations
 * `filesToRename` *(String or JSON Array)* & `renamepattern` *(String, up to 64 characters)*
-  * Renames each file from the pattern. `{name}` is its name without its extension, `{n}` its place in `filesToRename` counting from 1, & `{date}` the day it is renamed, as 2026-11-13.
+  * Renames each file from the pattern. `{name}` is its name without its extension, `{n}` its place in `filesToRename` counting from 1, & `{date}` the day it is renamed, as 2026-11-13. From v4.5.0 a character is one in every alphabet. Until then the 64 were bytes, so a pattern in Japanese held 21.
   * The extension is never changed, a taken name is given the next free one, & no file is ever written over. The reply names the name each file now has, one per line. A request that renamed nothing ends with error 33.
 * `filesToStrip` *(String or JSON Array)*
   * Makes a copy of each file beside it without its metadata, named by `userfilename` or the file's own name, & the next free name when that is taken. The reply names every copy, one per line. A request that made nothing ends with error 34.
@@ -197,14 +221,14 @@ Where the administrator has turned accounts on, a caller may sign in and present
 ### 🔍 G. Optical Character Recognition (OCR) Operations
 * `pdfworkSelected` *(String or JSON Array)*
   * Targets documents for data scanning and textual processing layers.
-  * *Value*: A target name or string list of names to use for input files.
+  * *Value*: A target name or string list of names to use for input files. A file whose format `--Supported OCR Formats--` in `config.php` does not list is left out and named in a line of markup, and the rest are read.
 * `userpdfconvertfilename` *(String)*
   * Names the extracted data file product.
   * *Value*: A designated custom name string to use for the output file.
   * A name already in the session is given the next free one, such as `name_1`, & the reply names the file that was written.
 * `pdfextension` *(String)*
   * Controls text envelope generation formats.
-  * *Value*: An explicit extension string to use for the final output document.
+  * *Value*: An explicit extension string to use for the final output document. It is `pdf`, or one `--Supported Document Output Formats--` in `config.php` lists.
 * `method` *(Integer: 0, 1 or 2)*
   * Determines the method used for character extraction, as the page names them.
   * *Value = 1*: The simple method, which reads a PDF that holds its text, & cannot read a scan.
@@ -220,6 +244,8 @@ Where the administrator has turned accounts on, a caller may sign in and present
 * `filesToScan` *(String or JSON Array)*
   * Sets targets for the anti-malware scanning engines, and is what triggers a scan.
   * *Value*: A target name or string list of names to use for input files.
+  * The reply to a scan names nothing. What it found is in `User_Consolidated_Virus_Scan_Report.txt`, which it writes in the session. A file the scanner gave no verdict is said there to be one that was not scanned, and never one that is clean.
+  * Requires `--User Virus Scanning--` in `config.php`. When it is off, the reply is the sentence *Scanning files is disabled on this server.* from v4.5.0. Until then it was empty.
 
 > ℹ️ The interface's scan buttons post `scantype` and `filesToScan` and nothing else. To scan every file, name every file. The button names `clamscanbutton`, `scancorebutton` and `scanallbutton` are not read by the core.
 
@@ -227,6 +253,7 @@ Where the administrator has turned accounts on, a caller may sign in and present
 * `userURLDownload` *(String)*
   * Fetches a file from a remote address into the session. Requires `--Allow User URL Download--` in `config.php`.
   * *Value*: The address. It is read as an address rather than sanitized as a filename, and every check a stream address receives is applied before anything is fetched.
+  * From v4.5.0 the reply is the name of the file, on a line of its own, or error 39 with the reason. A file larger than `--URL Download Maximum Bytes--` is cut there, and a line of markup says so. Until then the reply was a sentence and a whole page.
 * `streamBaseURL` *(String)*
   * Used during Stream Conversions to resolve relative playlist entries.
   * *Value*: The base address. It is rebuilt from its parsed parts at the point of use.

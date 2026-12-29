@@ -18,8 +18,7 @@
 // / at https://github.com/hernandito/HRConvert2/tree/master. Thank you, hernandito!
 // /
 // / HARDWARE REQUIREMENTS ...
-// / This application requires at least a Raspberry Pi Model B+ or greater.
-// / This application will run on just about any x86 or x64 computer.
+// / See the application's README, where its requirements are kept & checked.
 // /
 // / DEPENDENCY REQUIREMENTS ...
 // / The authoritative list of dependencies is Resources/Contract/depends.php & nothing else.
@@ -47,7 +46,7 @@ $gui2ScanBoth = ($gui2ScanCore && $gui2ScanClam);
 // / Carry the page state so a selection returns to the page the user was already on.
 // /
 // / $ShowFiles, $FileListOnly & $NoGui arrive from the core & are not read here.
-// / verifyGlobals reads every superglobal this application accepts & buildGUI hands the
+// / verifyInputs() reads every superglobal this application accepts & buildGUI hands the
 // / result to an interface as an ordinary variable. An interface that read $_GET for
 // / itself would be defining API surface, which is not an interface's to define, & a
 // / second interface reading a different parameter is how two GUIs stop agreeing about
@@ -149,7 +148,9 @@ $refreshURL = 'convertCore.php?showFiles=1&'.$sessionParams.$sortParams;
               // / What the selection bar says, & what a control says when it acts on the selected files.
               'selectionText' => array('selected' => $Gui2Text113, 'usable' => $Gui2Text137, 'deleteCount' => $Gui2Text218, 'renameCount' => $Gui2Text219, 'mergeNeeds' => $Gui2Text216),
               // / What the page tells a user where a second choice made a file, & the words for what it may lack, from v4.4.9.
-              'secondChoiceText' => array('lacks' => $Gui2Text261, 'differs' => $Gui2Text262, 'words' => array('animation' => $Gui2Text263)))); ?>);
+              'secondChoiceText' => array('lacks' => $Gui2Text261, 'differs' => $Gui2Text262, 'words' => array('animation' => $Gui2Text263)),
+              // / & where a file was refused, by the reason the core gives, from v4.5.0.
+              'refusalText' => array('infected' => $Gui2Text264, 'too-many' => $Gui2Text265, 'too-large' => $Gui2Text266, 'cut-short' => $Gui2Text267, 'left-out' => $Gui2Text268))); ?>);
             $(document).ready(function () { HRC2.init(); });
           }
         </script>
@@ -510,9 +511,9 @@ $refreshURL = 'convertCore.php?showFiles=1&'.$sessionParams.$sortParams;
           <a style='float:<?php echo $GUIAlignment; ?>;'>&nbsp;|&nbsp;</a>
 
           <img id='archiveButton<?php echo $ConvertGuiCounter1; ?>' name='archiveButton<?php echo $ConvertGuiCounter1; ?>' src='<?php echo $GuiImageDir; ?>convert.png' style='float:<?php echo $GUIAlignment; ?>; display:block;'
-           onclick='toggle_visibility("archiveOptionsDiv<?php echo $ConvertGuiCounter1; ?>"); <?php if ($AllowUserURLDownload) { ?>toggle_visibility("urlfileOptionsDiv<?php echo $ConvertGuiCounter1; ?>"); <?php } ?> toggle_visibility("archiveButton<?php echo $ConvertGuiCounter1; ?>"); toggle_visibility("archiveXButton<?php echo $ConvertGuiCounter1; ?>");' title='<?php echo htmlspecialchars($Gui2Text14.' '.$File, ENT_QUOTES, 'UTF-8'); ?>' alt='<?php echo htmlspecialchars($Gui2Text14.' '.$File, ENT_QUOTES, 'UTF-8'); ?>'/>
+           onclick='toggle_visibility("archiveOptionsDiv<?php echo $ConvertGuiCounter1; ?>"); toggle_visibility("archiveButton<?php echo $ConvertGuiCounter1; ?>"); toggle_visibility("archiveXButton<?php echo $ConvertGuiCounter1; ?>");' title='<?php echo htmlspecialchars($Gui2Text14.' '.$File, ENT_QUOTES, 'UTF-8'); ?>' alt='<?php echo htmlspecialchars($Gui2Text14.' '.$File, ENT_QUOTES, 'UTF-8'); ?>'/>
           <img id="archiveXButton<?php echo $ConvertGuiCounter1; ?>" name="archiveXButton<?php echo $ConvertGuiCounter1; ?>" src='<?php echo $GuiImageDir; ?>x.png' style="float:<?php echo $GUIAlignment; ?>; display:none;" 
-           onclick="toggle_visibility('archiveOptionsDiv<?php echo $ConvertGuiCounter1; ?>'); <?php if ($AllowUserURLDownload) { ?>toggle_visibility('urlfileOptionsDiv<?php echo $ConvertGuiCounter1; ?>'); <?php } ?> toggle_visibility('archiveButton<?php echo $ConvertGuiCounter1; ?>'); toggle_visibility('archiveXButton<?php echo $ConvertGuiCounter1; ?>');" title='<?php echo htmlspecialchars($Gui2Text15, ENT_QUOTES, 'UTF-8'); ?>' alt='<?php echo htmlspecialchars($Gui2Text15, ENT_QUOTES, 'UTF-8'); ?>'/>
+           onclick="toggle_visibility('archiveOptionsDiv<?php echo $ConvertGuiCounter1; ?>'); toggle_visibility('archiveButton<?php echo $ConvertGuiCounter1; ?>'); toggle_visibility('archiveXButton<?php echo $ConvertGuiCounter1; ?>');" title='<?php echo htmlspecialchars($Gui2Text15, ENT_QUOTES, 'UTF-8'); ?>' alt='<?php echo htmlspecialchars($Gui2Text15, ENT_QUOTES, 'UTF-8'); ?>'/>
           <?php } 
 
           if (in_array($extension, $DocumentInputArray) && in_array('Document', $OfferedConversionTypes)) { ?>
@@ -708,7 +709,7 @@ $refreshURL = 'convertCore.php?showFiles=1&'.$sessionParams.$sortParams;
           <p><strong><?php echo $Gui2Text16; ?></strong></p>
           <p><?php echo $Gui2Text17; ?><input type='text' id='userarchfilefilename<?php echo $ConvertGuiCounter1; ?>' name='userarchfilefilename<?php echo $ConvertGuiCounter1; ?>' value='<?php echo htmlspecialchars(str_replace('.', '', $FileNoExt), ENT_QUOTES, 'UTF-8'); ?>'>
           <select id='archfileextension<?php echo $ConvertGuiCounter1; ?>' name='archfileextension<?php echo $ConvertGuiCounter1; ?>'> 
-            <option value='zip'><?php echo $Gui2Text18; ?></option>
+            <option value='<?php echo htmlspecialchars($ArchiveOperationArray[0], ENT_QUOTES, 'UTF-8'); ?>'><?php echo $Gui2Text18; ?></option>
             <?php foreach ($ArchiveOperationArray as $gui2ArchArr) { ?>
             <option value='<?php echo htmlspecialchars($gui2ArchArr, ENT_QUOTES, 'UTF-8'); ?>'><?php echo $gui2ArchArr; ?></option>
             <?php } ?>
@@ -970,27 +971,6 @@ $refreshURL = 'convertCore.php?showFiles=1&'.$sessionParams.$sortParams;
 
         </div>
 
-        <?php if ($AllowUserURLDownload) { ?>
-        <?php
-        // / Fetching a URL into the session. Shown only when an administrator has enabled it,
-        // / because this server has no authentication & a server that fetches any address a
-        // / stranger names is an open proxy. See --Allow User URL Download-- in config.php.
-        // / The address is not sanitized in the browser & is not meant to be. Every check is
-        // / applied by the core, which rebuilds the URL & refuses anything that does not
-        // / resolve to a publicly routable address.
-        ?>
-        <div id='urlfileOptionsDiv<?php echo $ConvertGuiCounter1; ?>' class='file-operation-panel' style="max-width:750px; display:none;">
-          <p style="max-width:500px;"></p>
-          <p><strong><?php echo htmlspecialchars($Gui2Text84, ENT_QUOTES, 'UTF-8'); ?></strong></p>
-          <p><input type="text" size="60" style="width:100%; max-width:520px; box-sizing:border-box;" id='userURLDownload<?php echo $ConvertGuiCounter1; ?>' name='userURLDownload<?php echo $ConvertGuiCounter1; ?>' value='' placeholder="https://example.com/file.m3u8"></p>
-          <input type="submit" id="urlDownloadSubmit<?php echo $ConvertGuiCounter1; ?>" name="urlDownloadSubmit<?php echo $ConvertGuiCounter1; ?>" value='<?php echo htmlspecialchars($Gui2Text85, ENT_QUOTES, 'UTF-8'); ?>' onclick="toggle_visibility('loadingCommandDiv<?php echo $ConvertGuiCounter1; ?>');">
-          <script type='text/javascript'>
-            HRC2.bindRun('urlDownloadSubmit<?php echo $ConvertGuiCounter1; ?>', '<?php echo $ConvertGuiCounter1; ?>',
-              <?php echo json_encode(array()); ?>,
-              <?php echo json_encode(array('userURLDownload' => 'userURLDownload'.$ConvertGuiCounter1)); ?>);
-          </script>
-        </div>
-        <?php } ?>
         <?php } 
 
         if (in_array($extension, $DocumentInputArray) && in_array('Document', $OfferedConversionTypes)) {

@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.5.
+// / v5.1.7.
 // / The archive extraction shared module, which is not a pipeline & extracts nothing on its own.
 // / It holds the extraction the Archive & Extractor pipelines both need, so neither depends on the other.
 // / The Archive pipeline extracts an archive to put what it holds into another, & the Extractor extracts one to give a user what it holds.
@@ -37,7 +37,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / -----------------------------------------------------------------------------------
 // / The version of this shared module. Read without executing this file, then matched
 // / exactly against the pin in getAcceptedSharedModules().
-$SharedModuleVersion = 'v4.3.5';
+$SharedModuleVersion = 'v5.1.7';
 // / -----------------------------------------------------------------------------------
 
 
@@ -143,6 +143,7 @@ function stopArchiveToolTree($toolProcess) {
     foreach (array_reverse($treePids) as $processId) {
       if ($processId <= 1 or $processId === getmypid()) continue;
       if (function_exists('posix_kill')) @posix_kill($processId, 9);
+      // / This does not use sandboxCommand(), because it stops a process by its number, which only the host can.
       else exec('kill -9 '.(int)$processId.' 2>/dev/null');
       $ProcessesSignalled++; } }
   // / The shell is signalled through proc_terminate() too, which is all it needs if it already ended.
@@ -458,7 +459,7 @@ function extractArchiveItems($sevenZipBinary, $archivePath, $contentsFolder, $by
       $RefusalReason = 'process';
       errorEntry('7-Zip could not be started to extract '.basename((string)$archivePath).'. PHP may have proc_open disabled!', 39002, FALSE); }
     else if ($stopReason !== '') $RefusalReason = $stopReason;
-    // / 124 is the Engine's time limit, from v4.3.5, which may be shorter than the hour this module waits.
+    // / 124 is the Engine's time limit, from v5.0.0, which may be shorter than the hour this module waits.
     else if ($exitStatus === 124) $RefusalReason = 'time';
     else if ($exitStatus !== 0) $RefusalReason = 'failed';
     else $ItemsWereExtracted = TRUE;
@@ -500,7 +501,7 @@ function streamArchiveMember($sevenZipBinary, $archivePath, $streamPath, $byteLi
       errorEntry('7-Zip could not be started to extract '.basename((string)$archivePath).'. PHP may have proc_open disabled!', 39002, FALSE); }
     else {
       if ($stopReason !== '') $RefusalReason = $stopReason;
-      // / 124 is the Engine's time limit, from v4.3.5, which may be shorter than the hour this module waits.
+      // / 124 is the Engine's time limit, from v5.0.0, which may be shorter than the hour this module waits.
       else if ($exitStatus === 124) $RefusalReason = 'time';
       else if ($exitStatus !== 0) $RefusalReason = 'failed';
       else $MemberWasStreamed = TRUE;

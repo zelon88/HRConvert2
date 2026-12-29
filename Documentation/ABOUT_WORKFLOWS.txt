@@ -10,15 +10,14 @@ APPLICATION INFORMATION ...
 The HRProprietary Engine provides a coherent application environment. It is bundled with an application rather than installed beside one.
 
 FILE INFORMATION ...
-v4.1.4.
+v4.1.4ur.
 This file documents workflows. What one is, the format it is written in, how one runs & what a page or a caller of the API is told while it does.
 It describes the Workflow Core component, the operations HRConvert2 offers it, & the Workflows panel & its builder in both interfaces.
 For the requests themselves, see ABOUT_REST_API.txt. For the commands, see ABOUT_COMMAND_LINE_ARGUMENTS.txt.
 For what another application must supply, see ABOUT_ENGINE_CONTRACT.txt. For why it is shaped the way it is, see DEVELOPMENT_NOTES.txt.
 
 HARDWARE REQUIREMENTS ...
-This application requires at least a Raspberry Pi Model B+ or greater.
-This application will run on just about any x86 or x64 computer.
+See the application's README, where its requirements are kept & checked.
 
 DEPENDENCY REQUIREMENTS ...
 What the Engine itself needs is Resources/Engine/depends.php, & --setup installs it with the application's own half. Run  php <entry point> -v  to see what an installation has.
@@ -160,7 +159,8 @@ every budget, as it does once a disk is within --Storage Reserve--.
              without its extension, empty for each file's own. Height & Width, 0 to 65535.
              Rotate, -360 to 360. Bitrate, 0 to 100000. A 0 is none, as a page sends it.
   Archive    Modes: together, each. Budget: archive. Reads every file.
-             Options: Extension, zip by default, or any archive format the server writes.
+             Options: Extension, zip by default, or any format --Supported Archive Formats-- lists that
+             the Archiver writes.
              Filename, Workflow_Files by default. A Filename puts every file into one archive
              of that name, & an empty one archives each file under its own.
   Extract    Modes: each. Budget: extract. Reads the archives both DearchiveArray & the Extractor
@@ -231,6 +231,9 @@ is offered wherever the tool is installed. Until v4.2.1 it was offered, & failed
 A name a step gives is checked before it is used. It is up to 64 characters, with no slash, no
 backslash, no control character & no leading dot. The operation then cleans it as it cleans a
 name a user types, & a name already taken is given the next free one, as it is for a button.
+A character is counted once however many bytes it takes, from v5.2.1, in a name, a Glob & a Regex
+alike. Until then bytes were counted, so a name of 25 Japanese characters was refused. A disk keeps
+255 bytes of a name, so one of more than 240 is refused, which takes 61 emoji.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -512,7 +515,9 @@ What a page or a caller is told. Nothing else in the file leaves the server.
 The reasons.
   operation    Every file in a step failed. The log names each failure.
   threat       A virus scan found a file infected. A suspicious file ends nothing, & is named in Suspicious,
-               & nor does a file not scanned in full, which is named in Incomplete.
+               & nor does a file not scanned in full, which is named in Incomplete. In HRConvert2 a Convert step
+               ends one so too, from v4.5.0, where --Virus Scanning-- is TRUE & a file is found infected as it is
+               converted.
   runtime      --Maximum Workflow Runtime-- passed.
   files        A step was handed more files than --Maximum Workflow Files--.
   budget       The server could not give a budget before the runtime passed.
@@ -757,7 +762,7 @@ FileTypes maps a kind of file, a plain word, to the extensions it covers.
 
 SessionFiles names a function that lists a session folder's files as the application's pages
 list them. It is called with the folder & returns the names. Naming it gives the application's
-workflows the Select step, & HRConvert2 names getFiles(). An operation the application declares
+workflows the Select step, & HRConvert2 names the Engine's getFiles(). An operation the application declares
 under the name Select is left out & named in a warning, because the name is the Workflow Core's.
 
 A worker is the application's own entry point, & it continues the session it is handed. From

@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.1.0.
+// / v5.1.8.
 // / The Storage Core, one of the Engine's cores, from v5.0.0.
 // / It keeps what signed in users store, in libraries an administrator names, & is the only part of the Engine that reaches them.
 // / A library is a folder an administrator lists, personal or shared. A personal library holds a space of its own for each user,
@@ -28,6 +28,12 @@
 // / user's own key, which only their sign in holds, & records which of their keys its files need in Encryption in their space. A page
 // / asks for the files it held before to be sealed with the user's key a little at a time, & a file sealed with a key its user cannot
 // / open is listed as locked. Whatever encrypts what a space holds takes the space's own lock, Encrypting.lock beside its incoming folder.
+// / From v5.1.7 a library whose Compression is on, or offered & chosen by a space's user, has every file written to a space of it
+// / at the install or the user level compressed as it is encrypted, by the Encryption Core, but a file whose name says it is compressed
+// / already. What is there already is kept as it is. See Documentation/ABOUT_STORAGE.txt.
+// / From v5.1.7 a page may keep a file in a personal space under a name it gives, as a new file or over one that is there, &
+// / what it keeps that way is never put where the account's rules say, so an app keeps each file where it named it. A file written over
+// / is renamed into place whole. See Documentation/ABOUT_APPS.txt.
 // / Every write into a personal space is held to --User Storage Quota-- here, whether or not the listener runs, & every write is held
 // / to --Storage Reserve--, on the disk the library is on.
 // / The application pins it exactly via $RequiredStorageCoreVersion, & offers it with $EngineEnableStorage in its contract.
@@ -50,7 +56,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A c
 
 // / -----------------------------------------------------------------------------------
 // / The version of this component. Read by the application without executing this file.
-$StorageCoreVersion = 'v5.1.0';
+$StorageCoreVersion = 'v5.1.8';
 // / -----------------------------------------------------------------------------------
 
 
@@ -235,6 +241,33 @@ function readLibraryChoice($libraryRecord, $librarySettings) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to read whether an administrator has one library's files compressed, from v5.1.7.
+// / Accepts the library as readLibrarySettings() keeps it, with UpTo, & its settings. Returns off, on or offered, & why the setting
+// / cannot be used, which is empty where it can, in that order.
+// / Compression is off, which compresses nothing, on, which compresses every file written to a space of the library that is encrypted,
+// / or offered, which lets each user turn it on for their own space, & is off where it is not set. Only a personal library may offer it,
+// / because only a space of its own is a user's to choose for. A file is compressed only inside the encrypted format, so a library at
+// / none whose users may raise it to no level compresses nothing, & a setting on it cannot be used. Where it cannot be used it is off,
+// / because a setting that cannot be used falls back before anything fails, & off writes every file as it was written before.
+function readLibraryCompression($libraryRecord, $librarySettings) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $LibraryCompression = 'off';
+  $CompressionProblem = '';
+  $configuredCompression = NULL;
+  if (is_array($librarySettings) && array_key_exists('Compression', $librarySettings)) $configuredCompression = $librarySettings['Compression'];
+  if ($configuredCompression === NULL or $configuredCompression === 'off') $CompressionProblem = '';
+  else if (!in_array($configuredCompression, array('on', 'offered'), TRUE)) $CompressionProblem = 'its Compression is not off, on or offered';
+  else if ($configuredCompression === 'offered' && (string)($libraryRecord['Kind'] ?? '') !== 'personal') $CompressionProblem = 'its Compression is offered, which only a personal library may be';
+  else if (storageLevelRank((string)($libraryRecord['UpTo'] ?? ($libraryRecord['Level'] ?? 'none'))) < 1) $CompressionProblem = 'it keeps no file encrypted, & a file is compressed only as it is encrypted';
+  else $LibraryCompression = (string)$configuredCompression;
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $LibraryCompression & $CompressionProblem are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $configuredCompression, $libraryRecord, $librarySettings);
+  return array($LibraryCompression, $CompressionProblem); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to list the levels of encryption the user of a space in one library may choose, from v5.1.0.
 // / Accepts the library as the Storage Core keeps it. Returns the levels, lowest first, which are every level from its Encryption up to
 // / its EncryptionUpTo where they differ, & none where they do not, so a library that offers no choice lists nothing.
@@ -320,6 +353,88 @@ function storageSpaceLevel($libraryRecord, $spaceFolder) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to name the file the user of a personal space records whether they chose to compress it in, from v5.1.7.
+// / Accepts the space's own folder. Returns the path, which is Compression in it, beside Level.
+function storageCompressionPath($spaceFolder) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $CompressionPath = '';
+  if ((string)$spaceFolder !== '') $CompressionPath = rtrim((string)$spaceFolder, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'Compression';
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $spaceFolder);
+  return $CompressionPath; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to read whether the user of a personal space chose to compress it, where its library offers that, from v5.1.7.
+// / Accepts the space's own folder. Returns TRUE where Compression in it says on.
+// / A space whose user chose nothing is not compressed. A record that cannot be read, because it is a link, is not a plain file or says
+// / neither on nor off, is taken as off, with a warning once in a process, because compressing what a user never chose to is the change
+// / a damaged record must not make. Choosing in Settings writes it again. Nothing is made.
+function storageCompressionIsChosen($spaceFolder) {
+  // / Set variables.
+  global $StorageCompressionWarned, $EnableMemoryProtection;
+  $CompressionIsChosen = FALSE;
+  $choicePath = $recordText = $readNotice = $recordedChoice = '';
+  $recordWasLoaded = $recordIsThere = FALSE;
+  if (!isset($StorageCompressionWarned) or !is_array($StorageCompressionWarned)) $StorageCompressionWarned = array();
+  $choicePath = storageCompressionPath($spaceFolder);
+  if ($choicePath !== '') {
+    clearstatcache(TRUE, $choicePath);
+    $recordIsThere = (file_exists($choicePath) or is_link($choicePath)); }
+  if ($recordIsThere) list ($recordWasLoaded, $recordText, $readNotice) = readFileWithoutFollowing($choicePath, 64);
+  if ($recordWasLoaded) $recordedChoice = (string)preg_replace('/\n\z/', '', (string)$recordText, 1);
+  if ($recordIsThere && $recordedChoice !== 'on' && $recordedChoice !== 'off') {
+    if (!isset($StorageCompressionWarned[$choicePath])) warningEntry('Whether a space chose to be compressed, at '.$choicePath.', cannot be read, so what is written to it is not compressed. Choosing in Settings records it again.');
+    $StorageCompressionWarned[$choicePath] = TRUE; }
+  $CompressionIsChosen = ($recordedChoice === 'on');
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $CompressionIsChosen is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $choicePath, $recordText, $readNotice, $recordedChoice, $recordWasLoaded, $recordIsThere, $spaceFolder);
+  return $CompressionIsChosen; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether what is written to a space is compressed, from v5.1.7.
+// / Accepts the library as the Storage Core keeps it, the space's own folder, which is empty for a shared one, & the level the space is at.
+// / Returns TRUE where the space is at the install or the user level & its library's Compression is on, or is offered & its user chose
+// / it, as storageCompressionIsChosen() reads it. A space at none is never compressed, because a file is compressed only as it is encrypted.
+function storageSpaceCompresses($libraryRecord, $spaceFolder, $spaceLevel) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $SpaceCompresses = FALSE;
+  $libraryCompression = '';
+  $libraryCompression = (string)($libraryRecord['Compression'] ?? 'off');
+  if (storageLevelRank((string)$spaceLevel) >= 1 && $libraryCompression === 'on') $SpaceCompresses = TRUE;
+  else if (storageLevelRank((string)$spaceLevel) >= 1 && $libraryCompression === 'offered' && (string)$spaceFolder !== '') $SpaceCompresses = storageCompressionIsChosen($spaceFolder);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $SpaceCompresses is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $libraryCompression, $libraryRecord, $spaceFolder, $spaceLevel);
+  return $SpaceCompresses; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether a file's name says it is kept in a form that is compressed already, from v5.1.7.
+// / Accepts the name its user gave it. Returns TRUE where it ends in the extension of a picture, a sound, a film, an archive or a document
+// / that is a compressed container, which deflate would only spend time on.
+// / Such a file is written uncompressed, without trying, & any other is tried, so a name that is wrong costs only the time of a try.
+function storageCompressionSkips($fileName) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $NameIsSkipped = FALSE;
+  $fileExtension = '';
+  $skippedExtensions = array('jpg', 'jpeg', 'jpe', 'jfif', 'png', 'apng', 'gif', 'webp', 'heic', 'heif', 'avif', 'jxl', 'jp2', 'mp4', 'm4v', 'mkv', 'webm', 'mov', 'avi', 'wmv', 'flv',
+    'mpg', 'mpeg', 'm2ts', 'mts', 'ts', '3gp', 'ogv', 'mp3', 'm4a', 'm4b', 'aac', 'ogg', 'oga', 'opus', 'flac', 'wma', 'zip', '7z', 'rar', 'gz', 'tgz', 'bz2', 'tbz2', 'xz', 'txz', 'zst',
+    'lz', 'lzma', 'lz4', 'br', 'cab', 'jar', 'apk', 'ipa', 'xpi', 'whl', 'deb', 'rpm', 'epub', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'odg', 'cbz', 'cbr');
+  if (is_string($fileName) && strrpos($fileName, '.') !== FALSE) $fileExtension = strtolower((string)substr($fileName, strrpos($fileName, '.') + 1));
+  $NameIsSkipped = ($fileExtension !== '' && in_array($fileExtension, $skippedExtensions, TRUE));
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $NameIsSkipped is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $fileExtension, $skippedExtensions, $fileName);
+  return $NameIsSkipped; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to read what the application & its administrator say about storage.
 // / Accepts whether to warn about what cannot be used. -v warns about nothing, because -v changes nothing.
 // / Returns the settings, keyed by what this core calls them, & a sanity check, in that order.
@@ -330,6 +445,8 @@ function storageSpaceLevel($libraryRecord, $spaceFolder) {
 // / Each message names a setting in plain words, from v5.0.0, because the Engine cannot know the label an application gives it.
 // / Each library's UpTo is the highest level its users may choose, from v5.1.0, & UpToProblem why its EncryptionUpTo cannot
 // / be used, as readLibraryChoice() says, which is a warning & leaves the library used as it would be without it.
+// / From v5.1.7 each library's Compression is off, on or offered, & CompressionProblem why its Compression cannot be used,
+// / as readLibraryCompression() says, which is a warning & leaves its files written uncompressed.
 // / Returns a sanity check, because it is longer than 35 lines. The settings are whole when at least one library can be used.
 function storageSettings($reportProblems) {
   // / Set variables.
@@ -356,12 +473,15 @@ function storageSettings($reportProblems) {
     else {
       list ($libraryRecord['UpTo'], $libraryRecord['UpToProblem']) = readLibraryChoice($libraryRecord, $librarySettings);
       if ($reportProblems === TRUE && $libraryRecord['UpToProblem'] !== '') warningEntry('The users of the library '.$libraryRecord['Name'].' may choose no level of encryption, because '.$libraryRecord['UpToProblem'].'.');
+      list ($libraryRecord['Compression'], $libraryRecord['CompressionProblem']) = readLibraryCompression($libraryRecord, $librarySettings);
+      if ($reportProblems === TRUE && $libraryRecord['CompressionProblem'] !== '') warningEntry('Nothing written to the library '.$libraryRecord['Name'].' is compressed, because '.$libraryRecord['CompressionProblem'].'.');
       $StorageSettings['Libraries'][$libraryRecord['Name']] = $libraryRecord;
       $acceptedRoots[$libraryRecord['Name']] = $libraryRecord['Root']; } }
   if (count($StorageSettings['Libraries']) === 0 && $configuredLibraries !== $defaultLibraries) {
     if ($reportProblems === TRUE) warningEntry('No library listed could be used, so the library this installation falls back to, Drive, is used.');
     list ($libraryProblem, $libraryRecord) = readLibrarySettings('Drive', $defaultLibraries['Drive'], $librariesFolder, array());
     if ($libraryProblem === '') list ($libraryRecord['UpTo'], $libraryRecord['UpToProblem']) = readLibraryChoice($libraryRecord, $defaultLibraries['Drive']);
+    if ($libraryProblem === '') list ($libraryRecord['Compression'], $libraryRecord['CompressionProblem']) = readLibraryCompression($libraryRecord, $defaultLibraries['Drive']);
     if ($libraryProblem === '') $StorageSettings['Libraries']['Drive'] = $libraryRecord; }
   $trashSetting = applicationSetting('TrashLifetime', $defaultTrashDays);
   if (is_string($trashSetting) && ctype_digit($trashSetting)) $trashSetting = (int)$trashSetting;
@@ -464,6 +584,9 @@ function storageKeyRecordPath($libraryRoot) {
 // / A record whose loss would cost more than a walk is on the disk before it takes its name, so a power cut cannot leave the name
 // / holding nothing, because PHP has fsync() from 8.1, the oldest PHP this runs on from v5.1.0. A part that could not be
 // / written whole is taken away.
+// / An SMB share may refuse to rename it over a record something is reading, & then takes that record away as it is closed, though it reads
+// / as it was until then. A record is read whole at once, so from v5.1.8 the rename is tried again, for about two seconds, until
+// / the part has the name.
 function writeStorageRecord($recordPath, $recordText, $mustBeOnDisk) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -471,6 +594,7 @@ function writeStorageRecord($recordPath, $recordText, $mustBeOnDisk) {
   $partPath = '';
   $partHandle = NULL;
   $partWasWritten = FALSE;
+  $writeTries = 0;
   if ((string)$recordPath !== '' && is_string($recordText)) {
     $partPath = dirname((string)$recordPath).DIRECTORY_SEPARATOR.'.'.basename((string)$recordPath).'.'.storageEntryName().'.part';
     $partHandle = @fopen($partPath, 'xb'); }
@@ -479,11 +603,14 @@ function writeStorageRecord($recordPath, $recordText, $mustBeOnDisk) {
     $partWasWritten = (@fwrite($partHandle, $recordText) === strlen($recordText) && @fflush($partHandle));
     if ($partWasWritten && $mustBeOnDisk === TRUE && function_exists('fsync')) $partWasWritten = @fsync($partHandle);
     if (!@fclose($partHandle)) $partWasWritten = FALSE;
-    if ($partWasWritten && @rename($partPath, (string)$recordPath)) $RecordWasWritten = TRUE;
-    else @unlink($partPath); }
+    while ($partWasWritten && !$RecordWasWritten && $writeTries < 100) {
+      if ($writeTries > 0) usleep(20000);
+      $writeTries++;
+      redeclare($RecordWasWritten, @rename($partPath, (string)$recordPath)); }
+    if (!$RecordWasWritten) @unlink($partPath); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $RecordWasWritten is not purged, because it is the return value.
-  purgeSensitiveMemory($EnableMemoryProtection, $partPath, $partHandle, $partWasWritten, $recordPath, $recordText, $mustBeOnDisk);
+  purgeSensitiveMemory($EnableMemoryProtection, $partPath, $partHandle, $partWasWritten, $writeTries, $recordPath, $recordText, $mustBeOnDisk);
   return $RecordWasWritten; }
 // / -----------------------------------------------------------------------------------
 
@@ -566,6 +693,46 @@ function storageEncryptionIsLoaded() {
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $coreIsLoaded);
   return $EncryptionIsLoaded; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether what is written to a library can be compressed, from v5.1.7.
+// / Accepts the library's name. Returns TRUE where the Encryption Core is loaded & can encrypt, & PHP's zlib extension is here, as
+// / compressionIsAvailable() says.
+// / Where it cannot, a write to a space that compresses is written uncompressed, which is read as every file was before, & that is a
+// / warning once in a process for each library.
+function storageCompressionIsLoaded($libraryName) {
+  // / Set variables.
+  global $StorageCompressionMissing, $EnableMemoryProtection;
+  $CompressionIsLoaded = FALSE;
+  if (!isset($StorageCompressionMissing) or !is_array($StorageCompressionMissing)) $StorageCompressionMissing = array();
+  $CompressionIsLoaded = (storageEncryptionIsLoaded() && function_exists('compressionIsAvailable') && function_exists('compressFileStream') && compressionIsAvailable());
+  if (!$CompressionIsLoaded && !isset($StorageCompressionMissing[(string)$libraryName])) warningEntry('What is written to the library '.printableText((string)$libraryName, TRUE).' is not compressed, because PHP\'s zlib extension is not loaded. Run -v to see what is missing.');
+  if (!$CompressionIsLoaded) $StorageCompressionMissing[(string)$libraryName] = TRUE;
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $CompressionIsLoaded is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $libraryName);
+  return $CompressionIsLoaded; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether a file is compressed where this PHP cannot read one, & to raise error 53008 where it is, from v5.1.7.
+// / Accepts the file's header, as the Encryption Core describes it, & the file's path. Returns TRUE where its header names the compressed
+// / version & PHP's zlib extension is not loaded, so nothing it holds can be read.
+// / Such a file is whole, & is answered unavailable rather than damaged, because loading PHP's zlib extension is all it needs.
+function storedFileNeedsCompression($encryptionHeader, $filePath) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $FileNeedsCompression = FALSE;
+  $encryptionFormat = array();
+  if (function_exists('encryptionFormat')) $encryptionFormat = encryptionFormat();
+  if (isset($encryptionFormat['CompressedVersion']) && is_array($encryptionHeader) && (int)($encryptionHeader['Version'] ?? 0) === (int)$encryptionFormat['CompressedVersion'])
+    $FileNeedsCompression = !(function_exists('compressionIsAvailable') && compressionIsAvailable());
+  if ($FileNeedsCompression) errorEntry('The file '.printableText((string)$filePath, TRUE).' is compressed, & PHP\'s zlib extension is not loaded, so it could not be read. Install or enable it, then run -v.', 53008, FALSE);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $FileNeedsCompression is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $encryptionFormat, $encryptionHeader, $filePath);
+  return $FileNeedsCompression; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -793,6 +960,7 @@ function storedFileLength($filePath, $storedBytes, $knownKeyIds) {
 // / From v5.1.0 the space carries Names, the keys that open the names it keeps, as openStorageNames() opens them, so whatever it
 // / is handed to finds a name as its user gave it, & whoever asked for it shreds them with shredStorageNames(). A space whose names need
 // / the data key while it cannot be read is unavailable.
+// / From v5.1.7 Compresses says whether what is written to the space is compressed, as storageSpaceCompresses() says.
 // / Returns a sanity check, because it is longer than 35 lines. The finding is empty only where the space can be used.
 function storageSpace($storageSettings, $libraryName, $storageAccount) {
   // / Set variables.
@@ -801,7 +969,7 @@ function storageSpace($storageSettings, $libraryName, $storageAccount) {
   $StorageSpace = array();
   $SpaceFinding = 'unavailable';
   $libraryRecord = array();
-  $libraryRoot = $spaceFolder = $systemFolder = $accountFolder = $shownName = '';
+  $libraryRoot = $spaceFolder = $systemFolder = $accountFolder = $shownName = $spaceLevel = '';
   $rootIsReady = $mayWrite = $librariesAreReady = $namesAreJudged = FALSE;
   $shownName = printableText((string)$libraryName, TRUE);
   $accountFolder = (string)($storageAccount['Folder'] ?? '');
@@ -821,10 +989,12 @@ function storageSpace($storageSettings, $libraryName, $storageAccount) {
     if ($rootIsReady && $libraryRecord['Kind'] === 'personal') {
       $spaceFolder = $libraryRoot.DIRECTORY_SEPARATOR.$accountFolder;
       if (makeStorageFolder($spaceFolder) && makeStorageFolder($spaceFolder.DIRECTORY_SEPARATOR.'Files') && makeStorageFolder($spaceFolder.DIRECTORY_SEPARATOR.'Trash') && makeStorageFolder($spaceFolder.DIRECTORY_SEPARATOR.'Incoming')) {
+        $spaceLevel = storageSpaceLevel($libraryRecord, $spaceFolder);
         $StorageSpace = array('Library' => $libraryRecord['Name'], 'Kind' => 'personal', 'Tree' => $spaceFolder.DIRECTORY_SEPARATOR.'Files', 'Trash' => $spaceFolder.DIRECTORY_SEPARATOR.'Trash',
           'Incoming' => $spaceFolder.DIRECTORY_SEPARATOR.'Incoming', 'Authors' => '', 'Account' => $accountFolder, 'MayWrite' => TRUE, 'MayPurge' => TRUE, 'Disk' => $libraryRoot,
-          'Level' => storageSpaceLevel($libraryRecord, $spaceFolder), 'KeyRecord' => storageKeyRecordPath($libraryRoot), 'SpaceKeyRecord' => $spaceFolder.DIRECTORY_SEPARATOR.'Encryption',
-          'AccountKeys' => (array)($storageAccount['KeyIds'] ?? array()), 'LockedKeys' => (array)($storageAccount['LockedKeys'] ?? array()), 'RecoveryHeld' => !empty($storageAccount['HasRecoveryKey']));
+          'Level' => $spaceLevel, 'KeyRecord' => storageKeyRecordPath($libraryRoot), 'SpaceKeyRecord' => $spaceFolder.DIRECTORY_SEPARATOR.'Encryption',
+          'AccountKeys' => (array)($storageAccount['KeyIds'] ?? array()), 'LockedKeys' => (array)($storageAccount['LockedKeys'] ?? array()), 'RecoveryHeld' => !empty($storageAccount['HasRecoveryKey']),
+          'Compresses' => storageSpaceCompresses($libraryRecord, $spaceFolder, $spaceLevel));
         $SpaceIsReady = TRUE; }
       else warningEntry('The space of an account in the library '.$shownName.' could not be made in '.$libraryRoot.'. The web server account must be able to write it.'); }
     else if ($rootIsReady) {
@@ -838,7 +1008,7 @@ function storageSpace($storageSettings, $libraryName, $storageAccount) {
         'Incoming' => ($mayWrite ? $systemFolder.DIRECTORY_SEPARATOR.'Incoming' : ''), 'Authors' => ($mayWrite ? $systemFolder.DIRECTORY_SEPARATOR.'Authors' : ''), 'Account' => $accountFolder,
         'MayWrite' => $mayWrite, 'MayPurge' => ($mayWrite && libraryIsPurgeableBy($libraryRecord, $storageAccount)), 'Disk' => $libraryRoot,
         'Level' => (string)($libraryRecord['Level'] ?? 'none'), 'KeyRecord' => storageKeyRecordPath($libraryRoot), 'SpaceKeyRecord' => '', 'AccountKeys' => array(), 'LockedKeys' => array(),
-        'RecoveryHeld' => FALSE);
+        'RecoveryHeld' => FALSE, 'Compresses' => storageSpaceCompresses($libraryRecord, '', (string)($libraryRecord['Level'] ?? 'none')));
       $SpaceIsReady = TRUE; } }
   if ($SpaceIsReady) list ($StorageSpace, $namesAreJudged) = openStorageNames($StorageSpace, array());
   // / A space whose names the data key sealed, or may have, cannot find a name while the data key is missing, so it is unavailable, as
@@ -848,8 +1018,8 @@ function storageSpace($storageSettings, $libraryName, $storageAccount) {
     $SpaceIsReady = FALSE; }
   if ($SpaceIsReady) $SpaceFinding = '';
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $libraryRecord, $libraryRoot, $spaceFolder, $systemFolder, $accountFolder, $shownName, $rootIsReady, $mayWrite, $librariesAreReady, $namesAreJudged, $storageSettings, $libraryName,
-    $storageAccount);
+  purgeSensitiveMemory($EnableMemoryProtection, $libraryRecord, $libraryRoot, $spaceFolder, $systemFolder, $accountFolder, $shownName, $spaceLevel, $rootIsReady, $mayWrite, $librariesAreReady, $namesAreJudged, $storageSettings,
+    $libraryName, $storageAccount);
   return array($SpaceIsReady, $StorageSpace, $SpaceFinding); }
 // / -----------------------------------------------------------------------------------
 
@@ -989,7 +1159,7 @@ function readStorageFolderIv($folderPath) {
 // / -----------------------------------------------------------------------------------
 // / A function to make the IV the names in one folder of a space are sealed under, where it has none, & to read it, from v5.1.0.
 // / Accepts the space & the folder's path. Returns whether it is ready, the IV & a sanity check, in that order.
-// / The file is made with x, which fails on any name that exists, a link included, so two requests that make one at once never make two,
+// / The file is made with x, which fails where the folder has one, so two requests that make one at once never make two,
 // / & the one that loses reads the one that won. A file that is not whole yet is read again for up to 20 milliseconds, because it is
 // / whole a moment after it is made. An IV is never replaced, so no name sealed under it is ever lost, except where its file was never
 // / whole, which a request that stopped while it made it leaves, or holds anything but an IV. No name was ever sealed under one that was
@@ -1821,6 +1991,8 @@ function makeStorageSubfolder($storageSpace, $pathNames, $folderName) {
 // / so nothing is ever kept in it unencrypted. Its record is error 53005.
 // / From v5.1.0 a write that storageWritesAreHeld() holds is refused as it says, & a write into a personal space at a level
 // / below the one its record of conversion names may put in it what that level would seal, so the record is let go.
+// / From v5.1.7 it carries Compresses, which is TRUE where the space compresses what is written to it & this PHP can, as
+// / storageCompressionIsLoaded() says, & is missing otherwise.
 function storageWriteEncryption($storageSpace) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -1851,6 +2023,9 @@ function storageWriteEncryption($storageSpace) {
       else list ($StorageEncryption['DataKey'], $StorageEncryption['KeyId'], $StorageEncryption['Keys'], $WriteMayGoAhead) = array($userKeys[$keyId], $keyId, array($keyId => $userKeys[$keyId]), TRUE); }
     foreach ($userKeys as $keyId => $userKey) shredEncryptionBytes($userKeys[$keyId]); }
   if (!$WriteMayGoAhead && $StorageEncryption['Refused'] === '') $StorageEncryption['Refused'] = 'unavailable';
+  // / From v5.1.7 a write to a space that compresses is compressed where PHP's zlib extension is here, & is written uncompressed,
+  // / with a warning once in a process, where it is not, because a file written uncompressed is read as it always was.
+  if ($WriteMayGoAhead && !empty($storageSpace['Compresses']) && $StorageEncryption['Level'] !== 'none') $StorageEncryption['Compresses'] = storageCompressionIsLoaded((string)($storageSpace['Library'] ?? ''));
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $WriteMayGoAhead & $StorageEncryption are not purged, because they are the return values.
   purgeSensitiveMemory($EnableMemoryProtection, $keyWasRead, $keyIsRecorded, $keysWereOpened, $conversionIsForgotten, $dataKey, $keyId, $keyRecord, $keysFinding, $userKey, $heldFinding, $userKeys, $storageSpace);
@@ -1880,6 +2055,8 @@ function storageWritesAreHeld($storageSpace) {
 // / Accepts where PHP keeps the upload, where it is to wait & what storageWriteEncryption() gathered. Returns TRUE when it is whole there.
 // / It is encrypted straight from where PHP kept it, so what was uploaded never reaches the library's disk unencrypted, & where PHP
 // / kept it is taken away as soon as it is encrypted, rather than when the request ends. One that is not whole is taken away.
+// / From v5.1.7 it is compressed as it is encrypted where what it is encrypted with says Compresses, as compressFileStream()
+// / compresses a file.
 function encryptStorageUpload($uploadPath, $incomingPath, $storageEncryption) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -1887,7 +2064,7 @@ function encryptStorageUpload($uploadPath, $incomingPath, $storageEncryption) {
   $uploadHandle = $incomingHandle = NULL;
   // / The status is what fstat hands back, which is FALSE until the upload is opened.
   $uploadStatus = FALSE;
-  $streamWasEncrypted = $streamIsJudged = $incomingWasMade = FALSE;
+  $streamWasEncrypted = $streamIsJudged = $incomingWasMade = $streamWasCompressed = FALSE;
   $bytesWritten = 0;
   $uploadHandle = @fopen((string)$uploadPath, 'rb');
   if (is_resource($uploadHandle)) $uploadStatus = @fstat($uploadHandle);
@@ -1895,14 +2072,16 @@ function encryptStorageUpload($uploadPath, $incomingPath, $storageEncryption) {
   $incomingWasMade = is_resource($incomingHandle);
   if ($incomingWasMade) {
     @chmod((string)$incomingPath, 0600);
-    list ($streamWasEncrypted, $bytesWritten, $streamIsJudged) = encryptFileStream($uploadHandle, (int)$uploadStatus['size'], $incomingHandle, (string)($storageEncryption['DataKey'] ?? ''), (string)($storageEncryption['KeyId'] ?? ''));
+    if (!empty($storageEncryption['Compresses'])) list ($streamWasEncrypted, $bytesWritten, $streamIsJudged, $streamWasCompressed) = compressFileStream($uploadHandle, (int)$uploadStatus['size'], $incomingHandle, (string)($storageEncryption['DataKey'] ?? ''),
+      (string)($storageEncryption['KeyId'] ?? ''));
+    else list ($streamWasEncrypted, $bytesWritten, $streamIsJudged) = encryptFileStream($uploadHandle, (int)$uploadStatus['size'], $incomingHandle, (string)($storageEncryption['DataKey'] ?? ''), (string)($storageEncryption['KeyId'] ?? ''));
     if (!fclose($incomingHandle)) $streamWasEncrypted = FALSE; }
   if (is_resource($uploadHandle)) fclose($uploadHandle);
   @unlink((string)$uploadPath);
   $UploadWasEncrypted = ($streamWasEncrypted && $streamIsJudged);
   if (!$UploadWasEncrypted && $incomingWasMade) @unlink((string)$incomingPath);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $uploadHandle, $incomingHandle, $uploadStatus, $streamWasEncrypted, $streamIsJudged, $incomingWasMade, $bytesWritten, $uploadPath, $incomingPath, $storageEncryption);
+  purgeSensitiveMemory($EnableMemoryProtection, $uploadHandle, $incomingHandle, $uploadStatus, $streamWasEncrypted, $streamIsJudged, $incomingWasMade, $streamWasCompressed, $bytesWritten, $uploadPath, $incomingPath, $storageEncryption);
   return $UploadWasEncrypted; }
 // / -----------------------------------------------------------------------------------
 
@@ -1943,13 +2122,20 @@ function storeUploadedFile($storageSpace, $folderPath, $pathNames, $uploadedFile
 // / be put in place. The reason is an outcome a page names.
 // / From v5.1.0 its name is kept sealed with the key it is encrypted with, as newStorageDiskName() seals one, where the space
 // / carries that key in Names, as sealingStorageSpace() gives it, & a name too long to seal is refused there as name-long.
+// / From v5.1.7 it is compressed where what it is written with says Compresses & its name is not one storageCompressionSkips()
+// / skips.
+// / From v5.1.8 it returns the version of the file it kept as well, as storageFileVersion() gives it, after what it returned
+// / before. It is read before the file has its name, so it is never another's, & the file is given its time by this server, as a file
+// / written over is, so a share with a clock of its own does not change it.
+// / From v5.1.8 it has a name only once the disk has said that it holds the whole of it, as storageFileIsOnDisk() asks, so whoever is told
+// / it was uploaded may delete their own copy. One the disk does not hold is upload-failed, & nothing of it is left. Purple_Team NCR-0065.
 // / Returns a sanity check, because it is longer than 35 lines. Exactly one of the name & the reason is empty.
 function storeUploadedFileAt($storageSpace, $folderPath, $pathNames, $uploadedFile, $whenTaken, $storageEncryption) {
   // / Set variables.
   global $EnableMemoryProtection;
-  $StoredName = $RefusedReason = '';
+  $StoredName = $RefusedReason = $StoredVersion = '';
   $StoreIsJudged = FALSE;
-  $uploadError = $authorsForgotten = 0;
+  $uploadError = $authorsForgotten = $uploadBytes = 0;
   $uploadName = $incomingPath = $targetKind = $targetPath = $targetDisk = $targetKey = $diskName = $nameFinding = '';
   $authorsWereRecorded = $uploadIsEncrypted = $nameIsJudged = FALSE;
   $treeEntries = array();
@@ -1968,6 +2154,10 @@ function storeUploadedFileAt($storageSpace, $folderPath, $pathNames, $uploadedFi
       else list ($diskName, $nameFinding) = newStorageDiskName($storageSpace, $folderPath, $uploadName, FALSE, '');
       if ($nameFinding === '') list ($StoredName, $nameIsJudged) = array($uploadName, TRUE); }
     $incomingPath = incomingStoragePath($storageSpace['Incoming']);
+    // / What the page sent is measured before it is moved, because what the disk kept of it is held to that.
+    $uploadBytes = isset($uploadedFile['Bytes']) ? max(0, (int)$uploadedFile['Bytes']) : (int)@filesize((string)$uploadedFile['Path']);
+    // / From v5.1.7 a file whose name says it is compressed already is not tried.
+    if (!empty($storageEncryption['Compresses']) && storageCompressionSkips($uploadName)) $storageEncryption['Compresses'] = FALSE;
     if ($nameFinding !== '' or !$nameIsJudged or $StoredName === '' or $diskName === '') $RefusedReason = ($nameFinding !== '') ? $nameFinding : 'unavailable';
     else if ($uploadIsEncrypted && !encryptStorageUpload((string)$uploadedFile['Path'], $incomingPath, $storageEncryption)) {
       $RefusedReason = 'upload-failed';
@@ -1975,19 +2165,26 @@ function storeUploadedFileAt($storageSpace, $folderPath, $pathNames, $uploadedFi
     else if (!$uploadIsEncrypted && !@move_uploaded_file((string)$uploadedFile['Path'], $incomingPath)) $RefusedReason = 'upload-failed';
     else {
       @chmod($incomingPath, 0600);
-      list ($authorsWereRecorded, $treeEntries) = recordStorageAuthors($storageSpace, $incomingPath);
-      if (!placeStorageItem($incomingPath, $folderPath, $diskName)) {
-        list ($targetKind, $targetPath) = storageItemKind($folderPath, $diskName);
-        $RefusedReason = ($targetKind === 'missing') ? 'upload-failed' : 'exists';
-        if ($targetKind === 'missing') warningEntry('An upload to the library '.printableText((string)($storageSpace['Library'] ?? ''), TRUE).' could not be put in place from '.$incomingPath.'.');
-        $authorsForgotten = forgetStorageAuthors((string)($storageSpace['Authors'] ?? ''), $treeEntries);
-        @unlink($incomingPath); } } }
-  if ($RefusedReason !== '') $StoredName = '';
+      @touch($incomingPath, time());
+      if (!storageFileIsOnDisk($incomingPath, $uploadBytes, $uploadIsEncrypted ? (string)$storageEncryption['KeyId'] : '')) {
+        $RefusedReason = 'upload-failed';
+        warningEntry('An upload to the library '.printableText((string)($storageSpace['Library'] ?? ''), TRUE).' could not be kept whole on its disk, at '.$incomingPath.', so it was not kept.');
+        @unlink($incomingPath); }
+      else {
+        $StoredVersion = storagePathVersion($incomingPath);
+        list ($authorsWereRecorded, $treeEntries) = recordStorageAuthors($storageSpace, $incomingPath);
+        if (!placeStorageItem($incomingPath, $folderPath, $diskName)) {
+          list ($targetKind, $targetPath) = storageItemKind($folderPath, $diskName);
+          $RefusedReason = ($targetKind === 'missing') ? 'upload-failed' : 'exists';
+          if ($targetKind === 'missing') warningEntry('An upload to the library '.printableText((string)($storageSpace['Library'] ?? ''), TRUE).' could not be put in place from '.$incomingPath.'.');
+          $authorsForgotten = forgetStorageAuthors((string)($storageSpace['Authors'] ?? ''), $treeEntries);
+          @unlink($incomingPath); } } } }
+  if ($RefusedReason !== '') $StoredName = $StoredVersion = '';
   $StoreIsJudged = (($StoredName === '') !== ($RefusedReason === ''));
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $uploadError, $authorsForgotten, $uploadName, $incomingPath, $targetKind, $targetPath, $targetDisk, $targetKey, $diskName, $nameFinding, $authorsWereRecorded, $uploadIsEncrypted, $nameIsJudged,
+  purgeSensitiveMemory($EnableMemoryProtection, $uploadError, $authorsForgotten, $uploadBytes, $uploadName, $incomingPath, $targetKind, $targetPath, $targetDisk, $targetKey, $diskName, $nameFinding, $authorsWereRecorded, $uploadIsEncrypted, $nameIsJudged,
     $treeEntries, $storageSpace, $folderPath, $pathNames, $uploadedFile, $whenTaken, $storageEncryption);
-  return array($StoredName, $RefusedReason, $StoreIsJudged); }
+  return array($StoredName, $RefusedReason, $StoreIsJudged, $StoredVersion); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -1995,15 +2192,17 @@ function storeUploadedFileAt($storageSpace, $folderPath, $pathNames, $uploadedFi
 // / Accepts the settings, the space, the account, the folder's names, the uploads & what to do where a name is taken, which is refuse
 // / or keep. Returns what happened, the names each file was kept under & the reason each other was not, in that order.
 // / Every upload is measured together against the quota & the reserve first, & nothing is kept where they would not allow all of it.
-// / At the install level each is measured as the size it takes once it is encrypted, & the data key is read once for all of them.
+// / At the install level each is measured as the size it takes once it is encrypted, & the data key is read once for all of them. From
+// / v5.1.7 each that may be compressed is measured as the most a compressed file of its length takes.
 // / uploaded means every file was kept, & partly-uploaded that some were. A file not kept is named with the outcome a page names.
+// / From v5.1.8 it returns the version of each file it kept as well, in the order of their names, after what it returned before.
 function storeUploadedFiles($storageSettings, $storageSpace, $storageAccount, $pathNames, $uploadedFiles, $whenTaken) {
   // / Set variables.
   global $EnableMemoryProtection;
   $UploadOutcome = 'unavailable';
-  $StoredNames = $RefusedNames = array();
+  $StoredNames = $RefusedNames = $StoredVersions = array();
   $folderWasFound = $writeAllowed = $writeMayGoAhead = $storeIsJudged = $sealIsJudged = FALSE;
-  $folderPath = $folderFinding = $writeFinding = $storedName = $refusedReason = '';
+  $folderPath = $folderFinding = $writeFinding = $storedName = $refusedReason = $storedVersion = '';
   $uploadedFile = $storageEncryption = $sealingSpace = array();
   $totalBytes = $uploadBytes = 0;
   if (empty($storageSpace['MayWrite'])) $UploadOutcome = 'read-only';
@@ -2015,14 +2214,17 @@ function storeUploadedFiles($storageSettings, $storageSpace, $storageAccount, $p
     if ($writeMayGoAhead) list ($sealingSpace, $sealIsJudged) = sealingStorageSpace($storageSpace, $storageEncryption);
     foreach ($uploadedFiles as $uploadedFile) {
       redeclare($uploadBytes, max(0, (int)($uploadedFile['Bytes'] ?? 0)));
-      $totalBytes += (in_array((string)($storageEncryption['Level'] ?? 'none'), array('install', 'user'), TRUE) && function_exists('encryptedFileBytes')) ? max($uploadBytes, encryptedFileBytes($uploadBytes)) : $uploadBytes; }
+      // / From v5.1.7 a file that may be compressed is measured as the most a compressed file of its length takes.
+      if (!empty($storageEncryption['Compresses']) && function_exists('compressedFileBytesAtMost')) $totalBytes += max($uploadBytes, compressedFileBytesAtMost($uploadBytes));
+      else $totalBytes += (in_array((string)($storageEncryption['Level'] ?? 'none'), array('install', 'user'), TRUE) && function_exists('encryptedFileBytes')) ? max($uploadBytes, encryptedFileBytes($uploadBytes)) : $uploadBytes; }
     if ($folderWasFound && $writeMayGoAhead) list ($writeAllowed, $writeFinding) = storageWriteAllows($storageSettings, $storageSpace, $storageAccount, $totalBytes);
     if (!$folderWasFound) $UploadOutcome = 'missing';
     else if (!$writeMayGoAhead) $UploadOutcome = ((string)($storageEncryption['Refused'] ?? '') !== '') ? (string)$storageEncryption['Refused'] : 'unavailable';
     else if (!$writeAllowed) $UploadOutcome = $writeFinding;
     else foreach ($uploadedFiles as $uploadedFile) {
-      list ($storedName, $refusedReason, $storeIsJudged) = storeUploadedFileAt($sealingSpace, $folderPath, $pathNames, $uploadedFile, $whenTaken, $storageEncryption);
+      list ($storedName, $refusedReason, $storeIsJudged, $storedVersion) = storeUploadedFileAt($sealingSpace, $folderPath, $pathNames, $uploadedFile, $whenTaken, $storageEncryption);
       if (!$storeIsJudged) list ($storedName, $refusedReason) = array('', 'upload-failed');
+      if ($storedName !== '') $StoredVersions[] = $storedVersion;
       if ($storedName !== '') $StoredNames[] = array('Name' => (string)$uploadedFile['Name'], 'StoredAs' => $storedName);
       else $RefusedNames[] = array('Name' => printableText((string)($uploadedFile['Name'] ?? ''), TRUE), 'Outcome' => $refusedReason); }
     if (count($StoredNames) > 0 && count($RefusedNames) === 0) $UploadOutcome = 'uploaded';
@@ -2031,9 +2233,518 @@ function storeUploadedFiles($storageSettings, $storageSpace, $storageAccount, $p
   shredStorageNames($sealingSpace);
   if (isset($storageEncryption['DataKey'])) shredEncryptionBytes($storageEncryption['DataKey']);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $folderWasFound, $writeAllowed, $writeMayGoAhead, $storeIsJudged, $sealIsJudged, $folderPath, $folderFinding, $writeFinding, $storedName, $refusedReason, $uploadedFile, $storageEncryption,
+  purgeSensitiveMemory($EnableMemoryProtection, $folderWasFound, $writeAllowed, $writeMayGoAhead, $storeIsJudged, $sealIsJudged, $folderPath, $folderFinding, $writeFinding, $storedName, $refusedReason, $storedVersion, $uploadedFile, $storageEncryption,
     $sealingSpace, $totalBytes, $uploadBytes, $storageSettings, $storageSpace, $storageAccount, $pathNames, $uploadedFiles, $whenTaken);
-  return array($UploadOutcome, $StoredNames, $RefusedNames); }
+  return array($UploadOutcome, $StoredNames, $RefusedNames, $StoredVersions); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to keep one file a page sent in a personal space, under the name the page gives it, from v5.1.7.
+// / Accepts the settings, the space, the account, the folder's names, the name, the mode & the uploads. Returns what happened, as an
+// / outcome a page names. written means it is there.
+// / new keeps it where nothing has the name, as an upload that refuses a name that is taken does, & over writes it over a file that is
+// / there, as writeStorageFileOver() says. Either keeps it under the name the page gives, rather than the name the browser sent the file
+// / with, & never where the account's rules say, because an app decides where each of its files is kept. Exactly one file is kept.
+// / A shared library is never written this way, because who added a file there decides who may delete it for good, & a file written
+// / over would change hands. It is answered action-invalid, as a mode that is neither is.
+// / The sanity check writeStorageFileOver() returns is consumed here, & one that fails is answered upload-failed, & from v5.1.7
+// / is a warning that names what it was answered, because a failed check changes what the page is told (convention 10).
+// / From v5.1.8 a file written, new or over another, is answered with its version as Storage-Version, as a file sent is, so a
+// / page that keeps writing it can name the version it means to replace each time, from the first. A write that may only replace one
+// / version names it in the upload, as Expect, which answerStorageAction() reads from the request, & is answered changed where the file is
+// / another version now.
+function writeStorageFile($storageSettings, $storageSpace, $storageAccount, $pathNames, $itemName, $writeMode, $uploadedFiles) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $WriteOutcome = 'unavailable';
+  $writtenVersion = '';
+  $namedUpload = $storedNames = $refusedNames = $storedVersions = array();
+  $overIsJudged = FALSE;
+  if ((string)($storageSpace['Kind'] ?? '') !== 'personal' or !in_array($writeMode, array('new', 'over'), TRUE)) $WriteOutcome = 'action-invalid';
+  else if (empty($storageSpace['MayWrite'])) $WriteOutcome = 'read-only';
+  else if (!is_array($uploadedFiles) or count($uploadedFiles) !== 1 or !is_array(reset($uploadedFiles))) $WriteOutcome = 'upload-failed';
+  else {
+    $namedUpload = reset($uploadedFiles);
+    $namedUpload['Name'] = (string)$itemName;
+    if ($writeMode === 'new') list ($WriteOutcome, $storedNames, $refusedNames, $storedVersions) = storeUploadedFiles($storageSettings, $storageSpace, $storageAccount, $pathNames, array($namedUpload), 'refuse');
+    else list ($WriteOutcome, $overIsJudged, $writtenVersion) = writeStorageFileOver($storageSettings, $storageSpace, $storageAccount, $pathNames, $itemName, $namedUpload);
+    if ($writeMode === 'new' && $WriteOutcome === 'uploaded') list ($WriteOutcome, $writtenVersion) = array('written', (string)reset($storedVersions));
+    if ($writeMode === 'over' && !$overIsJudged) {
+      warningEntry('Writing a file over another in the library '.printableText((string)($storageSpace['Library'] ?? ''), TRUE).' answered '.$WriteOutcome.', which its own sanity check does not bear out, so it was answered upload-failed.');
+      $WriteOutcome = 'upload-failed'; }
+    if ($WriteOutcome === 'written' && $writtenVersion !== '' && !headers_sent()) header('Storage-Version: '.$writtenVersion); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $WriteOutcome is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $writtenVersion, $namedUpload, $storedNames, $refusedNames, $storedVersions, $overIsJudged, $storageSettings, $storageSpace, $storageAccount, $pathNames, $itemName, $writeMode, $uploadedFiles);
+  return $WriteOutcome; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to find & open the file a write over is to replace, by the name its user gave it, from v5.1.8.
+// / Accepts the space, the folder's path & the name. Returns the kind, the name on the disk, the path & the identifier of the key that
+// / sealed the name, as storageDiskName() returns them, & a handle on the file, opened to be read, in that order. There is a handle only
+// / where the kind is file & the path names the very file it is open on.
+// / For the moment a file is set aside, as replaceStoredFileAside() sets one, nothing has its name, & a page told its file is missing would
+// / make another. Whatever sets a file aside, or seals its name, holds the space's lock, so a name nothing has is looked for once more
+// / with that lock held, when each file of the space has its name. The kind is busy where the lock could not be had, because nobody can
+// / say then. Another write may put a file in place between one being found & opened, so it is found again, three times at most.
+// / Returns no sanity check of its own, because the handle is one: whoever is handed none has no file to judge, & judges none.
+function openStorageFileToReplace($storageSpace, $folderPath, $itemName) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $ItemKind = 'missing';
+  $DiskName = $ItemPath = $KeyId = '';
+  $FileHandle = $lockHandle = NULL;
+  $fileIsNamed = FALSE;
+  $openTries = 0;
+  do {
+    $openTries++;
+    list ($ItemKind, $DiskName, $ItemPath, $KeyId) = storageDiskName($storageSpace, $folderPath, $itemName);
+    if ($ItemKind === 'missing') {
+      redeclare($lockHandle, waitForStorageSpace($storageSpace));
+      if (is_resource($lockHandle)) list ($ItemKind, $DiskName, $ItemPath, $KeyId) = storageDiskName($storageSpace, $folderPath, $itemName);
+      else $ItemKind = 'busy';
+      releaseStorageSpace($lockHandle); }
+    if ($ItemKind === 'file') {
+      redeclare($FileHandle, @fopen($ItemPath, 'rb'));
+      $fileIsNamed = storageHandleIsNamed($FileHandle, $ItemPath);
+      if (!$fileIsNamed && is_resource($FileHandle)) fclose($FileHandle); } }
+  while ($ItemKind === 'file' && !$fileIsNamed && $openTries < 3);
+  if (!$fileIsNamed) $FileHandle = NULL;
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $ItemKind, $DiskName, $ItemPath, $KeyId & $FileHandle are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $lockHandle, $fileIsNamed, $openTries, $storageSpace, $folderPath, $itemName);
+  return array($ItemKind, $DiskName, $ItemPath, $KeyId, $FileHandle); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to hand what a page sent to the disk, & to say whether the disk holds the whole of it, from v5.1.8.
+// / From v5.1.8 every upload & every copy is asked of it too, & what a page sent is what the source of a copy holds there.
+// / Accepts the path it waits at, how many bytes the page sent & the identifier of the key they were sealed with, or an empty string where
+// / they were not sealed. Returns TRUE where the disk has said that it holds the file, & the file holds all that was sent.
+// / What a program writes may be in memory alone for half a minute, & a disk may keep a file's new name before the text it names, as XFS
+// / does, so a power cut between the two would leave the name holding nothing. An NFS server with no room left for the account keeps the
+// / part it had room for, & says so only as the file is closed, which PHP passes over. fsync() waits for the disk & hands on what it says.
+// / The size is held to what was sent as well, because a loss is told once, & PHP may have passed over it already. A sealed file's is held
+// / to its header, which names what was sent, as it is each time the file is read, because nothing else says how much a compressed one takes.
+// / PHP has fsync() from 8.1, the oldest PHP this runs on from v5.1.0. Where php.ini refuses it nobody can say what the disk holds, so
+// / nothing is taken to be held.
+function storageFileIsOnDisk($filePath, $sentBytes, $keyId) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $FileIsOnDisk = FALSE;
+  $fileHandle = NULL;
+  // / The status is what fstat hands back, which is FALSE until the disk has said that it holds the file.
+  $handleStatus = FALSE;
+  $fileState = '';
+  $encryptionHeader = array();
+  $fileHandle = @fopen((string)$filePath, 'r+b');
+  if (is_resource($fileHandle) && function_exists('fsync') && @fsync($fileHandle)) $handleStatus = @fstat($fileHandle);
+  if (is_array($handleStatus) && (string)$keyId === '') $FileIsOnDisk = ((int)$handleStatus['size'] === (int)$sentBytes);
+  else if (is_array($handleStatus)) {
+    list ($fileState, $encryptionHeader) = classifyEncryptedFile($fileHandle, (int)$handleStatus['size'], array((string)$keyId));
+    $FileIsOnDisk = ($fileState === 'encrypted' && (int)($encryptionHeader['Length'] ?? -1) === (int)$sentBytes); }
+  if (is_resource($fileHandle)) fclose($fileHandle);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $FileIsOnDisk is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $fileHandle, $handleStatus, $fileState, $encryptionHeader, $filePath, $sentBytes, $keyId);
+  return $FileIsOnDisk; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to write one file a page sent over a file of a personal space that is there, from v5.1.7.
+// / Accepts the settings, the space, the account, the folder's names, the name & the upload. Returns what happened, as an outcome a
+// / page names, & a sanity check, in that order.
+// / What is written waits in the space's incoming folder until it is whole, encrypted & compressed as an upload is, & is then renamed
+// / over the file, so whoever reads it finds what was there or what was written, & never part of either. It keeps the name it is kept
+// / under on the disk, sealed or not, so its name is never kept less sealed than it was. What was there is gone, as it is when an editor
+// / saves over a file. A file sealed with a key its user cannot open now, or one that cannot be read, is never written over, so nothing a
+// / recovery key could still open is lost, & is answered as reading it would be.
+// / The quota is held to how much more it takes than the file it replaces, & the reserve to all of it, because both are on the disk
+// / until it is in place.
+// / missing means nothing has the name, & action-invalid that a folder or anything else that is not a file has it. From v5.1.8
+// / a file that is only set aside for a moment is waited for, as openStorageFileToReplace() says, & is never answered missing.
+// / From v5.1.8 the file is held while what was written is put in its place, as holdStorageFile() holds it, & an upload that
+// / names the version it Expects, as storageFileVersion() gives it, is put in place only where the file is that version still, & is
+// / answered changed where it is not, & busy where the file could not be held. It returns the version of what it put in place as well,
+// / after the two it returned before, so a caller that reads two reads what it always did. replaceStoredFile() puts it in place, so a
+// / write that fails on a share leaves the file as it was. What was written is given its time by this server, because a share has a
+// / clock of its own, & the version of a long file holds the time.
+// / From v5.1.8 nothing touches the file until the disk has said that it holds the whole of what was written, as
+// / storageFileIsOnDisk() asks it, so a power cut leaves the old file or the new one, & never neither. Where the disk does not hold all of
+// / it the write is answered upload-failed, which is a warning, & the file is as it was.
+// / Returns a sanity check, because it is longer than 35 lines. written is answered where the file was put in place, & nowhere else.
+function writeStorageFileOver($storageSettings, $storageSpace, $storageAccount, $pathNames, $itemName, $uploadedFile) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $WriteOutcome = 'unavailable';
+  $WriteIsJudged = FALSE;
+  $WrittenVersion = '';
+  $folderWasFound = $writeMayGoAhead = $quotaAllows = $reserveAllows = $uploadIsEncrypted = $fileWasWritten = $fileIsOnDisk = $fileWasPlaced = $holdIsJudged = $replaceIsJudged = FALSE;
+  $folderPath = $folderFinding = $itemKind = $itemDisk = $itemPath = $itemKey = $fileState = $fileKey = $quotaFinding = $reserveFinding = $incomingPath = $keyId = $expectedVersion = $holdFinding = $heldVersion = '';
+  $storageEncryption = $encryptionHeader = $quotaSettings = $reserveSettings = array();
+  $fileHandle = $heldHandle = NULL;
+  $expectedVersion = (string)($uploadedFile['Expect'] ?? '');
+  // / The status is what fstat hands back, which is FALSE until the file is found & opened.
+  $handleStatus = FALSE;
+  $uploadError = $uploadBytes = $writeBytes = $fileLength = 0;
+  $uploadError = (int)($uploadedFile['Error'] ?? UPLOAD_ERR_NO_FILE);
+  $uploadBytes = max(0, (int)($uploadedFile['Bytes'] ?? 0));
+  list ($folderWasFound, $folderPath, $folderFinding) = resolveStorageFolder($storageSpace, $pathNames);
+  // / The file is judged as reading it would be, through a handle on the file the name names & on nothing put in its place.
+  if ($folderWasFound) list ($itemKind, $itemDisk, $itemPath, $itemKey, $fileHandle) = openStorageFileToReplace($storageSpace, $folderPath, $itemName);
+  if (is_resource($fileHandle)) $handleStatus = @fstat($fileHandle);
+  if (is_array($handleStatus)) list ($fileState, $encryptionHeader, $fileKey, $fileLength) = prepareStoredFileRead($storageSpace, $fileHandle, (int)$handleStatus['size'], $itemPath);
+  if (is_resource($fileHandle)) fclose($fileHandle);
+  if (!$folderWasFound or $itemKind === 'missing') $WriteOutcome = 'missing';
+  else if ($itemKind === 'busy') $WriteOutcome = 'busy';
+  else if ($itemKind !== 'file') $WriteOutcome = 'action-invalid';
+  else if ($uploadError === UPLOAD_ERR_INI_SIZE or $uploadError === UPLOAD_ERR_FORM_SIZE) $WriteOutcome = 'too-large';
+  else if ($uploadError !== UPLOAD_ERR_OK or !is_uploaded_file((string)($uploadedFile['Path'] ?? ''))) $WriteOutcome = 'upload-failed';
+  else if ($fileState === 'locked') $WriteOutcome = 'locked';
+  else if ($fileState === 'keyless') $WriteOutcome = 'sign-in-again';
+  else if ($fileState !== 'plain' && $fileState !== 'encrypted') $WriteOutcome = 'unavailable';
+  else {
+    list ($writeMayGoAhead, $storageEncryption) = storageWriteEncryption($storageSpace);
+    $uploadIsEncrypted = in_array((string)($storageEncryption['Level'] ?? 'none'), array('install', 'user'), TRUE);
+    if (!empty($storageEncryption['Compresses']) && storageCompressionSkips((string)$itemName)) $storageEncryption['Compresses'] = FALSE;
+    // / It is measured as storeUploadedFiles() measures an upload, as the most it can take once it is encrypted or compressed.
+    if (!empty($storageEncryption['Compresses']) && function_exists('compressedFileBytesAtMost')) $writeBytes = max($uploadBytes, compressedFileBytesAtMost($uploadBytes));
+    else $writeBytes = ($uploadIsEncrypted && function_exists('encryptedFileBytes')) ? max($uploadBytes, encryptedFileBytes($uploadBytes)) : $uploadBytes;
+    list ($quotaSettings, $reserveSettings) = array($storageSettings, $storageSettings);
+    list ($quotaSettings['ReserveBytes'], $reserveSettings['QuotaBytes']) = array(0, 0);
+    if ($writeMayGoAhead) list ($quotaAllows, $quotaFinding) = storageWriteAllows($quotaSettings, $storageSpace, $storageAccount, max(0, $writeBytes - (int)$handleStatus['size']));
+    if ($quotaAllows) list ($reserveAllows, $reserveFinding) = storageWriteAllows($reserveSettings, $storageSpace, $storageAccount, $writeBytes);
+    if (!$writeMayGoAhead) $WriteOutcome = ((string)($storageEncryption['Refused'] ?? '') !== '') ? (string)$storageEncryption['Refused'] : 'unavailable';
+    else if (!$quotaAllows) $WriteOutcome = $quotaFinding;
+    else if (!$reserveAllows) $WriteOutcome = $reserveFinding;
+    else if ($uploadIsEncrypted && (string)($storageEncryption['KeyId'] ?? '') === '') $WriteOutcome = 'unavailable';
+    else {
+      $incomingPath = incomingStoragePath($storageSpace['Incoming']);
+      if ($uploadIsEncrypted) $fileWasWritten = encryptStorageUpload((string)$uploadedFile['Path'], $incomingPath, $storageEncryption);
+      else $fileWasWritten = @move_uploaded_file((string)$uploadedFile['Path'], $incomingPath);
+      if ($fileWasWritten) @chmod($incomingPath, 0600);
+      if ($fileWasWritten) @touch($incomingPath, time());
+      // / Nothing touches the file before the disk has said that it holds the whole of what was written.
+      if ($fileWasWritten) $fileIsOnDisk = storageFileIsOnDisk($incomingPath, $uploadBytes, $uploadIsEncrypted ? (string)$storageEncryption['KeyId'] : '');
+      // / It is put in place of the file only where its name on the disk still names a file, which only one that is held does, because rename()
+      // / puts it in place of anything. What seals the space sets a file aside under the space's lock & not under the file's, so a file that is
+      // / missing as it is held is held once more when the space is let go.
+      if ($fileIsOnDisk) list ($heldHandle, $holdFinding, $heldVersion, $holdIsJudged) = holdStorageFile($itemPath, $expectedVersion);
+      if ($holdFinding === 'missing') {
+        releaseStorageSpace(waitForStorageSpace($storageSpace));
+        list ($heldHandle, $holdFinding, $heldVersion, $holdIsJudged) = holdStorageFile($itemPath, $expectedVersion); }
+      if ($holdIsJudged && $holdFinding === '') {
+        $WrittenVersion = storagePathVersion($incomingPath);
+        // / A write that names no version replaces whichever file has the name by then, so none is asked of the file it replaces.
+        list ($holdFinding, $replaceIsJudged) = replaceStoredFile($storageSpace, $folderPath, $itemDisk, $incomingPath, ($expectedVersion !== '') ? $heldVersion : '');
+        $fileWasPlaced = ($holdFinding === '' && $replaceIsJudged); }
+      releaseStorageFile($heldHandle);
+      if ($fileWasPlaced) $WriteOutcome = 'written';
+      else if (!$fileWasWritten) {
+        $WriteOutcome = 'upload-failed';
+        if ($uploadIsEncrypted) warningEntry('A file written to the library '.printableText((string)($storageSpace['Library'] ?? ''), TRUE).' could not be encrypted into '.$incomingPath.', so it was not written.'); }
+      else {
+        // / What was wrong is what the hold or the replacement found, & upload-failed is the one the page cannot do anything about.
+        $WriteOutcome = ($holdFinding !== '') ? $holdFinding : 'upload-failed';
+        if (!$fileIsOnDisk) warningEntry('A file written to the library '.printableText((string)($storageSpace['Library'] ?? ''), TRUE).' could not be kept whole on its disk, at '.$incomingPath.', so it was not written.');
+        else if ($WriteOutcome === 'upload-failed') warningEntry('A file written to the library '.printableText((string)($storageSpace['Library'] ?? ''), TRUE).' could not be put in place of the file it was written over from '.$incomingPath.'.');
+        @unlink($incomingPath); } } }
+  if (isset($storageEncryption['DataKey']) && function_exists('shredEncryptionBytes')) shredEncryptionBytes($storageEncryption['DataKey']);
+  if (isset($storageEncryption['Keys']) && is_array($storageEncryption['Keys']) && function_exists('shredEncryptionBytes')) foreach (array_keys($storageEncryption['Keys']) as $keyId) shredEncryptionBytes($storageEncryption['Keys'][$keyId]);
+  if (function_exists('shredEncryptionBytes')) shredEncryptionBytes($fileKey);
+  if (!$fileWasPlaced) $WrittenVersion = '';
+  $WriteIsJudged = (($WriteOutcome === 'written') === $fileWasPlaced);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $WriteOutcome, $WriteIsJudged & $WrittenVersion are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $folderWasFound, $writeMayGoAhead, $quotaAllows, $reserveAllows, $uploadIsEncrypted, $fileWasWritten, $fileIsOnDisk, $fileWasPlaced, $holdIsJudged, $replaceIsJudged, $folderPath, $folderFinding, $itemKind, $itemDisk,
+    $itemPath, $itemKey, $fileState, $fileKey, $quotaFinding, $reserveFinding, $incomingPath, $keyId, $expectedVersion, $holdFinding, $heldVersion, $storageEncryption, $encryptionHeader, $quotaSettings, $reserveSettings, $fileHandle, $heldHandle, $handleStatus, $uploadError, $uploadBytes, $writeBytes,
+    $fileLength, $storageSettings, $storageSpace, $storageAccount, $pathNames, $itemName, $uploadedFile);
+  return array($WriteOutcome, $WriteIsJudged, $WrittenVersion); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to give the version of a file of a space, as a page reads it & writes over it, from v5.1.8.
+// / Accepts an open handle on the file & what fstat said of it. Returns 32 lowest case hexadecimal digits, or an empty string where it
+// / was handed no handle.
+// / The version of a file of up to 1 MiB is a digest of all it holds as it is kept on the disk, so it is another as soon as anything in it
+// / is, & the same wherever the file is kept, whatever inode & time that disk gives it. A disk may give one file another inode number each
+// / time it is read again, as an SMB share mounted with noserverino does, & a share keeps a clock of its own.
+// / A longer file is not read whole for its version, which is a digest of the device & the inode it is kept in, its size, when it was
+// / last changed & the first 4 KiB it holds. It is written over by renaming a new file into its place, so no write keeps the version of
+// / the file it replaced.
+// / Renaming a file keeps its version either way. What a space encrypts begins with what was made at random for that write, so there each
+// / write is another version, even with the same words. A version holds nothing a page that may read the file could not read already.
+// / Where the handle was being read from is left as it was.
+function storageFileVersion($fileHandle, $handleStatus) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $FileVersion = '';
+  $versionText = '';
+  $versionDigest = NULL;
+  $fileIsShort = FALSE;
+  // / The position is what ftell hands back, which is FALSE where it cannot say.
+  $filePosition = FALSE;
+  if (is_resource($fileHandle) && is_array($handleStatus)) {
+    $filePosition = ftell($fileHandle);
+    $fileIsShort = ((int)$handleStatus['size'] <= 1048576);
+    if (!$fileIsShort) $versionText = (int)$handleStatus['dev'].':'.(int)$handleStatus['ino'].':'.(int)$handleStatus['mtime'].':';
+    $versionText .= (int)$handleStatus['size'].':';
+    $versionDigest = hash_init('sha256');
+    hash_update($versionDigest, $versionText);
+    if (fseek($fileHandle, 0) === 0) hash_update_stream($versionDigest, $fileHandle, $fileIsShort ? 1048576 : 4096);
+    if ($filePosition !== FALSE) fseek($fileHandle, (int)$filePosition);
+    $FileVersion = substr(hash_final($versionDigest), 0, 32);
+    // / What digested the file holds nothing of it once it is done, so it is let go here, & is not reported as something that cannot be shredded.
+    $versionDigest = NULL; }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $FileVersion is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $versionText, $versionDigest, $fileIsShort, $filePosition, $fileHandle, $handleStatus);
+  return $FileVersion; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to give the version of a file by its path, as storageFileVersion() gives it, from v5.1.8.
+// / Accepts the path. Returns the version, or an empty string where it is not a file that can be opened.
+// / What was opened is compared with the path by device & inode, so a link put in its place is never what is named. What is not a plain
+// / file is never opened, so a pipe with the name never keeps a request waiting.
+function storagePathVersion($filePath) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $FileVersion = '';
+  $fileHandle = NULL;
+  clearstatcache(TRUE, (string)$filePath);
+  if (is_file((string)$filePath)) $fileHandle = @fopen((string)$filePath, 'rb');
+  if (storageHandleIsNamed($fileHandle, $filePath)) $FileVersion = storageFileVersion($fileHandle, @fstat($fileHandle));
+  if (is_resource($fileHandle)) fclose($fileHandle);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $FileVersion is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $fileHandle, $filePath);
+  return $FileVersion; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether a name on a disk names the very file a handle is open on, from v5.1.8.
+// / Accepts the handle & the path. Returns TRUE where both are one plain file, by device & inode, so a link, or a file put at the name
+// / since the handle was opened, is never taken for it.
+function storageHandleIsNamed($fileHandle, $filePath) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $HandleIsNamed = FALSE;
+  // / Each status is what lstat & fstat hand back, which is FALSE where there is nothing to say.
+  $pathStatus = $handleStatus = FALSE;
+  clearstatcache(TRUE, (string)$filePath);
+  if (is_resource($fileHandle)) list ($pathStatus, $handleStatus) = array(@lstat((string)$filePath), @fstat($fileHandle));
+  $HandleIsNamed = (is_array($pathStatus) && is_array($handleStatus) && (int)$pathStatus['dev'] === (int)$handleStatus['dev'] && (int)$pathStatus['ino'] === (int)$handleStatus['ino']
+    && ((int)$pathStatus['mode'] & 0170000) === 0100000);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $pathStatus, $handleStatus, $fileHandle, $filePath);
+  return $HandleIsNamed; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to take the lock every write over one file takes, from v5.1.8.
+// / Accepts the file's path. Returns the handle that holds the lock & what was wrong, in that order. What was wrong is empty where the lock
+// / was taken, busy where another write held it for about two seconds, & unavailable where there is nowhere to take one.
+// / The lock is on a file of its own & never on the file it is for. It is in Libraries in the data location, which is this server's own
+// / disk wherever the library is, & is named for the file's path, so nothing holds the file itself open while another takes its place, &
+// / a share never has to give the lock. It is opened to be written, because Linux gives an exclusive lock on NFS to no other handle.
+// / A lock file is taken away as it is let go, so a lock taken on one whose name no longer names it holds nothing, & is taken again.
+// / A lock file's name holds a dot, which no library's name may, so it is never taken for a library.
+function lockStorageFile($filePath) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $LockHandle = NULL;
+  $LockFinding = 'unavailable';
+  $librariesFolder = $lockPath = '';
+  $lockIsHeld = FALSE;
+  $lockTries = 0;
+  $librariesFolder = rtrim((string)applicationSetting('LibraryLocation', ''), DIRECTORY_SEPARATOR);
+  clearstatcache(TRUE, $librariesFolder);
+  if ($librariesFolder !== '' && is_dir($librariesFolder) && !is_link($librariesFolder) && is_writable($librariesFolder)) $lockPath = $librariesFolder.DIRECTORY_SEPARATOR.hash('sha256', (string)$filePath).'.lock';
+  while ($lockPath !== '' && !$lockIsHeld && $lockTries < 100) {
+    if ($lockTries > 0) usleep(20000);
+    $lockTries++;
+    if (!is_resource($LockHandle) && !is_link($lockPath)) redeclare($LockHandle, @fopen($lockPath, 'c'));
+    if (is_resource($LockHandle)) $LockFinding = 'busy';
+    if (is_resource($LockHandle) && flock($LockHandle, LOCK_EX | LOCK_NB)) {
+      redeclare($lockIsHeld, storageHandleIsNamed($LockHandle, $lockPath));
+      if (!$lockIsHeld) fclose($LockHandle); } }
+  if ($lockIsHeld) {
+    @chmod($lockPath, 0600);
+    $LockFinding = ''; }
+  else {
+    if (is_resource($LockHandle)) fclose($LockHandle);
+    $LockHandle = NULL; }
+  if ($LockFinding === 'unavailable') warningEntry('A file could not be written over, because the lock that holds it meanwhile could not be made in '.(($librariesFolder !== '') ? $librariesFolder : 'Libraries in the data location').'. Run -fp as root, which makes that folder & gives it to the web server account.');
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $LockHandle & $LockFinding are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $librariesFolder, $lockPath, $lockIsHeld, $lockTries, $filePath);
+  return array($LockHandle, $LockFinding); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to hold a file of a space while a write puts another in its place, from v5.1.8.
+// / Accepts the file's path & the version the write Expects it to be, or an empty string where it expects none. Returns the handle that
+// / holds it, what was wrong, the version the file is & a sanity check, in that order. What was wrong is empty where the file may be
+// / written over now, & only then is there a handle & a version.
+// / Every write over takes the lock lockStorageFile() takes, so two writes that expect the same version never both find it. The file is
+// / read once the lock is held, & is closed again before this returns, so nothing here holds it open while another takes its place. A
+// / write that expects a version is answered changed where the file is another version now. What takes no lock, such as a rename, can be
+// / at work on the file as it is read, so it is read up to three times before it is answered missing. A lock is held only while a write
+// / is put in place, which takes a moment, so a write that cannot take it within about two seconds is answered busy.
+// / Returns a sanity check, because a caller acts on what it says of a user's file.
+function holdStorageFile($filePath, $expectedVersion) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $HeldHandle = NULL;
+  $HoldFinding = 'unavailable';
+  $HeldVersion = '';
+  $HoldIsJudged = FALSE;
+  $holdTries = 0;
+  list ($HeldHandle, $HoldFinding) = lockStorageFile($filePath);
+  while ($HoldFinding === '' && $HeldVersion === '' && $holdTries < 3) {
+    $holdTries++;
+    redeclare($HeldVersion, storagePathVersion($filePath)); }
+  if ($HoldFinding === '' && $HeldVersion === '') $HoldFinding = 'missing';
+  else if ($HoldFinding === '' && (string)$expectedVersion !== '' && !hash_equals($HeldVersion, (string)$expectedVersion)) $HoldFinding = 'changed';
+  if ($HoldFinding !== '') {
+    releaseStorageFile($HeldHandle);
+    $HeldHandle = NULL;
+    $HeldVersion = ''; }
+  $HoldIsJudged = (($HoldFinding === '') === is_resource($HeldHandle) && ($HoldFinding === '') === ($HeldVersion !== ''));
+  if (!$HoldIsJudged) {
+    warningEntry('A file that was to be written over could not be held in a way its own check bears out, so it was not written over.');
+    releaseStorageFile($HeldHandle);
+    $HeldHandle = NULL;
+    $HoldFinding = 'unavailable';
+    $HeldVersion = ''; }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $HeldHandle, $HoldFinding, $HeldVersion & $HoldIsJudged are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $holdTries, $filePath, $expectedVersion);
+  return array($HeldHandle, $HoldFinding, $HeldVersion, $HoldIsJudged); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to let go of a file holdStorageFile() held, from v5.1.8.
+// / Accepts the handle. Returns TRUE where there was a file to let go of.
+// / The lock file is taken away while its lock is still held, & only where its name names it still, so Libraries keeps none that nothing
+// / holds, & a write that was waiting for this one finds its name gone & takes a new one. A write that is stopped leaves its lock file,
+// / which holds nothing, & which the next write over the same file takes & then takes away.
+function releaseStorageFile($heldHandle) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $FileWasReleased = FALSE;
+  $lockPath = '';
+  if (is_resource($heldHandle)) {
+    $lockPath = (string)(stream_get_meta_data($heldHandle)['uri'] ?? '');
+    if (preg_match('/^[a-f0-9]{64}\.lock$/D', basename($lockPath)) === 1 && storageHandleIsNamed($heldHandle, $lockPath)) @unlink($lockPath);
+    flock($heldHandle, LOCK_UN);
+    fclose($heldHandle);
+    $FileWasReleased = TRUE; }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $lockPath, $heldHandle);
+  return $FileWasReleased; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to put a file that was written in place of one that is there, whatever the disk does with a file that is open, from
+// / v5.1.8.
+// / Accepts the space, the folder, the file's name on the disk, what was written, waiting in the space's incoming folder, & the version
+// / the file must still be, or an empty string where whichever file has the name is replaced. What was written must be on the disk already,
+// / as storageFileIsOnDisk() says, because a rename may reach the disk before what it names does. Returns what was wrong & a sanity check,
+// / in that order. What was wrong is empty where it was put in place, busy or changed as replaceStoredFileAside() says, & upload-failed
+// / otherwise. What was not put in place is let go, & the file is as it was.
+// / Linux puts one file in place of another in one step, whoever has the other open, on a disk of its own & on NFS. On an SMB share it
+// / may refuse where anything has the other open, & then the share takes that file away as it is closed, so neither is left, though the
+// / file reads as it was until then. So the disk is asked first, with nothing of a user's at stake: what was written is renamed over an
+// / empty file held open in the same incoming folder. A disk that does that puts it in place of the user's file the same way. One that
+// / will not, or that cannot be asked, has the user's file set aside first, by replaceStoredFileAside().
+// / A share can make a rename & lose its answer, so a rename that says it failed is judged by the version of what has the name now, & where
+// / that is what was written, the file holds it.
+function replaceStoredFile($storageSpace, $folderPath, $itemDisk, $incomingPath, $heldVersion) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $ReplaceFinding = 'upload-failed';
+  $ReplaceIsJudged = FALSE;
+  $askedPath = $itemPath = $writtenVersion = '';
+  $askedHandle = NULL;
+  $diskReplaces = $fileWasPlaced = FALSE;
+  $itemPath = (string)$folderPath.DIRECTORY_SEPARATOR.(string)$itemDisk;
+  $writtenVersion = storagePathVersion($incomingPath);
+  $askedPath = incomingStoragePath((string)($storageSpace['Incoming'] ?? ''));
+  $askedHandle = @fopen($askedPath, 'xb');
+  if (is_resource($askedHandle)) {
+    $diskReplaces = @rename((string)$incomingPath, $askedPath);
+    fclose($askedHandle);
+    if (!$diskReplaces) @unlink($askedPath); }
+  if ($diskReplaces) {
+    $fileWasPlaced = (@rename($askedPath, $itemPath) or ($writtenVersion !== '' && hash_equals($writtenVersion, storagePathVersion($itemPath))));
+    if ($fileWasPlaced) $ReplaceFinding = '';
+    @unlink($askedPath);
+    $ReplaceIsJudged = (($ReplaceFinding === '') === $fileWasPlaced); }
+  else list ($ReplaceFinding, $ReplaceIsJudged) = replaceStoredFileAside($storageSpace, $folderPath, $itemDisk, $incomingPath, $heldVersion);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $ReplaceFinding & $ReplaceIsJudged are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $askedPath, $itemPath, $writtenVersion, $askedHandle, $diskReplaces, $fileWasPlaced, $storageSpace, $folderPath, $itemDisk, $incomingPath, $heldVersion);
+  return array($ReplaceFinding, $ReplaceIsJudged); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to put a file that was written in place of one that is there by setting that one aside first, from v5.1.8.
+// / Accepts what replaceStoredFile() accepts, & returns what it returns. busy means something else that sets files aside was at work in the
+// / space for about two seconds, & changed that the file set aside was not the version it must still be, so it was put back. Where it may
+// / be any, whatever is not a file is put back too, & is upload-failed, as a rename over it would be.
+// / A share that will not rename one file over another that is open renames the open one to a free name, & another to the name that
+// / leaves free. For the moment between the two nothing has the file's name, which is why this is only for a disk that refused.
+// / It is set aside as --storage --encrypt sets one aside, in a folder of its own in the incoming folder, whose name ends .encrypting,
+// / with the space's lock held, & only once what was written & recordEncryptingOrigin()'s record beside it are on the disk. So a write
+// / that is stopped at any moment, the power going included, leaves the old file or the new one under the name, or the old one for the
+// / next sweep to put back. A file that cannot be put back at once stays there, as error 53006, for the same sweep.
+// / A share may keep a name for as long as something has its file open, so what is left of the folder then is the sweep's too.
+// / Returns a sanity check, because it is longer than 35 lines. Nothing was wrong exactly where what was written has the name.
+function replaceStoredFileAside($storageSpace, $folderPath, $itemDisk, $incomingPath, $heldVersion) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $ReplaceFinding = 'upload-failed';
+  $ReplaceIsJudged = FALSE;
+  $itemPath = $workFolder = $copyPath = $heldPath = $recordPath = $returnedPath = $asideVersion = '';
+  $folderWasMade = $copyIsOnDisk = $fileWasSetAside = $fileWasPlaced = FALSE;
+  $lockHandle = $copyHandle = NULL;
+  // / The status is what lstat hands back, which is FALSE once nothing is set aside.
+  $heldStatus = FALSE;
+  $lockHandle = waitForStorageSpace($storageSpace);
+  if (!is_resource($lockHandle)) $ReplaceFinding = 'busy';
+  else {
+    $itemPath = (string)$folderPath.DIRECTORY_SEPARATOR.(string)$itemDisk;
+    $workFolder = incomingStoragePath((string)($storageSpace['Incoming'] ?? '')).'.encrypting';
+    list ($copyPath, $heldPath, $recordPath) = array($workFolder.DIRECTORY_SEPARATOR.'Copy', $workFolder.DIRECTORY_SEPARATOR.'Held', $workFolder.DIRECTORY_SEPARATOR.'Record.json');
+    $folderWasMade = @mkdir($workFolder, 0700);
+    if ($folderWasMade && @rename((string)$incomingPath, $copyPath)) $copyHandle = @fopen($copyPath, 'r+b');
+    $copyIsOnDisk = (is_resource($copyHandle) && (!function_exists('fsync') or @fsync($copyHandle)));
+    if (is_resource($copyHandle)) fclose($copyHandle);
+    if ($copyIsOnDisk && recordEncryptingOrigin($storageSpace, $workFolder, $folderPath, $itemDisk, FALSE)) $fileWasSetAside = @rename($itemPath, $heldPath);
+    if ($fileWasSetAside) $asideVersion = storagePathVersion($heldPath);
+    if ($fileWasSetAside && (string)$heldVersion !== '' && !hash_equals((string)$heldVersion, $asideVersion)) $ReplaceFinding = 'changed';
+    else if ($asideVersion !== '') $fileWasPlaced = placeStorageItem($copyPath, (string)$folderPath, (string)$itemDisk);
+    if ($fileWasPlaced) {
+      $ReplaceFinding = '';
+      @unlink($heldPath); }
+    else {
+      if ($fileWasSetAside) $returnedPath = returnStoredFile($storageSpace, $heldPath, $folderPath, $itemDisk, FALSE);
+      if ($folderWasMade) @unlink($copyPath); }
+    // / The record goes once nothing is set aside, & the folder once nothing is left in it, as encryptStoredFile() leaves them.
+    clearstatcache(TRUE, $heldPath);
+    $heldStatus = @lstat($heldPath);
+    if ($folderWasMade && !is_array($heldStatus)) @unlink($recordPath);
+    if ($folderWasMade) @rmdir($workFolder); }
+  releaseStorageSpace($lockHandle);
+  $ReplaceIsJudged = (($ReplaceFinding === '') === $fileWasPlaced);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $ReplaceFinding & $ReplaceIsJudged are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $itemPath, $workFolder, $copyPath, $heldPath, $recordPath, $returnedPath, $asideVersion, $folderWasMade, $copyIsOnDisk, $fileWasSetAside, $fileWasPlaced,
+    $lockHandle, $copyHandle, $heldStatus, $storageSpace, $folderPath, $itemDisk, $incomingPath, $heldVersion);
+  return array($ReplaceFinding, $ReplaceIsJudged); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -2109,7 +2820,8 @@ function releaseStorageOutput() {
 // / is unavailable, & is a warning naming it, so nothing it holds is ever handed on. A data key that cannot be read is error 53001.
 // / A record of the keys that cannot be read leaves every file of the space unavailable, because nothing could say which of them are
 // / encrypted, & that is a warning too. So does an Encryption Core that cannot be loaded where either records a key, which is error
-// / 53000, so a file it encrypted is never sent as though it were what was stored.
+// / 53000, so a file it encrypted is never sent as though it were what was stored. From v5.1.7 a file written compressed is
+// / read as any other, & one that PHP's zlib extension is needed to read where it is not loaded is unavailable, & is error 53008.
 // / Returns no sanity check of its own, because its return values are the same four it returned in v5.1.0.
 function prepareStoredFileRead($storageSpace, $fileHandle, $storedBytes, $filePath) {
   // / Set variables.
@@ -2140,7 +2852,9 @@ function prepareStoredFileRead($storageSpace, $fileHandle, $storedBytes, $filePa
   else if ($headerState === 'encrypted') {
     list ($keyWasRead, $dataKey, $keyId) = storageDataKey();
     if ($keyWasRead) list ($fileKeyWasOpened, $FileKey, $openFinding) = openFileKey($EncryptionHeader, $dataKey, $keyId); }
-  if ($headerState === 'encrypted' && $fileKeyWasOpened) {
+  // / From v5.1.7 a compressed file this PHP cannot read is error 53008, & is unavailable rather than damaged.
+  if ($headerState === 'encrypted' && $fileKeyWasOpened && storedFileNeedsCompression($EncryptionHeader, $filePath)) $FileState = 'unavailable';
+  else if ($headerState === 'encrypted' && $fileKeyWasOpened) {
     $FileState = 'encrypted';
     $FileLength = (int)$EncryptionHeader['Length']; }
   else if ($headerState === 'locked' or $headerState === 'keyless') $FileState = $headerState;
@@ -2171,6 +2885,8 @@ function prepareStoredFileRead($storageSpace, $fileHandle, $storedBytes, $filePa
 // / further on that does not open ends the download there, which is a warning, because the status has already been sent.
 // / A file sealed with a key of its user's that they cannot open is answered locked, & one whose key the sign in does not keep is
 // / answered sign-in-again, from v5.1.0, as prepareStoredFileRead() says.
+// / From v5.1.8 the file is sent with its version as Storage-Version, as storageFileVersion() gives it, which a page sends back
+// / with a write that means to replace this file & nothing written since.
 // / Returns a sanity check, because it is longer than 35 lines.
 function sendStorageFile($storageSpace, $pathNames, $fileName, $rangeHeader) {
   // / Set variables.
@@ -2209,6 +2925,7 @@ function sendStorageFile($storageSpace, $pathNames, $fileName, $rangeHeader) {
     header('Cache-Control: private, no-store');
     header('X-Content-Type-Options: nosniff');
     header('Content-Security-Policy: default-src \'none\'; sandbox');
+    header('Storage-Version: '.storageFileVersion($fileHandle, $handleStatus));
     if ($rangeKind === 'unsatisfiable') {
       http_response_code(416);
       header('Content-Range: bytes */'.$fileLength); }
@@ -2378,7 +3095,12 @@ function copyStorageFile($sourcePath, $copyPath) {
 // / naming it. What was wrong is unavailable then, locked where it is sealed with a key of its user's they cannot open, sign-in-again
 // / where the sign in keeps no key that opens it, & empty where the copy is whole.
 // / The source is opened only where lstat shows a file & is compared with what was opened by device & inode. The copy is created
-// / with x, which fails on any name that exists, a link included, & is private.
+// / with x, which never writes over a file, under a name its caller made & in a folder only this core works in, & is private.
+// / From v5.1.7 what it is copied with may carry Compresses, which compresses a copy that is encrypted or encrypted again, &
+// / Name, the name its user gave the file, which storageCompressionSkips() judges. A compressed file a copy must read where PHP's zlib
+// / extension is not loaded is not copied, & is error 53008.
+// / From v5.1.8 a copy is whole only once the disk has said that it holds all of it, as storageFileIsOnDisk() asks, because what is
+// / copied may be deleted next. One the disk does not hold is unavailable, & its caller takes it away. Purple_Team NCR-0065.
 // / Returns a sanity check, because it is longer than 35 lines. What was wrong is empty exactly where the copy is whole.
 function copyStorageFileAt($sourcePath, $copyPath, $copyEncryption) {
   // / Set variables.
@@ -2388,10 +3110,10 @@ function copyStorageFileAt($sourcePath, $copyPath, $copyEncryption) {
   $sourceHandle = $copyHandle = NULL;
   // / Each status is what lstat & fstat hand back, which is FALSE until a file is found & opened.
   $sourceStatus = $handleStatus = FALSE;
-  $bytesCopied = $bytesCrypted = 0;
+  $bytesCopied = $bytesCrypted = $copyBytes = 0;
   $copyLevel = $fileState = $fileKey = $keyFinding = $sourceKeyId = $copyKind = '';
   $encryptionHeader = $knownKeyIds = $userKeyIds = $sourceKeys = array();
-  $streamWasCrypted = $streamIsJudged = $keyWasOpened = $keyIsHere = $levelSeals = FALSE;
+  $streamWasCrypted = $streamIsJudged = $keyWasOpened = $keyIsHere = $levelSeals = $compressCopy = $streamWasCompressed = FALSE;
   $copyLevel = (string)($copyEncryption['Level'] ?? 'raw');
   $knownKeyIds = (isset($copyEncryption['Known']) && is_array($copyEncryption['Known'])) ? $copyEncryption['Known'] : array();
   $userKeyIds = (isset($copyEncryption['UserIds']) && is_array($copyEncryption['UserIds'])) ? $copyEncryption['UserIds'] : array();
@@ -2420,16 +3142,24 @@ function copyStorageFileAt($sourcePath, $copyPath, $copyEncryption) {
     else {
       list ($keyWasOpened, $fileKey, $keyFinding) = openFileKey($encryptionHeader, (string)$sourceKeys[$sourceKeyId], $sourceKeyId);
       if ($keyWasOpened) $copyKind = $levelSeals ? 'reencrypt' : 'decrypt'; }
+    // / From v5.1.7 a compressed file this PHP cannot read is error 53008 where a copy must read it, & is not a warning of its own.
+    if (($copyKind === 'reencrypt' or $copyKind === 'decrypt') && storedFileNeedsCompression($encryptionHeader, $sourcePath)) list ($copyKind, $keyFinding) = array('', 'no-key');
     if ($copyKind === '') $fileState = 'unavailable';
     else if (@fseek($sourceHandle, 0) === 0) $copyHandle = @fopen($copyPath, 'xb'); }
   if ($fileState === 'unavailable' && $keyFinding !== 'no-key' && $keyFinding !== 'locked' && $keyFinding !== 'keyless') warningEntry('The file '.printableText((string)$sourcePath, TRUE).' '.($keyFinding === 'other-key' ? 'needs the data key '.(string)($encryptionHeader['KeyId'] ?? '').', which is not the one in Secrets' : 'is damaged').', so it was not copied.');
+  // / From v5.1.7 a copy that is encrypted, or encrypted again, is compressed where the space it goes to compresses & its name
+  // / is not one storageCompressionSkips() skips. A copy of the bytes as they are keeps them as they are, compressed or not.
+  $compressCopy = (!empty($copyEncryption['Compresses']) && !storageCompressionSkips((string)($copyEncryption['Name'] ?? '')));
   if (is_resource($copyHandle)) {
     @chmod($copyPath, 0600);
     if ($copyKind === 'encrypt') {
-      list ($streamWasCrypted, $bytesCrypted, $streamIsJudged) = encryptFileStream($sourceHandle, (int)$handleStatus['size'], $copyHandle, (string)$copyEncryption['DataKey'], (string)$copyEncryption['KeyId']);
+      if ($compressCopy) list ($streamWasCrypted, $bytesCrypted, $streamIsJudged, $streamWasCompressed) = compressFileStream($sourceHandle, (int)$handleStatus['size'], $copyHandle, (string)$copyEncryption['DataKey'], (string)$copyEncryption['KeyId']);
+      else list ($streamWasCrypted, $bytesCrypted, $streamIsJudged) = encryptFileStream($sourceHandle, (int)$handleStatus['size'], $copyHandle, (string)$copyEncryption['DataKey'], (string)$copyEncryption['KeyId']);
       $FileWasCopied = ($streamWasCrypted && $streamIsJudged); }
     else if ($copyKind === 'decrypt' or $copyKind === 'reencrypt') {
       if ($copyKind === 'decrypt') list ($streamWasCrypted, $bytesCrypted, $streamIsJudged) = decryptFileRange($sourceHandle, $encryptionHeader, $fileKey, 0, max(0, (int)$encryptionHeader['Length'] - 1), $copyHandle, FALSE);
+      else if ($compressCopy) list ($streamWasCrypted, $bytesCrypted, $streamIsJudged, $streamWasCompressed) = recompressFileStream($sourceHandle, $encryptionHeader, $fileKey, $copyHandle, (string)$copyEncryption['DataKey'],
+        (string)$copyEncryption['KeyId']);
       else list ($streamWasCrypted, $bytesCrypted, $streamIsJudged) = reencryptFileStream($sourceHandle, $encryptionHeader, $fileKey, $copyHandle, (string)$copyEncryption['DataKey'], (string)$copyEncryption['KeyId']);
       $FileWasCopied = ($streamWasCrypted && $streamIsJudged);
       if (!$FileWasCopied) warningEntry('The file '.printableText((string)$sourcePath, TRUE).' is damaged part of the way through, so it was not copied.'); }
@@ -2437,6 +3167,11 @@ function copyStorageFileAt($sourcePath, $copyPath, $copyEncryption) {
       $bytesCopied = (int)stream_copy_to_stream($sourceHandle, $copyHandle);
       $FileWasCopied = ($bytesCopied === (int)$handleStatus['size']); }
     if (!fclose($copyHandle)) $FileWasCopied = FALSE;
+    // / A copy holds what its source does, sealed or not, so the disk is held to the length the source says, or its header.
+    if ($FileWasCopied) {
+      $copyBytes = ($copyKind === 'decrypt' or $copyKind === 'reencrypt') ? (int)$encryptionHeader['Length'] : (int)$handleStatus['size'];
+      $FileWasCopied = storageFileIsOnDisk($copyPath, $copyBytes, ($copyKind === 'encrypt' or $copyKind === 'reencrypt') ? (string)$copyEncryption['KeyId'] : '');
+      if (!$FileWasCopied) warningEntry('A copy of the file '.printableText((string)$sourcePath, TRUE).' could not be kept whole on its disk, at '.$copyPath.', so it was not kept.'); }
     if ($FileWasCopied) @touch($copyPath, (int)$sourceStatus['mtime']); }
   if (is_resource($sourceHandle)) fclose($sourceHandle);
   if ($FileWasCopied) $CopyFinding = '';
@@ -2445,8 +3180,8 @@ function copyStorageFileAt($sourcePath, $copyPath, $copyEncryption) {
   $CopyIsJudged = ($FileWasCopied === ($CopyFinding === ''));
   if ($keyWasOpened) shredEncryptionBytes($fileKey);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $sourceHandle, $copyHandle, $sourceStatus, $handleStatus, $bytesCopied, $bytesCrypted, $copyLevel, $fileState, $fileKey, $keyFinding, $sourceKeyId, $copyKind, $encryptionHeader,
-    $knownKeyIds, $userKeyIds, $sourceKeys, $streamWasCrypted, $streamIsJudged, $keyWasOpened, $keyIsHere, $levelSeals, $sourcePath, $copyPath, $copyEncryption);
+  purgeSensitiveMemory($EnableMemoryProtection, $sourceHandle, $copyHandle, $sourceStatus, $handleStatus, $bytesCopied, $bytesCrypted, $copyBytes, $copyLevel, $fileState, $fileKey, $keyFinding, $sourceKeyId, $copyKind, $encryptionHeader,
+    $knownKeyIds, $userKeyIds, $sourceKeys, $streamWasCrypted, $streamIsJudged, $keyWasOpened, $keyIsHere, $levelSeals, $compressCopy, $streamWasCompressed, $sourcePath, $copyPath, $copyEncryption);
   return array($FileWasCopied, $CopyFinding, $CopyIsJudged); }
 // / -----------------------------------------------------------------------------------
 
@@ -2482,6 +3217,8 @@ function copyStorageTree($sourcePath, $copyPath) {
 // / never under the IV of the folder it was in, & the IV each folder keeps is never copied, because each folder of the copy has its own.
 // / A name a key of the user's that is locked, or that their sign in does not keep, sealed stops the copy, as locked or sign-in-again.
 // / Without them each name is copied as it is, IVs & all, as a copy that names no level copies everything.
+// / From v5.1.7 each file in a folder is copied with its Name, the name its user gave it, as copyStorageFileAt() reads it, & a
+// / file copied on its own with the Name its caller gave.
 // / Returns a sanity check, because it is longer than 35 lines. What was wrong is empty exactly where the copy is whole.
 function copyStorageTreeAt($sourcePath, $copyPath, $copyEncryption) {
   // / Set variables.
@@ -2521,6 +3258,8 @@ function copyStorageTreeAt($sourcePath, $copyPath, $copyEncryption) {
         else if (((int)$entryStatus['mode'] & 0170000) === 0040000 && @mkdir($entryCopy, 0700)) $folderPairs[] = array($entrySource, $entryCopy);
         else if (((int)$entryStatus['mode'] & 0170000) === 0040000) $copyFailed = TRUE;
         else if (((int)$entryStatus['mode'] & 0170000) === 0100000) {
+          // / From v5.1.7 each file is copied with the name its user gave it, which says whether it is tried for compression.
+          $copyEncryption['Name'] = $namesAreKept ? (string)$shownName : (string)$entryName;
           list ($fileWasCopied, $fileFinding, $fileIsJudged) = copyStorageFileAt($entrySource, $entryCopy, $copyEncryption);
           $copyFailed = (!$fileWasCopied or !$fileIsJudged); }
         else $LinksLeftOut++; } }
@@ -2618,8 +3357,27 @@ function storageItemBytes($itemPath) {
 // / A copy into a space at the install level, or at the user level from v5.1.0, is measured as though every file in it were
 // / encrypted on the way, which is the most it can take. Any other copy is measured as storageItemBytes() measures it, & decrypting only ever makes a file smaller. A link is
 // / passed over, as a copy passes it over, & a folder of more than 200,000 names is not measured, as measureFolderBytes() measures one.
-// / The tree is walked with a list rather than by calling itself, so a deep tree cannot exhaust the stack.
+// / From v5.1.7 storageCopyBytesAt() measures it, for a copy that is not compressed.
 function storageCopyBytes($itemPath, $copyLevel) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $BytesWereMeasured = FALSE;
+  $CopyBytes = 0;
+  list ($BytesWereMeasured, $CopyBytes) = storageCopyBytesAt($itemPath, $copyLevel, FALSE);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $BytesWereMeasured & $CopyBytes are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $itemPath, $copyLevel);
+  return array($BytesWereMeasured, $CopyBytes); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to measure what a copy would write into a space, before it is made, whether or not it may be compressed, from v5.1.7.
+// / Accepts the path of a file or a folder, the level of the space it goes to & whether the copy may be compressed. Returns whether it
+// / was measured & the bytes, in that order.
+// / It is what storageCopyBytes() measured before v5.1.7, & a copy that may be compressed is measured as though every file in
+// / it took the most a compressed file of its length takes, as compressedFileBytesAtMost() says, which is the most it can take.
+// / The tree is walked with a list rather than by calling itself, so a deep tree cannot exhaust the stack.
+function storageCopyBytesAt($itemPath, $copyLevel, $mayCompress) {
   // / Set variables.
   global $EnableMemoryProtection;
   $BytesWereMeasured = FALSE;
@@ -2627,14 +3385,13 @@ function storageCopyBytes($itemPath, $copyLevel) {
   $itemStatus = $entryStatus = $foldersToVisit = $folderNames = array();
   $folderPath = $entryName = $entryPath = '';
   $entriesCounted = 0;
-  $walkFailed = FALSE;
+  $walkFailed = $boundIsCompressed = FALSE;
+  $boundIsCompressed = ($mayCompress === TRUE && function_exists('compressedFileBytesAtMost'));
   if (($copyLevel !== 'install' && $copyLevel !== 'user') or !function_exists('encryptedFileBytes')) list ($BytesWereMeasured, $CopyBytes) = storageItemBytes($itemPath);
   else {
     clearstatcache(TRUE, (string)$itemPath);
     $itemStatus = @lstat((string)$itemPath);
-    if (is_array($itemStatus) && ((int)$itemStatus['mode'] & 0170000) === 0100000) {
-      $BytesWereMeasured = TRUE;
-      $CopyBytes = max((int)$itemStatus['size'], encryptedFileBytes((int)$itemStatus['size'])); }
+    if (is_array($itemStatus) && ((int)$itemStatus['mode'] & 0170000) === 0100000) list ($BytesWereMeasured, $CopyBytes) = array(TRUE, max((int)$itemStatus['size'], $boundIsCompressed ? compressedFileBytesAtMost((int)$itemStatus['size']) : encryptedFileBytes((int)$itemStatus['size'])));
     else if (is_array($itemStatus) && ((int)$itemStatus['mode'] & 0170000) === 0040000) {
       $foldersToVisit = array((string)$itemPath);
       while (count($foldersToVisit) > 0 && !$walkFailed) {
@@ -2648,11 +3405,12 @@ function storageCopyBytes($itemPath, $copyLevel) {
           redeclare($entryStatus, @lstat($entryPath));
           if ($entriesCounted > 200000) $walkFailed = TRUE;
           else if (is_array($entryStatus) && ((int)$entryStatus['mode'] & 0170000) === 0040000) $foldersToVisit[] = $entryPath;
-          else if (is_array($entryStatus) && ((int)$entryStatus['mode'] & 0170000) === 0100000) $CopyBytes += max((int)$entryStatus['size'], encryptedFileBytes((int)$entryStatus['size'])); } }
+          else if (is_array($entryStatus) && ((int)$entryStatus['mode'] & 0170000) === 0100000) $CopyBytes += max((int)$entryStatus['size'], $boundIsCompressed ? compressedFileBytesAtMost((int)$entryStatus['size']) : encryptedFileBytes((int)$entryStatus['size'])); } }
       $BytesWereMeasured = !$walkFailed; } }
   if (!$BytesWereMeasured) $CopyBytes = 0;
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $itemStatus, $entryStatus, $foldersToVisit, $folderNames, $folderPath, $entryName, $entryPath, $entriesCounted, $walkFailed, $itemPath, $copyLevel);
+  // / $BytesWereMeasured & $CopyBytes are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $itemStatus, $entryStatus, $foldersToVisit, $folderNames, $folderPath, $entryName, $entryPath, $entriesCounted, $walkFailed, $boundIsCompressed, $itemPath, $copyLevel, $mayCompress);
   return array($BytesWereMeasured, $CopyBytes); }
 // / -----------------------------------------------------------------------------------
 
@@ -2943,8 +3701,10 @@ function copyStorageItem($storageSettings, $storageAccount, $sourceSpace, $pathN
     list ($copyMayGoAhead, $copyEncryption) = storageCopyEncryption($sourceSpace, $destinationSpace);
     // / Each name is opened as the space copied from opens it, & sealed as the space it goes to seals one.
     if ($copyMayGoAhead) list ($sealingSpace, $sealIsJudged) = sealingStorageSpace($destinationSpace, $copyEncryption);
-    if ($copyMayGoAhead) list ($copyEncryption['SpaceFrom'], $copyEncryption['SpaceTo']) = array($sourceSpace, $sealingSpace);
-    if ($copyMayGoAhead) list ($bytesWereMeasured, $itemBytes) = storageCopyBytes($folderPath.DIRECTORY_SEPARATOR.$itemDisk, (string)$copyEncryption['Level']);
+    // / From v5.1.7 a file copied on its own is copied with the name its user gave it, which says whether it is tried for
+    // / compression, & a copy that may be compressed is measured as the most a compressed copy takes.
+    if ($copyMayGoAhead) list ($copyEncryption['SpaceFrom'], $copyEncryption['SpaceTo'], $copyEncryption['Name']) = array($sourceSpace, $sealingSpace, (string)$itemName);
+    if ($copyMayGoAhead) list ($bytesWereMeasured, $itemBytes) = storageCopyBytesAt($folderPath.DIRECTORY_SEPARATOR.$itemDisk, (string)$copyEncryption['Level'], !empty($copyEncryption['Compresses']));
     if ($bytesWereMeasured) list ($writeAllowed, $writeFinding) = storageWriteAllows($storageSettings, $destinationSpace, $storageAccount, $itemBytes);
     if ($bytesWereMeasured && $writeAllowed && $whenTaken === 'keep') list ($CopiedName, $copiedDisk, $nameFinding, $nameIsJudged) = freeStorageDiskName($sealingSpace, $destinationPath, $itemName, TRUE, '');
     else if ($bytesWereMeasured && $writeAllowed) {
@@ -3147,8 +3907,7 @@ function trashStorageItem($storageSpace, $pathNames, $itemName) {
     if ($itemAuthor !== '' && $authorIsJudged) {
       $recordFields['Author'] = $itemAuthor;
       $authorText = (string)json_encode($recordFields, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-      if (@file_put_contents($entryFolder.DIRECTORY_SEPARATOR.'Record.part', $authorText, LOCK_EX) === strlen($authorText) && @rename($entryFolder.DIRECTORY_SEPARATOR.'Record.part', $entryFolder.DIRECTORY_SEPARATOR.'Record.json')) $authorWasKept = TRUE;
-      else @unlink($entryFolder.DIRECTORY_SEPARATOR.'Record.part'); }
+      $authorWasKept = writeStorageRecord($entryFolder.DIRECTORY_SEPARATOR.'Record.json', $authorText, FALSE); }
     if ($itemAuthor !== '' && !$authorWasKept) warningEntry('The trash of the library '.printableText((string)($storageSpace['Library'] ?? ''), TRUE).' could not record who added something deleted there, so only an administrator can delete it forever.'); }
   $TrashIsJudged = (($TrashOutcome === 'trashed') === $itemWasMoved);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
@@ -3941,6 +4700,9 @@ function searchStorageSpace($storageSpace, $searchText) {
 // / From v5.1.0 a query is checked whole as a name is, once the spaces at either end are taken away, & is up to 128 bytes. A
 // / rule's kind, a rule's place, on or off & extensions, joined by dashes, are sanitized, & extensions are handed back as a list of up
 // / to 16, each 1 to 16 lowest case letters & digits.
+// / From v5.1.7 the mode a write is kept in, new or over, is sanitized as an action is.
+// / From v5.1.8 the version a write expects to replace is sanitized as an action is, & is 32 lowest case hexadecimal digits,
+// / as storageFileVersion() gives one.
 function storageInput($fieldName, $fieldKind) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -3950,7 +4712,7 @@ function storageInput($fieldName, $fieldKind) {
   $valueWasCleaned = $pathIsUsable = $fieldIsMalformed = FALSE;
   $pathNames = $ruleExtensions = array();
   $storageActions = array('libraries', 'list', 'folder', 'upload', 'download', 'rename', 'move', 'copy', 'delete', 'trash', 'restore', 'purge', 'empty', 'convert', 'level', 'search', 'organize', 'rules', 'rule-add', 'rule-remove',
-    'smart-upload');
+    'smart-upload', 'compress', 'write');
   if (isset($_POST[$fieldName]) && is_string($_POST[$fieldName]) && strlen($_POST[$fieldName]) <= 4096) $rawValue = (string)$_POST[$fieldName];
   else if (isset($_POST[$fieldName])) $fieldIsMalformed = TRUE;
   if ($fieldIsMalformed) $InputIsUsable = FALSE;
@@ -3973,6 +4735,8 @@ function storageInput($fieldName, $fieldKind) {
       else if ($fieldKind === 'library' && libraryNameIsUsable($cleanValue)) $InputIsUsable = TRUE;
       else if ($fieldKind === 'trash-id' && trashIdIsUsable($cleanValue)) $InputIsUsable = TRUE;
       else if ($fieldKind === 'when-taken' && in_array($cleanValue, array('refuse', 'keep'), TRUE)) $InputIsUsable = TRUE;
+      else if ($fieldKind === 'write-mode' && in_array($cleanValue, array('new', 'over'), TRUE)) $InputIsUsable = TRUE;
+      else if ($fieldKind === 'version' && preg_match('/^[a-f0-9]{32}$/D', $cleanValue) === 1) $InputIsUsable = TRUE;
       else if ($fieldKind === 'level' && storageLevelRank($cleanValue) !== -1) $InputIsUsable = TRUE;
       else if ($fieldKind === 'rule-kind' && (array_key_exists($cleanValue, storageRuleKinds()) or $cleanValue === 'extensions')) $InputIsUsable = TRUE;
       else if ($fieldKind === 'index' && preg_match('/^(?:[0-9]|[12][0-9]|3[01])$/D', $cleanValue) === 1) $InputIsUsable = TRUE;
@@ -4051,25 +4815,29 @@ function storageUploadLimit() {
 // / From v5.1.0 a personal library's Level is the one the account's own space is at, as storageSpaceLevel() reads it, & Levels
 // / lists the levels its user may choose, lowest first, as storageLevelIsUsable() allows them, which is empty where fewer than two
 // / are left, because one is no choice. Nothing is made.
+// / From v5.1.7 each library says its Compression, off, on or offered, whether what the account writes to it is compressed now,
+// / as Compresses, which needs its space to be at the install or the user level, & where it is offered, whether its user chose it, as
+// / CompressChosen.
 // / Every library is listed, because every signed in account has a space in each personal one & reads every shared one.
 function librariesForAccount($storageSettings, $storageAccount) {
   // / Set variables.
   global $EnableMemoryProtection;
   $AccountLibraries = array();
   $libraryRecord = $levelChoices = array();
-  $libraryName = $accountFolder = $spaceFolder = $levelName = '';
+  $libraryName = $accountFolder = $spaceFolder = $levelName = $spaceLevel = '';
   $accountFolder = (string)($storageAccount['Folder'] ?? '');
   foreach ($storageSettings['Libraries'] as $libraryName => $libraryRecord) {
     redeclare($spaceFolder, ($libraryRecord['Kind'] === 'personal' && preg_match('/^[a-f0-9]{18}$/D', $accountFolder) === 1) ? (string)$libraryRecord['Root'].DIRECTORY_SEPARATOR.$accountFolder : '');
     redeclare($levelChoices, array());
     foreach (libraryLevelChoices($libraryRecord) as $levelName) if (storageLevelIsUsable($levelName)) $levelChoices[] = $levelName;
     if (count($levelChoices) < 2) $levelChoices = array();
+    redeclare($spaceLevel, ($spaceFolder !== '') ? storageSpaceLevel($libraryRecord, $spaceFolder) : (string)($libraryRecord['Level'] ?? 'none'));
     $AccountLibraries[] = array('Name' => (string)$libraryName, 'Kind' => $libraryRecord['Kind'], 'Writable' => libraryIsWritableBy($libraryRecord, $storageAccount),
-      'Purgeable' => libraryIsPurgeableBy($libraryRecord, $storageAccount), 'Level' => ($spaceFolder !== '' ? storageSpaceLevel($libraryRecord, $spaceFolder) : (string)($libraryRecord['Level'] ?? 'none')),
-      'Levels' => $levelChoices); }
+      'Purgeable' => libraryIsPurgeableBy($libraryRecord, $storageAccount), 'Level' => $spaceLevel, 'Levels' => $levelChoices, 'Compression' => (string)($libraryRecord['Compression'] ?? 'off'),
+      'Compresses' => storageSpaceCompresses($libraryRecord, $spaceFolder, $spaceLevel), 'CompressChosen' => (($libraryRecord['Compression'] ?? 'off') === 'offered' && $spaceFolder !== '' && storageCompressionIsChosen($spaceFolder))); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $AccountLibraries is not purged, because it is the return value.
-  purgeSensitiveMemory($EnableMemoryProtection, $libraryRecord, $levelChoices, $libraryName, $accountFolder, $spaceFolder, $levelName, $storageSettings, $storageAccount);
+  purgeSensitiveMemory($EnableMemoryProtection, $libraryRecord, $levelChoices, $libraryName, $accountFolder, $spaceFolder, $levelName, $spaceLevel, $storageSettings, $storageAccount);
   return $AccountLibraries; }
 // / -----------------------------------------------------------------------------------
 
@@ -4106,6 +4874,37 @@ function chooseStorageLevel($storageSettings, $storageSpace, $chosenLevel) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to record whether the user of a personal space chose to compress what is written to it, from v5.1.7.
+// / Accepts the settings, the space & on or off. Returns the reply, which names the outcome, what was chosen, as Chosen, & whether what is
+// / written to the space is compressed now, as Compresses.
+// / compression-set means the choice was recorded, & applies to what is written from then on, because nothing already there is written
+// / again for it. compression-refused means the space's library does not offer it. A choice that cannot be recorded is unavailable, & is a
+// / warning. A user may choose it while their space is at none, & it applies once the space is at the install or the user level.
+function chooseStorageCompression($storageSettings, $storageSpace, $chosenSwitch) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $StorageReply = array('Outcome' => 'unavailable');
+  $libraryRecord = array();
+  $spaceFolder = $choicePath = '';
+  $choiceWasWritten = FALSE;
+  if (isset($storageSettings['Libraries'][(string)($storageSpace['Library'] ?? '')])) $libraryRecord = $storageSettings['Libraries'][(string)$storageSpace['Library']];
+  if ((string)($storageSpace['Kind'] ?? '') !== 'personal' or (string)($storageSpace['Incoming'] ?? '') === '' or (string)($libraryRecord['Compression'] ?? 'off') !== 'offered'
+    or ($chosenSwitch !== 'on' && $chosenSwitch !== 'off')) $StorageReply = array('Outcome' => 'compression-refused');
+  else {
+    $spaceFolder = dirname((string)$storageSpace['Incoming']);
+    $choicePath = storageCompressionPath($spaceFolder);
+    $choiceWasWritten = writeStorageRecord($choicePath, (string)$chosenSwitch."\n", TRUE);
+    if (!$choiceWasWritten) warningEntry('Whether a space in the library '.printableText((string)$storageSpace['Library'], TRUE).' is compressed could not be recorded in '.$choicePath.', so it was left as it was. The web server account must be able to write '.$spaceFolder.'.');
+    else {
+      $StorageReply = array('Outcome' => 'compression-set', 'Chosen' => (string)$chosenSwitch, 'Compresses' => storageSpaceCompresses($libraryRecord, $spaceFolder, (string)($storageSpace['Level'] ?? 'none')));
+      logEntry('A space in the library '.printableText((string)$storageSpace['Library'], TRUE).' chose '.($chosenSwitch === 'on' ? 'to compress' : 'not to compress').' what is written to it.'); } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $StorageReply is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $libraryRecord, $spaceFolder, $choicePath, $choiceWasWritten, $storageSettings, $storageSpace, $chosenSwitch);
+  return $StorageReply; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to carry out one of the actions a page asks a library for.
 // / Accepts the settings, the action & the signed in account. Returns the reply, whether a file was sent in its place, & a sanity
 // / check, in that order. The reply names the outcome & carries what the action found.
@@ -4121,7 +4920,10 @@ function chooseStorageLevel($storageSettings, $storageSpace, $chosenLevel) {
 // / back, & each action that names something gathers the key a name is sealed with itself. search finds names in a space, as searchStorageSpace() finds them. organize puts a file where the
 // / account's rules say, as organizeStorageItem() does. rules, rule-add, rule-remove & smart-upload see & change those rules, as
 // / answerStorageRules() does, & an upload is kept where they say where the account has them organize uploads. libraries says how many
-// / rules the account keeps & whether they organize uploads as well.
+// / rules the account keeps & whether they organize uploads as well. From v5.1.7 compress records whether the user chose to
+// / compress what is written to their space, from StorageCompress, on or off, as chooseStorageCompression() says. From
+// / v5.1.7 write keeps one file a page sends in a personal space under the name it gives, new or over a file that is there, from
+// / StorageWriteMode, as writeStorageFile() says, which is how an app keeps what it keeps.
 // / Returns a sanity check, because it is longer than 35 lines.
 function answerStorageAction($storageSettings, $storageAction, $storageAccount) {
   // / Set variables.
@@ -4136,7 +4938,10 @@ function answerStorageAction($storageSettings, $storageAction, $storageAccount) 
   $conversionPlace = $chosenLevel = $heldFinding = '';
   $conversionNames = array();
   $levelIsUsable = $mayConvert = $unsealedWereListed = $conversionIsForgotten = FALSE;
-  $searchText = $ruleKind = $ruleIndex = $smartSwitch = $resultLibrary = '';
+  $searchText = $ruleKind = $ruleIndex = $smartSwitch = $resultLibrary = $compressSwitch = $writeMode = $expectedVersion = '';
+  $compressIsUsable = $modeIsUsable = $expectIsUsable = $expectIsSent = FALSE;
+  $writeUploads = array();
+  $uploadIndex = 0;
   $ruleExtensions = $foundEntries = $storageRules = $ruleInput = array();
   $searchIsUsable = $ruleKindIsUsable = $extensionsAreUsable = $indexIsUsable = $switchIsUsable = $unsealedNamesWereListed = $spaceWasSearched = $moreMayBeFound = $rulesWereRead = $smartUpload = FALSE;
   list ($libraryName, $libraryIsUsable) = storageInput('StorageLibrary', 'library');
@@ -4153,6 +4958,10 @@ function answerStorageAction($storageSettings, $storageAction, $storageAccount) 
   list ($ruleExtensions, $extensionsAreUsable) = storageInput('StorageRuleExtensions', 'extensions');
   list ($ruleIndex, $indexIsUsable) = storageInput('StorageRuleIndex', 'index');
   list ($smartSwitch, $switchIsUsable) = storageInput('StorageSmartUpload', 'switch');
+  list ($compressSwitch, $compressIsUsable) = storageInput('StorageCompress', 'switch');
+  list ($writeMode, $modeIsUsable) = storageInput('StorageWriteMode', 'write-mode');
+  list ($expectedVersion, $expectIsUsable) = storageInput('StorageWriteExpect', 'version');
+  $expectIsSent = isset($_POST['StorageWriteExpect']);
   if (!$whenIsUsable) $whenTaken = 'refuse';
   if (!$destinationLibraryIsUsable) $destinationLibrary = $libraryName;
   if ($storageAction === 'libraries' or $storageAction === 'upload') list ($rulesWereRead, $storageRules, $smartUpload) = readStorageRules($storageSettings, $storageAccount);
@@ -4184,6 +4993,7 @@ function answerStorageAction($storageSettings, $storageAction, $storageAccount) 
         'Level' => (string)($storageSpace['Level'] ?? 'none'), 'Convert' => ($mayConvert && $heldFinding === '' && !$conversionIsDone), 'Held' => $heldFinding) : array('Outcome' => $listFinding); }
     else if ($storageAction === 'convert') $StorageReply = convertUserStorage($storageSettings, $storageSpace);
     else if ($storageAction === 'level') $StorageReply = $levelIsUsable ? chooseStorageLevel($storageSettings, $storageSpace, $chosenLevel) : array('Outcome' => 'level-refused');
+    else if ($storageAction === 'compress') $StorageReply = $compressIsUsable ? chooseStorageCompression($storageSettings, $storageSpace, $compressSwitch) : array('Outcome' => 'compression-refused');
     else if ($storageAction === 'folder') $StorageReply = array('Outcome' => ($newNameIsUsable ? makeStorageSubfolder($storageSpace, $pathNames, $newName) : 'name-invalid'));
     else if ($storageAction === 'upload') {
       // / From v5.1.0 an account whose rules organize uploads has each file kept where its rule says.
@@ -4191,6 +5001,15 @@ function answerStorageAction($storageSettings, $storageAction, $storageAccount) 
         $whenTaken);
       else list ($outcomeText, $storedNames, $refusedNames) = storeUploadedFiles($storageSettings, $storageSpace, $storageAccount, $pathNames, storageUploads(), $whenTaken);
       $StorageReply = array('Outcome' => $outcomeText, 'Stored' => $storedNames, 'Refused' => $refusedNames); }
+    // / From v5.1.7 a write is kept under the name it is given, & a mode that cannot be used is answered as writeStorageFile() says.
+    // / From v5.1.8 a write over may name the version it expects to replace, which rides with its upload as Expect. One that
+    // / names a version that cannot be used, or names one for a new file, is answered action-invalid, & is never written as if it named none.
+    else if ($storageAction === 'write') {
+      $writeUploads = storageUploads();
+      if ($expectIsUsable && $writeMode === 'over') foreach (array_keys($writeUploads) as $uploadIndex) $writeUploads[$uploadIndex]['Expect'] = $expectedVersion;
+      if (!$nameIsUsable) $StorageReply = array('Outcome' => 'name-invalid');
+      else if ($expectIsSent && (!$expectIsUsable or $writeMode !== 'over')) $StorageReply = array('Outcome' => 'action-invalid');
+      else $StorageReply = array('Outcome' => writeStorageFile($storageSettings, $storageSpace, $storageAccount, $pathNames, $itemName, ($modeIsUsable ? $writeMode : ''), $writeUploads)); }
     else if ($storageAction === 'download') {
       list ($FileWasSent, $sendFinding, $actionIsJudged) = $nameIsUsable ? sendStorageFile($storageSpace, $pathNames, $itemName, (string)($_SERVER['HTTP_RANGE'] ?? '')) : array(FALSE, 'name-invalid', TRUE);
       $StorageReply = array('Outcome' => ($FileWasSent ? 'sent' : $sendFinding)); }
@@ -4233,7 +5052,8 @@ function answerStorageAction($storageSettings, $storageAction, $storageAccount) 
   purgeSensitiveMemory($EnableMemoryProtection, $conversionIsDone, $conversionIsClean, $conversionPlace, $conversionNames, $chosenLevel, $heldFinding, $levelIsUsable, $mayConvert, $unsealedWereListed,
     $conversionIsForgotten);
   purgeSensitiveMemory($EnableMemoryProtection, $searchText, $ruleKind, $ruleIndex, $smartSwitch, $resultLibrary, $ruleExtensions, $foundEntries, $storageRules, $ruleInput, $searchIsUsable, $ruleKindIsUsable, $extensionsAreUsable,
-    $indexIsUsable, $switchIsUsable, $unsealedNamesWereListed, $spaceWasSearched, $moreMayBeFound, $rulesWereRead, $smartUpload);
+    $indexIsUsable, $switchIsUsable, $unsealedNamesWereListed, $spaceWasSearched, $moreMayBeFound, $rulesWereRead, $smartUpload, $compressSwitch, $compressIsUsable, $writeMode, $modeIsUsable, $expectedVersion,
+    $expectIsUsable, $expectIsSent, $writeUploads, $uploadIndex);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $storageSpace, $destinationSpace, $pathNames, $destinationNames, $folderEntries, $storedNames, $refusedNames, $trashEntries, $libraryName, $destinationLibrary, $itemName, $newName, $trashId, $whenTaken, $spaceFinding, $destinationFinding, $listFinding, $sendFinding, $outcomeText, $resultName, $resultFolder);
   return array($StorageReply, $FileWasSent, $ReplyIsJudged); }
@@ -4629,6 +5449,28 @@ function placeEncryptedStoredFile($storageSpace, $folderPath, $itemName, $incomi
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to say the name a user gave a file a walk reaches, where it can be read, from v5.1.7.
+// / Accepts the space, the folder the file is in & its name on the disk. Returns the name its user gave it.
+// / A sealed name is opened under its folder's IV, as shownStorageName() opens it, & a name that is not sealed, or that cannot be opened,
+// / is the name on the disk, as what an entry of the trash holds is, which is Item. It says only whether the name says the file is
+// / compressed already, so a name that cannot be read costs a try of the file's first chunk.
+function storedItemShownName($storageSpace, $folderPath, $diskName) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $ShownName = '';
+  $ivWasRead = $nameIsSealed = FALSE;
+  $folderIv = $ivFinding = $openedKeyId = '';
+  $ivChanged = 0;
+  $ShownName = (string)$diskName;
+  if (function_exists('sealedNameTag') && sealedNameTag((string)$diskName) !== '') list ($ivWasRead, $folderIv, $ivFinding, $ivChanged) = readStorageFolderIv((string)$folderPath);
+  if ($ivWasRead) list ($ShownName, $nameIsSealed, $openedKeyId) = shownStorageName($storageSpace, $folderIv, (string)$diskName);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $ShownName is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $ivWasRead, $nameIsSealed, $folderIv, $ivFinding, $openedKeyId, $ivChanged, $storageSpace, $folderPath, $diskName);
+  return $ShownName; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to encrypt one file a library already holds, where it stands, from v5.1.0.
 // / Accepts the space it is in, the folder it is in, its name, whether it is what a trash entry holds, what it is encrypted with & the
 // / bytes the disk must keep free. Returns what happened, which is encrypted, kept, linked, changed, damaged, disk-full or failed.
@@ -4647,6 +5489,10 @@ function placeEncryptedStoredFile($storageSpace, $folderPath, $itemName, $incomi
 // / it where the file goes back to, & the folder's name ends .encrypting, which the sweep never takes away. A file that could not be put
 // / back keeps that record, so the next run or a sweep tries again. The copy & the record are on the disk before the file is set aside,
 // / because PHP has fsync() from 8.1, the oldest PHP this runs on from v5.1.0.
+// / From v5.1.7 a file is compressed as it is encrypted, or encrypted again, where what it is encrypted with says Compresses &
+// / the name its user gave it, as storedItemShownName() reads it, is not one storageCompressionSkips() skips, & the disk is judged by the
+// / most a compressed file of its size takes. A file the data key or a user's key sealed already is kept as it is, compressed or not. A
+// / compressed file to be sealed again where PHP's zlib extension is not loaded failed, & is error 53008.
 // / Returns a sanity check, because it is longer than 35 lines.
 function encryptStoredFile($storageSpace, $folderPath, $itemName, $heldFromTrash, $storageEncryption, $reserveBytes) {
   // / Set variables.
@@ -4661,6 +5507,7 @@ function encryptStoredFile($storageSpace, $folderPath, $itemName, $heldFromTrash
   $streamWasEncrypted = $streamIsJudged = $authorIsJudged = $placeIsJudged = $placedAreWhole = $heldAreWhole = $authorsWereWritten = $folderWasMade = $copyWasMade = $recordWasWritten = $fileKeyWasOpened = FALSE;
   $bytesWritten = $authorsWritten = $authorsForgotten = 0;
   $fileKey = $resealKeyId = $openFinding = '';
+  $compressFile = $streamWasCompressed = FALSE;
   $itemPath = (string)$folderPath.DIRECTORY_SEPARATOR.(string)$itemName;
   clearstatcache(TRUE, $itemPath);
   $itemStatus = @lstat($itemPath);
@@ -4677,10 +5524,13 @@ function encryptStoredFile($storageSpace, $folderPath, $itemName, $heldFromTrash
     if ($fileState === 'encrypted' && in_array($resealKeyId, $resealIds, TRUE) && $resealKeyId !== (string)($storageEncryption['KeyId'] ?? '')) {
       if (isset($storageEncryption['Keys'][$resealKeyId])) list ($fileKeyWasOpened, $fileKey, $openFinding) = openFileKey($encryptionHeader, (string)$storageEncryption['Keys'][$resealKeyId], $resealKeyId);
       $fileState = $fileKeyWasOpened ? 'reseal' : ($openFinding === 'damaged' ? 'damaged' : 'unopened'); }
+    // / From v5.1.7 a compressed file this PHP cannot read cannot be sealed again, which error 53008 says.
+    if ($fileState === 'reseal' && storedFileNeedsCompression($encryptionHeader, $itemPath)) $fileState = 'unopened';
+    $compressFile = (($fileState === 'plain' or $fileState === 'reseal') && !empty($storageEncryption['Compresses']) && !storageCompressionSkips(storedItemShownName($storageSpace, $folderPath, $itemName)));
     if ($fileState === 'unopened') $FileOutcome = 'failed';
     else if ($fileState === 'encrypted') $FileOutcome = 'kept';
     else if ($fileState === 'damaged') $FileOutcome = 'damaged';
-    else if ($freeBytes !== FALSE && (float)$freeBytes - encryptedFileBytes((int)$handleStatus['size']) < (float)$reserveBytes) $FileOutcome = 'disk-full';
+    else if ($freeBytes !== FALSE && (float)$freeBytes - ($compressFile ? compressedFileBytesAtMost((int)$handleStatus['size']) : encryptedFileBytes((int)$handleStatus['size'])) < (float)$reserveBytes) $FileOutcome = 'disk-full';
     else {
       // / The copy is made in a folder of its own, which the file is set aside in too, so nothing the sweep judges by its time is old.
       $workFolder = incomingStoragePath((string)($storageSpace['Incoming'] ?? '')).'.encrypting';
@@ -4690,7 +5540,11 @@ function encryptStoredFile($storageSpace, $folderPath, $itemName, $heldFromTrash
       if ($copyWasMade) $incomingPath = $workFolder.DIRECTORY_SEPARATOR.'Copy';
       if ($copyWasMade && @fseek($sourceHandle, 0) === 0) {
         @chmod($incomingPath, 0600);
-        if ($fileState === 'reseal') list ($streamWasEncrypted, $bytesWritten, $streamIsJudged) = reencryptFileStream($sourceHandle, $encryptionHeader, $fileKey, $incomingHandle, (string)$storageEncryption['DataKey'], (string)$storageEncryption['KeyId']);
+        if ($fileState === 'reseal' && $compressFile) list ($streamWasEncrypted, $bytesWritten, $streamIsJudged, $streamWasCompressed) = recompressFileStream($sourceHandle, $encryptionHeader, $fileKey, $incomingHandle,
+          (string)$storageEncryption['DataKey'], (string)$storageEncryption['KeyId']);
+        else if ($fileState === 'reseal') list ($streamWasEncrypted, $bytesWritten, $streamIsJudged) = reencryptFileStream($sourceHandle, $encryptionHeader, $fileKey, $incomingHandle, (string)$storageEncryption['DataKey'], (string)$storageEncryption['KeyId']);
+        else if ($compressFile) list ($streamWasEncrypted, $bytesWritten, $streamIsJudged, $streamWasCompressed) = compressFileStream($sourceHandle, (int)$handleStatus['size'], $incomingHandle, (string)$storageEncryption['DataKey'],
+          (string)$storageEncryption['KeyId']);
         else list ($streamWasEncrypted, $bytesWritten, $streamIsJudged) = encryptFileStream($sourceHandle, (int)$handleStatus['size'], $incomingHandle, (string)$storageEncryption['DataKey'], (string)$storageEncryption['KeyId']); }
       // / The copy is on the disk before the file it takes the place of is let go, so a power cut a moment later cannot take both.
       if ($streamWasEncrypted && function_exists('fsync') && !@fsync($incomingHandle)) $streamWasEncrypted = FALSE;
@@ -4725,7 +5579,7 @@ function encryptStoredFile($storageSpace, $folderPath, $itemName, $heldFromTrash
   if ($folderWasMade) @rmdir($workFolder);
   $OutcomeIsJudged = in_array($FileOutcome, array('encrypted', 'kept', 'linked', 'changed', 'damaged', 'disk-full', 'failed'), TRUE);
   if ($fileKeyWasOpened) shredEncryptionBytes($fileKey);
-  purgeSensitiveMemory($EnableMemoryProtection, $resealIds, $fileKeyWasOpened, $fileKey, $resealKeyId, $openFinding);
+  purgeSensitiveMemory($EnableMemoryProtection, $resealIds, $fileKeyWasOpened, $fileKey, $resealKeyId, $openFinding, $compressFile, $streamWasCompressed);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $itemPath, $incomingPath, $heldPath, $itemAuthor, $fileState, $placedName, $placeOutcome, $workFolder, $folderWasMade, $copyWasMade, $recordWasWritten, $itemStatus, $handleStatus, $readStatus, $freeBytes, $leftStatus, $sourceHandle, $incomingHandle, $encryptionHeader, $placedEntries, $heldEntries, $authorSpace, $streamWasEncrypted, $streamIsJudged, $authorIsJudged, $placeIsJudged, $placedAreWhole, $heldAreWhole, $authorsWereWritten, $bytesWritten, $authorsWritten, $authorsForgotten, $storageSpace, $folderPath, $itemName, $heldFromTrash, $storageEncryption, $reserveBytes);
   return array($FileOutcome, $OutcomeIsJudged); }
@@ -4832,6 +5686,25 @@ function lockStorageSpace($storageSpace, $waitForIt) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to take the lock lockStorageSpace() takes, trying again for about two seconds, from v5.1.8.
+// / Accepts the space. Returns the handle that holds it, which is not a resource where it could not be taken.
+// / A page may wait for whatever sets one file aside, & never for all --storage --encrypt does, so it is tried 100 times 20 ms apart.
+function waitForStorageSpace($storageSpace) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $LockHandle = NULL;
+  $lockTries = 0;
+  while (!is_resource($LockHandle) && $lockTries < 100) {
+    if ($lockTries > 0) usleep(20000);
+    $lockTries++;
+    redeclare($LockHandle, lockStorageSpace($storageSpace, FALSE)); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $LockHandle is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $lockTries, $storageSpace);
+  return $LockHandle; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to let go of the lock lockStorageSpace() took, from v5.1.0.
 // / Accepts the handle. Returns TRUE where there was a lock to let go of.
 function releaseStorageSpace($lockHandle) {
@@ -4865,7 +5738,7 @@ function storageConversionPath($storageSpace) {
 // / Accepts the space. Returns whether the record is whole, its level, whether everything in the space was at that level when it was
 // / last walked, where the next walk is, the names of the file it begins after, from there down, & whether the walk passed nothing
 // / over that might be converted yet, in that order. Where it is is Files or Trash.
-// / Its level is install or user. A record that names none, as HRCloud3's did before it recorded a level, is at the user level,
+// / Its level is install or user. A record that names none, as an application's did before the Engine recorded a level, is at the user level,
 // / because sealing with its user's key was the only conversion then. A space with no record, or with one that is not what writeStorageConversion() writes,
 // / is not whole, & nothing is read from it. Each name is kept in hexadecimal, so none is ever read as anything but a name.
 // / From v5.1.0 it returns whether the walk that wrote it sealed names as well, after the six it returned before, which a
@@ -5416,13 +6289,14 @@ function storageLibraryEncrypts($libraryRecord) {
 // / describes them. Each space is described as the web server account sees it, with nobody signed in. An incoming folder that is
 // / missing is made, because a file is encrypted there before it takes the place of the one it encrypts. A personal space names the
 // / record of its user's keys, from v5.1.0, so a file one of them sealed is never taken for plain. A personal space's Level is
-// / the one its user chose, from v5.1.0, as storageSpaceLevel() reads it.
+// / the one its user chose, from v5.1.0, as storageSpaceLevel() reads it. From v5.1.7 each space says whether what is
+// / written to it is compressed, as Compresses, as storageSpaceCompresses() says.
 function storageLibrarySpaces($libraryRecord) {
   // / Set variables.
   global $EnableMemoryProtection;
   $FoldersAreReady = TRUE;
   $LibrarySpaces = array();
-  $libraryRoot = $systemFolder = $spaceName = $spaceFolder = '';
+  $libraryRoot = $systemFolder = $spaceName = $spaceFolder = $spaceLevel = '';
   $spaceNames = array();
   $libraryRoot = (string)($libraryRecord['Root'] ?? '');
   if ($libraryRoot === '' or !is_dir($libraryRoot) or is_link($libraryRoot)) $FoldersAreReady = TRUE;
@@ -5431,7 +6305,8 @@ function storageLibrarySpaces($libraryRecord) {
     $FoldersAreReady = (makeStorageFolder($systemFolder) && makeStorageFolder($systemFolder.DIRECTORY_SEPARATOR.'Trash') && makeStorageFolder($systemFolder.DIRECTORY_SEPARATOR.'Incoming') && makeStorageFolder($systemFolder.DIRECTORY_SEPARATOR.'Authors'));
     if ($FoldersAreReady) $LibrarySpaces[] = array('Library' => (string)$libraryRecord['Name'], 'Kind' => 'shared', 'Tree' => $libraryRoot, 'Trash' => $systemFolder.DIRECTORY_SEPARATOR.'Trash',
       'Incoming' => $systemFolder.DIRECTORY_SEPARATOR.'Incoming', 'Authors' => $systemFolder.DIRECTORY_SEPARATOR.'Authors', 'Account' => '', 'MayWrite' => TRUE, 'MayPurge' => TRUE, 'Disk' => $libraryRoot,
-      'Level' => (string)($libraryRecord['Level'] ?? 'none'), 'KeyRecord' => storageKeyRecordPath($libraryRoot), 'SpaceKeyRecord' => ''); }
+      'Level' => (string)($libraryRecord['Level'] ?? 'none'), 'KeyRecord' => storageKeyRecordPath($libraryRoot), 'SpaceKeyRecord' => '',
+      'Compresses' => storageSpaceCompresses($libraryRecord, '', (string)($libraryRecord['Level'] ?? 'none'))); }
   else {
     $spaceNames = @scandir($libraryRoot);
     if (!is_array($spaceNames)) $FoldersAreReady = FALSE;
@@ -5440,11 +6315,14 @@ function storageLibrarySpaces($libraryRecord) {
       redeclare($spaceFolder, $libraryRoot.DIRECTORY_SEPARATOR.$spaceName);
       if (!is_dir($spaceFolder) or is_link($spaceFolder) or !is_dir($spaceFolder.DIRECTORY_SEPARATOR.'Files') or is_link($spaceFolder.DIRECTORY_SEPARATOR.'Files')) continue;
       if (!makeStorageFolder($spaceFolder.DIRECTORY_SEPARATOR.'Trash') or !makeStorageFolder($spaceFolder.DIRECTORY_SEPARATOR.'Incoming')) $FoldersAreReady = FALSE;
-      else $LibrarySpaces[] = array('Library' => (string)$libraryRecord['Name'], 'Kind' => 'personal', 'Tree' => $spaceFolder.DIRECTORY_SEPARATOR.'Files', 'Trash' => $spaceFolder.DIRECTORY_SEPARATOR.'Trash',
-        'Incoming' => $spaceFolder.DIRECTORY_SEPARATOR.'Incoming', 'Authors' => '', 'Account' => (string)$spaceName, 'MayWrite' => TRUE, 'MayPurge' => TRUE, 'Disk' => $libraryRoot,
-        'Level' => storageSpaceLevel($libraryRecord, $spaceFolder), 'KeyRecord' => storageKeyRecordPath($libraryRoot), 'SpaceKeyRecord' => $spaceFolder.DIRECTORY_SEPARATOR.'Encryption'); } }
+      else {
+        redeclare($spaceLevel, storageSpaceLevel($libraryRecord, $spaceFolder));
+        $LibrarySpaces[] = array('Library' => (string)$libraryRecord['Name'], 'Kind' => 'personal', 'Tree' => $spaceFolder.DIRECTORY_SEPARATOR.'Files', 'Trash' => $spaceFolder.DIRECTORY_SEPARATOR.'Trash',
+          'Incoming' => $spaceFolder.DIRECTORY_SEPARATOR.'Incoming', 'Authors' => '', 'Account' => (string)$spaceName, 'MayWrite' => TRUE, 'MayPurge' => TRUE, 'Disk' => $libraryRoot,
+          'Level' => $spaceLevel, 'KeyRecord' => storageKeyRecordPath($libraryRoot), 'SpaceKeyRecord' => $spaceFolder.DIRECTORY_SEPARATOR.'Encryption',
+          'Compresses' => storageSpaceCompresses($libraryRecord, $spaceFolder, $spaceLevel)); } } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $libraryRoot, $systemFolder, $spaceName, $spaceFolder, $spaceNames, $libraryRecord);
+  purgeSensitiveMemory($EnableMemoryProtection, $libraryRoot, $systemFolder, $spaceName, $spaceFolder, $spaceLevel, $spaceNames, $libraryRecord);
   return array($FoldersAreReady, $LibrarySpaces); }
 // / -----------------------------------------------------------------------------------
 
@@ -5568,6 +6446,8 @@ function encryptStorageLibraries($libraryName) {
             // / A space's own record names the keys of its user, & a file one of them sealed is kept as it is.
             list ($spaceIdsWereRead, $spaceKeyIds) = readStorageKeyIds((string)($storageSpace['SpaceKeyRecord'] ?? ''));
             redeclare($storageEncryption, array('Level' => 'install', 'DataKey' => $dataKey, 'KeyId' => $keyId, 'Known' => array_values(array_unique(array_merge($knownKeyIds, $spaceKeyIds)))));
+            // / From v5.1.7 a space that compresses has each file it encrypts compressed too.
+            if (!empty($storageSpace['Compresses'])) $storageEncryption['Compresses'] = storageCompressionIsLoaded((string)$recordedName);
             if (!$spaceIdsWereRead) $spaceLock = NULL;
             else $spaceLock = lockStorageSpace($storageSpace, TRUE);
             if (!is_resource($spaceLock)) {
@@ -5651,11 +6531,14 @@ function printStorageKeyRecords() {
 // / as a library at that level would. One whose EncryptionUpTo cannot be used says why, & does not fail, because it is used without it.
 // / From v5.1.0 a library above none says its names are sealed, or kept as they are where PHP's sodium extension cannot seal
 // / them, as nameSealingIsAvailable() says, which does not fail it, because its files are encrypted still.
+// / From v5.1.7 a library says whether what is written to it is compressed, or why nothing is, & fails where its Compression is
+// / on or offered & PHP's zlib extension is not loaded, because a file compressed already cannot be read then.
 function describeStorageLibrary($storageSettings, $libraryRecord, $webNumber, $secretDevice, $encryptionIsLoaded) {
   // / Set variables.
   global $ApacheUser, $EnableMemoryProtection;
   $RowText = '';
-  $levelText = $diskPath = $libraryLevel = $highestLevel = $choiceText = '';
+  $levelText = $diskPath = $libraryLevel = $highestLevel = $choiceText = $libraryCompression = '';
+  $compressionIsHere = FALSE;
   $ownerNumber = $libraryDevice = -1;
   // / The status is what lstat hands back, which is FALSE until a folder is found.
   $diskStatus = FALSE;
@@ -5670,10 +6553,17 @@ function describeStorageLibrary($storageSettings, $libraryRecord, $webNumber, $s
   if ($levelText !== '') $levelText .= (function_exists('nameSealingIsAvailable') && nameSealingIsAvailable()) ? ', its names sealed' : ', its names kept as they are, because PHP\'s sodium extension cannot seal them';
   if (storageLevelRank($highestLevel) > storageLevelRank($libraryLevel)) $choiceText = ', users may raise it to the '.$highestLevel.' level';
   else if ((string)($libraryRecord['UpToProblem'] ?? '') !== '') $choiceText = ', its users may choose no level, because '.(string)$libraryRecord['UpToProblem'];
+  // / From v5.1.7 a library says whether what is written to it is compressed.
+  $libraryCompression = (string)($libraryRecord['Compression'] ?? 'off');
+  if ($libraryCompression === 'on') $choiceText .= ', its files compressed as they are written';
+  else if ($libraryCompression === 'offered') $choiceText .= ', each user may have their files compressed as they are written';
+  else if ((string)($libraryRecord['CompressionProblem'] ?? '') !== '') $choiceText .= ', its files not compressed, because '.(string)$libraryRecord['CompressionProblem'];
+  $compressionIsHere = ($libraryCompression === 'off' or ($encryptionIsLoaded === TRUE && function_exists('compressionIsAvailable') && compressionIsAvailable()));
   if ($levelText !== '' && $encryptionIsLoaded !== TRUE) $RowText = 'FAILED, it is at the '.$libraryLevel.' level, & the Encryption Core or PHP\'s sodium extension is unavailable, so nothing can be written to it';
   else if (storageLevelRank($highestLevel) >= 1 && $encryptionIsLoaded !== TRUE) $RowText = 'FAILED, its users may raise it to the '.$highestLevel.' level, & the Encryption Core or PHP\'s sodium extension is unavailable, so nothing can be written to a space raised';
   else if ($libraryLevel === 'user' && !(function_exists('userKeysAreAvailable') && userKeysAreAvailable())) $RowText = 'FAILED, it is at the user level, & PHP\'s sodium extension offers no Argon2id or no sealed boxes, so no user can be given a key';
   else if ($highestLevel === 'user' && !(function_exists('userKeysAreAvailable') && userKeysAreAvailable())) $RowText = 'FAILED, its users may raise it to the user level, & PHP\'s sodium extension offers no Argon2id or no sealed boxes, so no user can be given a key';
+  else if (!$compressionIsHere) $RowText = 'FAILED, its Compression is '.$libraryCompression.', & PHP\'s zlib extension is not loaded, so nothing more is compressed, & a file compressed already cannot be read';
   else if ($libraryRecord['Placed'] && ($storageSettings['LibraryLoc'] === '' or !is_dir($storageSettings['LibraryLoc']))) $RowText = 'FAILED, '.$storageSettings['LibraryLoc'].' is missing. Run -fp as root';
   else if ($libraryRecord['Placed'] && $ownerNumber === -1) $RowText = 'OK, '.$libraryRecord['Kind'].$levelText.$choiceText.', made on first use at '.$libraryRecord['Root'];
   else if ($ownerNumber === -1) $RowText = 'FAILED, '.$libraryRecord['Root'].' is missing';
@@ -5682,7 +6572,8 @@ function describeStorageLibrary($storageSettings, $libraryRecord, $webNumber, $s
   if (strpos($RowText, 'OK') === 0 && ($libraryLevel === 'install' or in_array('install', libraryLevelChoices($libraryRecord), TRUE)) && $libraryDevice === (int)$secretDevice) $RowText .= ', on the disk its data key is on';
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $RowText is not purged, because it is the return value.
-  purgeSensitiveMemory($EnableMemoryProtection, $levelText, $diskPath, $libraryLevel, $highestLevel, $choiceText, $ownerNumber, $libraryDevice, $diskStatus, $storageSettings, $libraryRecord, $webNumber, $secretDevice, $encryptionIsLoaded);
+  purgeSensitiveMemory($EnableMemoryProtection, $levelText, $diskPath, $libraryLevel, $highestLevel, $choiceText, $libraryCompression, $compressionIsHere, $ownerNumber, $libraryDevice, $diskStatus, $storageSettings, $libraryRecord, $webNumber,
+    $secretDevice, $encryptionIsLoaded);
   return $RowText; }
 // / -----------------------------------------------------------------------------------
 

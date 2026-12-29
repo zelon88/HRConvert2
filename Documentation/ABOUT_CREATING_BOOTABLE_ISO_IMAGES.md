@@ -15,8 +15,8 @@ This application provides a highly accessible, unauthenticated web interface ena
 
 | Metric | Minimum Operational Requirements |
 | :--- | :--- |
-| **Hardware** | Raspberry Pi Model B+ (or any standard x86 / x64 architecture computing platform) |
-| **Environment** | Debian Linux + Apache Web Server v2.4 + PHP v8.0 or greater |
+| **Hardware** | See the application's README, where its requirements are kept & checked. |
+| **Environment** | Debian Linux + Apache Web Server v2.4 + PHP v8.1 or greater |
 
 > ⚙️ **Core Dependencies:** The authoritative list of dependencies is `Resources/Contract/depends.php` and nothing else. Run `php convertCore.php -v` to see what this installation has.
 
@@ -54,7 +54,7 @@ An image boots where a computer starts the loader in it. What happens after that
 | `*.iso_GPT-Boot-x86`<br>`*.iso_GPT-Boot-x86-64`<br>`*.iso_GPT-Boot-ARM32`<br>`*.iso_GPT-Boot-ARM64` | UEFI, on a computer of the kind it is named for | A CD | The archive's own. HRConvert2 has none to put in |
 
 > [!IMPORTANT]
-> From v4.4.9 an archive that brings no UEFI loader is refused for the last four, and error 13110 says so. From v3.7.3 until then each was given a loader that is an empty file, and none of the four booted. Purple_Team NCR-0062.
+> From v4.4.9 an archive that brings no UEFI loader is refused for the last four, and error 13110 says so. Until then each was given a loader that is an empty file, and none of the four booted. Purple_Team NCR-0062.
 
 ### 📀 What An Archive Brings To Boot By BIOS
 ISOLINUX reads `isolinux/isolinux.cfg`. Without one it says that it found no configuration file, and waits at its prompt.

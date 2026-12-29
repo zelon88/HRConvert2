@@ -16,8 +16,7 @@
 // / This file contains language specific GUI related text for performing file conversions.
 // /
 // / HARDWARE REQUIREMENTS ...
-// / This application requires at least a Raspberry Pi Model B+ or greater.
-// / This application will run on just about any x86 or x64 computer.
+// / See the application's README, where its requirements are kept & checked.
 // /
 // / DEPENDENCY REQUIREMENTS ...
 // / The authoritative list of dependencies is Resources/Contract/depends.php & nothing else.
@@ -31,7 +30,7 @@
 $LanguageStringsLoaded = TRUE;
 // / The version of this language pack for compatibility checking.
 // / Compatibility check takes place in convertCore.php, buildGui() function.
-$LanguageVersion = 'v4.4.9';
+$LanguageVersion = 'v4.5.0';
 $LanguageVersion = ltrim($LanguageVersion, 'vV');
 // / Set the reading direction for text on the page.
 $GUIDirection = 'ltr';
@@ -692,6 +691,17 @@ $Gui2Text261 = '{file} imegeuzwa kwa njia ya pili, kwa sababu njia ya kwanza ili
 $Gui2Text262 = '{file} imegeuzwa kwa njia ya pili, kwa sababu njia ya kwanza ilishindwa. Huenda ikatofautiana na kile njia ya kwanza hutengeneza.';
 // / 'the model's animation'
 $Gui2Text263 = 'uhuishaji wa modeli';
+// / Why a file was refused, or was not kept whole, from v4.5.0. {file} is its name, & {limit} the most pictures or pages one conversion takes.
+// / '{file} is infected, so it was not converted.'
+$Gui2Text264 = '{file} imeambukizwa virusi, kwa hiyo haikugeuzwa.';
+// / '{file} holds more pictures or pages than one conversion takes. The most is {limit}.'
+$Gui2Text265 = '{file} ina picha au kurasa nyingi kuliko ubadilishaji mmoja unavyokubali. Kiwango cha juu ni {limit}.';
+// / '{file} takes more memory than this server allows for one picture, so it was not converted.'
+$Gui2Text266 = '{file} inahitaji kumbukumbu zaidi ya ile ambayo seva hii inaruhusu kwa picha moja, kwa hiyo haikugeuzwa.';
+// / '{file} is larger than this server fetches, so only the first part of it was kept.'
+$Gui2Text267 = '{file} ni kubwa kuliko faili ambazo seva hii huleta, kwa hiyo sehemu yake ya kwanza tu imehifadhiwa.';
+// / '{file} is no longer here or could not be used, so it was left out.'
+$Gui2Text268 = '{file} haipo tena hapa au haikuweza kutumika, kwa hiyo imeachwa nje.';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

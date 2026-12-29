@@ -14,8 +14,7 @@ v3.8.3.
 This plain text file describes resource rate limiting, how it works, and how to make use of it.
 
 HARDWARE REQUIREMENTS ...
-This application requires at least a Raspberry Pi Model B+ or greater.
-This application will run on just about any x86 or x64 computer.
+See the application's README, where its requirements are kept & checked.
 
 DEPENDENCY REQUIREMENTS ...
 Resource rate limiting requires no dependency that the Engine does not already require.
@@ -443,10 +442,10 @@ The mechanism actually in use is reported by -v & is written to the log for each
 
   user        A user scope. This is the correct configuration.
   system      A system scope. An operator configured this deliberately. Remove it.
-  none        No scope. The conversion is deprioritized with nice, & from v4.3.5 each of its processes
+  none        No scope. The conversion is deprioritized with nice, & from v5.0.0 each of its processes
               has a data limit of its type's memory figure. Until then it had no memory ceiling.
 
-WHERE NO SCOPE CAN BE MADE, MEMORY IS STILL HELD, from v4.3.5.
+WHERE NO SCOPE CAN BE MADE, MEMORY IS STILL HELD, from v5.0.0.
 Most hosts cannot make a scope for the web server account. There each process of a conversion is
 given a data limit of its type's memory figure, with prlimit, which needs no permission, beside the
 niceness it always had. A data limit counts the memory a process has allocated to write to, & not
@@ -456,7 +455,7 @@ fails at once. Each process has the whole figure, where a scope holds them all t
 verbose Conversion Scope entry names it. Where prlimit is missing a warning says so & the conversion
 runs without it. Where a scope can be made the scope's ceiling is used & no data limit is set.
 
-A SANDBOX'S SCRATCH FOLDERS ARE HELD TO THE SAME FIGURE, from v4.4.9.
+A SANDBOX'S SCRATCH FOLDERS ARE HELD TO THE SAME FIGURE, from v5.1.7.
 A sandbox's /tmp, /run & /dev/shm are memory, & so is any other a profile asks for in Tmpfs. What a
 tool writes there is no process's data, so it is held apart, to the memory figure of the conversion's
 type, wherever the figure applies. A tool that fills one is told no space is left, & how it exits is
@@ -468,7 +467,7 @@ works & no scope can be made, a warning says so on each conversion, & -v says so
 A tool's own memory is held beside this, by the data limit above, so with no scope a conversion that
 uses both can take more than the figure. Only a scope holds the whole of it together.
 
-A PROFILE MAY TELL ITS TOOL THE FIGURE, from v4.4.9.
+A PROFILE MAY TELL ITS TOOL THE FIGURE, from v5.1.7.
 A tool that can hold itself to an amount of memory stops itself there & says so in its exit status,
 which one that met a full folder may not. A sandbox profile names the variables such a tool reads in
 MemoryVariables, each with a whole percentage of the figure, & the Engine sets each in mebibytes.
@@ -481,7 +480,7 @@ about 120 & a gif of up to about 60. At its limit ImageMagick says its cache res
 exits 1, what it left is not handed over, & 8000, 8005 or 8007 says so. Raise the type's memory figure to
 let more through. A webp is made of 128 pages of a PDF at most, whatever the figure is, & 8008 says so.
 
-A PROFILE MAY HOLD ITS TOOL'S ADDRESS SPACE, from v4.3.2.
+A PROFILE MAY HOLD ITS TOOL'S ADDRESS SPACE, from v5.0.0.
 A sandbox profile setting AddressSpaceLimit is given an address space ceiling too, of the memory
 its conversion type is allowed, with prlimit, which util-linux provides & any account may set on
 its own children. It goes in front of the command, inside any scope, & every process the command
@@ -507,7 +506,7 @@ What is being tuned is what a scan may claim, not which scanner claimed it.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --About Per Conversion Time Limits--
 
-EVERY CONVERSION COMMAND HAS A TIME LIMIT, from v4.3.5.
+EVERY CONVERSION COMMAND HAS A TIME LIMIT, from v5.0.0.
 A converter can loop for ever over a crafted file, & one that never finishes holds its worker until
 something kills it. limitCommand() puts every command inside timeout, for as long as its type is
 allowed, so it is stopped & the worker is free again.
@@ -517,7 +516,7 @@ takes --Default Per Conversion Runtime--. A figure of 0 sets no limit. The types
 sandbox profiles name, as for the ceilings, so FFMPEG's audio, subtitle & stream work is held to
 Video's. As shipped:
 
-  Graph, LaTeX, Markup & Email          120    Each was its pipeline's own until v4.3.5.
+  Graph, LaTeX, Markup & Email          120    Each was its pipeline's own until v5.1.7.
   Scad                                  180    It was $SCADConversionTimeout.
   Data, Model, SVG, Trace & Drawing     300    Data's was its pipeline's own, & Resvg's was 120.
   Document & Image                      600
@@ -537,12 +536,12 @@ IT IS NEVER SCALED. A loaded host makes a conversion slower rather than cheaper,
 would stop the very work the load is slowing.
 
 IT BOUNDS EACH COMMAND. A conversion of several steps, such as an image OCR reads by way of a PDF, may
-take several times as long in all. A scan is the exception, from v4.4.9. OCR draws & reads its pages
+take several times as long in all. A scan is the exception, from v5.1.7. OCR draws & reads its pages
 one at a time, two commands a page, so its pages together are given no longer than OCR's limit. One
 that takes longer is stopped before its next page with error 15020, & nothing is handed over.
 
 WHERE TWO OR MORE PIPELINES CAN CONVERT A PAIR, EVERY ATTEMPT AT ONE CONVERSION SHARES A WINDOW, from
-v4.4.9. When one pipeline fails the next is tried, & each would add its own commands' time to the
+v5.1.8. When one pipeline fails the next is tried, & each would add its own commands' time to the
 wait. --Maximum Fallback Runtime-- is how many times its type's limit the attempts may take together,
 2 as shipped, timed from the first command, & 0 gives them no shared window. Each pipeline's turn is
 an even share of what is left of the window, so the last always has a fair try, & each command is
@@ -587,6 +586,12 @@ no usable reply comes back. Each of those is recorded as a warning & the convers
 
 Only an explicit answer is permitted to refuse a conversion. A listener that is slow or broken is
 not a budget that declined.
+
+THE MANAGERS BETWEEN A JOB & ITS ANSWER KEEP THE SAME RULE, from v5.1.7. The Request Manager waits on
+the Core Manager, & the Core Manager on the manager responsible, & one that gets no answer in time
+says so & answers nothing for the budget, so the job decides as it would with no listener at all.
+Until v5.1.7 each answered in the place of the one that was silent, with a refusal, so a manager held
+up for two seconds or more refused the job, & the log said the server was at its resource budget.
 
 --Require Resource Awareness-- inverts this for an operator who would rather refuse work than
 accept work they cannot account for. With it set, an unavailable component halts the application

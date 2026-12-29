@@ -1,21 +1,17 @@
 <?php
 // / -----------------------------------------------------------------------------------
 // / Copyright Information ...
-// / HRConvert2, Copyright on 11/28/2026 by Justin Grimes, www.github.com/zelon88
+// / HRProprietary Engine, Copyright on 11/28/2026 by Justin Grimes, www.github.com/zelon88
 // /
 // / License Information ...
 // / This project is protected by the GNU GPLv3 Open-Source license.
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
-// / Application Information ...
-// / This application is designed to provide a web-interface for converting file formats on
-// / a server for users of any web browser without authentication.
-// /
 // / File Information ...
-// / v4.3.9.
+// / v5.1.6.
 // / The DAE gate program, which the Gate Core runs on a dae before a pipeline that names it opens the file. It converts nothing.
 // / It reads a Collada document as MeshLab's reader reads one, & passes only one whose every index names a value its list holds,
-// / whose every list is as long as what it serves, & whose nodes form a tree. DEVELOPMENT_NOTES.txt says why.
+// / whose every list is as long as what it serves, & whose nodes form a tree. ABOUT_THE_GATE.txt says what it holds a file to.
 // / It reads XML with PHP's XML extension, through gateReadXml(), which refuses a document type & reads nothing from the network.
 // / It walks the document once, without recursion, & keeps what it finds as numbers & text, never as the document's own objects, so
 // / the time it takes & the memory it holds grow with the document & no faster, on every PHP version it runs on.
@@ -27,15 +23,16 @@
 
 
 // / -----------------------------------------------------------------------------------
-// / A component may only be loaded by the core.
-if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000, A pipeline component cannot be loaded directly!'.PHP_EOL);
+// / A component may only be loaded by the core. The refusal names the application as applicationLabel() would, which is not loaded
+// / here: the name config.php gives it, else the name its entry point declares, else Application, as a file opened directly says.
+if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! '.((isset($ApplicationName) && is_string($ApplicationName) && $ApplicationName !== '') ? $ApplicationName : ((isset($DefaultApplicationName) && is_string($DefaultApplicationName) && trim($DefaultApplicationName) !== '') ? trim($DefaultApplicationName) : 'Application')).'-34000, A pipeline component cannot be loaded directly!'.PHP_EOL);
 // / -----------------------------------------------------------------------------------
 
 
 // / -----------------------------------------------------------------------------------
 // / What this gate program is. Each is read without executing this file, & the version is matched exactly against the pin in
 // / getAcceptedGatePrograms(). It judges dae, by gateDaeModel(), & never rewrites a file.
-$GateProgramVersion = 'v4.3.9';
+$GateProgramVersion = 'v5.1.6';
 $GateProgramFormats = array('dae');
 $GateProgramEntryPoint = 'gateDaeModel';
 $GateProgramRewrites = FALSE;
@@ -43,7 +40,7 @@ $GateProgramRewrites = FALSE;
 
 
 // / -----------------------------------------------------------------------------------
-// / A function to read the counts of a Collada polylist's vcount, from v4.3.9.
+// / A function to read the counts of a Collada polylist's vcount, from v5.1.6.
 // / Accepts the vcount's text.
 // / Returns whether every count is a whole number of up to 9 digits, how many counts were read, the fewest corners a count gives,
 // / which is -1 where none does, the corners every count gives together, & whether every count is written 3, in that order.
@@ -73,7 +70,7 @@ function gateDaeReadCounts($countText) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to find what the source an input names holds, from v4.3.9.
+// / A function to find what the source an input names holds, from v5.1.6.
 // / Accepts the input's source attribute. The document's sources are $GateDaeSources, keyed by id, which gateDaeCollect() fills.
 // / Returns whether a source has the id, how many values its first float_array holds, the stride its first accessor gives, which is
 // / -1 where it has none, & how many params that accessor holds, in that order. A count is -1 where no source has the id, & where
@@ -96,7 +93,7 @@ function gateDaeSource($sourceReference) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to walk one list of indices of a Collada primitive, from v4.3.9.
+// / A function to walk one list of indices of a Collada primitive, from v5.1.6.
 // / Accepts the list's text, how many indices each corner takes, how many of the list's indices are read, & the checks, in that order.
 // / Returns what is wrong, which is empty where nothing is.
 // / Each check is the place among a corner's indices it applies to, what an index there is multiplied by & what is added to it, the
@@ -123,7 +120,7 @@ function gateDaeJudgeIndices($listText, $cornerStride, $valuesRead, $indexChecks
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to judge one primitive of a Collada geometry, as MeshLab's reader reads it, from v4.3.9.
+// / A function to judge one primitive of a Collada geometry, as MeshLab's reader reads it, from v5.1.6.
 // / Accepts what gateDaeCollect() kept of the triangles or polylist element, whether it is read as triangles & the number of vertices
 // / the geometry holds, in that order.
 // / Returns whether the primitive is sound & what is wrong with it, in that order.
@@ -179,7 +176,7 @@ function gateDaeJudgePrimitive($primitiveFacts, $readAsTriangles, $vertexTotal) 
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to judge one geometry of a Collada document, as MeshLab's reader reads it, from v4.3.9.
+// / A function to judge one geometry of a Collada document, as MeshLab's reader reads it, from v5.1.6.
 // / Accepts what gateDaeCollect() kept of the geometry element, & whether every count its first polylist's vcount gives is 3, which
 // / is TRUE where it has no polylist or its first has no vcount, in that order.
 // / Returns whether the geometry is sound, what is wrong with it, the number of vertices it holds, whether its polylists are read as
@@ -220,7 +217,7 @@ function gateDaeJudgeGeometry($geometryFacts, $firstCountsAreThree) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to walk a Collada document once & keep what the gate judges it by, from v4.3.9.
+// / A function to walk a Collada document once & keep what the gate judges it by, from v5.1.6.
 // / Accepts the document gateReadXml() read.
 // / Returns whether nothing wrong was found, what was, each node's edges, each geometry's facts & each primitive's facts, in that
 // / order. The sources' facts go into $GateDaeSources, keyed by id: how many values each one's first float_array holds, which is -1
@@ -368,7 +365,7 @@ function gateDaeCollect($daeDocument) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / The DAE gate program's entry point. A function to check a Collada document before MeshLab's reader opens it, from v4.3.9.
+// / The DAE gate program's entry point. A function to check a Collada document before MeshLab's reader opens it, from v5.1.6.
 // / Accepts the staged dae & the path a copy would be written to, which this program never uses, in that order.
 // / Returns the verdict & its reason, in that order. The verdict is pass or refuse, or unable where the document could not be read
 // / or PHP's XML extension is missing.

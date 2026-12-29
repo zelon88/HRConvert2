@@ -10,12 +10,11 @@ APPLICATION INFORMATION ...
 The HRProprietary Engine provides a coherent application environment. It is bundled with an application rather than installed beside one.
 
 FILE INFORMATION ...
-v3.9.0.
+v3.9.0ur.
 This plain text file describes the quality control tooling, what each check looks for, and what each one cannot see.
 
 HARDWARE REQUIREMENTS ...
-This application requires at least a Raspberry Pi Model B+ or greater.
-This application will run on just about any x86 or x64 computer.
+See the application's README, where its requirements are kept & checked.
 
 DEPENDENCY REQUIREMENTS ...
 The Python tools require Python 3. The Bash tool requires bash, awk, grep and sed.
@@ -28,10 +27,10 @@ The two code checkers use the php binary for the syntax check and skip it with a
 --About Running Them--
 
   cd /var/www/html/HRProprietary/HRConvert2
-  python3 Documentation/Build/hrconvert2-check.py
-  bash Documentation/Build/hrconvert2-check.sh
-  python3 Documentation/Build/hrconvert2-doccheck.py
-  php Documentation/Build/hrconvert2-messages-cli.php
+  python3 Documentation/Build/engine-check.py
+  bash Documentation/Build/engine-check.sh
+  python3 Documentation/Build/engine-doccheck.py
+  php Documentation/Build/engine-messages-cli.php
 
 The first two check the code, the third the documentation, & the fourth each message the code
 can log against the error catalogue. All four are run from the installation root, beside
@@ -57,6 +56,13 @@ EXIT CODES.
 
 Nothing stops early. An operator wants every fault in one pass rather than the first one
 seven times.
+
+THE SHARED TOOLS HAVE THE ENGINE'S NAMES, FROM v5.1.7.
+engine-check.py, engine-check.sh, engine-doccheck.py, engine-messages-cli.php, engine-approvals.py &
+engine-release-fetch.sh were named hrconvert2- until v5.1.7, because HRConvert2 wrote them first, & every
+application the Engine runs carried another product's names for its own tools. Purple_Team ASP-0005.
+Each old name stays as a wrapper that runs its tool with the same arguments & exits as it does, so a
+command written with it still runs. The wrappers go once every application runs the new names.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -75,7 +81,7 @@ The checks marked PYTHON ONLY below do not run in the Bash, & the Bash reads the
 & the kernel more coarsely than the Python does. Its header & --About What They Do Not Do--
 say why. Any other difference is a bug in one of them & is worth ten minutes.
 
-hrconvert2-check.py IS AUTHORITATIVE.
+engine-check.py IS AUTHORITATIVE.
 The Bash tool is a second opinion. Where they differ & the difference is not a documented
 one, believe the Python until proven otherwise.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -110,9 +116,11 @@ one, believe the Python until proven otherwise.
   globals     No function destroys a global it declares. PYTHON ONLY.
   configs     No setting is set by the administrator & by the Engine. PYTHON ONLY.
   owner       An owner is changed only through changeOwnerWithoutFollowing().
+  sandbox     No dependency command runs unsandboxed without a written reason. Coarser in Bash.
   static      No function destroys a static it keeps. PYTHON ONLY.
   stray       Nothing ships that is not part of the application.
   logo        The Engine's own logo is the file the Engine was distributed with.
+  tools       Every PHP build tool refuses a request & gives root up. Coarser in Bash.
 
 This heading carried a count until v3.9.9 & the count was wrong by three. A number in a
 heading is a status sentence with nothing checking it, so there is no number.
@@ -120,7 +128,7 @@ heading is a status sentence with nothing checking it, so there is no number.
 Each one is described at length above the function that performs it, & each description
 says what it CANNOT see as well as what it can. Read those before chasing a finding.
 
-EVERY CHECK BUT TWO WAS WRITTEN AFTER A FAULT REACHED A RUNNING INSTALLATION.
+EVERY CHECK BUT FOUR WAS WRITTEN AFTER A FAULT REACHED A RUNNING INSTALLATION.
 None of them are hypothetical. Until v4.0.0 none of them were caught by reading the code.
 Two were, frame & globals, by a manual pass that read every line, & static was found by
 another at v4.2.4. Each exists so that the next fault of its kind does not wait for a pass.
@@ -196,6 +204,14 @@ another at v4.2.4. Each exists so that the next fault of its kind does not wait 
               An application whose contract forgot its name would have run as Application,
               & every unit & sandbox profile is named from that. A released application
               ships the setting FALSE, so the check holds every build to the six values.
+  sandbox     The third written first. Convention 22 is the boundary a stranger's file meets,
+              & until v5.1.7 it was held by hand at every call, 129 when AUD-0003 counted.
+              Run on v5.1.6 it reported 90 calls that came from no sandbox & said nothing in
+              words it could read. Each was a probe, a package manager, the host's service
+              manager or the application's own process, file or update, & each says so now.
+  tools       The fourth written first. The gates below were asked of every PHP build tool & no
+              check read Documentation/Build, so a wrapper written for v5.1.7 had none of them.
+              An inspection found it before a release did. Purple_Team NCR-0053.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -226,6 +242,14 @@ THE BASH TOOL DOES NOT IMPLEMENT undefined.
 Working out which names a function creates needs a pass per function over its whole body,
 & in awk on a file of seven thousand lines that took longer than everything else in the
 script put together. A check nobody waits for is a check nobody runs.
+
+sandbox CANNOT FOLLOW A COMMAND ACROSS FUNCTIONS, & IT TRUSTS THE PHRASE, NOT THE REASON.
+A command one function sandboxes & another runs is reported where it runs, & passes there only by
+the phrase or because the function running it is a runner the Python names with its reason. A
+comment holding  does not use sandboxCommand()  passes the calls below it whatever reason follows,
+so whether the reason is true is for whoever reads the code. It reads the last assignment above a
+call as the lines are written, & no branch. The Bash tool passes a variable any assignment above a
+call gives from a sandbox, & reads no string around the command, so it is coarser still.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -254,7 +278,7 @@ one will produce noise rather than silence, which is the safer failure.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --About The Documentation Checker--
 
-hrconvert2-doccheck.py READS THE DOCUMENTS THE WAY THE OTHER TWO READ THE CODE.
+engine-doccheck.py READS THE DOCUMENTS THE WAY THE OTHER TWO READ THE CODE.
 It judges every plain text & markdown file in Documentation & every pipeline's
 DEPENDENCY_APPROVALS.txt. It has no twin.
 
@@ -267,6 +291,10 @@ DEPENDENCY_APPROVALS.txt. It has no twin.
   messages    Every message the code raises is documented under its number, with a
               <PLACEHOLDER> for each part the code fills in, from v4.3.1.
   names       Every function & setting a document names still exists.
+  marks       No mark says what no release did, from v5.1.7: that something was so from a release
+              until the same one, that a message read two ways until one release, or that a release
+              corrected an advisory or an NCR the changelog gives to another. From v5.1.8, that no
+              mark names a release there was not, where the tree carries ENGINE_CHANGELOG.txt.
 
 The layout it holds files to is the one ABOUT_DOCUMENTATION.txt describes. A changelog, the
 application's CHANGELOG.txt or the Engine's ENGINE_CHANGELOG.txt, is the project's record, so
@@ -280,9 +308,11 @@ is a sentence somebody has to rewrite, so it is reported & left alone.
 
 It was written after the manual pass at v4.0.0 found what it looks for by reading every
 document. Its first run then found five entries whose FATAL field said the opposite of what
-the code does, which nobody reading the documents alone could have seen. v4.3.0's QC pass
-found twenty messages the code raised that no entry documented, with a script of its own,
-which became the messages check at v4.3.1.
+the code does, which nobody reading the documents alone could have seen. HRConvert2's v4.3.0
+QC pass found twenty messages the code raised that no entry documented, with a script of its
+own, which became HRConvert2's messages check at its v4.3.1, & the Engine's at v5.0.0. The marks
+check came of v5.1.7's inspection, which found five such lines among some 380 marks canon had
+restamped, Purple_Team NCR-0052. README.txt says how a mark is chosen.
 What each check cannot see is written above it, as it is in the other two. None of them can
 tell whether a sentence is still true.
 
@@ -296,12 +326,12 @@ name in either passes as one that exists does. A name in neither still fails.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --About The Message Checker--
 
-hrconvert2-messages-cli.php HOLDS THE CODE & THE ERROR CATALOGUE TO EACH OTHER, FROM v4.3.1.
+engine-messages-cli.php HOLDS THE CODE & THE ERROR CATALOGUE TO EACH OTHER, FROM v4.3.1.
 Rule 17 has every warning & every error documented in ERROR_DESCRIPTIONS.txt. The code checkers
 hold an error to its number, & nothing held a warning to anything, or an error to its words, until
 this. It was HRProtect's tests/check_messages.php.
 
-  php Documentation/Build/hrconvert2-messages-cli.php
+  php Documentation/Build/engine-messages-cli.php
 
 It reads every warningEntry(), errorEntry(), quickDie() & refuseCommandForUser() in the entry
 point & in Resources, but ScanCore's own, with PHP's tokenizer, & runs none of it. Its header
@@ -317,6 +347,11 @@ A CALL & A LINE AGREE WHERE ONE COULD BE THE OTHER.
 A placeholder in a line stands for something the call joins to its text, & something the call
 joins stands for a placeholder, or for up to two words the line spells out. Neither stands for a
 sentence, so a call that begins with a name does not agree with every line that ends as it does.
+
+WHAT IT COULD NOT READ IT DID NOT CHECK, & IT SAYS SO, FROM v5.1.8.
+It drops root before it reads. A file that account cannot read, a folder it cannot list & a tree in
+which it finds no message each end it with 2, NOT CHECKED & the reason. Until v5.1.8 such a file
+counted as one with nothing in it, so a tree the account could not read passed every check.
 
 A MESSAGE HELD IN A VARIABLE IS EVERY TEXT THE VARIABLE IS GIVEN THAT CAN REACH THE CALL.
 Each must have its line. A text another call handed back, through list(), cannot be read, so such
@@ -335,6 +370,71 @@ Example's assembly. The other three pass from the Starter's as well.
 
 It is a PHP build tool, gated three ways, as --About Where They Live-- describes. It gives up root
 where it is given it, because it only reads, so it needs no contained run.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--About Planting Faults--
+
+engine-plant-faults.py SHOWS THAT THE SUITES & THE CHECKERS FAIL WHERE THEY SHOULD, FROM v5.1.8.
+A suite that passes says that it found nothing. Whether it could have is what a planted fault shows.
+Canon planted its faults by hand until then, from a workspace nobody else could look in, so what a
+release's notes said of them could be read & not run again. Purple_Team NCR-0010.
+
+  sudo python3 Documentation/Build/engine-plant-faults.py
+  sudo python3 Documentation/Build/engine-plant-faults.py --suite=test_storage
+  python3 Documentation/Build/engine-plant-faults.py --list
+
+engine-faults.txt DECLARES EACH FAULT. It names the suite or the checker that is to catch it, the text
+to change, what to change it to & words of the line it is to be caught by. Failing for another reason
+is not catching it. A fault holds no version & no line number, so a release moves none of them. Where
+the code it was written for has changed, its text is not in the file once, & it is REFUSED rather than
+passed over, so a list that has fallen behind says so.
+
+NOTHING IS PLANTED IN THE TREE THE TOOL IS IN. From the root of the kit it assembles each example a
+fault needs into a new folder in /var/tmp, & in an application it copies that application's tree. Each
+file is written back & held to the digest it had before the next fault is planted, & once the last is
+taken out every suite & checker that was run is run again & must pass. The folder is left, with what
+each run printed.
+
+AN APPLICATION RUNS IT TOO, on the faults its own tree can hold. One for another example is SKIPPED &
+said so. An application keeps faults of its own in a list of its own, & names it with --faults=.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--About The Headers A Page Must Send--
+
+engine-headers.txt LISTS EVERY HEADER AN ANSWER MUST CARRY WHILE ACCOUNTS ARE ON, FROM v5.1.8.
+A signed in page holds its key in its tab, & these keep a page of another site away from it, as
+ABOUT_AUTHENTICATION.txt says. Until then nothing said which headers there must be, so one that was
+missing looked like nothing at all. Purple_Team CAPA-0001.
+
+  sudo bash Documentation/Build/Tests/contained-install.sh php Documentation/Build/Tests/test_headers-cli.php
+
+test_headers-cli.php holds an application to the list. It installs the application, turns accounts on
+& reads the headers of what is answered. It runs in any application as it is. A page only the
+application knows how to ask for is its own suite's to ask for, & headersLacking() in testlib-cli.php
+says what that page's headers lack.
+
+THE ENGINE DOES NOT READ THE LIST. A header its code loses is then missing from the page & still on
+the list, which is how it is seen. Add a new header in both places, & every application is held to it.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--About The Changelog Check--
+
+engine-changelog.py SAYS WHETHER A CHANGE TO THE CODE REACHED A CHANGELOG, FROM v5.1.8.
+Convention 11 has every code change in one, & nothing held anybody to it. Purple_Team ASP-0010.
+
+  python3 Documentation/Build/engine-changelog.py
+  python3 Documentation/Build/engine-changelog.py --staged
+  python3 Documentation/Build/engine-changelog.py --since=v5.1.7
+
+The first asks of everything not committed yet, the second of what the next commit would hold, & the
+third of everything since a release. It fails where a code file changed & neither CHANGELOG.txt nor
+ENGINE_CHANGELOG.txt gained a line. It exits 2, NOT CHECKED, where git could not be asked.
+
+IT READS WHAT git SAYS OF THE CHANGE & NEVER AN ENTRY, so it cannot say that what was written names
+what changed. Read the entry. The tool's own header says how a repository runs it before every commit.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -436,6 +536,10 @@ Anything new added to that directory in PHP carries the same line, & its filenam
 -cli so the constraint is visible in a directory listing. Reading a file to discover that
 it will not run over HTTP is a thing nobody should have to do twice.
 
+THE tools CHECK HOLDS EVERY ONE OF THEM TO THIS, FROM v5.1.7. It reads each file of PHP beneath
+Documentation/Build, whichever folder it is in. A suite keeps root, so it calls requireContainment()
+in the place of the second gate & the third, as --About The Engine's Tests-- says.
+
 Documentation/Build is inside the web root & is served like anything else there.
 A python file has no handler configured, so a web server hands back its source rather than
 running it. Nothing in any of these tools is secret & this project is open source, so that
@@ -489,6 +593,8 @@ Purple_Team's TR-HRConvert2 registers each, & says how it was seen to fail.
 
   hrconvert2-run-suites.sh       Runs every suite in Documentation/Build/Tests inside contained.sh, &
                                  HRConvert2's own hrconvert2-test-*-cli.php once, & reports each count.
+                                 From v4.5.0 it runs each in the runner its own header names, & one that waits
+                                 for a quiet computer & finds none is BUSY, which counts as failed.
                                    sudo bash Documentation/Build/hrconvert2-run-suites.sh --rounds=10
   hrconvert2-test-e2e.py         Tests an installation: its command line, & a file of each kind it
                                  converts, uploaded & converted over HTTP. From v4.4.8 its Part 3 tests
@@ -498,22 +604,50 @@ Purple_Team's TR-HRConvert2 registers each, & says how it was seen to fail.
                                  From v4.4.9 it tests the fallback: an stl Blender converts as the second
                                  choice, the reply's notice, & one the Model pipeline converts, with none.
                                  It holds the Preview program to turning Freestyle off, & the blender profile
-                                 to its environment.
-                                   sudo python3 Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.9
+                                 to its environment. Its Part 4 holds the pages of a PDF, Part 5 archives &
+                                 Part 6 what OpenSCAD's sandbox shows.
+                                 From v4.5.0 its Part 7 holds what a visitor is told: an upload's answer, a scan
+                                 with no verdict, tokens that do not verify, an infected file, a fetch, the logo
+                                 & a download's address. Its Part 8 holds pictures that came out wrong or were
+                                 refused without a reason. Part 7 goes by the installation's settings, so run
+                                 it with user scans on & off, & with --Virus Scanning-- on. Its Part 9 holds a
+                                 server where every visitor must sign in, so run that part alone with
+                                 --Allow Anonymous Visitors-- FALSE. Its Part 2 holds each page of both
+                                 interfaces to engine-headers.txt, where accounts are on.
+                                   sudo python3 Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.5.0
   hrconvert2-test-dropin.py      Tests a drop in against the release it was cut for, & the upgrade it makes.
   hrconvert2-test-signin.py      Tests signing in, in a real browser, with accounts on: the trade, a page
                                  left as its key is traded, & frames, & from v4.4.7 a sign out & a save
                                  across a trade, a trade whose answer is lost, & a slow upload with a pass.
+                                 From v4.5.0 its Part 8 leaves a page by a reload while a trade is due, stays
+                                 on one it was about to leave, & reloads one again before it is back.
                                  It needs Playwright & an account.
   hrconvert2-test-html.py        Validates each page in each state a user reaches it in, as sent & as drawn,
                                  with the Nu Html Checker, & checks that no error reached the browser's
                                  console on the way to it, from v4.4.6. It needs Playwright, Java & vnu.jar.
   hrconvert2-test-egress.sh      Tests that a sandboxed command reaches no network, on a host with pasta.
+  hrconvert2-image-check.py      Judges what -v said on a Docker image, from v4.5.0, so an image that lacks a tool
+                                 it is meant to have is not published. The smoke test in
+                                 .github/workflows/docker-build.yml runs it on each architecture's image, with
+                                 what that image may lack.
+  hrconvert2-test-image-cli.php  Holds that smoke test to its work without Docker, from v4.5.0: a whole image
+                                 passes, & one without FFMPEG, one whose every command refuses & one that
+                                 cannot build its sandbox do not. The host is prepared & the image started as
+                                 README.md says to on Ubuntu.
+  hrconvert2-test-config-cli.php Holds the config.php a release ships to the one the Engine writes, from v4.5.0.
+  hrconvert2-test-requests-cli.php
+                                 Holds what the core makes of a request, from v4.5.0: every input it acts on is
+                                 answered without a page, what belongs to a type taken out of
+                                 --Allowed Conversion Types-- is not run & not offered, each list of formats
+                                 decides what a request gets, & one whose tokens did not verify, or that signed
+                                 nobody in where every visitor must sign in, is refused.
   hrconvert2-plant-faults.py     Plants each fault hrconvert2-faults.txt declares, one at a time, & says
                                  whether the tool it names caught it & passed again once it was taken out.
                                  From v4.4.8 it fills {version} in a fault's command in from the tree.
                                  From v4.4.9 it copies the tree to /var/tmp, which the contained runner
-                                 sees, so a fault an Engine suite must catch can be planted.
+                                 sees, so a fault an Engine suite must catch can be planted. From v4.5.0 a
+                                 fault may name the settings it wants, & is skipped where the installation it
+                                 is planted in has them otherwise.
 
 The runner changes nothing an installation keeps. The end to end test leaves what a visitor's
 conversions leave: a session of its own, which the installation's sweep takes away, & its log
@@ -521,6 +655,8 @@ lines. From v4.4.8 it reads the model lists from the installation's config.php, 
 & what its log gained, & runs the host's blender as root & outside any sandbox: on fixed programs of
 its own, to make a blend & to ask whether NumPy imports, & on the installation's own program, to read
 that blend & an x3d of its own, with Python's shell calls replaced by a recorder that runs nothing.
+From v4.5.0, where --Virus Scanning-- is on, it writes the harmless text every scanner knows into a
+picture it uploaded itself, in its own session's folder, as a scanner that learned of a file later finds it.
 From v4.4.9 it reads the Preview program from its Preview pipeline as well, & runs it on an obj of
 its own with Freestyle turned on & with what it draws printed in its place, & reads the blender
 profile from its convertCore.php. It runs NumPy's version command as the installation's manifest

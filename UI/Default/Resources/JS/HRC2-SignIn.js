@@ -34,6 +34,11 @@
 // / the network or to a page left during it, ended the sign in with the warning that somebody else may have held a copy of the key.
 // / From v4.4.7 an upload is sent with a pass the core gives for it, which signs it in however long it takes. A long upload was judged
 // / by a key traded & spent while it was sent, & was kept as a visitor's or refused.
+// / From v4.5.0 a page being left begins no trade, however it is left, as leave() says, as HRCloud3 v1.1.6 found & fixed in the copy it took
+// / of this file. A page goes on running after a reload or an address begins, until the next one arrives, & a browser hands the next one
+// / what the tab held as the first was left. So a trade begun between the two spent the key the next page found, & ended the sign in with
+// / the warning that somebody else may have held a copy of it.
+// / From v4.5.0 a page reloaded again before it is back stays signed in too, as start() says. Until then it was signed out, & nothing said why.
 // /
 // / <3 Open-Source
 // / -----------------------------------------------------------------------------------
@@ -49,7 +54,9 @@ var HRC2SignIn = {
   ticker: null,
   worker: null,
   hooked: false,
-  leavingUntil: 0,
+  leaving: false,
+  staying: null,
+  made: 0,
   presenting: 0,
   signingOut: false,
   pending: '',
@@ -71,20 +78,26 @@ var HRC2SignIn = {
   // / a page of another site gave the tab, so it may. Over plain HTTP it is taken up only on a reload, on back or forward, or on a page
   // / reached from one of this site's own pages, & never in a tab that came from a page of another site or that such a page still holds.
   tabIsTrusted: function () {
-    var kind = '';
-    var entries = null;
     var cameFrom = document.createElement('a');
     var held = true;
     if (window.isSecureContext) return true;
     try { held = !!window.opener; } catch (thrown) { held = true; }
-    try { entries = (window.performance && typeof window.performance.getEntriesByType === 'function') ? window.performance.getEntriesByType('navigation') : null; } catch (thrown) { entries = null; }
-    if (entries && entries.length) kind = String(entries[0].type || '');
-    else if (window.performance && window.performance.navigation) kind = (window.performance.navigation.type === 1) ? 'reload' : ((window.performance.navigation.type === 2) ? 'back_forward' : 'navigate');
     if (document.referrer) {
       cameFrom.href = document.referrer;
       return cameFrom.host === window.location.host;
     }
-    return !held && (kind === 'reload' || kind === 'back_forward');
+    return !held && this.wasAskedForAgain();
+  },
+
+  // / Say whether the user asked for this page again, by a reload or by back or forward, rather than being sent to it by a link, an address
+  // / or a form. A browser that does not say is answered no.
+  wasAskedForAgain: function () {
+    var kind = '';
+    var entries = null;
+    try { entries = (window.performance && typeof window.performance.getEntriesByType === 'function') ? window.performance.getEntriesByType('navigation') : null; } catch (thrown) { entries = null; }
+    if (entries && entries.length) kind = String(entries[0].type || '');
+    else if (window.performance && window.performance.navigation) kind = (window.performance.navigation.type === 1) ? 'reload' : ((window.performance.navigation.type === 2) ? 'back_forward' : 'navigate');
+    return kind === 'reload' || kind === 'back_forward';
   },
 
   // / Say whether this page is shown inside a page of another site, from v4.4.4. Every page asks a browser to refuse that with its
@@ -113,12 +126,33 @@ var HRC2SignIn = {
   // / Keep the key in memory & in the tab, or forget it in both. A page inside a page of another site forgets it, from v4.4.4.
   // / From v4.4.7 the number of a trade under way rides beside the key in the tab until the trade is answered, so a page left during it
   // / asks again with the same number. A number belongs to the key it was made for, & goes with it.
+  // / From v4.5.0 when the key came is kept as well, & a page being left when a new one comes is held to the new key's life.
   keep: function (key, reviving) {
+    var isNew = false;
     if (key && this.framedByAnotherSite()) key = '';
-    if ((key || '') !== this.key) this.pending = '';
+    isNew = ((key || '') !== this.key);
+    if (isNew) { this.pending = ''; this.made = Date.now(); }
     this.key = key || '';
     try { window.name = this.key ? this.prefix + this.key + (reviving ? ':R' : '') + (this.pending ? ':T' + this.pending : '') : ''; }
     catch (thrown) { /* A tab that refuses window.name loses its key on a reload, & nothing else. */ }
+    if (isNew && this.leaving) this.leave();
+  },
+
+  // / Begin no trade while this page is being left, from v4.5.0. The page that comes next finds the key this tab held as this one was left,
+  // / & trades it, so this one must not have spent it meanwhile. A browser says a page is being left & never that it was not, because the
+  // / user may stay, or what was asked for may be a download. So the hold lasts until the key has one interval left to live, & the page
+  // / trades then where it is still here, & goes on as before. A trade under way as the page is left is asked again by the next page.
+  leave: function () {
+    var self = this;
+    if (this.staying) clearTimeout(this.staying);
+    this.staying = null;
+    this.leaving = (this.key !== '');
+    if (this.leaving) this.staying = setTimeout(function () { self.exchange(null); }, Math.max(0, this.heldUntil() - Date.now()) + 100);
+  },
+
+  // / When a page being left trades its key after all, from v4.5.0, which is one interval before the key's life is over.
+  heldUntil: function () {
+    return this.made + (this.life - this.interval) * 1000;
   },
 
   // / Make the number a trade is sent with, from v4.4.7: 32 hexadecimal digits from the browser's own source of randomness, or an empty
@@ -191,7 +225,8 @@ var HRC2SignIn = {
 
   // / Trade the key for a new one. Every caller waiting on a trade already under way is answered by that one.
   // / From v4.4.4 no trade is begun while a form is taking the page away, because its answer would be lost with the page, & the next page
-  // / would trade the key this one spent, which ends the sign in. The page that comes next trades the key it was sent with.
+  // / would trade the key this one spent, which ends the sign in. The page that comes next trades the key it was sent with. From v4.5.0
+  // / none is begun however the page is being left, as leave() says.
   // / From v4.4.7 no trade is begun while an action askWithKey() sent is answered.
   // / From v4.4.7 a trade is sent with a number of its own, kept beside the key until any answer comes, & a trade that met no answer is
   // / asked again with the same key & the same number. Its answer may have been lost after the core traded the key, & the core answers
@@ -201,7 +236,8 @@ var HRC2SignIn = {
     var self = this;
     var fields = null;
     if (this.waiting) { if (onDone) this.waiting.push(onDone); return; }
-    if (!this.key || this.presenting > 0 || Date.now() < this.leavingUntil) { if (onDone) onDone(false); return; }
+    if (this.leaving && Date.now() >= this.heldUntil()) this.leaving = false;
+    if (!this.key || this.leaving || this.presenting > 0) { if (onDone) onDone(false); return; }
     this.waiting = onDone ? [onDone] : [];
     if (!this.pending) {
       this.pending = this.nonce();
@@ -256,7 +292,8 @@ var HRC2SignIn = {
 
   // / Add the key to every request this page sends its core, a form posted, a request a script sends & an upload alike.
   // / A form waits for a trade already under way, so a page that is left carries the newest key. From v4.4.4 so does a form a script sends,
-  // / as every button that goes to another page does, & once a form that takes the page away is sent, no trade is begun for ten seconds.
+  // / as every button that goes to another page does, & once a form that takes the page away is sent, no trade is begun, as leave() says.
+  // / From v4.5.0 a page the browser says is being left, by a reload, an address, a link or anything else, begins none either.
   // / A form sent out of this page & its frames, into a new tab or a window of its own, carries no key & waits for nothing, because
   // / the page it opens never holds one. From v4.4.6 that is any target but this page or a frame of it, as a browser reads it.
   // / From v4.4.7 an upload, which is a request a script sends with a form carrying a file, is sent once the core has given a pass for
@@ -298,7 +335,7 @@ var HRC2SignIn = {
     // / Sends a form with the newest key, & begins no trade while it takes the page away.
     var send = function (form, target) {
       stamp(form);
-      if (leaves(target)) self.leavingUntil = Date.now() + 10000;
+      if (leaves(target)) self.leave();
       submitter.call(form);
     };
     if (this.hooked) return;
@@ -333,8 +370,9 @@ var HRC2SignIn = {
         return;
       }
       stamp(form);
-      if (leaves(target)) self.leavingUntil = Date.now() + 10000;
+      if (leaves(target)) self.leave();
     }, true);
+    window.addEventListener('beforeunload', function () { self.leave(); });
   },
 
   // / Say whether a request's body is a form carrying a file, which is an upload, from v4.4.7. A browser that cannot list a form's
@@ -422,6 +460,9 @@ var HRC2SignIn = {
   // / lifetime holds what the account panel says once a file lifetime is saved, could not be saved or met no answer, from v4.2.3.
   // / The bar's buttons are bound here, & a sign in that ends says why in the bar & goes home, where the server decides what is shown.
   // / A page that is not signed in with a key in its tab trades it once & loads again, & gives up if it comes back unsigned a second time.
+  // / From v4.5.0 one the user asked for again before it was back is not one that came back, whatever the tab says, so it trades & loads
+  // / again too. What this file loads again is sent by a form, which a browser never calls a reload, so a page that keeps coming back
+  // / unsigned still gives up by itself.
   // / From v4.4.7 a page whose tab holds the number of a trade under way when the page before it was left sends its first trade with it.
   start: function (options) {
     var trusted = !this.framedByAnotherSite() && this.tabIsTrusted();
@@ -450,7 +491,9 @@ var HRC2SignIn = {
     this.tokens = options.tokens || this.tokens;
     this.onOutcome = options.onOutcome || null;
     if (trade) stored = stored.substring(0, stored.length - trade[0].length);
+    if (!options.signedIn && /:R$/.test(stored) && this.wasAskedForAgain()) stored = stored.replace(/:R$/, '');
     this.key = stored.replace(/:R$/, '');
+    this.made = Date.now();
     this.pending = trade ? trade[1] : '';
     this.hook();
     if (this.signedIn && stored) {

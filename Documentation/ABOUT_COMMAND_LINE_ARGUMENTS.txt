@@ -14,8 +14,7 @@ v3.7.8.
 This plain text file describes the command line arguments HRConvert2 accepts & how to use them.
 
 HARDWARE REQUIREMENTS ...
-This application requires at least a Raspberry Pi Model B+ or greater.
-This application will run on just about any x86 or x64 computer.
+See the application's README, where its requirements are kept & checked.
 
 DEPENDENCY REQUIREMENTS ...
 What the Engine itself needs is Resources/Engine/depends.php, & --setup installs it with the application's own half. Run  php <entry point> -v  to see what an installation has.
@@ -119,6 +118,7 @@ code that root then runs. To correct anything, run -fp instead.
   -h, --help                  Display the built in help message.
   --help-all                  Display every option of every command, by section.
   --status                    Report listener, budget & data location state.
+  --status --watch            Watch what a running instance is doing, live. From v5.1.8.
   -c, --clean                 Sweep expired sessions from both data locations.
   -c=<minutes>                Sweep sessions older than that many minutes.
   -c=now                      Sweep every session regardless of age.
@@ -159,6 +159,7 @@ same reason, & --rotate-secret stops & restarts the listener through it. See the
 Root refuses an installation another account could change, & only the repairs run on one.
 See --CLI User Account Considerations--.
 The -v, -h, --help-all, --status & --pipeline arguments work when run as any user, & so do --workflow --list, --check & --export.
+--status --watch requires root or the web server user. Root draws, & a process of the web server user's asks the listener.
 --workflow --install, --install-staged & --remove require root.
 --workflow --discard-staged requires root or the web server user, & root hands it to the web server user.
 --account requires root or the web server user, & root hands it to the web server user.
@@ -245,18 +246,19 @@ It is reported as unaccounted, can be set by hand, & cannot be reset, because no
 model knows what it should be. This is how the utility survives a release that adds a setting
 before anybody updates the model.
 
-A SETTING MARKED BY HAND IS CHANGED ONLY IN config.php, FROM v4.4.0.
-Automatic updates & the four settings that go with them, & two more, each let the application
-change itself or the host without a person. The two are --Environment Manager May Repair-- & the
-setting --Environment Manager May Rewrite Configs--. The utility shows each with BY HAND beside
+A SETTING MARKED BY HAND IS CHANGED ONLY IN config.php, FROM v5.1.0.
+Automatic updates & the four settings that go with them, & three more, each let the application
+change itself or the host without a person. The three are --Environment Manager May Repair--, the
+setting --Environment Manager May Rewrite Configs-- & --Allow Unprivileged Namespaces--, which lets
+-fp switch a restriction of the host's kernel off. The utility shows each with BY HAND beside
 its value, & set, reset, reset all, --reset-all-defaults, --reset-default-section & the option
 --reset-default-variable leave each alone & say so. --config --repair still adds one that is
 missing, at its default, because a file missing one cannot start.
 
-AN EXPRESSION IS TYPED AS config.php HOLDS IT, FROM v4.4.0.
+AN EXPRESSION IS TYPED AS config.php HOLDS IT, FROM v5.1.0.
 A setting of type expression, such as $LogDir or $SpinnerColor, takes a quoted value, such as
 'BLUE', or another setting, alone or joined to quoted values with a dot, such as $ButtonStyle or
-$ConvertLoc.'/Logs', & is written as typed. Anything else is refused. Until v4.4.0 an expression
+$ConvertLoc.'/Logs', & is written as typed. Anything else is refused. Until v5.1.0 an expression
 was written as quoted text, so a reset of Directory Information gave $LogDir, $HomeLoc & $BackupLoc
 paths no folder has.
 
@@ -313,7 +315,7 @@ configure & repair additionally require Setup Core.
   --setup --install-service                Install the listener service & the Environment Manager timer.
   --setup --install-complete               Install HRConvert2 & every dependency. Seven stages.
   --setup --reinstall-existing             Reinstall this installation in place.
-  --setup --subsystem=<Name>               Restrict the operation to one subsystem.
+  --setup --subsystem=<Name>               Restrict the operation to one subsystem, by its name or by whole words of it.
   -y, --yes                                Skip the confirmation prompt.
 
 EVERY OPTION ABOVE IS USED WITH --setup & NEVER ON ITS OWN.
@@ -341,7 +343,7 @@ Removing every dependency in the manifest would take PHP, Apache & the package m
 & leave a host that cannot be recovered without physical access. A dependency belonging to the
 Core subsystem, or a required part of the Sandbox subsystem, is never removed at all.
 
---check-depends & -v NAME EVERY DEPENDENCY APPROVAL THAT IS NOT CURRENT, FROM v4.4.2.
+--check-depends & -v NAME EVERY DEPENDENCY APPROVAL THAT IS NOT CURRENT, FROM v5.1.0.
 The record of the application & the record of each pipeline say who approved each dependency &
 until when. -v counts the approvals that are current under Dependency approvals, & names in one line
 for each record those that have lapsed, are invalid or are not yet audited. --check-depends lists each
@@ -351,10 +353,11 @@ because an approval that is not current is work to do. Where --Require Current D
 is TRUE, -v names each pipeline that is not offered for one under Installed pipelines.
 See ABOUT_DEPENDENCIES.txt.
 
-AN INSTALL OF A SUBSYSTEM COVERS WHAT IT REQUIRES, FROM v4.4.1.
+AN INSTALL OF A SUBSYSTEM COVERS WHAT IT REQUIRES, FROM v5.1.0.
 --install-depends with --subsystem installs what the subsystem declares, & what its entries
 require from another subsystem, & that one's own requirements, & names those once before the
-list. Calibre requires libOpenGL, which 3D Models declares, so an install of Ebooks installs it.
+list. In HRConvert2, Calibre requires libOpenGL, which its 3D Models declares, so an install of its
+Ebooks installs libOpenGL.
 --uninstall-depends removes only what the subsystem declares, & never what it requires.
 
 --install-depends & --update-depends ALSO MAKE THE COPY OF BUBBLEWRAP EVERY SANDBOX RUNS.
@@ -412,7 +415,7 @@ Requires the Pipeline Core component. Needs no privileges. It reads & reports & 
 
 --verify is the one worth running after any change. A pipeline can be pinned, installed &
 syntactically valid & still never load, & nothing else reports it.
-An option --pipeline does not know is answered with the list above & exits 2, from v5.1.1ur.
+An option --pipeline does not know is answered with the list above & exits 2, from v5.1.7.
 --describe names what a pipeline cannot run without on its Needs line, & --check-depends says
 where each pipeline is offered, from v4.2.1. See ABOUT_PIPELINE_COMPONENTS.txt.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -503,7 +506,9 @@ Requires the Storage Core & the Encryption Core, & an application that keeps its
   --storage --encrypt <library>            The same, for one library, which must be at the install or the user level.
                                            From v5.1.0 a library whose users may raise it to either level is
                                            walked too, & each space in it at the level its user chose. A space at
-                                           none is left as it is, & counted.
+                                           none is left as it is, & counted. From v5.1.7 a space that
+                                           compresses has each file it encrypts compressed too, but a file whose
+                                           name says it is compressed already.
   --storage --keys                         Print which data keys each library records its files need, one to a
                                            line, & whether every record could be read. -fp runs it, & root runs it
                                            to learn which backup of the key a library needs. It asks nothing.
@@ -617,13 +622,13 @@ Engine cannot be loaded, -h lists only -v & -h & says that the Engine's commands
 because the Engine could not be loaded, & -v names the component that failed. Until v4.2.4 -h
 listed every command whether or not the Engine could run it.
 
-THE HELP IS ONE TABLE, BY SECTION, FROM v5.1.1ur.
+THE HELP IS ONE TABLE, BY SECTION, FROM v5.1.7.
 Information, Installation, Updates, Sessions, Listener, Accounts, Pipelines & workflows, Storage
 where the libraries are encrypted, & Development, each with every command it holds & the targets
 of -u, -c & -k beneath their command. The application's own arguments follow as a section named
 after the application, then the notes & the application's own sections.
 
---help-all PRINTS THE SAME TABLE WITH EVERY OPTION OF EVERY COMMAND, FROM v5.1.1ur.
+--help-all PRINTS THE SAME TABLE WITH EVERY OPTION OF EVERY COMMAND, FROM v5.1.7.
 The options of --setup, --config & --pipeline are indented beneath each command. Each is read from
 the same rows --setup on its own & --pipeline with an option it does not know print, so an option
 is described in one place. --help-all works when run as any user. It is the Engine's, so where the
@@ -686,7 +691,7 @@ secret would reduce that authorization to one guessable string.
 
 REQUIREMENTS.
   $EnableAutoUpdates must be TRUE in config.php. The default is FALSE. Turn it on in config.php
-  itself, because from v4.4.0 --config shows it & never changes it. Until it is on, -u changes
+  itself, because from v5.1.0 --config shows it & never changes it. Until it is on, -u changes
   nothing, exits 1 & names this installation's own config.php.
   The server must be able to reach the update source. Many deliberately cannot.
   The update runs as root. The folder holding the installation & the --Proprietary
@@ -710,12 +715,20 @@ WHICH VERSION IS INSTALLED.
   A partial version such as v3.6 is refused, because it names a series rather than a release.
   An update to the version already installed is refused as unnecessary.
 
-WHAT HAPPENS TO THE CONFIGURATION.
+WHAT HAPPENS TO THE CONFIGURATION, WHERE THE RELEASE BRINGS NO config.php. FROM v5.1.8.
+  An application may ship none, as HRCloud3 ships none, so that unpacking a release over an
+  installation keeps the one there. An update keeps it too, whole: every setting, array & comment
+  in it, & any the administrator added. The new release's own --config --repair then adds each
+  setting it needs that the file lacks, at its default, & the update NAMES each at its end.
+  Where one cannot be added the update is rolled back, & the file is as it was. Until v5.1.8 such an
+  application could not be updated here at all, & error 29006 said so in the log. Purple_Team NCR-0042.
+
+WHAT HAPPENS TO THE CONFIGURATION, WHERE THE RELEASE BRINGS ONE.
   The new release provides the file structure, the comments & the set of settings that exist.
   The live installation provides the value of every setting that exists in both.
   A setting that is new in the release keeps its new default.
   A setting that was removed in the release is discarded, & is NAMED at the end of the update,
-  from v4.4.9. The previous installation, which the update keeps, still holds its value.
+  from v5.1.7. The previous installation, which the update keeps, still holds its value.
   A setting whose name was corrected is treated as a removal & an addition. No attempt is
   made to guess that two differently spelled names mean the same thing.
 
@@ -723,12 +736,12 @@ WHAT HAPPENS TO THE CONFIGURATION.
   An array cannot be rewritten without reformatting it, & a partial merge of a two hundred
   element format list is worse than either version. Any array whose value differed from the
   new default is NAMED at the end of the update so the change can be reapplied by hand,
-  whether it is written on one line or on several. Until v4.4.9 one on several was reset & not
+  whether it is written on one line or on several. Until v5.1.7 one on several was reset & not
   named, & so was any setting with a comment after it on its line.
 
 HOW THE REPLACEMENT IS PERFORMED.
   The release is downloaded & unpacked in a private working folder beside the installation.
-  The configuration is merged there, before anything touches the installation.
+  The configuration is merged or kept there, before anything touches the installation.
   The prepared release is moved next to the installation, on the same filesystem.
   The live data directory is moved into it, so no session is lost.
   The installation & the prepared release are then exchanged by two rename operations.
@@ -793,6 +806,30 @@ that user saw, because the state file belongs to that user & root reads none of 
 then names root as asking, & the web server user as answering. That is the true picture.
 
 This argument works when run as any user.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--About  --status --watch--
+
+Draws what a running instance is doing, about once a second, until Ctrl-C, or q & Enter, ends it. From v5.1.8.
+
+  sudo php convertCore.php --status --watch
+
+It shows the budget, the load & the memory, each job by the pipeline it runs & how long it has run, how
+many were done, failed, fell back, were refused by a gate, were deferred & were ended by force, the
+managers, & each disk by number. ABOUT_MANAGERS.txt says what each figure is, under --About The Looking Glass--.
+
+IT SHOWS NOTHING SENSITIVE OR PERSONAL. There is no file, folder, account, address or session in it, so a
+picture of it may be shown to anybody.
+
+IT ONLY LOOKS. Nothing it does changes anything, no job waits for it, & it writes nothing to the log.
+
+Where its output is not a terminal, or the terminal calls itself dumb, it prints one plain frame & ends, so
+a script may read it. It is 44 columns wide, which fits a phone.
+
+It exits 0 once it has drawn a frame, whatever the frame says, & 1 where it was refused.
+
+This argument requires root or the web server user. No other account can ask the listener anything.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

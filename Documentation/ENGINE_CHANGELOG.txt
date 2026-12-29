@@ -14,8 +14,7 @@ v4.3.3.
 This file contains a list of itemized changes made in each iteration of the Engine.
 
 HARDWARE REQUIREMENTS ...
-This application requires at least a Raspberry Pi Model B+ or greater.
-This application will run on just about any x86 or x64 computer.
+See the application's README, where its requirements are kept & checked.
 
 DEPENDENCY REQUIREMENTS ...
 What the Engine itself needs is Resources/Engine/depends.php, & --setup installs it with the application's own half. Run  php <entry point> -v  to see what an installation has.
@@ -23,6 +22,574 @@ What the Engine itself needs is Resources/Engine/depends.php, & --setup installs
 <3 Open-Source
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
+
+--------------------
+COMMIT 12/24/2026
+v5.2.1 - Six corrections in the Engine, for every product. Purple_Team WO-0024, part 1.
+
+-v5.2.1.
+-v5.1.8, below, was finished & never released by itself. It is released here, whole & unchanged, so from v5.1.8 in a document means from this release.
+-The kernel, the Engine & its config-template.php, the Environment & Workflow Cores, the Scad pipeline & the Example's core are v5.2.1, & each pin of them moved. What v5.1.8 finished keeps v5.1.8.
+-Every time zone PHP runs with is accepted. 128 of the 419 PHP 8.3 offers ended every page & every command with error 4, America/Sao_Paulo & Asia/Dubai among them. Purple_Team NCR-0076.
+-A session keeps its files as the server's day turns. Its second token says which day it began & is signed for it, so a page finds the same folder for as long as --File Deletion Age Threshold-- keeps it. Purple_Team NCR-0076.
+-Each session that is open as this is installed ends, once, because its token says no day. Its files are swept as they would have been. Nobody who is signed in is signed out, & the logfile is named for each day as before.
+-Expired sessions are swept before a request's own folders are made, & not after. Once a page had been open for --File Deletion Age Threshold--, a conversion of a file uploaded since failed at the first asking, & so did an upload to a page left alone that long.
+-A file that is gone no longer ends a request for several. verifyFile() refuses it with a warning that names it, the others are done, & takeFilesLeftOut() hands its name to the application. The Example prints a line for it in its answer. Errors 14002 & 3002 are retired. Purple_Team NCR-0078.
+-A stale staged copy that cannot be deleted costs its own file, & error 14001 no longer halts.
+-The Example calls a download complete where any file asked for was staged, as it does a conversion, & names the rest.
+-A name, a Glob & a Regex in a workflow's step are counted in characters, as ABOUT_WORKFLOWS.txt says, & not in bytes. A name is held to 240 bytes as well, because a disk keeps 255. Purple_Team NCR-0078.
+-A result that is given no name loses its file's last extension & nothing else. v1.pngs.png became v1s.gif, & Photo.PNG became Photo.PNG.gif. Purple_Team NCR-0078.
+-A result may be named 0. One made of 0.png with no name given, or of any file given that name, ended the request in a PHP error, because PHP reads 0 as false.
+-test_sessions-cli.php is new. It sets PHP to every zone it lists, serves one installation from two zones that are never on the same day, & asks the Engine's verifyFile(), or the one an application's core still carries.
+-testlib-cli.php has the kernel issue a pair of tokens, with issueTokens(), & serves with the PHP settings a suite names. test_pdf_pages-cli.php signs none of its own.
+-A container started with --security-opt seccomp=unconfined & --security-opt apparmor=unconfined builds the sandbox. Until now neither those nor --cap-add SYS_ADMIN, the options the documents named, ever let it, so most conversions there were refused & the rest ran unprotected. Purple_Team NCR-0018.
+-A sandbox that may mount no /proc of its own shares the one it stands in, read only. verifySandboxLauncher() asks for one of its own first, as before, & has a sixth answer, which sandboxCommand() & the Scad pipeline build with. Where one of its own is given nothing changes.
+-A tool in a sandbox that shares its /proc can read the names, command lines, mounts & connections of the other processes there, & not their memory, environment or open files. -v says so on a line of its own, Sandbox /proc. ABOUT_NETWORK_ISOLATION.txt says what that costs.
+-What the Engine tells an administrator of a container names what works: --Require Sandbox On Docker-- in config.php, the Sandbox line of -v, the environment check, the warning that no sandbox was built, & errors 8002, 9103, 9205 & 27007. ABOUT_NETWORK_ISOLATION.txt has the profile an Ubuntu host needs, & how to keep the rest of Docker's filter.
+-The command error 27007 gives to try a sandbox by hand works. It showed no /lib64, so it failed on a server whose sandbox works.
+-test_container-cli.php is new. It covers the parts of /proc Docker covers, & asks for each conversion this machine makes before & after.
+
+--------------------
+COMMIT 12/23/2026
+v5.1.8 - What this release moves. Purple_Team WO-0021.
+
+-v5.1.8.
+-The kernel, the Engine & its settings, the Setup, Dependency, Environment, Pipeline, Authentication, Storage & App Cores, the Request & Resource Managers, twenty three pipelines, imageMagickDecoders.php & the shared tools that changed are v5.1.8, & each pin of them moved. README.txt says what an application does to take them.
+-A config.php needs --Maximum Fallback Runtime--, so $RequiredConfigVersion is v5.1.8 in each example. --config --repair adds it, & keeps every value an administrator set.
+-engine-approvals.py wrote every approval record & every pipeline's README.md again, for the stamps & the header's words. No approval changed.
+-ENGINE_RECONCILIATION_HRCONVERT2.txt & ENGINE_RECONCILIATION_HRCLOUD3.txt are those products' own records, to HRConvert2 v4.4.9 & HRCloud3 v1.1.6.
+-Each file this release changed says in its header where an application's requirements are, in the words of Purple_Team WO-0009.
+-test_listener-cli.php & test_looking_glass-cli.php wait up to five minutes for a quiet machine, because a listener lets no job in on a busy one. Where it stays busy each says so & ends with 75.
+-test_dyno_engine-cli.php skips a pipeline whose tool is installed & too old, as it skips one whose tool is not there.
+-The comment above --Application Name String-- in config.php says what changing it does to the installation's secret & to the listener. ERROR 31021's description says so too.
+
+--------------------
+COMMIT 12/23/2026
+v5.1.8 - A change to the code is held to a changelog. Purple_Team ASP-0010.
+
+-v5.1.8.
+-engine-changelog.py is new, in Documentation/Build. It fails where a code file changed & neither CHANGELOG.txt nor ENGINE_CHANGELOG.txt gained a line, before a commit with --staged, or since a release with --since=.
+-It asks git which files a change touches, & reads none of them. Its header says how a repository has it run before every commit.
+-test_checkers-cli.php holds it to repositories made for the run, & needs git for that.
+
+--------------------
+COMMIT 12/23/2026
+v5.1.8 - A list of the headers a page must send, held to in every application. Purple_Team CAPA-0001 & ASP-0001.
+
+-v5.1.8.
+-Documentation/Build/engine-headers.txt lists each response header an application must send while accounts are on, what it must say & whether it may be sent twice.
+-test_headers-cli.php is new. It installs an application, turns its accounts on & holds what it answers to that list: a visitor, each page of the sign in, a sign in refused & one let in, & a user who signed in. Any application runs it unchanged.
+-testlib-cli.php reads the list with headersRequired(), & headersLacking() says what an answer lacks of it. An application's own suite hands it the headers of each page only that application draws.
+-testlib-cli.php installs & serves an application for a suite, with hostApplication(), runHosted(), startServing(), askServed() & stopServing(). test_pdf_pages-cli.php uses them too.
+-The Engine sends the headers it sent before, & reads nothing to do it.
+
+--------------------
+COMMIT 12/23/2026
+v5.1.8 - The looking glass. Purple_Team WO-0017.
+
+-v5.1.8.
+---status --watch draws what a running instance is doing about once a second: the budget, the load, the memory, each job by the pipeline it runs, how the work of every job ended, the managers & each disk by number.
+-It shows nothing sensitive or personal. It draws numbers, times, versions & words from the code, & no file, folder, account, address or session.
+-Root & the web server account may run it. Where root does, root's own process draws, & a process of the web server account that holds no terminal asks the listener & hands each answer down a pipe. The side that draws checks every value, & what is not a number in its bounds or a word on a list is a dash.
+-No job waits for it, & a look writes nothing to the log, whatever --Enhanced Logging Verbosity-- says.
+-A figure nobody measured is a dash & never a zero. A late answer is shown with its age, & a listener that is stopped or runs an earlier release is said to.
+-Ctrl-C, q & Enter, a stop signal & an error of PHP's each leave the terminal as it was found, & no line typed meanwhile is left for the shell. Where the output is no terminal, one plain frame is printed.
+-Each job says which pipeline it runs as it begins, in a message nobody answers, & hands how its work ended back with its budget: done, failed, fell back & refused by the gate. The Resource Manager counts those, the jobs it deferred & the jobs it ended by force, since it started.
+-$EngineLookingGlassRows in the contract adds an application's own rows. An application with no listener is seen through those alone.
+-The Engine pins Resources/Engine/Managers/lookingGlass.php with its managers. Nothing in config.php changed, & a running listener has to be restarted to be seen into.
+-The Resource Manager hands the Worker Manager the start time a late worker was registered with, so a number the kernel has given another process is not signalled.
+-pollSystemResources() says which of the load & the memory it read, & findStaleWorkers() which workers ran out of time.
+-runAsAccount() closes what it was handed & becomes the account through closeInheritedStreams() & becomeAccountForGood(), which the looking glass uses too.
+-Typed on its own, --watch is said to be an option of --status.
+-test_looking_glass-cli.php is new.
+
+--------------------
+COMMIT 12/23/2026
+v5.1.8 - The library calls nothing of an application's. Purple_Team WO-0021.
+
+-v5.1.8.
+-Twelve functions each application copied from the Example are the Engine's & the library's own. verifyFile(), placeSessionFile(), findFreeOutputName(), getFiles(), extensionIsDangerous() & loadFilesPipeline() are in engine.php, pipelineIsOffered(), operationFamilyFormats(), metadataOperationFormats() & previewOperationFormats() in the Pipeline Core, & coverResolvedImageMagickPolicy() & resolveImageMagickConfigDir() in the shared module imageMagickDecoders.php.
+-An application that defines any of them takes its own out as it takes this Engine, or PHP stops as it loads.
+-What a file is judged by is still the application's, through its contract. DangerousFiles is the names & extensions no file may have & ModelInputFormats the models a user may hand over. An application that maps neither has the Engine's own refusals & every model the Preview pipeline reads.
+-Errors 14001, 14002, 14003, 14005 & 14006 are raised by engine.php.
+-Identify & Trace name imageMagickDecoders.php among their shared modules.
+-A page is drawn without the Pipeline Core as before. The Example asks that core through pipelineCoreList(), which answers with nothing where it is not loaded.
+-README.txt's table has no functions in it, & HRDyno copies none.
+-Harden how a fetched file is kept & placed.
+-Harden how a scan's log is read.
+
+--------------------
+COMMIT 12/23/2026
+v5.1.8 - What the products' notes & records asked of canon. Purple_Team WO-0009, WO-0016, NCR-0009, NCR-0034, NCR-0042 & NCR-0070.
+
+-v5.1.8.
+--u installs a release that ships no config.php, as HRCloud3's do. The installation's own is carried whole, & the release's --config --repair adds each setting it needs. The update names each one it added. Until now it refused such a release. Purple_Team NCR-0042.
+--u says where it stopped, wherever it did. Three of its ends left the terminal with nothing.
+-A request may run two minutes longer than --Stream Duration Timeout-- allows a stream, however long that is. Its minutes were added as seconds, so one allowed 21 minutes or more was cut short at 20. Run -fp once, which writes PHP's limit.
+-An application whose contract gives no folder the served role is told so by -v & -fp. Until now each warned of a folder nothing was to be served from.
+-A bootable image is refused for the want of our boot files only where one of them goes into it. Purple_Team NCR-0070.
+-$StopCounter is gone from ten pipelines & the Example, & --RAR Archive Method-- from the Example. Nothing read either. An old config.php may keep the second, & nothing reads it there.
+-engineConfig.php says what an application's argument handler returns, which has set the command's exit status since v4.3.1.
+-ABOUT_AUTHENTICATION.txt names HRConvert2 where it tells of HRConvert2's releases, & cites no tool canon does not carry. The documentation checker finds a mark that names a release there never was. Purple_Team NCR-0009 & NCR-0070.
+-A suite stops & says why where the machine lacks what it needs: PHP's mbstring or sodium, or a sandbox another account may build. Until now it failed checks that say nothing of the reason. The tests' README.txt lists what each needs. Purple_Team NCR-0034.
+-Both code checkers find a suite that lifts, runs, reads or writes anything above requireContainment(). Purple_Team NCR-0070.
+-New test_updater-cli.php installs a release & updates it, with a config.php an administrator has written in. test_events-cli.php has two processes begin one record at the same moment & loses no event.
+-A header names no hardware, & points to the application's README. CODING_CONVENTIONS.txt says when a file's header is brought up to it. Purple_Team WO-0009.
+-The six wrappers under the tools' old names stay until every application runs the new ones. HRConvert2 v4.4.9 & HRCloud3 v1.1.6 do not yet.
+
+--------------------
+COMMIT 12/23/2026
+v5.1.8 - Canon declares the faults its tests are held to, & anybody may plant them. Purple_Team NCR-0010.
+
+-v5.1.8.
+-New engine-plant-faults.py plants one fault at a time in a copy of the tree, runs the suite or the checker that is to catch it, & says whether it did by the words it was to say. Then it takes the fault out & all of them must pass.
+-New engine-faults.txt declares the faults. Canon planted its own by hand until now, so nobody could plant them again.
+-A fault whose text has changed is refused & not passed over, so a list that falls behind the code says so.
+-ABOUT_QUALITY_CONTROL.txt says how it is run, & what an application does with it.
+
+--------------------
+COMMIT 12/23/2026
+v5.1.8 - What the products' records left for canon. Purple_Team WO-0021.
+
+-v5.1.8.
+-A command run without a sandbox is given the variables its profile sets for its tool, as a sandboxed one is.
+-sandboxCommand() hands back no command where it refuses one, so a caller that never asked whether it may run runs nothing.
+---subsystem names a subsystem by its whole name or by whole words of it, in any case. --subsystem=Data no longer covers Metadata, for a removal above all.
+-purgeSensitiveMemory() says once for each call how many objects it dropped. Each object had a line of its own.
+---Maximum Per Conversion Resources-- names only types a sandbox profile has. Spreadsheet, Presentation, Audio, Subtitle & Stream were read by nothing.
+-contained-install.sh lets a command write in the folder HRP_OUT names, at /mnt/out, & refuses one of the system's.
+-test_kernel-cli.php, test_limits-cli.php, test_depends-cli.php, test_approvals-cli.php & test_checkers-cli.php hold each of these.
+
+--------------------
+COMMIT 12/23/2026
+v5.1.8 - The Storage Core keeps a file whole on a share, & an app is handed the file its user opened. From HRCloud3 v1.1.6.
+
+-v5.1.8.
+-A file in a library has a version. A write over may name the one it means to replace, in StorageWriteExpect, & is answered changed where it is another.
+-A write over a file on an NFS or SMB share leaves the old file or the new one, & a record a library keeps of itself is replaced there too. Purple_Team NCR-0041.
+-A file is written over only once the disk has said that it holds all that was sent. Purple_Team NCR-0064.
+-An upload & a copy have a name only once the disk has said the same, so nobody is told a part was kept as the whole. This is canon's own. Purple_Team NCR-0065.
+-An app may ask to open files, of the kinds its manifest names in Opens, & requestedAppOpen() reads the one its user opened, from a form alone.
+-test_storage-cli.php, test_apps-cli.php & test_userkeys-cli.php take HRCloud3's new parts, & the first holds an upload & a copy to the disk as well.
+-ABOUT_AUTHENTICATION.txt says that a page being left begins no trade, & ABOUT_ENCRYPTION.txt what whoever writes a library's disk can do.
+
+--------------------
+COMMIT 12/23/2026
+v5.1.8 - The next pipeline gets a fair try. From HRConvert2 v4.4.9, Purple_Team WO-0015 & WO-0016.
+
+-v5.1.8.
+-A pipeline may give a pair a place in the order of its own, in $PipelinePairPriority. ModelBlender stands behind the Model pipeline on 22 pairs it had given up, so a model that one cannot convert is one Blender tries.
+-Every attempt at one conversion shares a window of time, --Maximum Fallback Runtime-- times its type's limit, 2 as shipped. The setting is new, so an installation runs --config --repair once.
+-Nothing a failed attempt wrote is left beside a user's files, a gltf's buffer among them. Where it cannot be removed, 34012 ends the conversion.
+-A file made after another pipeline failed on it is recorded in $ConversionFallback, with what its result may lack, from $PipelineMayLack. The Example's core prints a line of markup for each, which HRConvert2's interfaces read.
+-Each pipeline is handed the path & the extension that were asked for. It was handed what the one before it returned.
+-New test_fallback-cli.php is HRConvert2's. test_gate-cli.php & test_approvals-cli.php lift what the dispatcher asks now.
+-A manager that does not answer had the same correction in both, NCR-0037, line for line but for a comment. Canon's copy is kept, because test_listener-cli.php holds it.
+-ABOUT_RESOURCE_RATE_LIMITING.txt & CODING_CONVENTIONS.txt no longer say seven pipelines carry a timeout of their own. None has since v5.1.7.
+
+--------------------
+COMMIT 12/23/2026
+v5.1.8 - HRDyno, an application the whole Engine is run in. Purple_Team WO-0014, part 1.
+
+-v5.1.8.
+-New Example/HRDyno accepts every pipeline, shared module, gate program & dependency the library holds, so a release of the Engine is tried on what it ships. It goes into no product.
+-It pins ten cores, the Storage & Encryption Cores among them, which no example pinned. A request through a web server is answered with 403, before the Engine is loaded.
+-hrdyno-start.sh installs it in memory, from the root of the kit, & opens a shell there. --persist keeps what was in memory, in a new folder.
+-Its --test runs every suite the kit holds, & exits 1 where one failed. hrdyno-tests.sh reads in each suite's header how it is run, so no list is kept.
+-Its --page shows what -v prints to a browser on that machine, for as long as the command runs, & with --test has a button for each suite. hrdyno-page-cli.php is its program.
+-dynoCore.php's --app-convert converts a file from the command line, through the library's own pipelines & sandbox.
+-New test_dyno-cli.php fails, by name, on anything the library or the Engine holds & HRDyno does not accept.
+-New test_dyno_engine-cli.php installs HRDyno & sends a small file through each pipeline that converts, & back, with the tools the machine has.
+-assemble-example.sh takes HRDyno as a third example, & copies all of an example's Documentation.
+-ABOUT_HRDYNO.txt says how HRDyno is tried, installed & taken away. README.txt & the tests' README.txt name it.
+-ERROR_DESCRIPTIONS.txt has HRDyno-2, HRDyno-35000 & HRDyno's warning, & names dynoCore.php beside each error it raises.
+-README.txt says what HRDyno found it wrong or silent on: thirteen cores & which are pinned when, how accounts, libraries & a schedule are offered, & fifteen places in all.
+
+--------------------
+COMMIT 12/23/2026
+v5.1.8 - The message checker fails where it could read nothing. Purple_Team WO-0021.
+
+-v5.1.8.
+-engine-messages-cli.php drops root before it reads. A tree the account it drops to could not read gave it no message to check, & it said every check passed & exited 0.
+-A file it cannot read, a folder it cannot list & a tree in which it finds no message each end it with 2, NOT CHECKED & the reason now.
+-New test_checkers-cli.php hands it such trees, one it can read & one with a message nobody wrote down.
+
+--------------------
+COMMIT 12/23/2026
+v5.1.8 - One rule & one clock for approvals. Purple_Team WO-0008, NCR-0012, NCR-0016 & NCR-0017.
+
+-v5.1.8.
+-An approval given on or after 1 November may run to 1 January of the year after next, & one given before to the next 1 January. Either may end on an earlier 1 January. engine-approvals.py --check says which does not.
+-An approval lapses at midnight in UTC, for the Engine & for the tool. They asked PHP & the host for the date, so one said an approval was current for hours after the other said it had lapsed.
+---check says how many of the approvals the records hold it judged. On a tree whose manifest declares only some of them, as the Starter's does, it judged those alone & read as a clean answer.
+-engine-approvals.py takes one option at a time. An argument it does not know prints the usage, writes nothing & exits 2, & --help prints it & exits 0. Until now either wrote every record that was missing.
+-test_approvals-cli.php holds both readers to one date with the host & PHP on either side of UTC, the rule at each of its edges, & what each wrong argument writes, which is nothing.
+
+--------------------
+COMMIT 12/23/2026
+v5.1.8 - The configuration utility reads config.php as PHP does. Purple_Team NCR-0069, WO-0020.
+
+-v5.1.8.
+-A setting ends where PHP ends it, whatever stands behind its value. Until now one with a comment behind it hid the setting after it, which a repair then added again at its default, & a reset took out of the file.
+---config finds each setting with PHP's own tokenizer, as -u has since v5.1.7, so a second setting on a line & an indented one are found too.
+-Before a changed file is put in place, PHP loads the old one & the new one, each in a process of its own. Where a setting differs that was not asked for, it is named, nothing is written & the command fails. 32018 & 32019 are new.
+-A reset takes out the setting it was asked for & the comment behind its value, & nothing else. The comment block above it stays, because it describes the setting whatever its value is.
+-Nothing else of the text is touched, so a repaired file is the old one, byte for byte, but for the settings added & the stamp.
+-A setting written from one that was changed, as $LogDir is from $ConvertLoc, is named where it changes with it.
+-The version report & --config name a setting that config.php sets twice, with its lines & the one that counts. A repair by an earlier release may have left one. Take out the line you did not write.
+-New test_config-cli.php gives the application's own commands a config.php an administrator has written in, repairs it, resets settings in it & has PHP say what it sets before & after.
+
+--------------------
+COMMIT 12/22/2026
+v5.1.7 - Every page of a PDF is read, & no page of another. Purple_Team HOLD-0009.
+
+-v5.1.7.
+-The Example's build-imagemagick-v7.sh builds ImageMagick 7.1.2-38. The 7.1.2-36 it built from v4.3.0 reads one page of a PDF handed to it whole & says nothing, so a scan gave its first page & a PDF one picture. Run the script once where magick -version says 7.1.2-36. Purple_Team NCR-0046.
+-The OCR pipeline is HRConvert2 v4.4.9's, whole. It counts a scan's pages, then draws & reads them one at a time, & hands over all of them or none. A server that keeps 7.1.2-36 gives every page too.
+-A scan holds 1000 pages at most, & its pages together take no longer than OCR's time limit.
+-A second PDF of a name the session read before gives its own pages alone. Each file is read in a folder of its own. Purple_Team NCR-0051.
+-Image makes a gif, tif, tiff, webp or ico of every page of a PDF, each page by itself & none cut to the size of the first, or no file at all & an error says why.
+-Image, Trace & Identify take what ImageMagick made only where it ended with 0. 8007 is new.
+-Ghostscript, which ImageMagick reads every PDF through, is in the Example's manifest for Images & OCR, 10.0 or later. -v names it, & says OCR is READY only where ImageMagick, Ghostscript & PDFInfo are there. Purple_Team NCR-0047.
+-New test_pdf_pages-cli.php sends real scans through the installed Example, with the ImageMagick the machine has. test_outputs-cli.php & test_session_files-cli.php are HRConvert2's.
+-test_limits-cli.php asks each of OCR's tools whether it is run where no sandbox can be built, & test_pipeline_output-cli.php holds the pipeline as it is now.
+-ERROR_DESCRIPTIONS.txt has 8004 to 8008, 15016 to 15020 & the warnings with them. README.txt says what an application takes.
+-18 of its entries say a converter is asked again only where KILL or TERM stopped it, as v5.1.7 has it. They said it is asked as often as the setting allows.
+-The approval records are refreshed & filled from Purple_Team main, with #109: ImageMagick's approval 2, Ghostscript's 1, PDFInfo's 1, Tesseract's 2, Bubblewrap's 3, & 4 for Blender, & Prlimit's 1.
+
+--------------------
+COMMIT 12/22/2026
+v5.1.7 - Bootable images boot by BIOS. Purple_Team NCR-0062.
+
+-v5.1.7.
+-An iso_mbr-boot & an iso_gpt-boot image did not boot in any release before this one, & each was handed over as a success. The Archive pipeline makes an image where mkisofs may write its boot file.
+-An image or a plain iso that mkisofs or isohybrid fails on is refused, & 13100 or 13002 says so. 13109 is new.
+-The four images for UEFI, iso_gpt-boot-x86, iso_gpt-boot-x86-64, iso_gpt-boot-arm32 & iso_gpt-boot-arm64, have never booted, because the loader HRConvert2 ships for each is an empty file. Each is refused unless the archive brings its own, as boot/grub/efi.img, & 13110 says so.
+-An iso_gpt-boot image takes that loader for its UEFI half, & the application's own boot file is held to its pin whether the archive brings one or not.
+
+--------------------
+COMMIT 12/22/2026
+v5.1.7 - OpenSCAD is shown the Engine's own accounts. Purple_Team NCR-0063.
+
+-v5.1.7.
+-What OpenSCAD renders is shown the Engine's own passwd, group & machine-id & a host named sandbox, & runs as sandbox, 1000, as every other tool is from v4.3.0.
+-The Scad pipeline builds that sandbox itself, & until now it showed the host's. A model is the same with it as without.
+
+--------------------
+COMMIT 12/22/2026
+v5.1.7 - A wrong password takes as long to refuse whatever the account keeps. Purple_Team HOLD-0009.
+
+-v5.1.7.
+-The command line hashes with bcrypt & a web request with Argon2id, so accounts of both are kept at once, & each takes its own time.
+-Every check is one with Argon2id, where PHP has it, & one with bcrypt at a cost of 12, whichever of them keeps the password.
+-bcrypt hashes at a cost of 12, which is PHP's own from 8.4, whichever PHP hashes. One of a lower cost is checked with as much work.
+-test_userkeys-cli.php's Part 17 holds it, by the work & by the clock, with a PHP that has Argon2id & with one that has not.
+-ABOUT_AUTHENTICATION.txt & ERROR_DESCRIPTIONS.txt give v5.1.1 for two corrections it made. They said v5.1.7.
+
+--------------------
+COMMIT 12/22/2026
+v5.1.7 - Every mark taken from an application is true of canon. Purple_Team NCR-0052.
+
+-v5.1.7.
+-README.txt says how a mark is chosen: it takes the canon release that first did what its line says, & each line is asked.
+-engine-doccheck.py's new check, marks, reports something said to be so from a release until the same one, & two texts until one release.
+-It reports an advisory or an NCR dated by a release the CHANGELOG does not have correct it, too.
+-ERROR_DESCRIPTIONS.txt & DEVELOPMENT_NOTES.txt say what canon's Model pipeline did until v5.1.7, & not what HRConvert2's did.
+-They no longer say that nothing reads or writes a format Blender does.
+-The Model pipeline's comments & the Example's manifest say the same. test_administration-cli.php dates two checks to v5.1.1.
+
+--------------------
+COMMIT 12/22/2026
+v5.1.7 - Every PHP build tool is held to its gates, & the small slips of the first inspection. Purple_Team NCR-0053.
+
+-v5.1.7.
+-Both code checkers' new check, tools, holds each file of PHP beneath Documentation/Build to the gates ABOUT_QUALITY_CONTROL.txt asks.
+-hrconvert2-messages-cli.php has all three, & finds the tool it runs from the folder it is run in. It had none.
+-test_listener-cli.php gives the installation it makes the poll interval two of its checks rest on, so an upgraded one passes too.
+-README.txt's steps to v5.1.7 name the Request Manager & every pipeline & module that moved, & the four cores that did not.
+-README.txt says which tools carry HRConvert2's name. ABOUT_COMPONENTS.txt names every pin & counts none.
+-README.txt's table gives each manager its own version, & the Engine's settings file is v5.1.7, for a comment that changed.
+-DEVELOPMENT_NOTES.txt's account of convention 22 names engine-check.py, & no exception of LibreOffice's.
+-ABOUT_COMPONENTS.txt, ABOUT_DOCUMENTATION.txt, the kernel & the Dependency Core name the shared tools as they are named now.
+-test_starter-cli.php stops with the version it asks for.
+
+--------------------
+COMMIT 12/22/2026
+v5.1.7 - An update names every array it resets & every setting it drops. Purple_Team NCR-0043.
+
+-v5.1.7.
+-mergeConfigFile() reads both files with readConfigSettings(), which finds a setting however it is written, with PHP's tokenizer.
+-An array an administrator had changed is named where it is written on several lines, as one on a line was. It was reset & not named.
+-A setting with a comment after it on its line is carried over. It took the new default, & nothing said so.
+-A setting the release does not have is named as dropped. REL-HRProprietary-v5.1.7's finding 10.
+-New test_update-cli.php & test_folders-cli.php. test_limits-cli.php & test_sandbox_root-cli.php lift the Engine as it is now.
+
+--------------------
+COMMIT 12/22/2026
+v5.1.7 - Harden the web server's rules for the served folder.
+
+-v5.1.7.
+
+--------------------
+COMMIT 12/22/2026
+v5.1.7 - Harden how a conversion's memory is limited.
+
+-v5.1.7.
+
+--------------------
+COMMIT 12/22/2026
+v5.1.7 - An install runs the command an architecture's override names. Purple_Team #98.
+
+-v5.1.7.
+-installOneDependency() applies an entry's architecture rules, as each function that probes or settles one does.
+-It ran the first build command everywhere, so NumPy 3.14 installed on no arm machine, because arm64 was handed x86_64's wheel.
+-test_depends-cli.php's part 12 holds it, with an override that names the host's own architecture.
+-The approval records are refreshed & filled from Purple_Team main, with #98: NumPy's for canon, & Blender's approval 2.
+
+--------------------
+COMMIT 12/22/2026
+v5.1.7 - The Engine runs on 64 bit systems alone. The Owner's word.
+
+-v5.1.7.
+-No product of the Engine's starts on a 32 bit PHP, so README.md & README.txt name a 64 bit Debian or Ubuntu, on x86_64 or arm64.
+-They named a Raspberry Pi Model B+ until now.
+-So nothing uses NumPy's 32 bit arm build, which is pinned as its approval has it, & goes in a later version.
+
+--------------------
+COMMIT 12/21/2026
+v5.1.7 - Harden how a converter's output is taken.
+
+-v5.1.7.
+
+--------------------
+COMMIT 12/21/2026
+v5.1.7 - OCR reads every page of a scanned PDF, in order. Purple_Team NCR-0040.
+
+-v5.1.7.
+-The advanced method hands on the text of every page, in the order of their numbers. It handed on the last page it read alone.
+-The automatic method goes on to the advanced one where the simple one found nothing but white space, as a scanned PDF gives it.
+-The method asked for holds for every file of a selection. An automatic choice was automatic for the first file alone.
+-New test_pipeline_output-cli.php. test_limits-cli.php's OCR part lifts the pipeline as it is now.
+
+--------------------
+COMMIT 12/21/2026
+v5.1.7 - A manager that gets no answer leaves the budget to the job. Purple_Team NCR-0037.
+
+-v5.1.7.
+-The Request & Core Managers say a manager did not answer, & leave Approved out, so the job's own rule decides, as with no listener.
+-They answered with a refusal until now, so a manager held up for two seconds or more refused the job.
+-The Request Manager is v5.1.7, & the Engine pins it so. ABOUT_RESOURCE_RATE_LIMITING.txt says the managers keep the rule.
+-New test_listener-cli.php starts the listener of an installation, holds each manager up in turn & asks for a budget.
+
+--------------------
+COMMIT 12/21/2026
+v5.1.7 - NumPy's & Python 3.12's version commands exit 1 where Blender's program fails. Purple_Team HOLD-0005.
+
+-v5.1.7.
+-From HRConvert2 v4.4.9. NumPy's says why its import failed, so a missing NumPy reads absent & --install-depends installs it.
+-ERROR_DESCRIPTIONS' 9102 says so.
+
+--------------------
+COMMIT 12/21/2026
+v5.1.7 - The README & the security documents say what was verified. Purple_Team NCR-0038 & CLR-0004.
+
+-v5.1.7.
+-README.md no longer calls the Engine security-first, & says no third party connections unless you ask for one.
+-SECURITY.md & SECURITY.txt say the Engine makes no third party connection unless you ask for one.
+-ABOUT_ENCRYPTION.txt's --Levels-- says every name in a library above none is sealed, from v5.1.0, & what the disk still shows.
+
+--------------------
+COMMIT 12/21/2026
+v5.1.7 - --pipeline refuses an option it does not know before it asks whether a pipeline loaded.
+
+-v5.1.7.
+-So the Starter, which loads none, answers a mistyped option as HRConvert2 does, & exits 2.
+-test_limits-cli.php holds WO-0012's last tests: a converter that left nothing is asked once, & three profiles never run unsandboxed.
+-test_events, test_gate_programs, test_apps & test_userkeys follow what this release changed, & were found by its run.
+
+--------------------
+COMMIT 12/21/2026
+v5.1.7 - HRCloud3's changes to the Engine to its v1.1.5 are merged.
+
+-v5.1.7.
+-From HRCloud3 v1.1.1 to v1.1.5, as ENGINE_RECONCILIATION_HRCLOUD3.txt says, with canon's own lines kept.
+-A library may compress what it keeps encrypted, as the format's second version. PHP Zlib is the Engine's, & the Example's entry goes.
+-An administrator's page may confirm, disable, enable or sign out an account, & read the newest warnings & errors back.
+-A signed in user keeps the interface, the language & the color of their pages in their account.
+-New App Core. An application may offer apps, each a folder of files a browser runs, held in a sandbox. See ABOUT_APPS.txt.
+-The Storage Core writes a file a page sends into a personal space, new or over one it names.
+-A pass for an upload keeps the keys its sign in keeps, so an upload it signs in may be sealed at the user level.
+-The Engine, its manifest & the Authentication, Page, Storage & Encryption Cores are v5.1.7, & the App Core is new at v5.1.7.
+-New test_administration-cli.php & test_apps-cli.php. test_encryption, test_pages, test_storage & test_userkeys hold the rest.
+-engine-check.sh reads each of the contract's lists to its own end.
+
+--------------------
+COMMIT 12/21/2026
+v5.1.7 - Harden how a session's files are copied.
+
+-v5.1.7.
+-New kernel function, copyFileWithoutFollowing(). The Example's verifyFile() copies through it, & warns of a file it refuses.
+-test_kernel-cli.php holds both.
+
+--------------------
+COMMIT 12/21/2026
+v5.1.7 - The Model pipeline names what it runs.
+
+-v5.1.7.
+-Its $PipelineDependencies names Assimp, trimesh, Python 3.14, NumPy 3.14 & Bubblewrap. It named MeshLab's tools until now.
+-A comment in the shared LibreOffice module no longer says LibreOffice may run unsandboxed.
+
+--------------------
+COMMIT 12/21/2026
+v5.1.7 - NumPy on 32 bit arm is pinned too.
+
+-v5.1.7.
+-The Owner's word. Its source & each wheel it builds with are installed by hash, & it is built without isolation.
+-Cython's wheel is its pure Python one, & ninja is the distribution's, so armv6l builds it as armv7l does.
+
+--------------------
+COMMIT 12/21/2026
+v5.1.7 - The shared tools take the Engine's names. Purple_Team ASP-0005.
+
+-v5.1.7.
+-engine-check.py, engine-check.sh, engine-doccheck.py, engine-messages-cli.php, engine-approvals.py & engine-release-fetch.sh.
+-Each was named hrconvert2- until now, & each old name stays one release as a wrapper that runs the new tool with the same arguments.
+-Each tool's header names the Engine, & so does every record engine-approvals.py writes.
+-The documents, test_approvals-cli.php, test_contract-cli.php & the Example's manifest name the new tools.
+
+--------------------
+COMMIT 12/21/2026
+v5.1.7 - A password the command line hashes is one every PHP can check.
+
+-v5.1.7.
+-The command line's PHP hashes with bcrypt over an HMAC always, because the web server's PHP may have no Argon2id. HRConvert2 v4.4.4 found it.
+-A hash kept with Argon2id that this PHP cannot check says so in a warning. ABOUT_AUTHENTICATION.txt says why.
+-The Authentication Core is v5.1.7, & both examples pin it so. test_starter-cli.php expects it.
+
+--------------------
+COMMIT 12/21/2026
+v5.1.7 - The Example pins Python 3.14, pip & NumPy, & its configuration's minimum moves.
+
+-v5.1.7.
+-Python 3.14.11 is built from the tarball whose SHA-256 hrconvert2-python-build.sh pins, & no other.
+-pip 26.3.1 & NumPy 2.5.5 are installed from their wheels by address & hash. NumPy on 32 bit arm is held to 2.5 by version alone.
+-The Example's $ConfigVersion & $RequiredConfigVersion are v5.1.7, because five settings left its template.
+
+--------------------
+COMMIT 12/21/2026
+v5.1.7 - LibreOffice never runs without a sandbox, whatever its profile says.
+
+-v5.1.7.
+-The Owner's word. The shared LibreOffice module refuses a conversion no sandbox was built for, with error 2004, & runs nothing.
+-Until now an application whose libreoffice profile set no RequireSandbox had LibreOffice run unsandboxed where none could be built.
+-No application shipped so: HRConvert2's profile & the Example's each set RequireSandbox, & HRCloud3 & HRProtect run no LibreOffice.
+-makeLibreOfficeProfile() is gone, & error 2006 & the warning about a private profile with it.
+-test_limits-cli.php holds the refusal where it held the unsandboxed command.
+
+--------------------
+COMMIT 12/21/2026
+v5.1.7 - The published advisory GHSA-m3wr-pvgw-v8p9 is named. Purple_Team NCR-0026.
+
+-v5.1.7.
+-v5.1.1 fixed GHSA-m3wr-pvgw-v8p9: until then a page of another site could frame a page of this one & take its key.
+-From v5.1.1, while accounts are on, every response carries Content-Security-Policy frame-ancestors 'self' & X-Frame-Options SAMEORIGIN.
+-ABOUT_AUTHENTICATION.txt gives the account, NO PAGE OF ANOTHER SITE MAY FRAME A PAGE, FROM v5.1.1.
+-The entries v5.1.1 wrote stay as they were.
+
+--------------------
+COMMIT 12/21/2026
+v5.1.7 - HRConvert2's library & Engine changes to its v4.4.8 are merged, with Blender & Preview, & the Model pipeline runs trimesh.
+
+-v5.1.7.
+-Purple_Team WO-0012, from HRConvert2 v4.4.8's reconciliation kit & its master at 12e6fa1.
+--h prints one table by section, & --help-all prints every option of every command beneath it.
+-test_userkeys-cli.php tries a pass given before its account is disabled, & one given before it takes a new password.
+-ABOUT_AUTHENTICATION.txt says why no page of another site may frame a page, & what a proxy that holds an upload does to a pass.
+-21 pipelines & the FFMPEG demuxer, LibreOffice & archive extraction modules are HRConvert2 v4.4.8's, with canon's own lines kept.
+-A converter that ran to its end & left nothing is asked once, & every converter runs through runPipelineCommand().
+-Seven pipelines lose a timeout of their own to the Engine's time limit, & the Example's four settings for them are retired.
+-The Model pipeline reads obj, fbx, gltf & glb with Assimp's own build, & stl, ply & off with trimesh, in MeshLab's place.
+-The Model pipeline of v5.1.6 is parked whole in Resources/Pipelines/UNAPPROVED/ModelMeshLab, which nothing loads.
+-The checkers, the documents & message checkers & the approvals tool pass over UNAPPROVED by name.
+-New pipelines, ModelBlender & Preview, & a shared module, blender.php. Blender converts scenes & draws a picture of a model.
+-The Example's core, manifest & contract are HRConvert2 v4.4.8's, with canon's own lines kept.
+-imagemagick, tesseract & mat2 set RequireSandbox there, Calibre & Assimp are its own builds, & FFMPEG's build is pinned.
+-Every record is written from the register by approval_check.py --fill, after hrconvert2-approvals.py --refresh.
+-Each changed pipeline & module is v5.1.7, & the Example pins each so. Its core, contract, manifest & template are v5.1.7.
+
+--------------------
+COMMIT 12/21/2026
+v5.1.7 - Convention 22 is checked.
+
+-v5.1.7.
+-New check, sandbox, in hrconvert2-check.py, & a coarser one in hrconvert2-check.sh. Purple_Team WO-0001.
+-It passes a command from sandboxCommand(), a call inside a runner it names, & one whose comment says  does not use sandboxCommand(), because...
+-Every command the kernel, the Engine & the library run unsandboxed says why, in those words. 90 calls, by comments alone.
+-The kernel, the Engine, the Setup, Dependency, Environment & Workflow Cores, the Core & Worker Managers are v5.1.7.
+-The Model pipeline & the shared LibreOffice & archive extraction modules are v5.1.7. Both examples pin each at v5.1.7.
+-test_starter-cli.php expects them. CODING_CONVENTIONS.txt names the phrase. ABOUT_QUALITY_CONTROL.txt lists the check.
+
+--------------------
+COMMIT 12/21/2026
+v5.1.6 - A sandbox root builds shows /proc/sys read only. The library carries seven gate programs, & the Model pipeline names them.
+
+-v5.1.6.
+-The Engine is v5.1.6. Where root builds a sandbox, sandboxCommand() binds /proc/sys read only over the /proc it makes.
+-A sandbox any other account builds is built as before. From HRProtect v1.0.0, its Change 16. Purple_Team WO-0011 & NCR-0035.
+-Both examples pin the Engine at v5.1.6, & test_starter-cli.php expects it.
+-New Resources/Pipelines/Gates: obj.php, gltf.php, stl.php, ply.php, off.php, 3ds.php & dae.php, each v5.1.6, & index.html.
+-From HRConvert2 v4.4.8, at 12e6fa1. They name no application. One opened directly names the application as an error does.
+-The Model pipeline is v5.1.6. It names a gate program for each input it judges, in $PipelineGates.
+-An obj's mtllib line naming a path, a drive, a scheme, the folder above or the obj itself is left out of the copy it reads.
+-Example/HRConvert2 accepts the seven in $EngineAcceptedGates, pins the Gate Core at v5.1.0 & the Model pipeline at v5.1.6.
+-ABOUT_THE_GATE.txt says the library carries them, & which pipeline names them. ERROR_DESCRIPTIONS.txt names their refusal.
+-New test_gate_programs-cli.php & test_sandbox_root-cli.php. Purple_Team WO-0010 & NCR-0033.
+
+--------------------
+COMMIT 12/12/2026
+v5.1.5 - Sign in. Harden the limit on attempts, answer a trade asked again & sign an upload in by a pass.
+
+-v5.1.5.
+-Harden the limit on attempts.
+-A trade asked again with its number is answered with the same key, so a lost answer no longer ends a sign in. The number is optional.
+-An upload is signed in by a pass its page takes just before it, however long it takes. New --Sign In Upload Pass Window--, 5 by default.
+-The Example's contract maps the new setting. An installation runs --config --repair once.
+-From HRConvert2 v4.4.7.
+-Both examples pin the Engine & the Authentication Core at v5.1.5, & test_starter-cli.php expects both.
+-New warnings, in ERROR_DESCRIPTIONS.txt. ABOUT_AUTHENTICATION.txt says how the limit works.
+-test_userkeys-cli.php holds them, in Parts 13 & 14.
+
+--------------------
+COMMIT 12/10/2026
+v5.1.4 - Approvals. WO-0003's dependency approvals are renewed to 01/01/2028.
+
+-v5.1.4.
+-No part of the Engine changed, & no code.
+-Bubblewrap, ClamAV, ScanCore, Assimp, NumPy 3.14, Python 3.14, pip 3.14, OpenSCAD, FFMPEG, ImageMagick, Inkscape, LibreOffice, Calibre, Tesseract, Poppler Utils, Dia, 7-Zip, RAR, Tar, Zip, PHP Zip, Genisoimage & Syslinux Utils are renewed to 01/01/2028, in every record that names each.
+-Genisoimage, Syslinux Utils & the p7zip-full package have their final approval. Purple_Team MN-0003, WO-0004 & WO-0005.
+-PyMeshLab is approved through 01/01/2027 only, & MeshLab is not renewed.
+-72 sections in 28 records. 42 replace approvals given on 11/02, 11/04 & 11/05, & 30 are first approvals.
+-Their answers are written anew, all but pip 3.14's 3f, & each approval carries its conditions. Purple_Team WO-0003.
+
+--------------------
+COMMIT 12/09/2026
+v5.1.3 - bisect.sh. Canon carries the sandbox probe its documents cite.
+
+-v5.1.3.
+-No part of the Engine changed.
+-Documentation/Build/bisect.sh, from HRConvert2, byte for byte. It keeps its stamp, v4.0.0. Purple_Team NCR-0009.
+-ABOUT_NETWORK_ISOLATION.txt says what bisect.sh does: stages added to a narrow base, not one permission removed at a time.
+
+--------------------
+COMMIT 12/08/2026
+v5.1.2 - Edge. -u=edge installs the default branch, whatever its name.
+
+-v5.1.2.
+-The Environment Core fetches -u=edge from archive/HEAD, the default branch. It fetched master, which HRProtect lacks.
+-Purple_Team NCR-0004 & WO-0002.
+-engine.php pins the Environment Core at v5.1.2. Both examples pin the Engine & the Setup Core at v5.1.2, & test_starter-cli.php expects all three.
+-The Setup Core, the Engine's config-template.php, -h & the documents say the default branch, not master.
+-test_install-cli.php holds it.
 
 --------------------
 COMMIT 12/07/2026

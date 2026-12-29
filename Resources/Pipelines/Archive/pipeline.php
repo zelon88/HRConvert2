@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.9.
+// / v5.1.8.
 // / The Archive pipeline's converter. pipelineCore.php loads it only to dispatch an Archive conversion.
 // / Error block 13000, 13006 through 13011, 13013, 13014, 13105 through 13110 belongs to this pipeline.
 // / The Archiver pipeline raises 13012, & shares 13006, 13008, 13009 & 13010 with this one.
@@ -34,7 +34,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 
 
 // / -----------------------------------------------------------------------------------
-// / A function to say whether an archive brings a boot file of its own, from v4.4.9.
+// / A function to say whether an archive brings a boot file of its own, from v5.1.7.
 // / Accepts the staging folder the archive was extracted into & the path of the boot file in it, with slashes, in that order.
 // / Returns TRUE where that is a plain file with something in it.
 // / For BIOS that is isolinux/isolinux.bin. For UEFI it is boot/grub/efi.img, the image of a FAT file system that holds the loader. Neither is looked
@@ -62,8 +62,8 @@ function archiveBringsBootFile($safedir2, $bootFile) {
 // / A boot file the archive brings is not ours to pin, so the image that is given it needs none of ours in its place.
 // / Returns FALSE when a bundled asset is missing or corrupt, or the extension is not one this validates.
 // / A hybrid image carries an isolinux record & an EFI record, so both assets must pass. The first is always ours, & the second is where the
-// / archive brings no UEFI loader. Until v4.4.9 an archive that brought one had neither asset of ours checked, & was given both.
-// / A UEFI image is given nothing of ours, from v4.4.9. The loader in each of our four is an empty file, so an image made of one starts nothing,
+// / archive brings no UEFI loader. Until v5.1.7 an archive that brought one had neither asset of ours checked, & was given both.
+// / A UEFI image is given nothing of ours, from v5.1.7. The loader in each of our four is an empty file, so an image made of one starts nothing,
 // / as none has since v3.7.3. Purple_Team NCR-0062. An archive that brings no loader is refused here too, though the caller has done so before.
 // / ldlinux.c32 is not pinned, because it is optional & the builder handles its absence.
 // / A hash of all zeroes means the asset is not pinned yet, & the image is refused.
@@ -76,7 +76,7 @@ function verifyIsoBootloaders($extension, $safedir2) {
   $assetMap = $requiredAssets = array();
   // / Every bundled asset & the hash it must carry.
   // / isolinux.bin lives in its own subdirectory alongside the extra folder it ships with.
-  // / No image is made of the four that begin with uefi, from v4.4.9. Each is shipped & pinned as it was, until it has a loader to hold.
+  // / No image is made of the four that begin with uefi, from v5.1.7. Each is shipped & pinned as it was, until it has a loader to hold.
   $assetMap = array(
     'isolinux'   => array('asset' => 'isolinux'.$DirSep.'isolinux.bin', 'hash' => 'f0f645e52bbe18bf7a4ac07be9afa985e21d8eb8c9c57938bdaf5b868a0e0e7f'),
     'blank_efi'  => array('asset' => 'blank_efi_2880.img',              'hash' => 'fd2b9e5cd6323786193088344e4d02754431c5fdcda6e396145e42686d1f10a2'),
@@ -114,10 +114,12 @@ function verifyIsoBootloaders($extension, $safedir2) {
 // / The two commands must not be joined with &&, because bwrap execs one command without a shell.
 // / The outer shell would run isohybrid outside the namespace, so the caller sandboxes each command alone.
 // / The boot files an image needs of ours are injected into the staging folder. Each is written whole by the kernel's writeFileWithoutFollowing(),
-// / from v4.4.9, before it takes its name. An iso_mbr-boot image keeps the isolinux.bin an archive brings, & a hybrid is always given ours.
-// / A UEFI loader an archive brings starts a UEFI image, which has no other, & is the UEFI half of a hybrid, from v4.4.9. A hybrid of an archive
+// / from v5.1.7, before it takes its name. An iso_mbr-boot image keeps the isolinux.bin an archive brings, & a hybrid is always given ours.
+// / A UEFI loader an archive brings starts a UEFI image, which has no other, & is the UEFI half of a hybrid, from v5.1.7. A hybrid of an archive
 // / that brings none has a blank image there, so it starts a computer by BIOS alone.
-// / Both commands write .image.iso beside the staging folder, from v4.4.9, & the caller gives the finished image the returned path. Mkisofs writes
+// / An application that ships no boot files of its own makes every image that needs none of them, from v5.1.8, & verifyIsoBootloaders() refuses the
+// / rest. Purple_Team NCR-0070.
+// / Both commands write .image.iso beside the staging folder, from v5.1.7, & the caller gives the finished image the returned path. Mkisofs writes
 // / where the image begins into isolinux.bin as it makes one, so the staging folder & the image are in one folder it may write in. Until then
 // / the staging folder was read only to it, so it failed part way, & an image that boots nothing was handed over. Purple_Team NCR-0062.
 // / The intent suffix is stripped from the returned path, so everything downstream sees an ordinary iso.
@@ -129,9 +131,11 @@ function generateBootableIsoCommand($extension, $newPathname, $safedir2, $mkisof
   $CleanNewPathname = $HybridCommand = $baseFlags = $bootFlags = $command = $userBin = $targetIsoLinuxDir = '';
   $bundledBin = $bundledC32 = $bundledImg = $targetEfiName = $targetEfiPath = $imagePath = '';
   $normalizedPathname = $freeIsoPathname = $freeIsoName = '';
-  $loaderIsBrought = FALSE;
+  $loaderIsBrought = $ownFilesAreThere = FALSE;
   // / Basic validation checks to ensure filesystems and binaries exist.
-  $isoCanBeBuilt = ($mkisofsBinary !== FALSE && file_exists($mkisofsBinary) && is_dir($safedir2) && !empty($BootloadersDir) && is_dir($BootloadersDir));
+  $isoCanBeBuilt = ($mkisofsBinary !== FALSE && file_exists($mkisofsBinary) && is_dir($safedir2));
+  // / Whether the application ships boot files of its own, which is asked of only where an image is given one.
+  $ownFilesAreThere = (!empty($BootloadersDir) && is_dir($BootloadersDir));
   if ($isoCanBeBuilt) {
     // / Normalize the target filename right away to end in a standard .iso extension.
     $normalizedPathname = str_replace($extension, 'iso', $newPathname);
@@ -163,7 +167,7 @@ function generateBootableIsoCommand($extension, $newPathname, $safedir2, $mkisof
         if (!is_dir($targetIsoLinuxDir)) @mkdir($targetIsoLinuxDir, 0755, TRUE);
         $bundledBin = $BootloadersDir.$DirSep.'isolinux'.$DirSep.'isolinux.bin';
         $bundledC32 = $BootloadersDir.$DirSep.'isolinux'.$DirSep.'extra'.$DirSep.'ldlinux.c32';
-        if (file_exists($bundledBin)) {
+        if ($ownFilesAreThere && file_exists($bundledBin)) {
           writeFileWithoutFollowing($targetIsoLinuxDir.$DirSep.'isolinux.bin', (string)@file_get_contents($bundledBin), 0666 & ~umask());
           if (file_exists($bundledC32)) writeFileWithoutFollowing($targetIsoLinuxDir.$DirSep.'ldlinux.c32', (string)@file_get_contents($bundledC32), 0666 & ~umask());
           $bootFlags = '-b '.escapeshellarg('isolinux/isolinux.bin').' -c '.escapeshellarg('isolinux/boot.cat').' -no-emul-boot -boot-load-size 4 -boot-info-table'; } } }
@@ -177,7 +181,7 @@ function generateBootableIsoCommand($extension, $newPathname, $safedir2, $mkisof
       $bundledImg = $BootloadersDir.$DirSep.'blank_efi_2880.img';
       $targetEfiName = ($loaderIsBrought ? 'boot/grub/efi.img' : 'efi.img');
       $targetEfiPath = $safedir2.$DirSep.'efi.img';
-      if (file_exists($bundledBin) && ($loaderIsBrought or file_exists($bundledImg))) {
+      if ($ownFilesAreThere && file_exists($bundledBin) && ($loaderIsBrought or file_exists($bundledImg))) {
         writeFileWithoutFollowing($targetIsoLinuxDir.$DirSep.'isolinux.bin', (string)@file_get_contents($bundledBin), 0666 & ~umask());
         if (file_exists($bundledC32)) writeFileWithoutFollowing($targetIsoLinuxDir.$DirSep.'ldlinux.c32', (string)@file_get_contents($bundledC32), 0666 & ~umask());
         if (!$loaderIsBrought) writeFileWithoutFollowing($targetEfiPath, (string)@file_get_contents($bundledImg), 0666 & ~umask());
@@ -199,7 +203,7 @@ function generateBootableIsoCommand($extension, $newPathname, $safedir2, $mkisof
   // / core will use the correct filename.
   $extension = 'iso';
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $newPathname, $safedir2, $mkisofsBinary, $isoHybridBinary, $baseFlags, $bootFlags, $command, $userBin, $targetIsoLinuxDir, $bundledBin, $bundledC32, $loaderIsBrought, $bundledImg, $targetEfiName, $targetEfiPath, $imagePath, $isoCanBeBuilt, $isoNameWasFound, $normalizedPathname, $freeIsoPathname, $freeIsoName);
+  purgeSensitiveMemory($EnableMemoryProtection, $newPathname, $safedir2, $mkisofsBinary, $isoHybridBinary, $baseFlags, $bootFlags, $command, $userBin, $targetIsoLinuxDir, $bundledBin, $bundledC32, $loaderIsBrought, $ownFilesAreThere, $bundledImg, $targetEfiName, $targetEfiPath, $imagePath, $isoCanBeBuilt, $isoNameWasFound, $normalizedPathname, $freeIsoPathname, $freeIsoName);
   return array($bootData, $extension, $CleanNewPathname, $HybridCommand); }
 // / -----------------------------------------------------------------------------------
 
@@ -259,19 +263,19 @@ function pruneEscapingLinks($stagingPath, $approvedRoot) {
 // / The extraction is extractArchiveContained(), in the archiveExtraction.php shared module, which the Extractor pipeline uses too, from v4.1.7.
 // / It lists the archive first, holds it to --Maximum Extracted Size-- & --Maximum Extracted Files-- as it is written, & gives up the files a .tar.gz holds rather than the tar.
 // / The staging folder is the archive's own name, inside a folder makeSessionWorkFolder() makes beside the session's & removeWorkFolder() takes away,
-// / from v4.4.9.
+// / from v5.1.7.
 // / Each output format gates on its own creator alone, so a missing mkisofs does not stop a zip conversion.
 // / An extraction that produces nothing is refused, because an empty folder would re-archive & pass.
 // / A bootable ISO carries its architecture in the extension, such as iso_gpt-boot-x86-64.
 // / generateBootableIsoCommand() normalizes it to iso & corrects the output path.
 // / A generic hybrid image takes two sandboxed steps.
 // / Mkisofs writes the image & isohybrid then rewrites its MBR in place.
-// / A bootable image is made beside the staging folder, from v4.4.9, as generateBootableIsoCommand() says, & the core's placeSessionFile() places it.
+// / A bootable image is made beside the staging folder, from v5.1.7, as generateBootableIsoCommand() says, & the Engine's placeSessionFile() places it.
 // / Mkisofs & isohybrid each say they failed in their exit status alone, & leave what they had written, so what a run that failed left is not kept,
-// / from v4.4.9.
+// / from v5.1.7.
 function convertArchives($pathname, $newPathname, $extension) {
   // / Set variables.
-  global $Verbose, $ConvertDir, $DirSep, $Lol, $Lolol, $StopCounter, $SleepTimer, $PermissionLevels, $AllowBootableIsoImage, $BootableIsoArray, $EnableMemoryProtection;
+  global $Verbose, $ConvertDir, $DirSep, $Lol, $Lolol, $SleepTimer, $PermissionLevels, $AllowBootableIsoImage, $BootableIsoArray, $EnableMemoryProtection;
   // / The six value pipeline contract. $UserFilename is this converter's fifth value,
   // / because an archive extraction renames what the user is given.
   $WorkerPID = 0;
@@ -360,7 +364,7 @@ function convertArchives($pathname, $newPathname, $extension) {
         $isoHybridBinary = verifiedToolPath('Syslinux Utils');
         if ($mkisofsBinary === FALSE) errorEntry('Mkisofs is missing, unidentifiable, or too old!', 13009, FALSE);
         else if ($extension === 'iso_gpt-boot' && $isoHybridBinary === FALSE) errorEntry('A hybrid bootable image requires the isohybrid utility from syslinux-utils, which is missing or too old!', 13107, FALSE);
-        // / A UEFI image is refused where the archive brings no loader for it, from v4.4.9, because this application has none to give. Until then
+        // / A UEFI image is refused where the archive brings no loader for it, from v5.1.7, because this application has none to give. Until then
         // / it was given one that is an empty file, & an image that starts nothing was handed over. Purple_Team NCR-0062.
         else if (strpos($extension, 'iso_gpt-boot-') === 0 && !archiveBringsBootFile($safedir2, 'boot/grub/efi.img')) errorEntry('The archive '.basename($pathname).' brings no boot/grub/efi.img for an '.$extension.' image to start from, so none was made!', 13110, FALSE);
         else {
@@ -392,8 +396,7 @@ function convertArchives($pathname, $newPathname, $extension) {
         if ($rarBinary === FALSE) errorEntry('Rar output requires the rar utility, which is missing or too old!', 13013, FALSE);
         else $archiveCommand = escapeshellarg($rarBinary).' a -ep1 -r '.escapeshellarg($newPathname).' '.escapeshellarg($safedir2);
         $archiveError = 13005; }
-      // / Perform the archive operation, retrying up to $StopCounter times.
-      // / The loop exits as soon as the output exists. Without that test it always ran the
+      // / Perform the archive operation. The loop exits as soon as the output exists. Without that test it always ran the
       // / full count & always reported a timeout, even on a conversion that succeeded.
       if ($archiveCommand !== '') {
         // / An archive is written under its own name, & a bootable image beside the staging folder.
@@ -403,7 +406,7 @@ function convertArchives($pathname, $newPathname, $extension) {
           $ConversionErrors = TRUE;
           errorEntry('Bubblewrap is missing or non functional, so this archive operation cannot be isolated!', 13006, FALSE); }
         else {
-          // / Attempt the operation, & stop at the first attempt that leaves an archive. From v4.3.1 a converter that ran to its end
+          // / Attempt the operation, & stop at the first attempt that leaves an archive. From v5.1.7 a converter that ran to its end
           // / & left none is not asked again, because it would leave none again, & one a signal stopped is, as pipelineRetryIsDue() decides.
           while (pipelineRetryIsDue($archivePath, $stopper, $exitStatus)) {
             // / If the last attempt failed, wait a moment before trying again.
@@ -430,7 +433,7 @@ function convertArchives($pathname, $newPathname, $extension) {
               $ConversionErrors = TRUE;
               errorEntry('Bubblewrap is missing or non functional, so this archive operation cannot be isolated!', 13006, FALSE); }
             else {
-              // / isohybrid runs through runPipelineCommand(), from v4.3.5, because an image it was changing when the time limit stopped it or a
+              // / isohybrid runs through runPipelineCommand(), from v5.1.7, because an image it was changing when the time limit stopped it or a
               // / signal ended it is neither the image mkisofs wrote nor the one asked for, so discardInterruptedOutput() removes it.
               list ($returnData, $exitStatus) = runPipelineCommand($hybridCommand);
               discardInterruptedOutput($archivePath, $exitStatus);

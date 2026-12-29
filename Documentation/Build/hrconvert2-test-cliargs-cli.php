@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / File information ...
-// / v3.9.9.
+// / v4.5.0.
 // / This file tests the kernel's command line argument parser against the inline parsing it
 // / replaced, & against a table of answers written by hand.
 // /
@@ -25,6 +25,17 @@
 // / Run from the installation root, beside convertCore.php.
 // /   php Documentation/Build/hrconvert2-test-cliargs-cli.php
 // / Exits non zero on any wrong answer.
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A build tool may only run from the command line, & never on behalf of a web request.
+// / Documentation/Build sits inside the web root, so a php file here is EXECUTED by the web server rather than served as text.
+if (PHP_SAPI !== 'cli') { if (!headers_sent()) http_response_code(404); die(); }
+// / PHP_SAPI says which interface php was built to speak & not who started it, so the environment is asked as well.
+if (isset($_SERVER['REQUEST_METHOD']) or isset($_SERVER['HTTP_HOST']) or isset($_SERVER['GATEWAY_INTERFACE'])
+  or isset($_SERVER['SERVER_SOFTWARE']) or isset($_SERVER['REMOTE_ADDR']) or getenv('APACHE_RUN_USER') !== FALSE) {
+  if (!headers_sent()) http_response_code(404);
+  die(); }
 // / -----------------------------------------------------------------------------------
 
 // / This runs as any user & needs no privilege. It reads one file & calls one function.

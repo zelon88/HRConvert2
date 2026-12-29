@@ -12,8 +12,8 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.9.
-// / The ModelBlender pipeline's converter, from v4.4.8. pipelineCore.php loads it only to dispatch a Model conversion it declares.
+// / v5.1.7.
+// / The ModelBlender pipeline's converter, from v5.1.7. pipelineCore.php loads it only to dispatch a Model conversion it declares.
 // / Error block 9100 through 9119 belongs to this pipeline.
 // / It serves the Model family beside the Model pipeline, & is asked first for what it declares, which is every pair that reads x3d,
 // / wrl, 3ds or dxf, every pair that writes blend or dxf, & gltf & glb to fbx & back, where Blender keeps a model's animation. It
@@ -38,7 +38,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 
 
 // / -----------------------------------------------------------------------------------
-// / A function to give the part of Blender's program that writes a scene, from v4.4.8.
+// / A function to give the part of Blender's program that writes a scene, from v5.1.7.
 // / Accepts nothing. Returns the Python, which follows blenderSceneProgram()'s & reads the input & the output from its arguments.
 // / It writes with the exporter the output's extension names, & writes nothing where the scene holds no model, because every format
 // / it writes here holds one, & a file of none is no model.
@@ -83,7 +83,7 @@ PYTHON;
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to make the folders one Blender conversion runs in, from v4.4.8.
+// / A function to make the folders one Blender conversion runs in, from v5.1.7.
 // / Accepts the staged input's path. Returns whether all three were made, the work folder & the in & out folders inside it, in that order.
 // / makeWorkFolder() makes the work folder beside the staged input, new & private to the account running the conversion. in holds the
 // / copy of the upload Blender reads, & out what it writes. Blender is shown the folder it reads, read only, & the one it writes, & so it
@@ -106,14 +106,14 @@ function makeBlenderWorkFolders($pathname) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to move what Blender wrote out of the folder it was written in, from v4.4.8.
+// / A function to move what Blender wrote out of the folder it was written in, from v5.1.7.
 // / Accepts the path Blender wrote & the path the core chose for the output, in that order.
 // / Returns whether the output was placed & why it was not, in that order.
 // / Only the output leaves, & a gltf's buffer with it, under the name the gltf gives it, which was chosen free before Blender ran.
 // / The buffer takes its name by a link, which fails rather than replaces a name taken since, so nothing of the user's is written over.
 // / Each must be a plain file, because a link placed in the user's folder would be followed when it is downloaded. Whatever else Blender
 // / wrote goes with its folder, as anything an exploited reader wrote would.
-// / The output is copied out by the kernel's copyFileWithoutFollowing(), from v4.4.9, on one filesystem & on two. It takes its name once it
+// / The output is copied out by the kernel's copyFileWithoutFollowing(), from v5.1.7, on one filesystem & on two. It takes its name once it
 // / is whole, in the place of whatever has the name, & the work folder goes with the copy Blender left.
 // / It places a gltf as the Model pipeline's placeModelOutput() does, & has a name of its own because both pipelines may be loaded at once.
 function placeBlenderOutput($workOutput, $newPathname) {
@@ -149,7 +149,7 @@ function placeBlenderOutput($workOutput, $newPathname) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to convert a 3D scene or model with Blender, from v4.4.8.
+// / A function to convert a 3D scene or model with Blender, from v5.1.7.
 // / Accepts the input's path, the output's path & the extension asked for, in that order.
 // / Blender reads the input with the importer its format names & writes the output with the exporter its format names, in one run. A
 // / format it does not read or does not write here is refused before anything runs, a blend among them, & so is a glb, a gltf or an fbx

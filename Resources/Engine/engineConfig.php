@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.0.0.
+// / v5.1.8.
 // / This file configures the Engine for the application that bundles it.
 // /
 // / This file is NOT the administrator's configuration & is not edited by a user.
@@ -50,7 +50,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, The
 // / The version of this configuration. Matched as a MINIMUM by the Engine, the same way
 // / an application matches its own configuration. A newer file carrying every required
 // / setting is fine, because a setting this Engine does not know is simply not read.
-$EngineConfigVersion = 'v5.0.0';
+$EngineConfigVersion = 'v5.1.8';
 // / -----------------------------------------------------------------------------------
 
 
@@ -294,7 +294,7 @@ $EnginePerWorkerLogFiles = FALSE;
 
 // /  --Engine Fetch Temp--
 // /   Where a remote file is written while it is being inspected.
-// /   Falls back to --Stream Temp-- & then to the system temporary directory.
+// /   Left out, each request that fetches has a folder of its own beside its session, as fetchFolder() says, from v5.1.8.
 // $EngineFetchTemp = '';
 // / -----------------------------------------------------------------------------------
 
@@ -363,7 +363,7 @@ $EngineShippedWorkflows = '';
 // /   A default given here replaces only the value, in a config.php written from the
 // /   templates & in what a reset writes. A setting written across several lines, as an
 // /   array is, is replaced whole. Only the Engine's settings are given one, & check thirteen
-// /   of hrconvert2-check.py reports a default named for any other.
+// /   of engine-check.py reports a default named for any other.
 // /   An application names itself & its folders here.
 // /   Leave it empty & every setting of the Engine's has the Engine's default.
 $EngineSettingDefaults = array();
@@ -381,8 +381,8 @@ $EngineSettingDefaults = array();
 // /   collide with an engine one however many are added later.
 // /   The handler receives the command, its =target & a second positional argument.
 // /   The command arrives lowercased, like every command. The two values arrive exactly as
-// /   typed, because an application's values may be paths. Its return value is not read
-// /   yet, so a handled argument exits 0.
+// /   typed, because an application's values may be paths. A whole number from 0 to 255 it
+// /   returns is the status the command exits with, & nothing returned is 0, from v4.3.1.
 // /   An application that names none is told plainly that it accepts no --app command.
 $EngineApplicationArgumentHandler = '';
 
@@ -472,7 +472,7 @@ $EngineHelpProvider = '';
 $EngineSandboxProvider = '';
 
 // /  --Engine Session Folders--
-// /   The folders every session holds for the application's own tools, beside the Engine's StreamTemp.
+// /   The folders every session holds for the application's own tools.
 // /   The Engine makes each with the session, never sweeps one at the root of a data location, & gives
 // /   each a global of the same name holding its path, so each must be a name a global can carry.
 // /   Leave it empty & a session holds the Engine's folders alone.
@@ -494,6 +494,22 @@ $EnginePolicyChecks = array();
 // /   The named function accepts nothing & returns whether a logfile is in use & its path.
 // /   Leave it empty & a manager keeps the logfile it started with.
 $EngineLogProvider = '';
+
+// /  --Engine Looking Glass Rows--
+// /   What --status --watch shows of this application's own, beneath what it shows of the listener, from v5.1.8.
+// /   An application that opens no listener is seen through these alone.
+// /   Each row is keyed by its label, the words it is drawn with, which are 18 letters, digits, spaces, . & or - at most.
+// /   Each is a list keyed by name.
+// /     Kind       What the value is, which is count, share, time, length or word.
+// /                A count is a whole number of 0 or more, a share a whole number from 0 to 100 & a length whole seconds.
+// /                A time is what time() gives. A word is one of Words.
+// /     Function   The name of a function that accepts nothing & returns the value, or NULL where it is not known.
+// /     Words      For a word, every word it may be, each 18 letters & spaces at most.
+// /   A value that is not of its kind is drawn as a dash, so a name, a path or a sentence given by mistake is never shown.
+// /   Each function is asked about once a second by whoever ran the command, root included, so it answers at once, changes
+// /   nothing & writes nothing to a log. A row that is not fit to draw is left out with a warning.
+// /   Twelve rows are drawn at most. Leave it empty & the looking glass shows the Engine's alone.
+$EngineLookingGlassRows = array();
 
 // /  --Engine Timer Provider--
 // /   The name of a function that returns the commands of this application's own that systemd runs

@@ -1,25 +1,20 @@
 <?php
 // / -----------------------------------------------------------------------------------
 // / Copyright Information ...
-// / HRConvert2, Copyright on 11/28/2026 by Justin Grimes, www.github.com/zelon88
+// / HRProprietary Engine, Copyright on 11/28/2026 by Justin Grimes, www.github.com/zelon88
 // /
 // / License Information ...
 // / This project is protected by the GNU GPLv3 Open-Source license.
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
-// / Application Information ...
-// / This application is designed to provide a web-interface for converting file formats on
-// / a server for users of any web browser without authentication.
-// /
 // / File Information ...
-// / v4.4.8.
+// / v5.1.6.
 // / The OBJ gate program, which the Gate Core runs on an obj before a pipeline that names it opens the file. It converts nothing.
 // / An OBJ names its material libraries on mtllib lines, & a reader opens each from beside the OBJ & writes what it reads into the
 // / model it makes. A plain file name finds nothing there but the OBJ, which is alone in its folder, so it is kept unless it is the
 // / OBJ's own. A line naming a path, a drive, a scheme, the folder above or the OBJ itself is left out of a copy the pipeline reads
 // / instead, & the gate says how many were.
-// / It was the Model pipeline's copyObjForAssimp() & judgeObjText() from v4.3.2 until v4.3.9, & reads an OBJ as Assimp does, & each
-// / line's library as Blender reads it too, from v4.4.8.
+// / It reads an OBJ as Assimp does, & each line's library as Blender reads it too.
 // / It is version pinned exactly by the table in Resources/Contract/app-engine-config.php, & loaded once per request, when it is first named.
 // / See Documentation/ABOUT_THE_GATE.txt for the contract every gate program obeys.
 // /
@@ -28,15 +23,16 @@
 
 
 // / -----------------------------------------------------------------------------------
-// / A component may only be loaded by the core.
-if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000, A pipeline component cannot be loaded directly!'.PHP_EOL);
+// / A component may only be loaded by the core. The refusal names the application as applicationLabel() would, which is not loaded
+// / here: the name config.php gives it, else the name its entry point declares, else Application, as a file opened directly says.
+if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! '.((isset($ApplicationName) && is_string($ApplicationName) && $ApplicationName !== '') ? $ApplicationName : ((isset($DefaultApplicationName) && is_string($DefaultApplicationName) && trim($DefaultApplicationName) !== '') ? trim($DefaultApplicationName) : 'Application')).'-34000, A pipeline component cannot be loaded directly!'.PHP_EOL);
 // / -----------------------------------------------------------------------------------
 
 
 // / -----------------------------------------------------------------------------------
 // / What this gate program is. Each is read without executing this file, & the version is matched exactly against the pin in
 // / getAcceptedGatePrograms(). It judges obj, by gateObjModel(), & may hand a pipeline a copy it rewrote.
-$GateProgramVersion = 'v4.4.8';
+$GateProgramVersion = 'v5.1.6';
 $GateProgramFormats = array('obj');
 $GateProgramEntryPoint = 'gateObjModel';
 $GateProgramRewrites = TRUE;
@@ -44,7 +40,7 @@ $GateProgramRewrites = TRUE;
 
 
 // / -----------------------------------------------------------------------------------
-// / A function to say whether the library one mtllib line names may be kept, from v4.4.8.
+// / A function to say whether the library one mtllib line names may be kept, from v5.1.6.
 // / Accepts the name as Assimp reads it, the rest of the line after mtllib as far as its newline, & the OBJ's own file name, in that order.
 // / Returns TRUE where every reading of the name is a plain file name & none is the OBJ's own, & FALSE otherwise.
 // / The name is read as Assimp reads it, & as Blender reads it, which is to the newline, past a carriage return, a NUL or a form feed,
@@ -70,9 +66,9 @@ function gateObjLibraryIsSafe($assimpName, $lineRest, $objName) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to judge the material libraries one piece of an OBJ names, from v4.3.2.
+// / A function to judge the material libraries one piece of an OBJ names, from v5.1.6.
 // / Accepts a piece of the OBJ that ends with the newline that ends a line or at the end of the file, whether the piece is wanted
-// / without the unsafe ones, & the OBJ's own file name, in that order. The last is from v4.4.8.
+// / without the unsafe ones, & the OBJ's own file name, in that order.
 // / Returns whether the piece was judged, how many libraries it names that may not be kept, the piece as Assimp reads it with those
 // / lines left out, which is empty unless it was wanted, & why it was not judged, in that order.
 // / The piece is read as Assimp reads it. A backslash before the end of a line joins the next line on, from the end of the line to
@@ -82,12 +78,11 @@ function gateObjLibraryIsSafe($assimpName, $lineRest, $objName) {
 // / hold, & a backslash that ends the OBJ. Each is refused, & a join is made only where a newline follows it.
 // / An mtllib line is found in any case, after white space & a byte order mark, where Assimp needs it in lower case at the start of its
 // / line, so a line Assimp would not have read may be left out, & none it would have read is kept. White space is every byte up to
-// / 0x20 that ends no line, from v4.4.8, before mtllib & after it, where it was a space or a tab, because Blender reads any of them as
-// / one. Its name is the rest of the line, & gateObjLibraryIsSafe() judges it as each reader reads it.
+// / 0x20 that ends no line, before mtllib & after it, because Blender reads any of them as one. Its name is the rest of the line, &
+// / gateObjLibraryIsSafe() judges it as each reader reads it.
 // / The piece Assimp is given has its joins made & every line ended with a newline, so Assimp reads its lines exactly as they were judged.
 // / Each mtllib line found is held with its place, at less than 1 KiB, so the lines are counted before any is held, & a piece naming
 // / more than gateReadBudget() has room to hold is refused. A piece is cut only at a newline, so one piece can hold many lines.
-// / It was the Model pipeline's judgeObjText() until v4.3.9.
 function gateObjJudgeText($objText, $copyIsWanted, $objName) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -139,7 +134,7 @@ function gateObjJudgeText($objText, $copyIsWanted, $objName) {
 // / Returns the verdict & its reason, in that order. The verdict is pass where every library may be kept, rewrite where the copy was
 // / written without the lines of those that may not, refuse where the OBJ could not be judged, & unable where it could not be read or
 // / the copy could not be written.
-// / A library is judged against the staged OBJ's own name, which a pipeline reads it by, & which the copy keeps, from v4.4.8.
+// / A library is judged against the staged OBJ's own name, which a pipeline reads it by, & which the copy keeps.
 // / The OBJ is read a megabyte at a time & cut after the last newline that ends a line, so every line is judged whole, as Assimp
 // / joins it, & one longer than 8 MiB is refused. A backslash just before a newline, or just before a carriage return, a NUL or a
 // / form feed with the newline later on its line, joins the next line on, so the newline that ends a line joined so ends no line.
@@ -147,7 +142,6 @@ function gateObjJudgeText($objText, $copyIsWanted, $objName) {
 // / The first pass only reads. An OBJ with nothing to leave out is passed as it is, & only one with a line to leave out is read a
 // / second time & written, as gateObjJudgeText() reads it. The copy is made only where nothing is, so nothing is ever written through
 // / a name something else holds, & a copy that was begun & not finished is taken away.
-// / It was the Model pipeline's copyObjForAssimp() until v4.3.9.
 // / The function is longer than most, so its first return value is its sanity check.
 function gateObjModel($stagedPath, $copyPath) {
   // / Set variables.

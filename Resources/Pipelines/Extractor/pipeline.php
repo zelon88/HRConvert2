@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.9.
+// / v5.1.8.
 // / The Extractor pipeline. pipelineCore.php loads it only to dispatch an Extract operation.
 // / Error block 39100 through 39104 belongs to this pipeline.
 // / It also raises 39000 through 39003, which belong to the archiveExtraction.php shared module it uses.
@@ -21,9 +21,9 @@
 // / A pipeline never prints. See contract 6.
 // / It is dispatched by runOperationPipeline('Extract'), never through convert().
 // / The extraction is extractArchiveContained(), in the shared module, & it is held to --Maximum Extracted Size-- & --Maximum Extracted Files--.
-// / What a session may hold is this application's policy, so every file is placed by the core's placeSessionFile(), which holds it to the names & formats an upload is.
-// / Files are scanned through runVirusScan(), verifyFile() & placeSessionFile() are the core's, & makeSessionWorkFolder() & removeWorkFolder() are the
-// / workFolder.php shared module's, from v4.4.9.
+// / What a session may hold is this application's policy, so every file is placed by the Engine's placeSessionFile(), which holds it to the names & formats an upload is.
+// / Files are scanned through runVirusScan(), verifyFile() & placeSessionFile() are the Engine's, & makeSessionWorkFolder() & removeWorkFolder() are the
+// / workFolder.php shared module's, from v5.1.7.
 // / See Documentation/ABOUT_PIPELINE_COMPONENTS.txt for the contracts this file obeys.
 // /
 // / <3 Open-Source
@@ -45,7 +45,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / Every folder is given to its owner to read, write & enter, & every file to its owner to read & write.
 // / So nothing an archive said about them keeps this application from moving a file, or a scanner from reading one.
 // / An archive may hold one file under several names, which 7-Zip makes as one file with that many. Each name is given a file of its own, from
-// / v4.4.9, because the kernel's helpers read no file that has more than one name. One that could not be given its own ends the walk.
+// / v5.1.7, because the kernel's helpers read no file that has more than one name. One that could not be given its own ends the walk.
 function collectExtractedFiles($contentsFolder) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -91,7 +91,7 @@ function collectExtractedFiles($contentsFolder) {
 // / Accepts the archives, a name, an extension & a method, in that order. The last three are not read, because each file is named as its archive names it.
 // / Returns whether any file was extracted, whether anything went wrong & the name of every file it placed, in that order.
 // / Each archive is extracted into a folder of its own, which makeSessionWorkFolder() makes beside the session's & removeWorkFolder() takes away, from
-// / v4.4.9. It is on the disk the sessions are on, so a file moved out of it is copied only where a signed in user's files are on another.
+// / v5.1.7. It is on the disk the sessions are on, so a file moved out of it is copied only where a signed in user's files are on another.
 // / What the archive held is gathered flat. A file in a folder in the archive joins the session under its own name, & the folder is not kept.
 // / An archive is scanned before it is opened & what it held is scanned before any of it is placed, when $VirusScan is set.
 // / A threat in what it held refuses the whole archive, so nothing from it reaches the session.

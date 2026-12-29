@@ -12,11 +12,11 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.9.
+// / v5.1.7.
 // / The work folder shared module, which is not a pipeline & converts nothing on its own.
 // / It gives one conversion a folder of its own, runs a command in it, & takes it away again.
 // / The Data, LaTeX, Model, ModelBlender & Trace pipelines each need one beside the staged input, for what a tool writes on the way to the output.
-// / The Archive, Extractor, Identify, Metadata, OCR, PDF, Preview & Scad pipelines each need one beside the session's own folder, from v4.4.9.
+// / The Archive, Extractor, Identify, Metadata, OCR, PDF, Preview & Scad pipelines each need one beside the session's own folder, from v5.1.7.
 // / A command run in it finds its files by name alone, which LaTeX needs, because paranoid TeX opens a file named by its name & nothing else.
 // / A user's own folder never holds one, & two conversions never share one.
 // / It is version pinned exactly as a pipeline is, by the table in Resources/Contract/app-engine-config.php.
@@ -37,7 +37,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / -----------------------------------------------------------------------------------
 // / The version of this shared module. Read without executing this file, then matched
 // / exactly against the pin in getAcceptedSharedModules().
-$SharedModuleVersion = 'v4.4.9';
+$SharedModuleVersion = 'v5.1.7';
 // / -----------------------------------------------------------------------------------
 
 
@@ -66,7 +66,7 @@ function makeWorkFolder($stagedPath, $workPurpose) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to make a folder for one operation beside the session's own, from v4.4.9.
+// / A function to make a folder for one operation beside the session's own, from v5.1.7.
 // / Accepts a short word naming what the folder is for. Returns whether the folder was made & its path, as makeWorkFolder() does, which makes it.
 // / A session's folder holds the user's files & is where a converter writes, so what an operation is still working on is kept out of it. The
 // / folder is in the day's folder, which holds every session of that day & is given to no converter. It is on the disk the sessions are on, so a

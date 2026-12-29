@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 The HRProprietary Engine provides a coherent application environment. It is bundled with an application rather than installed beside one.
 
 FILE INFORMATION ...
-v3.9.0.
+v3.9.0ur.
 This plain text file describes how a remote address is inspected, pinned and reached, and what stands between a tool and an address it was never given.
 
 HARDWARE REQUIREMENTS ...
@@ -218,7 +218,84 @@ verifySandboxLauncher() builds its proving sandbox a second time with --unshare-
 --disable-userns. Where that sandbox is built too, every sandbox carries both flags, & a process
 inside cannot make a user namespace. Bubblewrap 0.8 & later supports the flag. Older bubblewrap,
 & bubblewrap installed setuid, builds sandboxes without it, & the Sandbox line of the environment
-check says so.
+check says so. A sandbox that shares its /proc, as the next section says, is built without it too,
+because the flag writes beneath /proc/sys, which is read only there. That one carries --unshare-user
+alone, from v5.2.1, so its tool still runs as the Engine's own account.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--About The /proc In A Sandbox--
+
+A SANDBOX HAS A /proc OF ITS OWN WHEREVER IT MAY MOUNT ONE.
+In it a tool sees the processes of its own sandbox & no others. The kernel lets a sandbox mount one
+only while nothing covers a part of the /proc it stands in. Docker covers several parts of a
+container's, so in a container bubblewrap was refused, & until v5.2.1 no sandbox was built there.
+
+From v5.2.1 verifySandboxLauncher() asks every bubblewrap for a sandbox with a /proc of its own, as
+it always did. Where each is refused it asks for the same sandbox sharing the /proc it stands in, read
+only, & every sandbox is built the way that worked. Where one of its own is given nothing changed. It
+is the kernel's answer that decides, & not whether the server looks like a container. -v says
+SHARED on a line of its own, Sandbox /proc, where one is shared.
+
+WHAT A TOOL CAN SEE IN A SHARED ONE. A converter that a crafted file took over could read the name, the
+command line, the mounts & the connections of every other process there, & so the folder of a
+conversion that runs at the same moment. A session's folder has a name nobody can guess, & that name
+is what keeps one visitor's files from another. A converter needs no network to pass such a name on. It
+could write it into the file it makes, for whoever sent it to read. Without a sandbox at all it could
+read every file the web server can, whenever it was written.
+It can read the memory, the environment & the open files of no other process, write nowhere in /proc,
+the kernel's settings included, & signal none, because the kernel asks for a privilege over each that no
+sandbox holds. test_container-cli.php tries each of these.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--About A Sandbox In A Container--
+
+TWO OPTIONS LET A CONTAINER BUILD ONE.
+
+  --security-opt seccomp=unconfined     Docker's filter refuses pivot_root, which bubblewrap always
+                                        calls, & what makes a user namespace.
+  --security-opt apparmor=unconfined    Docker's profile refuses every mount. The option changes
+                                        nothing on a host without AppArmor.
+
+They take those two off the container & give it nothing. It has no capability more, & Docker still
+covers /proc & /sys. What they take away is that every program in the container, the web server among
+them, may ask the host's kernel for what Docker refuses it by default, as a program on a server without
+containers may. --cap-add SYS_ADMIN is not one of them. It lifts neither, though these documents named
+it until v5.2.1. Run -v inside the container. The line Sandbox, Docker says whether it works, & names the
+options where it does not.
+
+AN UBUNTU HOST, FROM 23.10, refuses a user namespace to every program that no AppArmor profile grants
+one, whatever a container is given, so there the container needs a profile that does. On the host, as
+root, write this to /etc/apparmor.d/ under the name it has here or one of your own:
+
+  abi <abi/4.0>,
+  include <tunables/global>
+  profile hrconvert2-docker flags=(unconfined) {
+    userns,
+  }
+
+Load it with  apparmor_parser -r  & its path, & start the container with
+--security-opt apparmor=hrconvert2-docker  in the place of  apparmor=unconfined . It confines
+nothing itself, & every other program on the host is restricted as it was.
+
+TO KEEP THE REST OF DOCKER'S FILTER, give the container that filter with what bubblewrap calls let
+through, in the place of  seccomp=unconfined . Everything in the container is then still refused what
+Docker refuses, a converter in its sandbox too. Docker's own filter is default.json in its profiles
+repository, github.com/moby/profiles, in the folder seccomp. Add this to its list of syscalls, & name
+the file with  --security-opt seccomp=  & its path on the host:
+
+  { "names": ["pivot_root", "mount", "umount2", "clone", "unshare", "sethostname", "mount_setattr"],
+    "action": "SCMP_ACT_ALLOW" }
+
+These are what bubblewrap 0.4.0 to 0.13.1 need. The last is new in 0.13, so a filter without it lets
+0.12 build a sandbox & leaves a container with none on the day bubblewrap is updated. That is why
+HRConvert2 carries no such file. Look at -v again after an update.
+
+FOR A /proc OF ITS OWN IN A CONTAINER add  --security-opt systempaths=unconfined , which has Docker
+cover nothing in /proc & /sys, & the Engine uses it. It is not asked for, because a program that became
+root in such a container could change the settings of the host's own kernel. Nothing that handles a
+visitor's file is root there.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

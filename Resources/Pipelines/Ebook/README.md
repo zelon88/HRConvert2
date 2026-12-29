@@ -2,13 +2,13 @@
 
 The E-Book pipeline converts files. It accepts 26 input format(s) & produces 17 output format(s).
 
-This file is written by `Documentation/Build/hrconvert2-approvals.py --readme`.
+This file is written by `Documentation/Build/engine-approvals.py --readme`.
 It is rewritten from the pipeline's own declarations & from the dependency manifest,
 so it cannot drift from either. Do not edit it by hand.
 
 ## What it declares
 
-- **Version** v4.4.1
+- **Version** v5.1.8
 - **Kind** conversion
 - **Family** Ebook
 - **Entry point** convertEbooks

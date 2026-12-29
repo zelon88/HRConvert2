@@ -9,6 +9,8 @@
 // Engine's & reads the contract.
 // It writes interfaces of its own into the scratch folder & builds pages from them: a base, one that inherits from it, one of the
 // wrong version, one with no version, one with no colors, & language packs in two languages, one of the wrong version.
+// From v5.1.7 it names a signed in account in $SignedInAccount, as the Authentication Core would, with the interface, the
+// language & the color it keeps, & holds the choices a page is drawn with to those, to what is offered & to what may be chosen.
 // It removes nothing. Every file it writes is beneath the scratch folder, & a file it changes is one it wrote.
 
 if (PHP_SAPI !== 'cli') { if (!headers_sent()) http_response_code(404); die(); }
@@ -108,7 +110,7 @@ interfaceFile('Colorless/styleCore.php', $guard."\$interfaceColors = array();\n"
 
 
 // Part 1. What may name an interface, a language, a color & a file inside an interface.
-check('an interface is 1 to 64 letters, digits & underscores', interfaceNameIsUsable('Default') && interfaceNameIsUsable('My_Look2') && !interfaceNameIsUsable('../Default')
+check('an interface is 1 to 64 letters, digits & underscores', interfaceNameIsUsable('Default') && interfaceNameIsUsable('My_Look2') && !interfaceNameIsUsable('../Default') && !interfaceNameIsUsable("Default\n")
   && !interfaceNameIsUsable('Two Words') && !interfaceNameIsUsable(str_repeat('a', 65)) && !interfaceNameIsUsable('') && !interfaceNameIsUsable(array('Default')));
 check('a language is 2 or 3 lower case letters, with a region after a dash', languageCodeIsUsable('en') && languageCodeIsUsable('pt-BR') && languageCodeIsUsable('haw')
   && !languageCodeIsUsable('EN') && !languageCodeIsUsable('e') && !languageCodeIsUsable('en_US') && !languageCodeIsUsable('en-') && !languageCodeIsUsable("en\n"));
@@ -352,5 +354,58 @@ check('-v reports every interface offered, & says why one cannot be used', $repo
 check('& counts the packs each carries at the version required, naming each that fails', $reportSections['Language packs'][0] === array('Label' => 'Default', 'Text' => '2 of 3 OK, failed: de', 'Failed' => TRUE),
   print_r($reportSections['Language packs'], TRUE));
 check('& logs nothing', $TestLog === array(), implode("\n", $TestLog));
+
+
+// Part 9. From v5.1.7, the interface, the language & the color a signed in account keeps come before the request's.
+testSettings(array());
+$SignedInAccount = array();
+check('a request that signs nobody in keeps no choice', savedPageChoices() === array('Interface' => '', 'Language' => '', 'Color' => ''));
+$SignedInAccount = array('Name' => 'a1', 'Appearance' => array('Interface' => '../Night', 'Language' => 'EN', 'Color' => array('night')));
+check('a kept choice that could name no interface, language or color is no choice', savedPageChoices() === array('Interface' => '', 'Language' => '', 'Color' => ''));
+$SignedInAccount = array('Name' => 'a1', 'Appearance' => 'Night');
+check('& neither is a record that keeps no list of them', savedPageChoices() === array('Interface' => '', 'Language' => '', 'Color' => ''));
+$SignedInAccount = array('Name' => 'a1', 'Appearance' => array('Interface' => 'Night', 'Language' => 'fr', 'Color' => 'night'));
+$TestLog = array();
+list ($pagesAreReady, $interfaceToUse, $languageToUse, $colorToUse) = preparePages('Default', 'en', 'dark');
+check('each choice the account keeps is drawn with, in place of the request\'s', $pagesAreReady && $interfaceToUse === 'Night' && $languageToUse === 'fr' && $colorToUse === 'night'
+  && $PageSelection['Interface']['Name'] === 'Night' && $PageSelection['Color'] === 'night' && logProblems() === 0, implode("\n", $TestLog));
+$SignedInAccount = array('Name' => 'a1', 'Appearance' => array('Interface' => '', 'Language' => 'fr', 'Color' => ''));
+list ($pagesAreReady, $interfaceToUse, $languageToUse, $colorToUse) = preparePages('Default', 'en', 'dark');
+check('& a choice it does not keep is the request\'s', $pagesAreReady && $interfaceToUse === 'Default' && $languageToUse === 'fr' && $colorToUse === 'dark');
+$SignedInAccount = array('Name' => 'a1', 'Appearance' => array('Interface' => 'Elsewhere', 'Language' => 'es', 'Color' => 'green'));
+$TestLog = array();
+list ($pagesAreReady, $interfaceToUse, $languageToUse, $colorToUse) = preparePages('Night', 'fr', 'night');
+check('a kept choice that is not offered is passed over without a word, & the request\'s is used', $pagesAreReady && $interfaceToUse === 'Night' && $languageToUse === 'fr' && $colorToUse === 'night'
+  && logProblems() === 0, implode("\n", $TestLog));
+$SignedInAccount = array('Name' => 'a1', 'Appearance' => array('Interface' => 'Night', 'Language' => 'fr', 'Color' => 'dark'));
+list ($pagesAreReady, $interfaceToUse, $languageToUse, $colorToUse) = preparePages('Default', 'en', 'blue');
+check('a kept color is judged against the interface the page is drawn with', $pagesAreReady && $interfaceToUse === 'Night' && $colorToUse === 'night');
+testSettings(array('TestChooseInterface' => FALSE, 'TestChooseLanguage' => FALSE, 'TestChooseColor' => FALSE));
+$SignedInAccount = array('Name' => 'a1', 'Appearance' => array('Interface' => 'Night', 'Language' => 'fr', 'Color' => 'dark'));
+list ($pagesAreReady, $interfaceToUse, $languageToUse, $colorToUse) = preparePages('Night', 'fr', 'dark');
+check('where users may not choose, neither the account\'s choices nor the request\'s are a rung', $pagesAreReady && $interfaceToUse === 'Default' && $languageToUse === 'en' && $colorToUse === 'blue');
+testSettings(array());
+$SignedInAccount = array('Name' => 'a1', 'Appearance' => array('Interface' => 'Old', 'Language' => 'fr', 'Color' => ''));
+list ($pagesAreReady, $interfaceToUse, $languageToUse, $colorToUse) = preparePages('Night', 'fr', '');
+check('a kept interface that is offered & cannot be used stands on the request\'s rung, so it is a warning & the default is used', $pagesAreReady && $interfaceToUse === 'Default'
+  && logHas("WARNING!!! The interface Old reports version 0.9.8 & this application requires 0.9.9. It was not used.") && logProblems() === 1, implode("\n", $TestLog));
+testSettings(array());
+$SignedInAccount = array('Name' => 'a1', 'Appearance' => array('Interface' => 'Night', 'Language' => 'de', 'Color' => 'night'));
+list ($pagesAreReady, $interfaceToUse, $languageToUse, $colorToUse) = preparePages('Night', 'fr', 'night');
+check('& a kept language the interface carries no pack of is a warning, & the default is used', $pagesAreReady && $languageToUse === 'en'
+  && logHas("WARNING!!! The interface Night carries no de language pack, so the next language was tried.") && logProblems() === 1, implode("\n", $TestLog));
+list ($pageSettings, $settingsAreWhole) = pageCoreSettings();
+list ($interfaceIsSet, $defaultRecord) = choosePageInterface($pageSettings, 'Default');
+testSettings(array('TestColors' => array('dark')));
+list ($pageSettings, $settingsAreWhole) = pageCoreSettings();
+check('the colors offered are those the interface offers that the administrator\'s list names', pageColorsOffered($pageSettings, $defaultRecord) === array('dark'));
+testSettings(array('TestColors' => array('green')));
+list ($pageSettings, $settingsAreWhole) = pageCoreSettings();
+check('& every one the interface offers where the list names none of them, which choosePageColor() takes too', pageColorsOffered($pageSettings, $defaultRecord) === array('blue', 'dark')
+  && choosePageColor($pageSettings, $defaultRecord, 'dark') === 'dark');
+$SignedInAccount = array('Name' => 'a1', 'Appearance' => array('Interface' => 'Default', 'Language' => '', 'Color' => 'dark'));
+list ($pagesAreReady, $interfaceToUse, $languageToUse, $colorToUse) = preparePages('Default', '', 'blue');
+check('so a kept color is offered wherever the page could be drawn in it', $pagesAreReady && $colorToUse === 'dark');
+$SignedInAccount = array();
 
 finish('test_pages');

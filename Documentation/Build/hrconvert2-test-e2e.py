@@ -11,13 +11,13 @@
 # / on a server for users of any web browser without authentication.
 # /
 # / File Information ...
-# / v4.4.9.
+# / v4.5.0.
 # / This file tests an installed HRConvert2 end to end: its command line as an operator types it, & its page & conversions over
 # / HTTP as a browser sends them. It was the HRConvert2 chat's end to end runner, one per release, until v4.4.4, when Purple_Team
 # / NCR-0010 asked for it here, & it holds what every release is checked for.
 # /
 # / Usage, as root, on the machine the installation is on:
-# /   sudo python3 Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.4.9 [--url=URL] [--hosted=FOLDER] [--data=FOLDER] [--parts=1,2,3,4,5,6]
+# /   sudo python3 Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.5.0 [--url=URL] [--hosted=FOLDER] [--data=FOLDER] [--parts=1,2,3,4,5,6,7,8]
 # /
 # /   --expect-version=V  The version -v must name. Required, so a run is never held to whatever happens to be installed.
 # /   --url=URL           The installation's page. http://localhost/HRProprietary/HRConvert2/convertCore.php by default.
@@ -75,10 +75,30 @@
 # / Part 6  OpenSCAD, from v4.4.9, over HTTP as Part 2. While a model is rendered, what its sandbox shows as the accounts, the groups &
 # /         the machine-id is read from /proc, & is the Engine's own & none of this machine's, & the render runs as the account they
 # /         name. Purple_Team NCR-0063. It is skipped where -v does not report OpenSCAD ready or says a sandbox shows the machine's.
+# / Part 7  What a visitor is told, from v4.5.0, over HTTP as Part 2. An upload whose name the session holds is kept beside it, & each file
+# /         of an upload of several is answered, whether it was kept or not. Purple_Team NCR-0074. A scan never says that a file it gave no
+# /         verdict is clean, & a scan that is off is refused in words. NCR-0075. A request for a session's files whose tokens do not
+# /         verify is refused, & nothing it sent is kept. An infected file found as it is converted is named, & leaves the session by the rule
+# /         its copy goes by. A fetch is answered in a line & no page, & its box is drawn where a file is uploaded. The logo comes back to the
+# /         same session, & no address on a page holds a token. A language that is not text draws a page. NCR-0078. A download is answered
+# /         with the address of each file, as ABOUT_REST_API says, & each address gives its file. A request that names a file that is gone
+# /         gives the rest & names it. What a setting of the installation leaves out is said to be skipped, so run it with user scans on &
+# /         off, & with --Virus Scanning-- on for the infected.
+# / Part 8  Pictures, from v4.5.0, over HTTP as Part 2. What a picture's transparency hides is white in each format that holds none. An
+# /         animation of more pictures than Identify counts is identified, & one of more than a conversion takes is refused with the most
+# /         there may be. An OpenEXR & a Radiance HDR come out as bright as the light they hold, & an OpenEXR made here holds the light the
+# /         picture showed. A picture that takes more memory than an image is allowed is refused with that reason. NCR-0061. It is skipped
+# /         where -v does not report ImageMagick ready, & a format is where config.php does not offer it.
+# / Part 9  A server where every visitor must sign in, from v4.5.0, over HTTP. An upload, a conversion, a download, a deletion & a question
+# /         about workflows that sign nobody in are each refused in one line, & nothing of the upload is kept. NCR-0078. It is skipped but
+# /         where config.php turns accounts on & anonymous visitors off. Parts 2 to 8 need a session of a visitor who signs nobody in, so
+# /         on such a server ask for Parts 1 & 9 alone.
 # /
 # / It writes only the files it uploads, in a new folder of its own in /tmp, & what the installation makes of them in a session of
-# / its own, which the installation's sweep takes away. It changes no setting & no file of the installation. It reads the model
-# / lists & what an image is allowed from the installation's config.php, the accounts a sandbox shows from its Engine, the part of Blender's program that reads a scene from its Shared/blender.php & the
+# / its own, which the installation's sweep takes away. It changes no setting & no file of the installation, but one it uploaded itself:
+# / Part 7 writes the harmless text every scanner knows into a picture of its own there, as a scanner that learned of a file after it was
+# / uploaded would find it. It reads the model lists, the picture lists, the settings Part 7 goes by & what an image is allowed from the
+# / installation's config.php, the accounts a sandbox shows from its Engine, the part of Blender's program that reads a scene from its Shared/blender.php & the
 # / part that draws one from its Preview pipeline, the blender sandbox profile from its convertCore.php, NumPy's version command from its
 # / manifest, which it runs with a module no host has in NumPy's place, & what its log gained while Part 3 ran. It runs this machine's blender, as root & outside any sandbox: on a fixed program of its own,
 # / to write the blend with a script into that folder & to ask whether NumPy imports, & on the installation's own program, to read
@@ -86,8 +106,7 @@
 # / It exits 0 when every check passed, 1 when any failed, & 2 when it could not start. The last line is the count.
 # /
 # / Hardware Requirements ...
-# / This application requires at least a Raspberry Pi Model B+ or greater.
-# / This application will run on just about any x86 or x64 computer.
+# / See the application's README, where its requirements are kept & checked.
 # /
 # / Dependency Requirements ...
 # / This file requires Python 3.9 or later & curl, root, & an installation served by a web server on this machine.
@@ -113,7 +132,7 @@ URL = 'http://localhost/HRProprietary/HRConvert2/convertCore.php'
 HOSTED = '/var/www/html/HRProprietary/HRConvert2'
 DATA = '/DATA/HRConvert2'
 EXPECTED_VERSION = ''
-PARTS = ['1', '2', '3', '4', '5', '6']
+PARTS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
 for argument in sys.argv[1:]:
   if argument in ('--help', '-h'):
     print_usage()
@@ -409,6 +428,17 @@ def model_lists():
 # / -----------------------------------------------------------------------------------
 
 # / -----------------------------------------------------------------------------------
+# / Reads settings from the installation's config.php by their names, from v4.5.0. Gives them by name, & none where it could not read them.
+def settings_of(*names):
+  config = application_folder() + '/Resources/config.php'
+  program = '$CoreLoaded = TRUE; include $argv[1]; $held = array(); foreach (array_slice($argv, 2) as $name) $held[$name] = $$name ?? NULL; print(json_encode($held));'
+  done = subprocess.run(['php', '-r', program, '--', config] + list(names), capture_output=True, text=True, timeout=120)
+  try: held = json.loads(done.stdout)
+  except ValueError: return {}
+  return held if isinstance(held, dict) else {}
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
 # / Reads how many megabytes the installation's config.php allows the conversion of an image, from v4.4.9. Gives 0 where conversions are held to
 # / none, or where it could not read it.
 def image_megabytes():
@@ -616,6 +646,28 @@ def reported_not_offered(report, label):
 # / -----------------------------------------------------------------------------------
 
 # / -----------------------------------------------------------------------------------
+# / Says what a page's headers lack of Documentation/Build/engine-headers.txt, from v4.5.0, as headersLacking() in the Engine's test library
+# / reads both, so what every application is held to is said once. Gives a list of what they lack, or None where it could not be asked.
+def headers_lacking(page):
+  library = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'Tests', 'testlib-cli.php')
+  sent = re.split(r'\r?\n\r?\n', page, maxsplit=1)[0]
+  done = subprocess.run(['php', '-r', 'require $argv[1]; print(json_encode(headersLacking(stream_get_contents(STDIN))));', '--', library], input=sent, capture_output=True, text=True, timeout=60)
+  try: return json.loads(done.stdout)
+  except ValueError: return None
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Gives each page HRConvert2 draws itself, from v4.5.0, by a name & as the server sent it. Its sign in is the Engine's, & test_headers-cli.php
+# / holds that.
+def pages_drawn(tokens):
+  drawn = []
+  for interface in ('Default', 'Original'):
+    for name, query in (('the first page', ''), ('the page of a session\'s files', '&showFiles=1'), ('the list of them alone', '&showFiles=1&fileListOnly=1')):
+      drawn.append((name + ', in ' + interface, curl(['--data-urlencode', 'Token1=' + tokens[0], '--data-urlencode', 'Token2=' + tokens[1], URL + '?gui=' + interface + query], headers=True)))
+  return drawn
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
 # / Part 2. Over HTTP.
 def part_two(report):
   page = curl([URL], headers=True)
@@ -652,6 +704,12 @@ def part_two(report):
       continue
     made = convert(tokens, inputs[kind], family, extension)
     check('2.5 a ' + kind + ' converts over HTTP to ' + extension + ', & what it wrote is ' + extension, made != [] and looks_right(made[0]), made[:1])
+  # / Every page a user is drawn, & not the first alone, which is what Purple_Team CAPA-0001 asks. The session holds files by now.
+  for name, drawn in pages_drawn(tokens):
+    lacking = headers_lacking(drawn)
+    answered = drawn.startswith('HTTP/') and ' 200' in drawn.splitlines()[0]
+    if accounts_on: check('2.6 with accounts on, ' + name + ' carries every header engine-headers.txt lists', answered and lacking == [], (drawn[:60], lacking))
+    else: check('2.6 with accounts off, ' + name + ' carries none of them', answered and lacking is not None and lacking != [] and all(said.startswith('there is no ') for said in lacking), (drawn[:60], lacking))
 # / -----------------------------------------------------------------------------------
 
 # / -----------------------------------------------------------------------------------
@@ -1260,6 +1318,8 @@ def part_four(report):
     got = []
     for name, count in (first, second):
       path = write_pdf(os.path.join(WORK, 'scan.pdf'), pages(name, count), True)
+      # / The scan before it is deleted first, as a user does it, because from v4.5.0 an upload no longer takes the place of a file of its name.
+      if number > 13 or got != []: asked(tokens, [('filesToDelete', 'scan.pdf')])
       upload(tokens, path)
       output_base = RUN + '-again%d-%s' % (number, name.lower())
       reply = ocr_held(tokens, ['scan.pdf'], 'txt', output_base, 2)
@@ -1500,7 +1560,7 @@ def part_six(report):
   if re.search(r'^  Sandbox identity\s+OWN', report, re.M) is None:
     print('SKIP  6 OpenSCAD: -v does not say that a sandbox shows the Engine\'s own accounts on this machine.', flush=True)
     return
-  names, own, shown, finished = ('passwd', 'group', 'machine-id'), {}, {}, threading.Event()
+  names, own, shown, refused, finished = ('passwd', 'group', 'machine-id'), {}, {}, [], threading.Event()
   for name in names:
     try: own[name] = open(application_folder() + '/Resources/Engine/Sandbox/' + name).read()
     except OSError: own[name] = ''
@@ -1517,6 +1577,7 @@ def part_six(report):
           seen = {name: open(folder + '/root/etc/' + name).read() for name in names}
           seen['account'] = open(folder + '/uid_map').read().split()[0]
           shown.update(seen)
+        except PermissionError: refused.append(path)
         except (OSError, IndexError): continue
       finished.wait(0.01)
   watcher = threading.Thread(target=watch, daemon=True)
@@ -1526,10 +1587,279 @@ def part_six(report):
     finished.set()
     watcher.join()
   check('6.1 a scad source gives an stl', len(made) == 1 and open(made[0], 'rb').read(5) == b'solid', (len(made), reply[-300:]))
+  if shown == {} and refused != []:
+    print('SKIP  6.2 to 6.5 what its render is shown: this machine lets root look into no sandbox of the web server\'s, as a container without SYS_PTRACE does not.', flush=True)
+    return
   for number, name in enumerate(names, 2):
     check('6.%d its render is shown the Engine\'s own %s, & not this machine\'s' % (number, name), own[name] != '' and shown.get(name) == own[name], (len(shown.get(name, '').splitlines()), 'lines'))
   account = re.search(r'^sandbox:x:(\d+):', own['passwd'], re.M)
   check('6.5 & runs as the account that passwd names', account is not None and shown.get('account') == account.group(1), (shown.get('account'), account.group(1) if account else None))
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Posts fields as a page posts a form, from v4.5.0, & gives the reply's lines without the document type every reply begins with. fields is a
+# / list of names & values, files a list of the field, the path & the name each file is sent under, & query what follows the address.
+def asked(tokens, fields, files=(), query=''):
+  arguments = []
+  for name, value in ([('Token1', tokens[0]), ('Token2', tokens[1])] if tokens else []) + list(fields):
+    arguments += ['--form-string', name + '=' + value] if files else ['--data-urlencode', name + '=' + value]
+  for field, path, name in files: arguments += ['-F', field + '=@' + path + ';filename=' + name]
+  return [line for line in curl(arguments + [URL + query]).splitlines() if line.strip() not in ('', '<!DOCTYPE HTML>', '<br />')]
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Gives what each file of a name this session holds has in it, newest last, from v4.5.0.
+def held_as(name): return [open(path, 'rb').read() for path in sorted(outputs_named(name), key=os.path.getmtime)]
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Part 7. What a visitor is told, from v4.5.0.
+def part_seven(report):
+  settings = settings_of('AllowUserVirusScan', 'VirusScan', 'DefaultVirusScanner', 'AllowUserURLDownload', 'LogoURL', 'SupportedGuis', 'ShowGUI')
+  if settings == {}:
+    check('7.0 the installation\'s settings can be read from its config.php', False)
+    return
+  def write(name, content):
+    path = os.path.join(WORK, name)
+    open(path, 'wb').write(content)
+    return path
+  def notice(kind, name): return '<hrc2-notice data-kind="%s" data-file="%s" data-limit=""></hrc2-notice>' % (kind, name)
+  tokens = new_session()
+  # / An upload of a name the session holds. NCR-0074. Until v4.5.0 the second was written over the first, & the reply named neither.
+  same = RUN + '-same.txt'
+  first = asked(tokens, [], [('file', write('first.txt', b'the first\n'), same)])
+  second = asked(tokens, [], [('file', write('second.txt', b'the second\n'), same)])
+  check('7.1 an upload whose name the session holds is kept beside it, & the first is as it was', held_as(same) == [b'the first\n'] and held_as(RUN + '-same_1.txt') == [b'the second\n'], (held_as(same), held_as(RUN + '-same_1.txt')))
+  check('7.2 & each is answered with the name it was kept under', first == [same] and second == [RUN + '-same_1.txt'], (first, second))
+  several = asked(tokens, [], [('file[]', write('one.txt', b'one\n'), RUN + '-one.txt'), ('file[]', write('two.nope', b'two\n'), RUN + '-two.nope'), ('file[]', write('three.txt', b'three\n'), RUN + '-three.txt')])
+  check('7.3 each file of an upload of three is answered in its place, the one refused with why', several == [RUN + '-one.txt', notice('unsupported', RUN + '-two.nope'), RUN + '-three.txt'], several)
+  check('7.4 & the two that were kept are whole', held_as(RUN + '-one.txt') == [b'one\n'] and held_as(RUN + '-three.txt') == [b'three\n'] and held_as(RUN + '-two.nope') == [], (held_as(RUN + '-one.txt'), held_as(RUN + '-three.txt')))
+  # / A request for files whose tokens do not verify. NCR-0078 item 4. Until v4.5.0 it was served in a new session nobody holds the tokens of.
+  wrong = (tokens[0], tokens[1][:-1] + ('0' if tokens[1][-1] != '0' else '1'))
+  for number, sent, how in (('7.5', wrong, 'tokens that do not verify'), ('7.6', None, 'no tokens')):
+    lost = RUN + '-lost-' + number[-1] + '.txt'
+    replies = [asked(sent, [], [('file', write('lost.txt', b'lost\n'), lost)]), asked(sent, [('convertSelected', same), ('extension', 'pdf'), ('userconvertfilename', RUN + '-lost')]), asked(sent, [('filesToDelete', same)]), asked(sent, [('download', same)])]
+    refused = [len(reply) == 1 and re.search(r'-38, ', reply[0]) is not None for reply in replies]
+    check(number + ' an upload, a conversion, a deletion & a download sent with ' + how + ' are each refused, with 38', refused == [True] * 4, [reply[-1][-160:] if reply else '' for reply in replies])
+    check(number + ' & nothing was kept or taken away', held_as(lost) == [] and held_as(same) == [b'the first\n'], (held_as(lost), held_as(same)))
+  page = curl(['--data-urlencode', 'Token1=' + wrong[0], '--data-urlencode', 'Token2=' + wrong[1], URL])
+  check('7.7 a page asked for with them is still drawn, in a session of its own', "name='Token1' value='" in page and "value='" + tokens[0] + "'" not in page, page[:200])
+  # / A scan. NCR-0075. A file the session does not hold is given no verdict, & until v4.5.0 was reported as clean.
+  scanner = 'scancore' if reported_failed(report, 'ScanCore') is not True else ''
+  if settings['AllowUserVirusScan'] is not True:
+    reply = asked(tokens, [('filesToScan', same), ('scantype', 'scancore')])
+    check('7.8 a scan that is off is refused in words', reply == ['Scanning files is disabled on this server.'], reply)
+    print('SKIP  7.9 a file with no verdict: config.php does not let a user scan files on this installation.', flush=True)
+  elif reported_not_offered(report, 'Scan') or scanner == '': print('SKIP  7.9 a file with no verdict: -v does not report a scanner ready on this installation.', flush=True)
+  else:
+    asked(tokens, [('filesToScan[]', same), ('filesToScan[]', RUN + '-gone.txt'), ('scantype', scanner)])
+    told = b''.join(held_as('User_Consolidated_Virus_Scan_Report.txt')[-1:]).decode('utf-8', 'replace')
+    check('7.9 a scan says that a file the session does not hold was not scanned, & why, & never that it is clean', RUN + '-gone.txt was not scanned, because it is no longer in this session.' in told and 'No infection detected in ' + RUN + '-gone.txt' not in told, told[-900:])
+    check('7.10 & still says that the one it scanned is clean', 'No infection detected in ' + same in told, told[-900:])
+    print('SKIP  7.8 a scan that is off: config.php lets a user scan files on this installation.', flush=True)
+  # / An infected file found as it is converted. NCR-0078 item 6. The text every scanner knows is put in a picture's place once it is uploaded,
+  # / & is written here in two halves, so no scanner takes this file for one.
+  if settings['VirusScan'] is not True or scanner == '': print('SKIP  7.11 an infected file found as it is converted: config.php has uploads scanned by none on this installation.', flush=True)
+  elif not reported_ready(report, 'ImageMagick, images'): print('SKIP  7.11 an infected file found as it is converted: -v does not report ImageMagick ready on this installation.', flush=True)
+  else:
+    bad, good = RUN + '-bad.png', RUN + '-good.png'
+    small_picture = png_picture(8, 8, lambda column, row: (0, 0, 255, 255))
+    for name in (bad, good): asked(tokens, [], [('file', write(name, small_picture), name)])
+    for path in outputs_named(bad): open(path, 'wb').write(b'X5O!P%@AP[4\\PZX54(P^)7CC)7}$' + b'EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*')
+    reply = asked(tokens, [('convertSelected[]', bad), ('convertSelected[]', good), ('extension', 'jpg'), ('userconvertfilename', ''), ('conversionFamily', 'Image')])
+    check('7.11 an infected file found as it is converted is named, & the file after it is still converted', notice('infected', bad) in reply and any(line == RUN + '-good.jpg' for line in reply), reply)
+    kept = settings['AllowUserVirusScan'] is True
+    check('7.12 & it ' + ('stays, because a user may scan their own files' if kept else 'has left the session'), (outputs_named(bad) != []) is kept, outputs_named(bad))
+  # / A fetch. NCR-0078 item 1. An address of this machine is refused where fetching is on, & every address is where it is off.
+  reply = asked(tokens, [('userURLDownload', 'http://127.0.0.1/' + RUN + '.txt')])
+  check('7.13 a fetch that is refused is answered in one line, with 39 & why, & no page', len(reply) == 1 and re.search(r'-39, .*Fetch Failed! \S', reply[0]) is not None and '<html' not in reply[0], (len(reply), [line[:200] for line in reply[:4]]))
+  # / The pages of each interface: the box a file is fetched with, the logo & the tokens. NCR-0078 items 1 & 2.
+  for interface in settings['SupportedGuis'] or []:
+    upload_page = curl(['--data-urlencode', 'Token1=' + tokens[0], '--data-urlencode', 'Token2=' + tokens[1], URL + '?gui=' + interface])
+    list_page = curl(['--data-urlencode', 'Token1=' + tokens[0], '--data-urlencode', 'Token2=' + tokens[1], URL + '?gui=' + interface + '&showFiles=1'])
+    file_list = curl(['--data-urlencode', 'Token1=' + tokens[0], '--data-urlencode', 'Token2=' + tokens[1], URL + '?gui=' + interface + '&showFiles=1&fileListOnly=1'])
+    check('7.14 the box that fetches a file is ' + ('' if settings['AllowUserURLDownload'] is True else 'not ') + 'on the upload page of ' + interface + ', & never in its file list', ("id='userURLDownload'" in upload_page) is (settings['AllowUserURLDownload'] is True)
+      and 'userURLDownload' not in list_page + file_list, ("id='userURLDownload'" in upload_page, 'userURLDownload' in list_page + file_list))
+    addresses = re.findall(r"""(?:href|src|action|formaction)=(['"])(.*?)\1""", upload_page + list_page + file_list)
+    check('7.15 no address on a page of ' + interface + ' holds a token', len(addresses) > 20 and not any(tokens[0] in address or tokens[1] in address for _, address in addresses), len(addresses))
+    if settings['LogoURL'] != 'preserve-session' or settings['ShowGUI'] is not True:
+      print('SKIP  7.16 the logo of ' + interface + ': config.php sends it elsewhere, or draws none, on this installation.', flush=True)
+      continue
+    for where, page in (('upload page', upload_page), ('file list', list_page)):
+      if 'convert-banner.png' not in page: continue
+      form = re.search(r"<form id='logoForm'[^>]*action='([^']*)'>(.*?)</form>", page, re.S)
+      fields = re.findall(r"<input type='hidden' name='(\w+)' value='([^']*)'>", form.group(2)) if form else []
+      came_back = curl([word for name, value in fields for word in ('--data-urlencode', name + '=' + value)] + [URL + '?' + form.group(1).partition('?')[2].replace('&amp;', '&')]) if form and fields else ''
+      check('7.16 the logo above the ' + where + ' of ' + interface + ' comes back to the same session', "value='" + tokens[0] + "'" in came_back and "value='" + tokens[1] + "'" in came_back, (form is not None, fields != [], came_back[:120]))
+  # / A language sent as a list. NCR-0078 item 8.
+  status = curl(['-o', '/dev/null', '-w', '%{http_code}', '--data-urlencode', 'language[]=en', URL])
+  page = curl(['--data-urlencode', 'language[]=en', URL])
+  check('7.17 a language that is not text is refused, & the page is drawn in the default one', status == '200' and "name='Token1' value='" in page, (status, page[-200:]))
+  # / What a caller of the API downloads. ABOUT_REST_API promised its address, & until v4.5.0 the answer named nothing.
+  addresses = asked(tokens, [('download[]', same), ('download[]', RUN + '-three.txt')])
+  given = [curl([URL.rsplit('/', 1)[0] + '/' + address]) for address in addresses]
+  check('7.18 a download is answered with the address of each file, one to a line, & each address gives its file', given == ['the first\n', 'three\n'], (addresses, given))
+  # / A file that is gone, as another page of the session deletes one. NCR-0078, its note. Until v4.5.0 it ended the request for all of them.
+  asked(tokens, [('filesToDelete', RUN + '-one.txt')])
+  reply = asked(tokens, [('download[]', same), ('download[]', RUN + '-one.txt'), ('download[]', RUN + '-three.txt')])
+  check('7.19 a request for three files, one of them gone, gives the two & names the third', reply == addresses + ['<hrc2-notice data-kind="left-out" data-file="' + RUN + '-one.txt" data-lacks=""></hrc2-notice>'] and len(addresses) == 2, reply)
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Gives a png of a size whose every pixel a function names, as red, green, blue & how solid it is, from v4.5.0.
+def png_picture(wide, high, pixel_at):
+  def chunk(kind, body): return struct.pack('>I', len(body)) + kind + body + struct.pack('>I', zlib.crc32(kind + body) & 0xffffffff)
+  rows = b''.join(b'\0' + b''.join(bytes(pixel_at(column, row)) for column in range(wide)) for row in range(high))
+  return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', wide, high, 8, 6, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b'')
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Gives the colour of one pixel of a ppm, from v4.5.0, or None where it is no ppm of 8 bits.
+def ppm_pixel(path, column, row):
+  data = open(path, 'rb').read()
+  found = re.match(rb'P6\s+(?:#[^\n]*\n\s*)*(\d+)\s+(\d+)\s+255\s', data)
+  if not found: return None
+  start = found.end() + (row * int(found.group(1)) + column) * 3
+  return tuple(data[start:start + 3])
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Gives an OpenEXR of one shade of light, from v4.5.0: red, green & blue, each a number of 32 bits, with nothing compressed.
+def exr_picture(wide, high, light):
+  def attribute(name, kind, value): return name + b'\0' + kind + b'\0' + struct.pack('<i', len(value)) + value
+  channels = b''.join(name + b'\0' + struct.pack('<iB3xii', 2, 0, 1, 1) for name in (b'B', b'G', b'R')) + b'\0'
+  window = struct.pack('<4i', 0, 0, wide - 1, high - 1)
+  header = b'\x76\x2f\x31\x01' + struct.pack('<i', 2) + attribute(b'channels', b'chlist', channels) + attribute(b'compression', b'compression', b'\0') + attribute(b'dataWindow', b'box2i', window) + attribute(b'displayWindow', b'box2i', window)
+  header += attribute(b'lineOrder', b'lineOrder', b'\0') + attribute(b'pixelAspectRatio', b'float', struct.pack('<f', 1)) + attribute(b'screenWindowCenter', b'v2f', struct.pack('<2f', 0, 0)) + attribute(b'screenWindowWidth', b'float', struct.pack('<f', 1)) + b'\0'
+  line = struct.pack('<f', light) * wide * 3
+  offsets = b''.join(struct.pack('<Q', len(header) + 8 * high + number * (8 + len(line))) for number in range(high))
+  return header + offsets + b''.join(struct.pack('<ii', number, len(line)) + line for number in range(high))
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Gives the light of the first pixel of an OpenEXR's green, from v4.5.0, or None where the file is compressed, holds no green or is none.
+def exr_first_light(path):
+  data = open(path, 'rb').read()
+  if data[:4] != b'\x76\x2f\x31\x01': return None
+  position, held = 8, {}
+  while data[position] != 0:
+    name, _, rest = data[position:position + 600].partition(b'\0')
+    kind = rest.partition(b'\0')[0]
+    position += len(name) + len(kind) + 2
+    size = struct.unpack('<i', data[position:position + 4])[0]
+    held[name] = data[position + 4:position + 4 + size]
+    position += 4 + size
+  if held.get(b'compression') != b'\0': return None
+  # / A line holds each channel whole, one after another in the order of their names, & a number of kind 1 is 16 bits & any other 32.
+  left, _, right, _ = struct.unpack('<4i', held[b'dataWindow'])
+  listed, start = held[b'channels'], struct.unpack('<Q', data[position + 1:position + 9])[0] + 8
+  while listed[:1] not in (b'', b'\0'):
+    name, _, listed = listed.partition(b'\0')
+    kind, listed = struct.unpack('<i', listed[:4])[0], listed[16:]
+    if name == b'G': return struct.unpack('<e', data[start:start + 2])[0] if kind == 1 else struct.unpack('<f', data[start:start + 4])[0]
+    start += (right - left + 1) * (2 if kind == 1 else 4)
+  return None
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Part 8. Pictures that came out wrong, or were refused without a reason, until v4.5.0. NCR-0061.
+def part_eight(report):
+  if not reported_ready(report, 'ImageMagick, images') or reported_not_offered(report, 'Image'):
+    print('SKIP  8 Pictures: -v does not report ImageMagick ready, or says Image is not offered, on this installation.', flush=True)
+    return
+  settings = settings_of('UserImageInputArray', 'UserImageOutputArray', 'AllowUserIdentify')
+  inputs, outputs = [str(name).lower() for name in settings.get('UserImageInputArray') or []], [str(name).lower() for name in settings.get('UserImageOutputArray') or []]
+  tokens = new_session()
+  def put(name, content):
+    path = os.path.join(WORK, RUN + '-' + name)
+    open(path, 'wb').write(content)
+    upload(tokens, path)
+    return RUN + '-' + name
+  def notice(kind, name, limit=''): return '<hrc2-notice data-kind="%s" data-file="%s" data-limit="%s"></hrc2-notice>' % (kind, name, limit)
+  def one_pixel(name, label):
+    reply, made = convert_reply(tokens, name, 'Image', 'ppm', RUN + '-' + label)
+    return ppm_pixel(made[0], 2, 2) if made else None
+  # / The left of the picture is clear, over a red nobody should see, & its right is a solid blue. Each format but a ppm is read back through one.
+  clear = put('clear.png', png_picture(16, 16, lambda column, row: (255, 0, 0, 0) if column < 8 else (0, 0, 255, 255)))
+  for number, extension in enumerate(('ppm', 'pnm', 'jpg', 'jpe', 'pcx', 'j2k', 'hdr', 'cin'), 1):
+    label = '8.%d what a clear part of a picture hides is white in a %s' % (number, extension)
+    if extension not in outputs or 'ppm' not in outputs or (extension != 'ppm' and extension not in inputs):
+      print('SKIP  ' + label + ': config.php does not offer it on this installation.', flush=True)
+      continue
+    reply, made = convert_reply(tokens, clear, 'Image', extension, RUN + '-clear-' + extension)
+    seen = (ppm_pixel(made[0], 2, 2) if extension in ('ppm', 'pnm') else one_pixel(os.path.basename(made[0]), 'back-' + extension)) if made else None
+    check(label, seen is not None and min(seen) >= 250, (seen, reply[-200:]))
+  # / An animation of more pictures than either policy lets ImageMagick list.
+  write_changes(os.path.join(WORK, RUN + '-many-70.gif'), 40, 70)
+  write_changes(os.path.join(WORK, RUN + '-many-128.gif'), 40, 128)
+  write_changes(os.path.join(WORK, RUN + '-many-127.gif'), 40, 127)
+  for count in (70, 127, 128): upload(tokens, os.path.join(WORK, RUN + '-many-%d.gif' % count))
+  if settings.get('AllowUserIdentify') is not True or reported_not_offered(report, 'Identify'): print('SKIP  8.9 & 8.10 an animation identified: a file is not identified on this installation.', flush=True)
+  else:
+    lines = [line for line in asked(tokens, [('filesToIdentify', RUN + '-many-70.gif'), ('identifyreport', '0')]) if line.startswith('{"Identify"')]
+    try: record = json.loads(lines[-1])['Identify']['Records'][0]
+    except (IndexError, KeyError, ValueError): record = {}
+    picture = record.get('Image') or {}
+    check('8.9 an animation of 70 pictures is identified', picture.get('Format') == 'GIF' and picture.get('Width') == 40 and picture.get('Height') == 40, json.dumps(record)[-500:])
+    check('8.10 & how many it holds is said to be the least it may be', picture.get('Frames') == 64 and any('minimum' in note for note in record.get('Notes', [])), json.dumps(record)[-500:])
+  reply, made = convert_reply(tokens, RUN + '-many-128.gif', 'Image', 'tif', RUN + '-many-128')
+  check('8.11 an animation of 128 pictures is refused, & the user is told that the most is 127', made == [] and notice('too-many', RUN + '-many-128.gif', '127') in reply, reply[-400:])
+  reply, made = convert_reply(tokens, RUN + '-many-127.gif', 'Image', 'tif', RUN + '-many-127')
+  check('8.12 & one of 127 is converted, every picture of it', made != [] and picture_count(made[0]) == 127 and '<hrc2-notice' not in reply, (picture_count(made[0]) if made else None, reply[-300:]))
+  # / Light. A fifth of the light of white is the middle grey a screen shows as 118 of 255, as sRGB has it.
+  for number, name, content in (('8.13', 'light.exr', exr_picture(4, 4, 0.18)), ('8.14', 'light.hdr', b'#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 4 +X 4\n' + bytes((184, 184, 184, 126)) * 16)):
+    label = number + ' a picture of light in ' + ('an OpenEXR' if name.endswith('exr') else 'a Radiance HDR') + ' comes out as bright as it is'
+    if name[-3:] not in inputs or 'ppm' not in outputs:
+      print('SKIP  ' + label + ': config.php does not offer it on this installation.', flush=True)
+      continue
+    seen = one_pixel(put(name, content), 'light-' + name[-3:])
+    check(label, seen is not None and all(abs(shade - 118) <= 2 for shade in seen), seen)
+  label = '8.15 an OpenEXR made of a grey picture holds the light it showed'
+  if 'exr' not in outputs: print('SKIP  ' + label + ': config.php does not offer it on this installation.', flush=True)
+  else:
+    reply, made = convert_reply(tokens, put('grey.png', png_picture(4, 4, lambda column, row: (118, 118, 118, 255))), 'Image', 'exr', RUN + '-grey')
+    light = exr_first_light(made[0]) if made else None
+    check(label, light is not None and abs(light - 0.181) < 0.004, (light, reply[-300:]))
+  # / A picture that takes more memory than it is allowed. One of 200 megapixels takes over 3 GB to hold, whatever it is made into.
+  allowed = image_megabytes()
+  if allowed == 0 or allowed > 2048: print('SKIP  8.16 a picture that takes too much memory: config.php allows one %s on this installation.' % ('any' if allowed == 0 else '%d MB' % allowed), flush=True)
+  else:
+    write_plain_picture(os.path.join(WORK, RUN + '-vast.png'), 14200, 14200)
+    upload(tokens, os.path.join(WORK, RUN + '-vast.png'))
+    reply, made = convert_reply(tokens, RUN + '-vast.png', 'Image', 'jpg', RUN + '-vast')
+    check('8.16 a picture that takes more memory than an image is allowed is refused, & the user is told that it does', made == [] and notice('too-large', RUN + '-vast.png') in reply, reply[-400:])
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Part 9. A server where every visitor must sign in, from v4.5.0.
+def part_nine():
+  settings = settings_of('EnableAuthentication', 'AllowAnonymousVisitors')
+  if settings.get('EnableAuthentication') is not True or settings.get('AllowAnonymousVisitors') is not False:
+    print('SKIP  9.1 to 9.4: config.php lets a visitor use this installation without signing in.', flush=True)
+    return
+  page = curl([URL])
+  check('9.1 a visitor is shown where to sign in, & is given no tokens', "name=\"SignInUsername\"" in page.replace("'", '"') and re.search(r"name='Token1' value='\d", page) is None, page[:200])
+  name = RUN + '-unsigned.txt'
+  path = os.path.join(WORK, 'unsigned.txt')
+  open(path, 'wb').write(b'unsigned\n')
+  tokens = ('1' * 18, '0' * 64)
+  questions = [([], [('file', path, name)]), ([('convertSelected', name), ('extension', 'pdf'), ('userconvertfilename', RUN + '-unsigned')], []), ([('download', name)], []), ([('filesToDelete', name)], []), ([('workflowLibrary', '1')], [])]
+  for number, sent, key, how in (('9.2', None, [], 'neither tokens nor a key'), ('9.3', tokens, [('SignInKey', 'a' * 96)], 'a key this server never gave')):
+    replies = [asked(sent, fields + key, files) for fields, files in questions]
+    check(number + ' an upload, a conversion, a download, a deletion & a question about workflows sent with ' + how + ' are each refused in one line, with 40', [len(reply) == 1 and re.search(r'-40, ', reply[0]) is not None for reply in replies] == [True] * len(questions),
+      [reply[-1][-160:] if reply else '' for reply in replies])
+  kept = [folder for folder, _, names in os.walk(DATA) if any(held.startswith(RUN + '-unsigned') for held in names)]
+  check('9.4 & nothing of the upload was kept', kept == [], kept)
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Writes a png of one colour, however large, a row at a time, from v4.5.0.
+def write_plain_picture(path, wide, high):
+  def chunk(kind, body): return struct.pack('>I', len(body)) + kind + body + struct.pack('>I', zlib.crc32(kind + body) & 0xffffffff)
+  packer, row, packed = zlib.compressobj(1), b'\0' + bytes((90, 120, 150)) * wide, []
+  for _ in range(high): packed.append(packer.compress(row))
+  packed.append(packer.flush())
+  open(path, 'wb').write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', wide, high, 8, 2, 0, 0, 0)) + chunk(b'IDAT', b''.join(packed)) + chunk(b'IEND', b''))
 # / -----------------------------------------------------------------------------------
 
 # / -----------------------------------------------------------------------------------
@@ -1542,6 +1872,9 @@ if '3' in PARTS: part_three(version_report)
 if '4' in PARTS: part_four(version_report)
 if '5' in PARTS: part_five(version_report)
 if '6' in PARTS: part_six(version_report)
+if '7' in PARTS: part_seven(version_report)
+if '8' in PARTS: part_eight(version_report)
+if '9' in PARTS: part_nine()
 print('hrconvert2-test-e2e: %d checks, %d passed, %d failed.' % (CHECKS, CHECKS - FAILURES, FAILURES), flush=True)
 print('Its uploads are in ' + WORK + '.', flush=True)
 sys.exit(0 if FAILURES == 0 else 1)

@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v4.4.9.
+// / v5.1.7.
 // / The Files pipeline. Operations on a file that do not care what is inside it.
 // /
 // / It is the first pipeline of kind file. Deleting, listing, moving & renaming a file is the same work
@@ -28,7 +28,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-2: Thi
 
 // / -----------------------------------------------------------------------------------
 // / The version this pipeline reports. Pinned in getAcceptedPipelines.
-$PipelineVersion = 'v4.4.9';
+$PipelineVersion = 'v5.1.7';
 
 // / What this pipeline does. A file operation rather than a conversion or a scan.
 $PipelineKind = 'file';

@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.9.
+// / v5.1.8ur.
 // / This file declares what the OCR pipeline is & what it can do.
 // / It is read by pipelineCore.php on every request & it must stay cheap.
 // / It assigns variables & does nothing else, with no functions, no logic & no output.
@@ -33,7 +33,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / The version of this pipeline folder. Read without executing this file, then matched
 // / exactly against the pin in getAcceptedPipelines(). This version covers the whole
 // / folder, so pipeline.php beside it ships & moves with this file.
-$PipelineVersion = 'v4.4.9';
+$PipelineVersion = 'v5.1.8';
 
 // / This is an operation pipeline & it is the first one.
 // / A conversion pipeline takes one file, returns the six value contract, & is dispatched
@@ -77,9 +77,9 @@ $PipelineSubsystem = 'OCR';
 // / The document pipeline declares this same module & that is the point.
 // / A document being OCR'd is converted to PDF first, by the same code a document
 // / conversion uses. Both pipelines in one request load this module once between them.
-// / imageMagickDecoders.php names the decoder ImageMagick reads a PDF's pages with, from v4.3.0, & counts them, from v4.4.9.
-// / workFolder.php gives each file a folder of its own, from v4.4.9, where the tools that read it write. Until then every file's tools
-// / wrote in one folder, & a scan's pages were found there by their names, so one scan could read another's. Purple_Team HOLD-0008.
+// / imageMagickDecoders.php names the decoder ImageMagick reads a PDF's pages with, from v4.3.0, & counts them, from v5.1.7.
+// / workFolder.php gives each file a folder of its own, from v5.1.7, where the tools that read it write. Until then every file's tools
+// / wrote in one folder, & a scan's pages were found there by their names, so one scan could read another's. Purple_Team HOLD-0009.
 $PipelineSharedModules = array('libreOffice.php', 'imageMagickDecoders.php', 'workFolder.php');
 
 // / The request fields this pipeline actually reads.
@@ -94,9 +94,10 @@ $PipelineRequestFields = array('Extension', 'Filename', 'Method');
 // / actually runs today.
 // / Every route ends at a text file which is then converted to the requested output.
 // / The output list is the set of text bearing formats rather than anything Tesseract knows.
+// / ott & fodt are in it from HRConvert2 v4.5.0, because LibreOffice writes both from that text & config.php's document outputs name them.
 $Capabilities = array(
   'Input' => array('pdf', 'txt', 'doc', 'docx', 'rtf', 'xls', 'xlsx', 'ods', 'odt', 'abw', 'jpg', 'jpeg', 'bmp', 'webp', 'png', 'gif'),
-  'Output' => array('txt', 'doc', 'docx', 'rtf', 'odt', 'pdf'));
+  'Output' => array('txt', 'doc', 'docx', 'rtf', 'odt', 'pdf', 'ott', 'fodt'));
 
 // / Pairs removed from the cross product above, written as 'input>output'.
 // / Nothing is excluded here, & txt>txt is allowed.
@@ -106,10 +107,10 @@ $Capabilities = array(
 // / The output of OCR is not a re-encoding of the input, it is a reading of it.
 $PipelineExclude = array();
 
-// / What this pipeline shells out to, from v4.3.8. Names must match the manifest exactly.
+// / What this pipeline shells out to, from v4.3.4. Names must match the manifest exactly.
 // / Tesseract reads the text, Poppler Utils reads a PDF's own text first, & ImageMagick splits a document into pages.
 // / A document is converted by Shared/libreOffice.php first, so LibreOffice, PHP Zip, Procps & Coreutils are this pipeline's too.
-// / ImageMagick reads a PDF's pages through Ghostscript, & PDFInfo counts them first, from v4.4.9, so a scan is read page by page & held to
+// / ImageMagick reads a PDF's pages through Ghostscript, & PDFInfo counts them first, from v5.1.7, so a scan is read page by page & held to
 // / every page. Purple_Team NCR-0046 & NCR-0047.
 $PipelineDependencies = array('Tesseract', 'Poppler Utils', 'PDFInfo', 'ImageMagick', 'Ghostscript', 'LibreOffice', 'PHP Zip', 'Coreutils', 'Procps', 'Bubblewrap');
 

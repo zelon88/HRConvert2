@@ -14,8 +14,7 @@ v4.0.6.
 This plain text file records the reasoning & engineering intent behind each subsystem, & the history that explains it.
 
 HARDWARE REQUIREMENTS ...
-This application requires at least a Raspberry Pi Model B+ or greater.
-This application will run on just about any x86 or x64 computer.
+See the application's README, where its requirements are kept & checked.
 
 DEPENDENCY REQUIREMENTS ...
 None. This file is read by people.
@@ -83,7 +82,7 @@ An array keeps the last of two equal keys, so --check-depends typed alone was sa
 --pipeline's, where --setup --check-depends is the one that checks every dependency. It is named
 once, as --setup's.
 
--h IS ONE TABLE, BY SECTION, & --help-all HOLDS EVERY OPTION. v5.1.1ur, IN HRConvert2 v4.4.4.
+-h IS ONE TABLE, BY SECTION, & --help-all HOLDS EVERY OPTION. v5.1.7, FROM HRConvert2 v4.4.4.
 -h listed the Engine's commands & then the application's, each with notes of its own, & each
 command's options in sentences beneath it, so an option was found by reading. One table by section,
 from Information to Development, puts each command beside what it does, & the targets of -u, -c & -k
@@ -286,12 +285,12 @@ IMAGEMAGICK, TESSERACT & MAT2 ARE NEVER RUN WITHOUT A SANDBOX. v4.3.1.
 ImageMagick's & Tesseract's approval records ask for a Bubblewrap wrapper always, & their profiles let
 them run without one where --Require Sandbox-- or --Require Sandbox On Docker-- allowed, under a policy
 that stops what they would read. Each profile sets RequireSandbox now, & so does mat2's, which reads a
-PDF with Poppler & a photo with ExifTool. A container started without SYS_ADMIN refuses images, OCR,
+PDF with Poppler & a photo with ExifTool. A container that cannot build a sandbox refuses images, OCR,
 traces & Strip Metadata too. OCR's page split ran ImageMagick wherever no sandbox could be built, with a
 warning, even where config.php required one, because it ran the command sandboxCommand() had refused.
 It raises 15012 now, as every other OCR step does. The approval records of Poppler, OpenSCAD, ClamAV &
 the archive tools ask for Bubblewrap always too. Their profiles stay under the two settings at v4.3.1,
-by the maintainer's decision, so a container without SYS_ADMIN still runs them unprotected where
+by the maintainer's decision, so a container that cannot build one still runs them unprotected where
 --Require Sandbox On Docker-- is FALSE, as it is by default.
 
 ASSIMP RUNS UNDER A PROFILE OF ITS OWN, WITH ITS ADDRESS SPACE HELD. v4.3.2.
@@ -373,6 +372,61 @@ taken away again, so a webp comes out byte for byte the same with the question a
 ImageMagick 7.1.0-0, 7.1.1-43 & 7.1.2-38 alike. A PDF of more pages than are read by their numbers, 128,
 is not begun as a webp, & 8008 says so.
 
+DOCKER REFUSES THE SANDBOX THREE TIMES, & NO CAPABILITY LIFTS ANY OF THEM. v4.5.0.
+Until v4.5.0 the README asked for --cap-add SYS_ADMIN & config.php for two options, & neither ever let a
+container build the sandbox. Each was tried in a fresh container, as root & as www-data. Docker's
+seccomp profile refuses pivot_root whatever capability the container holds, & bubblewrap always calls
+it. Its AppArmor profile refuses every mount. It covers parts of /proc, & while a part is covered the
+kernel lets no namespace mount a /proc of its own.
+seccomp=unconfined & apparmor=unconfined lift the first two. The third is not lifted.
+systempaths=unconfined would, & then a program that became root in the container could write the
+host's own kernel settings, such as where a crash is sent, which is a poor thing to ask of somebody who
+runs this for its sandbox. The Engine asks for a /proc of the sandbox's own first, & only where the
+kernel refuses that shows it the container's, read only. A converter that was taken over there could read
+the names, command lines, mounts & connections of the container's other processes, & so the folder of a
+conversion that runs at the same moment, & not their memory, their open files or their environment. The
+kernel grants a container no narrower /proc, & with none at all /dev/stdout & /dev/fd lead nowhere.
+A host whose kernel lets only a program with an AppArmor profile make a user namespace, as Ubuntu
+24.04's does, refuses the sandbox a fourth time, whatever the container is given, --privileged included,
+for the web server's account. A profile of the host's own that permits the namespace & confines nothing,
+named to the container in place of unconfined, answers that & changes nothing for any other program.
+Canon found the same on Docker 29.10.1. No seccomp filter is carried here, because what bubblewrap calls
+changes with its version, & a filter that lacked one would cost a container its sandbox on the day it was
+updated. ABOUT_NETWORK_ISOLATION.txt names the calls. Purple_Team NCR-0018 & WO-0024.
+
+A SANDBOX ROOT BUILDS SHOWS ITS TOOL /proc/sys READ ONLY. v5.1.6.
+The user namespace maps the tool in a sandbox to the account that built it, so the kernel judges the
+tool's files as that account's, & root's where root built the sandbox. bubblewrap means to lay
+/proc/sys read only, & never does, because the kernel refuses a remount of that folder whoever asks,
+while the files beneath it are open to root. So a tool in a sandbox root built could open the host's
+kernel settings to write them. Where $RunningAsRoot is TRUE, sandboxCommand() binds /proc/sys read
+only straight after --proc /proc, so a tool still reads every setting & writes none. A sandbox any
+other account builds is built as before, flag for flag. It is Change 16 of HRProtect v1.0.0's
+ENGINE_RECONCILIATION_HRPROTECT.txt, taken line for line. test_sandbox_root-cli.php holds it, inside
+contained-install.sh, where a sandbox makes a /proc of its own. Purple_Team WO-0011 & NCR-0035.
+
+CONVENTION 22 IS CHECKED, & AN EXCEPTION SAYS SO IN FIXED WORDS. v5.1.7.
+No dependency command may run unsandboxed, & until v5.1.7 that was held by hand at every call,
+which AUD-0003 counted at 129. engine-check.py's sandbox check reads every exec, shell_exec,
+system, passthru, proc_open, popen & pcntl_exec, & the backtick, & passes a call whose command comes
+from sandboxCommand() in the same function, one inside a runner it names with its reason, & one
+carrying the phrase  does not use sandboxCommand()  with a reason after it, within the eight lines
+above it or in its function's preface. The Bash twin reads it more coarsely. Run on v5.1.6 it
+reported 90 calls. Each was a probe, a package manager, the host's service manager, the
+application's own processes or files, or the network the updater reaches, & each says so now in the
+fixed words, many by rewording a reason already written beside it. Five functions of the pipelines
+that run a command their callers sandboxed are named runners, beside runPipelineCommand(), &
+runAsAccount(), whose callers hand it the application's own entry point, a probe or a folder's mode.
+Purple_Team WO-0001.
+
+LIBREOFFICE IS REFUSED WITHOUT A SANDBOX BY ITS OWN MODULE TOO. v4.5.0.
+The Owner asked canon why soffice could run unsandboxed. Here it never has from v4.2.7, because the libreoffice profile requires a
+sandbox, so sandboxCommand() refused the conversion first. The shared module still held what an application whose profile required none
+would run: the command built again, with a private profile in a folder nobody could predict, & limited. LibreOffice's approval is given
+for headless conversion under the libreoffice profile alone, which never runs without a sandbox, so that branch was outside it. The
+module asks sandboxWasBuilt() now & refuses with 2004 wherever none was built, whatever the profile says, & the branch, the function that
+made the private profile & error 2006 are gone. It copies its input through the kernel as well, so what LibreOffice reads is the file that
+was examined, & a document that is not a plain file with one name is refused. Canon's, from its v5.1.7.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -454,6 +508,30 @@ that is not UTF-8, so the file list wrote HRC2.configure() with no files in it, 
 named that file was left without its last argument. uploadFiles() refuses such a name with 6000,
 & the two places that hand the page every file's name write a stand in for what will not encode, as
 the footer does, so a name that arrives another way costs that file its tools & no other.
+
+AN UPLOAD TAKES THE NEXT FREE NAME, & ITS ANSWER NAMES EACH FILE. v4.5.0.
+Everything that put a file in a session took a free name but an upload, which wrote over the file that
+had it & said nothing. Two names can become one as they are sanitized, so a user could lose a file
+without sending one name twice. uploadFiles() places a file with placeSessionFile() now, as an
+extraction does, & answers each file of the upload in a line of its own: the name it was kept under, or
+a notice that says why it was not. Until v4.5.0 the answer said only how the last file went. A file a
+scan finds infected, or cannot judge, no longer ends the request, so the files after it are answered.
+Purple_Team NCR-0074.
+
+A REQUEST FOR A SESSION'S FILES SENDS THE SESSION'S TOKENS, OR DOES NOTHING. v4.5.0.
+verifyTokens() answers a pair that does not verify with a new pair, which is what a first visit needs, so
+the core served every request in a session of some kind. An upload with no tokens was answered as one that
+went well, & kept where nobody could reach it. The kernel is as it was. The core holds the pair it sent to
+the pair that came back, & refuses a request for files with error 38 where they differ. A page is still
+drawn, because a page is how a visitor is given a pair. A signed in user's files hang on the account &
+not on the tokens, so such a request goes on. Purple_Team NCR-0078.
+
+WHAT IS ANSWERED WITHOUT A PAGE IS ONE LIST. v4.5.0.
+The core draws a page for a request that asks it to do nothing, & what asks it to do something was
+written out in the condition that draws one. A fetch was missing from it, so its answer carried a whole
+page, & the interface took each line of the page's style for the name of a file & began a download of it.
+requestedOperations() holds the list now, & says of each whether it works on files.
+hrconvert2-test-requests-cli.php asks it about every input the main logic reads. Purple_Team NCR-0078.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -519,7 +597,7 @@ replace rather than a command.
 THE README & THE INSTRUCTIONS CLAIM ONLY WHAT IS RECORDED. v4.4.8.
 The README opened with "Nothing ever leaves it" & "every converter locked in a sandbox", & it & both
 instructions named a Raspberry Pi Model B+ as the least hardware. No record supported any of them, &
-the same documents said a container without SYS_ADMIN runs some conversions unprotected, that the
+the same documents said a container with no sandbox runs some conversions unprotected, that the
 Docker image is built for amd64 & arm64, & that two own builds need an x86_64 or arm64 machine. The
 sandbox lines take Purple_Team CLR-0001's cleared words, with their conditions, & the promise on
 cookies & analytics takes CLR-0002's. The network claims are gone. The hardware lines name what
@@ -655,7 +733,7 @@ of what it names, because Dependency Core runs an own copy only where it holds n
 that climbs out, a link that leads out, a device, a pipe & a socket each refuse the install.
 
 THE DATA SUBSYSTEM IS NAMED STRUCTURED DATA. v4.2.5.
---subsystem matches any subsystem whose name holds what was typed, so --subsystem=Data would have
+--subsystem matched any subsystem whose name held what was typed until v5.1.8, so --subsystem=Data would have
 installed, & removed, Metadata's MAT2 as well.
 
 FFMPEG IS PINNED TO A COMMIT. v4.3.1.
@@ -846,7 +924,19 @@ AN APPROVAL HOLDS THROUGH THE DAY IT EXPIRES ON. v4.4.2.
 approval that expires on 1 January 2027 is current that day & lapsed the next. Two readers that
 disagreed by a day would report one approval two ways.
 
-A STATUS APPROVES ONLY WHERE IT IS ADOPTED OR OWNED. v4.4.2.
+THAT DAY ENDS IN UTC, WHEREVER THE TWO READERS RUN. v5.1.8.
+Each asked its own runtime for today, so the Engine lapsed an approval at midnight in PHP's zone & the tool at the host's, five
+hours apart on a host in New York, Purple_Team NCR-0017. The suite that holds the two together handed the tool PHP's zone first, which hid
+it. UTC was chosen over the host's own date because PHP does not know the host's zone without being told, & a record that travels with a
+pipeline should not lapse at an hour that depends on where it was copied to. The suite now puts the host & PHP on either side of UTC.
+
+AN APPROVAL GIVEN IN NOVEMBER COUNTS FOR THE YEAR AHEAD. v5.1.8.
+The policy was one expiry, 1 January of the year after an approval was given, so an audit done in December lapsed within weeks &
+the renewals of 2026 were each outside it. Purple_Team's MN-0006 opens a window on 1 November, & the rule is a latest date rather than one
+date, so a final approval that ends sooner is within it. The Engine still judges the expiry alone, because when an approval was given is
+the record's bookkeeping & changes nothing a server does.
+
+A STATUS APPROVES ONLY WHERE IT IS ADOPTED OR OWNED. v5.1.0.
 --check judged any status a person wrote as an approval, so REJECTED beside a good date passed, &
 exempted NOT APPLICABLE from the calendar whatever the status. ABOUT_DEPENDENCIES.txt names two
 statuses & gives NOT APPLICABLE to an owned dependency alone, so both readers now hold a record to
@@ -927,6 +1017,14 @@ of them, & the repository's config.php, which the image takes, names no format o
 so the image offers none it could only fail. The template names them, for a new installation, & an
 installation's config.php gains them only by hand. The four, & Bubblewrap with them, are approved
 for both pipelines to 01/01/2028, & both pipelines' records say on what conditions.
+
+AN INSTALL RUNS THE COMMAND AN ARCHITECTURE'S OVERRIDE NAMES. v5.1.7.
+installOneDependency() applied no architecture rules, & installDepends() hands it each entry as the manifest wrote it, so every
+machine ran an entry's first build command. NumPy 3.14 was the first entry of Type source whose build command differs by
+architecture, because Resvg, Calibre, Dasel, yq & Pandoc keep theirs in a Fallback, which settleOwnBuild() resolves, & arm64 was
+handed x86_64's wheel, which pip refused. The dependency approval chat found it, running canon's installer on an emulated arm64,
+Purple_Team #98. One line applies the rules, as the ten functions of the Dependency Core that probe or settle an entry do, &
+test_depends-cli.php's part 12 holds it with an override that names the host's own architecture, which needs no arm to run.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -1067,6 +1165,18 @@ is reported as not scanned at all. Once a scan has begun it logs error 610 for a
 both as Incomplete, because each would otherwise have been called clean.
 The minimum ScanCore was 1.9, & is 2.0 from v4.3.8, so a copy an older ScanCore replaced is reported
 rather than trusted.
+
+A FILE A SCANNER SAID NOTHING OF WAS NOT SCANNED. v4.5.0.
+Each scanner's pipeline passes over a path that is not there, & Scan took a verdict it was not given for
+clean. A user who came back after their files had expired & pressed Scan was told that no infection was
+found in a file nobody had looked at. Only a file its scanner called clean is reported so now, & any other
+says that it was not scanned, & why. Purple_Team NCR-0075.
+
+AN INFECTED FILE LEAVES THE SESSION WITH ITS COPY. v4.5.0.
+A conversion scans the copy it is about to convert, & virusScan() removes that copy, so a file found
+infected then stayed in the session it was copied from, where config.php says it is deleted at once. It
+goes by the same rule as its copy now, which --User Virus Scanning-- decides, the user is told which file
+it was, & the other files of the request are converted. Purple_Team NCR-0078.
 
 SCANCORE v2.0.0 IS BUNDLED AS IT IS TAGGED. v5.0.1.
 ScanCore tagged v2.0.0 on GitHub, the first tag since v1.0, & its folder in the ScanCore pipeline is
@@ -1517,6 +1627,45 @@ it was given, so a server whose libheif had no AV1 encoder handed out a png name
 success. The output is named FORMAT:path, & such a request now fails with 8000. On Ubuntu 24.04 libheif
 recommends its AV1 encoder & only suggests its HEVC decoder, so building ImageMagick there reads no heic.
 
+OPENEXR & RADIANCE HDR HOLD LIGHT, & EVERY OTHER PICTURE SHADES. v4.5.0.
+A pixel of either is an amount of light, & a pixel of a jpg or a png a shade made for the eye. ImageMagick
+7.1.2-36 & 7.1.2-38 name an OpenEXR's pixels as shades & write them as they are, so a mid grey of 0.18
+came out as 46 of 255 & not 118, & a photo as its own shadow. They write shades into an OpenEXR as though
+they were light, which is the same fault the other way, & put a Radiance HDR's light into a jpg, a bmp, a
+webp & a tif as it is. Image says what the pixels are as it reads either, & turns them into shades before
+it does anything else, & turns shades into light last where it writes an OpenEXR. It goes by the decoder
+ImageMagick is told to read with, because a file named exr may hold something else. OpenEXR's own sample,
+Desk.exr, differs from the jpg published beside it by a twentieth of one shade of 255 on average, where
+it differed by 35. Purple_Team NCR-0061.
+
+IMAGEMAGICK KEEPS HDRI. v4.5.0.
+HDRI holds each value of a pixel as a number with a fraction, in 32 bits where this build would hold it in
+8 without, so a picture takes about four times the memory: 566 MB against 154 for one of 24 megapixels
+turned by 90 degrees. OpenEXR & Radiance HDR need it. Held in 8 bits, light is rounded before it becomes
+a shade: Desk.exr came out with 13 shades of the darkest 64, & light brighter than white was cut off. A
+picture of 16 bits needs it too: one of 4,096 shades made into a tif kept 256 without. Two builds, one for
+those & one for the rest, are two approvals, two copies to keep & a choice to make for every file, so
+there is one. Purple_Team WO-0018.
+
+WHAT A CLEAR PART OF A PICTURE HIDES IS PUT ON WHITE. v4.5.0.
+A picture may hold a colour beneath a part that is clear, & a format that holds no transparency shows it.
+Image put white behind a jpg & a jpeg alone, so the hidden colour, black in most pictures, showed in a jpe,
+a pnm, a pbm, a pgm, a ppm, a j2k, an hdr, a cin & an eps. Each is put on white now, & so is a pcx, which
+ImageMagick writes with a fourth plane for its transparency that Pillow refuses to read.
+test_outputs-cli.php's Part 6 holds the list. Purple_Team NCR-0061.
+
+A PICTURE REFUSED FOR ITS SIZE OR ITS COUNT SAYS SO TO ITS USER. v4.5.0.
+A user whose picture takes more memory than an image is allowed, or holds more pictures than one
+conversion takes, was told Operation Failed! & could not know that a smaller one would convert.
+imageRefusalReason() reads the few sentences ImageMagick & its encoders end with there, & 137, which is
+the kernel's own end to a program that took too much, & names one of two reasons. Any other failure is
+given none, because a wrong reason is worse than no reason. Purple_Team NCR-0061.
+
+A JPEG XL WITH A PROFILE OF ITS OWN WAITS. v4.5.0.
+One that carries a colour profile comes out far too dark from ImageMagick 7.1.2-36 & 7.1.2-38. Purple_Team
+NCR-0061 holds it to be ImageMagick's own fault, its issue 9215, & the audit of the release that corrects
+it tries it. Nothing here changes for it.
+
 HEIC, HEIF, EXR & CAMERA RAW. v4.3.0.
 build-imagemagick-v7.sh installs LibRaw & OpenEXR & builds ImageMagick with both, & installs libheif's
 HEVC decoder & encoder & its AV1 encoder where a release packages them apart, as Ubuntu 24.04 does &
@@ -1608,6 +1757,15 @@ fifo, fifo_test, sdl & sdl2, which the subtitle list named. brender, pgmuv_pipe,
 megsts, tierexseq & subtitles are nothing FFMPEG knows, megsts & tierexseq being misspellings of two
 games' formats. A config.php written before v4.3.1 keeps its lists, & accepts an upload with any of
 those names as its extension, which no menu converts.
+
+THE SHIPPED config.php IS THE ONE THE ENGINE WRITES. v4.5.0.
+A new installation, the Docker image & an update by -u all begin with the config.php a release ships,
+& one that lost its own is given what Setup Core writes from the two templates. v4.4.6 & v4.4.8 changed
+the model lists in the template & not in the file, so a new server offered formats that nothing could
+convert & left out some that it could. The file is written from the templates now, &
+hrconvert2-test-config-cli.php compares the two. The lists name formats only Blender reads or writes, &
+offeredFamilyFormats() hands a page only those a pipeline that may be offered declares, so a server
+without Blender offers none of them. Purple_Team NCR-0077.
 
 THE SUBTITLE PIPELINE READS NO TTML. v4.3.1.
 FFMPEG writes TTML & has no demuxer for it, in 6.1 or in 8.1, so every conversion from ttml v4.2.8
@@ -1863,6 +2021,13 @@ tried, & refuses, before the Model pipeline converts an obj to 3mf, as it has be
 That is unchanged. The window & the notice below count a pipeline only where its declaration says it
 converts the pair & pipelineMayBeOffered() says its tools are installed & its approvals let it run,
 so a server where only one pipeline can convert a pair is as quiet as it was.
+
+ModelBlender LEAVES OUT EVERY PAIR IT CANNOT CONVERT. v4.5.0.
+The note above says ModelBlender was tried, & refused, before the Model pipeline on a pair it does not
+declare. Each such try put error 9104 or 9105 in the log for a conversion that then went well. Its
+declaration excludes the pairs now, by name: those that write dae, 3mf, x, off, assbin or json & those
+that read off. test_fallback-cli.php's 8.3 holds every pair a page may offer to a first pipeline that
+declares it. 49 of 4,581 had one that did not. Purple_Team NCR-0068.
 
 THE ATTEMPTS AT ONE CONVERSION SHARE ONE WINDOW. v4.4.9.
 Each command had its type's limit & the conversion had none, so each pipeline tried after another
@@ -2526,7 +2691,7 @@ at v3.9.9. It passed questions one, two & four of ABOUT_ENGINE_CONTRACT.txt & fa
 three, because every recovery command reads its own sub option first, so a missing or mismatched
 Engine could not run --config --repair or --setup --install-complete. locateDependency went out &
 came back for the same reason. Generic is not the test. Needed before the Engine exists is, & check
-nineteen of hrconvert2-check.py enforces it.
+nineteen of engine-check.py enforces it.
 What the web server serves, the AppArmor profile functions & the sandbox kernel check moved from the
 application at v4.0.5. Until v3.9.9 the Engine wrote the startup key's variable name by hand, so every
 application used HRCONVERT2_STARTUP_KEY.
@@ -2809,6 +2974,8 @@ Each was written by the one application that needs it, & neither example has any
 to encrypt, so pinning one would add a core nothing runs. The Encryption Core is new cryptography,
 tested by HRCloud3's suites, which canon runs, & reviewed by nobody outside that work. Canon takes it
 as tested, & a review by someone who did not write it is due before a second application pins it.
+From v5.1.6 Example/HRConvert2 pins the Gate Core, because the Model pipeline it accepts names gate
+programs.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -3330,6 +3497,18 @@ sends filesToStrip. The panel's words are $Gui2Text256 to $Gui2Text260, written 
 each of the 26 languages, so both interfaces & every pack are v4.4.8, & the core requires that
 version of each. A GUI of its own must move to v4.4.8, as CREATING_GUIS says, & a pack of its own
 still runs, with a warning, on the baseline pack's words for the five it lacks.
+
+THE LOGO POSTS THE TOKENS. v4.5.0.
+config.php says the logo comes back to the page with the session, & it was a link, which carries no
+tokens, so pressing it began a new session & left the files behind. The tokens are never put in an
+address, because an address is kept in a history & sent to other sites. So the logo is a button in a form
+that posts them, as every other control that changes the page is. An address an administrator set as
+--Logo URL-- stays a link, & is sent nothing. Purple_Team NCR-0078.
+
+THE BOX THAT FETCHES A FILE IS WHERE A FILE IS UPLOADED. v4.5.0.
+What is fetched is a file to convert, as an upload is, & the box was in the panel of an uploaded archive,
+so a user with none never saw it. HRC2.bindFetch sends it, with nothing but the browser's own request,
+because the upload page does not load jQuery. Purple_Team NCR-0078.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -3587,6 +3766,16 @@ A web request sweeps accounts before verifyGlobals sets $DirSep, as v4.2.0 found
 Core named a session's workflow folder with $DirSep, so the sweep asked about a folder that was never
 there & found no workflow running. workflowFolderPath() & workflowSessionIsBusy() name the separator
 with DIRECTORY_SEPARATOR, which is set before anything runs.
+
+A FOLDER BESIDE A SESSION IS NOT SWEPT BY ITS OWN AGE WHILE THE SESSION IS THERE. v5.1.7.
+What the Engine keeps about a workflow is in a folder beside the session's from v5.1.7. The sweep reads
+a folder's age from when a name in it last changed, & a workflow's status is written between two
+operations. One operation may take longer than --File Deletion Age Threshold--, so swept by its own age
+the folder would go while its workflow runs, & the worker would stop at the next step. So the sweep
+judges every session first & passes over the folder of one that is there. A dot sorts before every
+digit, so it reads the day's names from the last to the first, & one pass takes a session & its folder.
+Making that folder inside the session gave the session a new age as its first workflow began, which
+config.php's line on --Maximum Workflow Runtime-- counts on. claimWorkflowSession() gives it one now.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -3857,7 +4046,7 @@ An attempt counts toward the limit from the moment it is made, under its record'
 password or code is read, so it counts while it is judged. One that did not fail is taken back, so a
 right password, or one refused before it was read, costs nothing. An attempt whose record cannot be
 opened or written is refused, because a limit that cannot be counted cannot be held, & the warning
-tells the administrator why. The Owner chose refusal. The Authentication Core is v5.1.1ur.
+tells the administrator why. The Owner chose refusal. Canon has it from its v5.1.5.
 
 A TRADE WHOSE ANSWER IS LOST IS ASKED AGAIN, WITH THE SAME NUMBER. v4.4.7.
 A trade spends the key it sends, so a trade whose answer was lost, to the network, to a proxy's error
@@ -3885,6 +4074,24 @@ key's life. When an upload began is PHP's REQUEST_TIME_FLOAT, which Apache's own
 reads the request's first line. An upload that presents a pass & is signed in by neither is answered
 403 & nothing of it is kept, where a spent key made it a visitor's upload without a word.
 
+A PAGE BEING LEFT TRADES NO KEY, HOWEVER IT IS LEFT. v4.5.0.
+A page goes on running from the moment a reload or an address is asked for until the next page arrives, &
+its timer went on with it. A browser hands the next page what the tab held as the first was left, so a
+trade begun between the two spent the key the next page found, & the sign in ended with the warning that
+somebody else may have held a copy. HRCloud3 found it & corrected its copy of HRC2-SignIn.js. The page
+holds its trades from the browser's beforeunload event on, where it held them for ten seconds after a
+form alone. No event says that a user stayed, or that what they asked for was a download, so the hold ends
+by itself when the key has one trade's time left. A next page slower than that may still find a spent key.
+Purple_Team NCR-0045.
+
+A PAGE RELOADED AGAIN BEFORE IT IS BACK TRIES AGAIN. v4.5.0.
+A reloaded page is drawn unsigned, trades the key its tab kept & asks for itself again with a form. It
+marks the key first, so that a page that comes back unsigned gives up & does not go on for ever. A user who
+reloaded in that moment left the mark behind, so the next page gave up & the user was signed out with
+nothing said. A page a browser says was reloaded, or reached by back or forward, is one a user asked for, &
+the form that asks for it again is neither, so the mark counts only where the page came by the form.
+Purple_Team NCR-0066.
+
 FOUND BY INSPECTION. THE GRACE OF A SPENT KEY ENDS AT THE NEXT TRADE. v4.4.7.
 ABOUT_AUTHENTICATION gave the grace as a third of a key's life, 10 seconds by default. Each trade
 spends the key before the one it trades, so the grace ends at the next trade, & is no longer than
@@ -3897,6 +4104,27 @@ is that moment, & a signed in upload longer than its pass's window is refused wi
 documents named only PHP run another way. ABOUT_AUTHENTICATION, the warning's entry in
 ERROR_DESCRIPTIONS & INSTALLATION_INSTRUCTIONS name such a proxy now, & nginx's
 proxy_request_buffering off;  which stops it. Purple_Team REL-HRConvert2-v4.4.7 finding 2.
+
+A PASSWORD THE COMMAND LINE HASHES IS ONE EVERY PHP CAN CHECK. v5.1.7.
+HRConvert2 v4.4.4 found it, & canon takes the fix at the Owner's word. hashAccountPassword() used Argon2id wherever the PHP running
+it had it. --account --add & --account --password run under the command line's PHP, & a sign in under the web server's, & where the
+command line's had Argon2id & the web server's did not, as where one was built by hand, the account could not sign in & was told
+its credentials were wrong. The command line's PHP hashes with bcrypt over an HMAC always now, which every PHP has, & a web request
+keeps Argon2id where its PHP has it, because the same PHP checks it. A hash kept with Argon2id that this PHP cannot check says so in
+a warning, & an administrator's --account --password replaces it. A password the command line makes is random & long, so bcrypt
+over an HMAC costs it nothing. Handing --account to the web server's PHP, as HRConvert2 also offered, would need that PHP's binary,
+which a web server does not name.
+
+EVERY PASSWORD CHECK DOES THE SAME WORK. v5.1.7, HOLD-0009 GROUND 3.
+Two schemes are kept at once from now on, & a check with one takes as long as that scheme does, so the time a wrong password took
+would have told an account the command line made from a username no account has. Each check is therefore one with Argon2id, wherever
+this PHP has it, & one with bcrypt at a cost of 12. verifyAccountPassword() checks the kept hash in its own half, & hands the other half
+a hash no password opens, from unknownAccountHash(). The cost is fixed by accountBcryptCost(), because PHP's own default is 10 before 8.4
+& 12 from it, & the command line's PHP & the web server's may be one of each. 12 is the higher, so no hash a PHP made by its default is
+ever above it. One below it is followed by a check at its cost & at each from it to 11, which adds up to the same.
+What it costs: a sign in checks twice, about 0.45 seconds of processor where Argon2id alone took 0.21, on the machine it was measured on.
+Two ways that cost less were set aside. Hashing with both at the command line, & checking one, leaves an account whose command line had no
+Argon2id as it was. Waiting out the difference leaves what the wait cannot follow, because a busy server slows a check & not a clock.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -4044,6 +4272,102 @@ the terms of service & the privacy policy are read the same way, by TermsOfServi
 PrivacyPolicyFile, RequireAgreement & RequireAgreementAgain, & the Authentication Core's messages
 name each document in plain words.
 
+HRCLOUD3 v1.1.1 TO v1.1.5 ARE CANON'S. v5.1.7.
+The Owner asked for them before v5.1.7 was wrapped. Every change ENGINE_RECONCILIATION_HRCLOUD3.txt enters that canon had not taken
+is taken as it says, merged three ways on canon v5.1.5, which HRCloud3 v1.1.5 carries: compression in the Encryption & Storage Cores,
+with PHP Zlib in the Engine's half of the manifest, an administrator's page & the log read back for it, the appearance an account
+keeps, the App Core & the Storage Core's write action, & a pass that keeps the keys its sign in keeps, which closes what A TRADE
+ASKED AGAIN left open, so an application that seals an upload at the user level may ask for a pass now. Canon's own lines since
+v5.1.5 are kept. Each changed core, the Engine & its manifest are v5.1.7, & every mark HRCloud3 wrote is canon's release, as the note
+below says. A document or a suite keeps its own number, & ABOUT_APPS.txt & the two new suites are v5.1.7. HRCloud3's own lines in
+ERROR_DESCRIPTIONS.txt & Build/Tests/README.txt are left out, & so are run-suites.sh & its Faults, Browser & Upgrade folders, which
+its record calls its own. test_apps-cli.php names the Engine's default entry point where HRCloud3's named its own. The Example's PHP
+Zlib goes, because a name is in one half only, & what ScanCore reads with it rests on the Engine's. What the record calls STILL TO
+PROPOSE stays proposed: a record written whole before it replaces the last, a folder contained-install.sh writes out to, the page's
+half of apps, an app installed from an archive, & the sign in's lock held from an unlock to keepSignInKeys().
+
+HRCLOUD3 v1.1.6 IS CANON'S, & AN UPLOAD & A COPY ASK THE DISK TOO. v5.1.8.
+The Storage Core & the App Core are taken as ENGINE_RECONCILIATION_HRCLOUD3.txt says, merged three ways on what v5.1.7 took of v1.1.5,
+with their suites' parts, their messages & their documents. A file has a version, a write over may name the one it means to replace, &
+one on a network share, or on a disk that has not kept what was sent, leaves the old file or the new one, Purple_Team NCR-0041 &
+NCR-0064. An app may be handed the one file its user opened it with. HRCloud3's pages, its Images, its Music & its Notes stay its own, &
+ABOUT_APPS.txt describes them as v1.1.6's, because they are the only apps there are to read.
+storageFileIsOnDisk() was asked of a write over alone. storeUploadedFileAt() & copyStorageFileAt() ask it now, NCR-0065: an NFS server that
+holds the account to a quota kept the first part of an upload & said so only as the file was closed, which PHP passes over, so the user was
+told it was uploaded. Nothing has a name in a library until the disk has said that it holds the whole of it, by fsync(), & only then by
+its size, because a server may keep what comes after a part it had no room for. A copy of a folder asks of each file in it, so one of many
+small files takes longer than it did, by what the disk takes to answer each time. That is the price of a copy that may be trusted when
+what was copied is deleted. PHP has no call that asks it once for many files.
+
+WHAT THE TWO RECORDS LEFT FOR CANON IS SETTLED, LINE BY LINE. v5.1.8.
+HRConvert2's & HRCloud3's reconciliation records keep a list each of what their chats saw in the Engine & left. Purple_Team WO-0021 asked what
+becomes of each. Most had been done since. These are done here:
+  A command that runs without a sandbox is given what its profile sets for its tool. A sandbox alone gave it until now.
+  A refused command is not handed back. Every caller asks whether it may run first, & one that forgot would have run it unprotected.
+  --subsystem names a subsystem by whole words of its name. Any part of one was enough, for a removal as well.
+  Purging memory writes one line for each call that dropped an object, & not one for each object, which an upload decided.
+  --Maximum Per Conversion Resources-- no longer names five types nothing reads. Document & Video cover them, as the time limits say.
+  A folder contained-install.sh lets a command write in, HRP_OUT, so HRCloud3's copy of the runner can go.
+These are left, each for a reason:
+  A removal still takes what depends on it, as apt does. It would be simulated first, for each package manager, & asked about.
+  A sandbox still shows the environment PHP was started with. HRProtect clears it for its scanners, & canon takes that with its next version.
+  A build changed only by its patches is not built again, & a manifest cannot pin a commit. Both want a mark a build leaves of what made it.
+  A record of an account is still written over in place. Written beside & renamed, it needs its lock on a file of its own first.
+  The base sandbox does not show fontconfig's cache. The profiles whose tools were timed with it do, & a base path reaches every tool.
+  The page's half of signing in & of apps is each interface's, until canon has an interface of its own to try it in.
+  A list of licences that would refuse 26 entries judges nothing while $EngineEnforceGPLCompliantDeps is FALSE. What it should judge is the
+  Owner's to say.
+
+THE FREEZE TAKES SIX SMALL CORRECTIONS. v5.1.7.
+The Quality Manager's plan named six, & the Owner asked for all of them before v5.1.7 was frozen. The README & the security documents
+say what CLR-0004 cleared, Purple_Team NCR-0038, & ABOUT_ENCRYPTION.txt's --Levels-- says what v5.1.0 made of a name. A manager that
+gets no answer leaves Approved out, NCR-0037, so a manager held up no longer refuses a job its listener would have let through, &
+test_listener-cli.php is the first suite that starts a listener. NumPy's & Python 3.12's version commands are HRConvert2 v4.4.9's,
+Purple_Team HOLD-0005, item 1. The LaTeX & OCR pipelines take what a converter left as ABOUT_PIPELINE_COMPONENTS.txt's 4l says, & the
+shared LibreOffice module copies its input so. OCR hands on the text of every page, in the order of the pages, & the automatic method
+goes on to Tesseract where pdftotext found only white space, NCR-0040. HRConvert2 made the same corrections to OCR in lines of its own,
+& both chats wrote it again for HOLD-0008 & HOLD-0009, so canon takes HRConvert2's OCR pipeline whole in place of this one.
+
+AN UPDATE READS SETTINGS AS PHP DOES. v5.1.7.
+mergeConfigFile() found a setting by a pattern that needed the whole of it on one line, with nothing after its semicolon. So an array
+on several lines was reset & not named, & a value with a comment beside it took the new default, Purple_Team NCR-0043. A wider pattern
+would have met the next shape somebody wrote. PHP's tokenizer knows every shape there is, runs nothing, & is what the kernel reads
+the install secret with. readConfigSettings() gives where each value begins & how long it is, so a merge replaces those bytes alone.
+Two values are compared without their comments & spaces, so an array only laid out differently is not named. A file that ends in
+the middle of a setting is refused, because every setting after the break would have been taken for one the installation never had.
+
+A RELEASE MAY SHIP NO config.php. v5.1.8.
+HRCloud3's releases ship none, so that a tree unpacked over an installation never replaces the administrator's. -u merged the
+installation's settings into the file the release brought, & refused a release that brought none, so HRCloud3's documents could not offer
+-u at all. Where the release brings none the installation's own file is carried across whole, byte for byte, & once the new release is in
+place it is asked for its own --config --repair, which adds each setting it needs at its default. The release knows what it needs & the one
+being replaced does not, so nothing in the old release guesses. The settings it added are read out of the two files & named. A release that
+cannot be given what it needs answers no command, so the validation that follows rolls the update back, & the old installation has the
+file it had. A link at the name is something a release brings, so it is never written through. Purple_Team NCR-0042.
+
+THE CONFIGURATION UTILITY READS THEM SO TOO, & PROVES WHAT IT SAYS. v5.1.8.
+parseConfigFile() took a setting to end where a line ends with a semicolon. One with a comment behind its value ran on into the next
+setting, which was then missing to the utility & not to PHP, Purple_Team NCR-0069. A repair added it at its default beneath the
+administrator's, said that no existing value is changed, & turned accounts, a threshold or a library's encryption back. v5.1.7 had
+written the reading that was needed, in the same file & for -u alone. Both use it now, readConfigSections() among them.
+A better reading is still a reading. So the promise is held by PHP: it loads the file in place & the staged one, each in a process of
+its own, & the utility compares a hash of every value. What a brace, an include or a chained assignment sets is covered by that & not by the
+reading, & a repair that would add such a setting is stopped & names it. Only hashes come back, because a configuration may hold a secret.
+A change is made to the text by offset, from the end of the file backwards. The lines it was made by before are gone, & with them the
+bookkeeping of what each addition moved. WO-0020 has a reset take out a setting's description with it. That is read as the comment behind its
+value, such as  // since March , which was true of the value that goes. The comment block above it is the release's, & a file without it
+could not say what the setting is, so it stays. A value set by hand & the stamp a repair raises keep the comment behind them.
+A setting set twice is named & left, because which of the two was meant is not something the file says.
+
+WHAT A SANDBOX WRITES IN MEMORY IS HELD TO ITS CONVERSION'S FIGURE, & NOT TO LESS. v5.1.7.
+ABOUT_RESOURCE_RATE_LIMITING.txt says how. The figure is the whole one, because ImageMagick writes a picture it does not keep in its own
+memory to /tmp in one piece, so half of it would refuse a photo a resource scope lets through. A full folder is the wall & not the way a
+conversion should end, because ImageMagick exits 1 whenever it meets a limit of its own & not whenever it meets a full folder. So its
+profiles have it stop itself first, at 85 parts in 100. It counts a picture it maps against its disk limit before its map limit, so a
+disk limit of nothing refuses every picture. An older bubblewrap is answered by a mount around the sandbox rather than by a higher
+floor, so no host the manifest accepts is left out. The sandbox's root is made read only after every mount point is made & before the
+folders a tool is handed are bound, which stays the last thing a sandbox does.
+
 CANON NAMES ITS OWN RELEASES, & AN APPLICATION'S BY WHAT THEY WROTE. v5.1.0.
 Every release number HRConvert2 & HRCloud3 wrote into the Engine's code & documents is canon's, as at
 v5.0.0, because canon never had the releases between. A sentence that compared two of those releases
@@ -4089,6 +4413,89 @@ read the way a text is, & each it may be is held to its own lines.
 A CALL THAT LOGGED ONLY ANOTHER CALL'S NOTICE SAID NOTHING OF ITS OWN.
 The notice the kernel hands back names a path & a reason, & not what was being done. Each such call
 begins with a sentence of its own now, so the log says what failed & the catalogue can hold it.
+
+THE SHARED TOOLS TAKE THE ENGINE'S NAMES, & THE OLD ONES WRAP THEM FOR ONE RELEASE. v5.1.7.
+Purple_Team AUD-0001 saw every Engine application carry hrconvert2-check.py & its siblings, & canon's approval records carry
+HRConvert2's header, & ASP-0005 asked for names of the Engine's own. The Owner asked for it in v5.1.7. The six tools are
+engine-check.py, engine-check.sh, engine-doccheck.py, engine-messages-cli.php, engine-approvals.py & engine-release-fetch.sh,
+& each says it is the Engine's in its header. A record engine-approvals.py writes carries the Engine's header & its name.
+The old names are wrappers for one release. Each product carries canon's copies, & a command, a register entry & a manifest
+written with an old name keep working until it takes them. A documentation checker, a test & a manifest in canon name the
+new tools, & history, other products' records, ScanCore's own documents & a parked pipeline keep the names they were written
+with. ASP-0005 was approved once ASP-0003 & the tool register were done. The register is, & ASP-0003 is not.
+
+THE OLD NAMES STAY UNTIL NOBODY RUNS THEM. v5.1.8.
+v5.1.7 said the wrappers would go in the release after it. HRConvert2 v4.4.9 & HRCloud3 v1.1.6 were frozen with commands that name them, so
+a kit without them would break both at their next sync. They go once every application's documents & scripts name the new tools.
+
+A FAULT IS DECLARED, & NOT DESCRIBED. v5.1.8.
+A suite that passes is worth what it would have said of a fault, & canon's notes said which faults each release was held to in words. The
+Inspector wrote each one again from those words, & sometimes wrote another. engine-faults.txt holds the change itself & the words of the
+line that is to catch it, & engine-plant-faults.py plants it. It is HRConvert2's planter, with three changes. It knows no application: the
+kit assembles whichever example a fault names, & an application copies its own tree & skips the rest. It asks a suite's own header for the
+command that runs it, as HRDyno does, so a fault names a suite & nothing about how it is run. And it runs a suite clean once, after every fault
+is out, & not after each, because each file is held to its digest as it is written back. Purple_Team NCR-0010.
+
+THE LIBRARY CALLS NOTHING OF AN APPLICATION'S. v5.1.8.
+A pipeline is detachable, & fourteen of the library's thirty one called functions only HRConvert2 defined. An application that adopted one copied
+those functions by hand, the kit's README named seven & left out the five they called, & three applications held copies that nothing kept
+alike. HRDyno's chat counted them & said where each belongs. What works in a session's folder is the Engine's, because the Engine makes that
+folder. What asks which formats a family of pipelines declares is the Pipeline Core's, because it is the core that read the declarations. What asks
+ImageMagick where its policy is belongs beside the module that names its decoders, because the Engine names no tool.
+They read two lists of HRConvert2's by name, $Allowed & $DangerousFiles, & a third, $ModelInputArray. Each is asked for through the contract's
+map now. An application that maps no list of formats has none refused for its format, which is the rule a fetched file has had since v4.2.4, so a
+name is refused by what a web server or a browser would do with it. That list is the Engine's own where an application gives none.
+The four that ask the Pipeline Core were called on pages drawn without it, where each gave an empty list. They are not there to call without that
+core now, so the Example asks through pipelineCoreList(). The Pipeline Core's own pipelineIsOffered() no longer says a pipeline is offered
+where that core cannot be asked, because it is that core.
+
+THE LOOKING GLASS ASKS THE RESOURCE MANAGER STRAIGHT. v5.1.8.
+--status asks the Core Manager, which asks the Resource Manager & waits. It takes one message at a time, so a job that asks while it waits waits
+too, & with the Resource Manager busy that is --Manager Socket Timeout-- for each look. A question a second would have been felt. The looking
+glass asks the Resource Manager's own socket, which the web server account may open, & keeps one question out until it is answered or its
+connection closes, however long that is. Asking again after a wait would have left a stale question behind each time in a manager that is held up,
+thirty two of which fill its socket, & a warning for each once it was let go. The one that is left is dropped without a word, which is
+why decryptManagerMessage() says what a message refused for its age asked.
+A job's name could not go with its budget, because the budget is taken before a pipeline is chosen, & could not be asked for either, because a job
+must wait for nobody. sendManagerNotice() connects, writes & closes. A unix socket holds what was written, so the manager reads it when it comes
+to it. The Request Manager is still the one socket a worker addresses, & hands the notice straight to the Resource Manager for the same reason a look
+goes there. A listener of an earlier release would warn of a request it does not know for every conversion, so the budget's answer says
+whether it takes names. The counts needed no message, because the budget goes back however a job ends.
+ROOT DRAWS & THE WEB SERVER ACCOUNT ASKS, as two processes & not one. A process of that account that holds root's terminal reads what root types. runAsAccount()
+starts a command & reads it when it ends, so its two halves, letting go of every handle & becoming the account, are functions of their own
+now, & a fork that stays uses both. The suite found a third thing: PHP closes only the handles it knows of, & a terminal on another goes with every
+fork. posix_isatty() asks of a number rather than a stream, so the fork looks at every number it holds while it is still root & ends if one is a terminal.
+What it hands over is JSON on a pipe, & root's side takes from it what is named in checkedLook() & nothing else. A list of what may be drawn is
+shorter than any list of what may not, & a field nobody added to it shows nothing.
+PHP CANNOT SET A TERMINAL, & NOTHING IS ASKED FOR THAT CAN. stty, tput & PHP's Readline are in no manifest. The second screen, the cursor & the home position
+are three escape sequences, & Ctrl-C arrives as a signal. A line that is typed is read with select & fgets, so none is left for the shell. STDIN is
+never made non blocking, because that is kept with the terminal & not with the process, & the shell would have found it so. A line begun & not ended
+with Enter stays with the terminal where a signal from elsewhere ends the command, & the shell then shows it at its prompt & runs nothing.
+Ctrl-C drops it, because the terminal does. PHP runs its shutdown functions after an error it dies of, so the terminal is put back then too. kill -9 leaves nothing
+to run, & `reset` puts that right.
+
+A TEST SAYS WHAT IT LACKS. v5.1.8.
+HRProtect's Inspector ran canon's suites on a machine whose PHP had no mbstring, & on one that lets no account but root build a sandbox. Suites
+failed there with checks that named neither. requireExtension() & requireSandboxAs(), in the tests' library, ask before the first check, &
+stop with the reason & exit status 4, which is the status of a suite that could not run. Each suite was run on a PHP without mbstring & xml, &
+where bubblewrap refuses every account but root, to see which needed asking. Purple_Team NCR-0034.
+
+THE LIST OF HEADERS IS READ BY NOTHING THAT SENDS THEM. v5.1.8.
+sendOpenerPolicy() & sendFramingPolicy() could read Documentation/Build/engine-headers.txt, & each header would be written down once. But a header lost
+from the list would then be lost from every page & from the test that looks for it, & the test would pass. So the code says what it sends, the list says
+what must be sent, & test_headers-cli.php is where the two meet. CAPA-0001 opened because nothing said which headers a page must carry.
+Cross-Origin-Opener-Policy sent twice is one a browser cannot read, & it goes by neither. A second Content-Security-Policy can only refuse more. So the list
+says which header may be repeated, & HRCloud3's frame-ancestors 'none' stands beside the Engine's 'self'.
+ASP-0001 asked for the pages through CGI. PHP's own web server answers here, because it comes with the PHP every suite runs in & php-cgi is a package of its
+own. HRConvert2 v4.4.9 & HRCloud3 v1.1.6 were held to the list as released & each lacked nothing. With any one header taken out of the Engine each failed.
+Canon's Example has no interface, so it answers with the error that says so, & the headers go out before it. The browser checks that frame a page from
+another site are HRConvert2's & HRCloud3's, because canon has no page to frame.
+
+THE CHANGELOG CHECK READS NO ENTRY. v5.1.8.
+A tool that read a changelog's entries would soon be a tool that wrote them, & ASP-0010 wants none that can touch history. engine-changelog.py asks git which
+files a change touches & how many lines each gained. It can say that a changelog was written in, & a reader says whether it names the change. A changelog
+that only lost lines says nothing new, so it does not count. Every file but a document or a picture is code to it, because a kind of file it has never seen
+is better asked about than let by. A policy.xml a converter reads is what decides what that converter may do.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -4146,6 +4553,16 @@ the run ended in a traceback with no count line though no check had failed. It e
 Inspector's 30 runs of Part 2 in Chrome for Testing 160, & 2 of 4 in Chrome Headless Shell 158 here.
 Every context closes through close_context() now, which lets every route in it & its pages go &
 ignores what a route still holding an answer raises. Purple_Team REL-HRConvert2-v4.4.4 finding 2.
+
+THE DOCKER CHECK READS WHAT -v SAYS. v4.5.0.
+The smoke test asked an image for its page & printed what -v said of it, & judged none of it. An image
+without FFMPEG passed, & so did one whose every command refused, because an error page is a page.
+hrconvert2-image-check.py judges the report: it must end with its version line, name no failure but
+those the workflow says that architecture may have, & count as many failures as it names, so that one in
+words the tool does not know is found too. A container that says nothing fails.
+hrconvert2-test-image-cli.php takes the step out of the workflow as it stands & runs it on reports of its
+own, with stand-ins for docker, so it needs no Docker. It converts nothing, so a tool that answers its
+version & fails at its work passes. Purple_Team NCR-0071.
 
 THE PLANTER KEEPS WHAT EACH RUN PRINTED. v4.4.6.
 Two runs failed in the planter's first round of that inspection, & the planter kept nothing of a run

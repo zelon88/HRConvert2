@@ -15,8 +15,8 @@ This application provides a highly accessible, unauthenticated web interface ena
 
 | Metric | Minimum Operational Requirements |
 | :--- | :--- |
-| **Hardware** | Raspberry Pi Model B+ (or any standard x86 / x64 architecture computing platform) |
-| **Environment** | Debian Linux + Apache Web Server v2.4 + PHP v8.0 or greater |
+| **Hardware** | See the application's README, where its requirements are kept & checked. |
+| **Environment** | Debian Linux + Apache Web Server v2.4 + PHP v8.1 or greater |
 
 > ⚙️ **Core Dependencies:** The authoritative list of dependencies is `Resources/Contract/depends.php` and nothing else. Run `php convertCore.php -v` to see what this installation has.
 
@@ -106,6 +106,7 @@ sudo php /var/www/html/HRProprietary/HRConvert2/convertCore.php -fp
 | `-h`, `--help` | Display the built in help message. | any user |
 | `--help-all` | Display every option of every command, by section. | any user |
 | `--status` | Report listener, budget & data location state. | any user |
+| `--status --watch` | Watch what a running instance is doing, live, from v4.5.0. | root or `www-data` |
 | `-c`, `--clean` | Sweep expired sessions from both data locations. Root hands the sweep to `www-data`. | root or `www-data` |
 | `-c=<minutes>` | Sweep sessions older than that many minutes. | root or `www-data` |
 | `-c=now` | Sweep every session regardless of age. | root or `www-data` |
@@ -209,6 +210,17 @@ be wrong. Run it as root for the true picture.
 **Root does not read the state itself.** It hands `--status` to the web server user and relays
 what that user saw, because the state file belongs to that user. The report names root as asking
 and the web server user as answering.
+
+### `--status --watch`
+
+Draws what a running instance is doing, about once a second, until `Ctrl-C`, or `q` and Enter, ends
+it. From v4.5.0. It shows the budget, the load and the memory, each job by the pipeline it runs and
+how long it has run, how many were done, failed or were refused, the managers, and each disk by
+number. [ABOUT_MANAGERS.txt](ABOUT_MANAGERS.txt) says what each figure is.
+
+There is no file, folder, account, address or session in it, so a picture of it may be shown to
+anybody. It only looks, and writes nothing to the log. Where its output is not a terminal it prints
+one plain frame and ends, so a script may read it.
 
 ---
 
@@ -406,7 +418,7 @@ If no value is supplied, the `--Automatic Update Target Version--` setting from 
 
 #### Configuration Merging Behavior
 * **Settings Transfer:** The new release dictates the file structure, comments, and available settings. The live installation injects your existing values into any matching settings.
-* **New & Removed Keys:** New settings adopt their default values. Deprecated settings are discarded. Renamed settings are treated as a removal and an addition (the core does not attempt to guess structural renames).
+* **New & Removed Keys:** New settings adopt their default values. Deprecated settings are discarded, and **NAMED** at the end of the update. Renamed settings are treated as a removal and an addition (the core does not attempt to guess structural renames).
 * **Array Settings:** **Arrays are NOT merged.** They reset entirely to the new defaults. Rewriting arrays requires structural reformatting, and partial merges of large lists (like a 200-element format list) break easily. Any array modified from the new default will be **NAMED** at the end of the update so you can reapply changes manually.
 
 #### Atomic Replacement Process

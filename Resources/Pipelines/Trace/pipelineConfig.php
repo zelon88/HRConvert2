@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.9.
+// / v5.1.8.
 // / This file declares what the Trace conversion pipeline is & what it can do.
 // / It is read by pipelineCore.php on every request & it must stay cheap.
 // / It assigns variables & does nothing else, with no functions, no logic & no output.
@@ -33,7 +33,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / The version of this pipeline folder. Read without executing this file, then matched
 // / exactly against the pin in getAcceptedPipelines(). This version covers the whole
 // / folder, so pipeline.php & the Policy folder beside it ship & move with this file.
-$PipelineVersion = 'v4.4.9';
+$PipelineVersion = 'v5.1.8';
 
 // / What this pipeline is dispatched as. A conversion pipeline takes one file & returns
 // / the six value contract.
@@ -59,7 +59,8 @@ $PipelineSubsystem = 'Tracing';
 
 // / Shared modules this pipeline needs, loaded before its converter is loaded.
 // / An image ImageMagick reduces first is reduced in a folder of its own, which workFolder.php makes & takes away.
-$PipelineSharedModules = array('workFolder.php');
+// / imageMagickDecoders.php covers the policy the installed ImageMagick reads with the one this pipeline carries, from v5.1.8.
+$PipelineSharedModules = array('workFolder.php', 'imageMagickDecoders.php');
 
 // / The request fields this pipeline actually reads.
 // / Dispatch passes every field regardless & PHP discards what the entry point did not

@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.1.2.
+// / v5.2.1.
 // / The environment the Engine provides to every application built on it.
 // /
 // / The Engine owns these, & an application uses them without defining them.
@@ -31,7 +31,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, The
 // / -----------------------------------------------------------------------------------
 // / The version of this component. Read by the Engine without executing this file, from v4.3.1.
 // / The Engine pins it exactly, in getAcceptedEnvironmentCore().
-$EnvironmentCoreVersion = 'v5.1.2';
+$EnvironmentCoreVersion = 'v5.2.1';
 // / -----------------------------------------------------------------------------------
 
 
@@ -183,6 +183,7 @@ function validateInstallation($installPath) {
   $validateExitCode = 1;
   $validateLine = '';
   $validateCommand = 'php '.escapeshellarg($installPath.'/'.engineApplicationEntryPoint()).' -v 2>&1';
+  // / This does not use sandboxCommand(), because it runs the application's own entry point, which is not a dependency, to see whether the installation answers.
   exec($validateCommand, $validateOutput, $validateExitCode);
   // / The exit code proves it ran. The marker proves it ran far enough to report.
   if ($validateExitCode === 0 && is_array($validateOutput)) {
@@ -233,6 +234,7 @@ function verifyApacheModule($moduleName, $mayRepair) {
     $ModuleStatus = 'unknown';
     warningEntry('apachectl could not be found, so it was not possible to confirm whether the '.$moduleName.' Apache module is loaded. The DATA rules depend on it.'); }
   else {
+    // / This does not use sandboxCommand(), because it asks the web server which modules it loaded, & hands it nothing a user supplied.
     exec(escapeshellarg($controlBinary).' -M 2>&1', $commandOutput, $commandExitCode);
     if (apacheModuleIsListed($moduleName, $commandOutput)) {
       $ModuleIsLoaded = TRUE;
@@ -290,6 +292,7 @@ function fetchOwnResponseHeaders($requestURL, $timeoutSeconds) {
     // / -s is quiet, -I is headers only, -L follows a redirect to where the file really is,
     // / & --max-time bounds a server that accepts the connection & then never answers.
     $curlCommand = escapeshellarg($curlBinary).' -q -s -I -L --max-time '.(int)$timeoutSeconds.' '.escapeshellarg($requestURL).' 2>/dev/null';
+    // / This does not use sandboxCommand(), because it asks the application's own address, which a sandbox with no network cannot reach, & sends nothing a user supplied.
     exec($curlCommand, $curlOutput, $curlExitCode);
     if ($curlExitCode === 0 && !empty($curlOutput)) {
       $RequestSucceeded = TRUE;
@@ -333,6 +336,7 @@ function describePolicyStatus($policyName, $policyStatus) {
   else if ($policyStatus === 'host') $StatusDescription = 'A container uses its host\'s AppArmor. The kernel\'s line says what the host needs.';
   else if ($policyStatus === 'exposed') $StatusDescription = 'NOT ATTACHED. Another account could put a program where this profile attaches. Not written, & an earlier copy is removed. The log names the folder. Make every folder above it root\'s alone & run -fp as root.';
   else if ($policyStatus === 'absent') $StatusDescription = 'Not installed. No policy is needed.';
+  else if ($policyStatus === 'not served') $StatusDescription = 'This application gives no folder to the web server to hand out. No protection file is needed.';
   else if ($policyStatus === 'foreign') $StatusDescription = 'Not written by this application. Review it, or run -fp to replace it.';
   else if ($policyStatus === 'outdated') $StatusDescription = 'Written by an older release. Run -fp as root.';
   else if ($policyStatus === 'not loaded') $StatusDescription = 'ON DISK BUT NOT IN FORCE. Reload AppArmor, or reboot.';
@@ -492,6 +496,7 @@ function resolveUpdateTarget($requestedVersion) {
       .' -H '.escapeshellarg('User-Agent: '.engineApplicationName().'-Updater')
       .' -H '.escapeshellarg('Accept: application/vnd.github+json')
       .' '.escapeshellarg($apiURL).' 2>/dev/null';
+    // / This does not use sandboxCommand(), because it asks the project's releases over the network which version is newest, & sends nothing a user supplied.
     $apiResponse = shell_exec($curlCommand);
     // / Read the tag name out of the response without parsing the whole document.
     // / json_decode would also work. This avoids depending on the shape of the rest of it.
@@ -534,17 +539,19 @@ function uploadCeilingMegabytes() {
 // / Every PHP build reads conf.d after php.ini, & a php.ini edited in place is reverted by the next PHP upgrade.
 // / Every SAPI is written, because a limit the web server lacks makes a conversion that works from a terminal refuse from a browser.
 // / max_execution_time is derived from --Stream Duration Timeout--, because a backgrounded stream holds a PHP worker for its whole duration.
-// / A lower limit leaves FFMPEG running with nothing left to end it.
+// / A lower limit leaves FFMPEG running with nothing left to end it. The setting is in minutes & PHP's limit in seconds, so it is turned into
+// / seconds first, from v5.1.8. Until then its minutes were added as they were, & a stream allowed 21 minutes or more was cut short at 20.
 function verifyPhpConfiguration($mayRepair) {
   // / Set variables.
-  global $StreamWatchTimeout, $RunningAsRoot, $Lol, $Verbose, $EnableMemoryProtection, $DirSep;
+  global $RunningAsRoot, $Lol, $Verbose, $EnableMemoryProtection, $DirSep;
   $ConfigurationIsValid = TRUE;
   $ConfigurationsWritten = 0;
   $dropInContents = $dropInPath = $existingContents = $candidateDir = '';
   $candidateDirectories = $globResults = array();
   $executionTime = $bytesWritten = 0;
-  // / Two minutes of headroom over the longest stream this installation permits.
-  $executionTime = (int)$StreamWatchTimeout + 120;
+  // / Two minutes of headroom over the longest stream this installation permits, which networkPolicy() gives in minutes, as the code that
+  // / supervises one reads it.
+  $executionTime = (max(0, (int)networkPolicy()['WatchTimeout']) * 60) + 120;
   if ($executionTime < 1200) $executionTime = 1200;
   $dropInContents = '; / Written by '.engineApplicationName().'. Do not edit by hand.'.PHP_EOL
     .'; / '.enginePolicyMarker().PHP_EOL
@@ -788,6 +795,20 @@ function pathIsBelowPath($outerPath, $innerPath) {
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $outerWritten, $innerWritten, $belowSegments, $outerPath, $innerPath);
   return $PathIsBelow; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether the contract gives any location the served role, from v5.1.8.
+// / Accepts nothing. Returns TRUE where it gives one, whether or not that location is where it can be served from.
+// / An application whose contract gives none serves nothing on purpose, so it is told so & warned about nothing.
+// / One that gives a location the role & has it refused, or leaves its setting empty, is still warned, because something it means to serve is not protected.
+// / Where no contract named a location at all the role is taken as given, because nothing is known of what is served, & that is not the same as nothing being served.
+function servedRoleIsGiven() {
+  // / Set variables.
+  global $EngineManagedLocations;
+  $ServedRoleIsGiven = TRUE;
+  if (isset($EngineManagedLocations) && is_array($EngineManagedLocations)) $ServedRoleIsGiven = in_array('served', $EngineManagedLocations, TRUE);
+  return $ServedRoleIsGiven; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -1087,7 +1108,7 @@ function verifyServedProtection($servedPath, $mayRepair) {
 // / Returns a validity boolean & the status word, in that order.
 // / The status is the first failed location's, or else the first one that is not ok, so a
 // / location that is fine never hides one that is not. HRConvert2 serves one location, so its
-// / answer is exactly that location's.
+// / answer is exactly that location's. An application that gives no location the served role is answered not served, which is valid.
 function verifyDataProtectionPolicy($mayRepair) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -1097,7 +1118,10 @@ function verifyDataProtectionPolicy($mayRepair) {
   $servedPath = $locationStatus = '';
   $locationIsValid = FALSE;
   $servedPaths = servedLocations();
-  if (count($servedPaths) === 0) warningEntry('No served location is set inside the hosted location, so no protection file could be checked.');
+  if (!servedRoleIsGiven()) {
+    $PolicyIsValid = TRUE;
+    $PolicyStatus = 'not served'; }
+  else if (count($servedPaths) === 0) warningEntry('No served location is set inside the hosted location, so no protection file could be checked.');
   else {
     $PolicyIsValid = TRUE;
     foreach ($servedPaths as $servedPath) {
@@ -1351,7 +1375,10 @@ function verifyDataExposure() {
   $statusOrder = array('broken', 'exposed', 'unreachable', 'unverified', 'protected');
   $worstRank = count($statusOrder);
   $servedPaths = servedLocations();
-  if (count($servedPaths) === 0) {
+  if (!servedRoleIsGiven()) {
+    $ExposureStatus = 'not served';
+    $ExposureDetail = 'This application gives no folder to the web server to hand out, so there is nothing to test.'; }
+  else if (count($servedPaths) === 0) {
     $ExposureDetail = 'No served location is set inside the hosted location, so nothing could be tested.';
     warningEntry('The exposure check could not run, because no served location is set inside the hosted location.'); }
   else foreach ($servedPaths as $servedPath) {
@@ -1363,7 +1390,7 @@ function verifyDataExposure() {
       $worstRank = $locationRank;
       $ExposureStatus = $locationStatus;
       $ExposureDetail = $locationDetail; } }
-  $DataIsProtected = ($ExposureStatus === 'protected');
+  $DataIsProtected = ($ExposureStatus === 'protected' or $ExposureStatus === 'not served');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $servedPaths, $statusOrder, $servedPath, $locationStatus, $locationDetail, $locationIsProtected, $worstRank, $locationRank);
   return array($DataIsProtected, $ExposureStatus, $ExposureDetail); }
@@ -1451,7 +1478,7 @@ function sandboxBinaryIsRunnable($binaryPath) {
   $commandOutput = array();
   $commandExitCode = 1;
   $RunAccount = (($RunningAsRoot && $CurrentUser !== $ApacheUser) ? (string)$ApacheUser : (string)$CurrentUser);
-  // / This runs unsandboxed, as every probe of the sandbox does, because it is bubblewrap itself.
+  // / This does not use sandboxCommand(), as no probe of the sandbox does, because it is bubblewrap itself.
   // / It takes no argument but --version, so it starts nothing & reads nothing.
   $versionCommand = 'timeout -k 5 10 '.escapeshellarg($binaryPath).' --version 2>&1';
   if ($RunningAsRoot && $CurrentUser !== $ApacheUser) list ($commandOutput, $commandExitCode) = runAsAccount($versionCommand, $ApacheUser);
@@ -1765,6 +1792,7 @@ function reloadApparmorProfile($profilePath) {
   if (!$RunningAsRoot) warningEntry('An AppArmor profile was written but could not be loaded, because loading one requires root.');
   else if ($parserBinary === '') warningEntry('An AppArmor profile was written but apparmor_parser is not installed, so it was not loaded.');
   else {
+    // / This does not use sandboxCommand(), because it loads the application's own AppArmor profile into the kernel, which only the host can do.
     exec(escapeshellarg($parserBinary).' -r '.escapeshellarg($profilePath).' 2>&1', $parserOutput, $parserExitCode);
     if ($parserExitCode === 0) {
       $ProfileWasLoaded = TRUE;
@@ -1800,6 +1828,7 @@ function removeSandboxPolicy($profilePath) {
   $fileIsAbsent = (!file_exists($profilePath) && !is_link($profilePath));
   if ($RunningAsRoot && ($fileIsOurs or $fileIsAbsent)) {
     $parserBinary = locateDependency('apparmor_parser');
+    // / This does not use sandboxCommand(), because it takes the application's own AppArmor profile out of the kernel, which only the host can do.
     if ($fileIsOurs && $parserBinary !== '') exec(escapeshellarg($parserBinary).' -R '.escapeshellarg($profilePath).' 2>&1', $parserOutput, $parserExitCode);
     foreach ($profileNames as $profileName) {
       list ($profileIsLoaded, $loadStatus) = apparmorProfileIsLoaded($profileName);
@@ -2209,7 +2238,7 @@ function systemBwrapProfileFinding() {
   if ($dpkgQueryPath !== '') $queryCommand = escapeshellarg($dpkgQueryPath).' -S '.escapeshellarg($profilePath).' 2>&1';
   else if ($rpmPath !== '') $queryCommand = escapeshellarg($rpmPath).' -qf '.escapeshellarg($profilePath).' 2>&1';
   if ($queryCommand !== '' && strpos($profileContents, '/usr/bin/bwrap') !== FALSE && preg_match('/^\s*userns\s*,/m', $profileContents) === 1) {
-    // / This runs unsandboxed, as every query of the host's package manager does, because it reads
+    // / This does not use sandboxCommand(), as no query of the host's package manager does, because it reads
     // / the package database & takes nothing a user supplied.
     exec($queryCommand, $commandOutput, $commandExitCode);
     if ($commandExitCode !== 0) $ProfileFinding = array('Check' => 'system bubblewrap profile', 'Status' => 'kept', 'Detail' => $profilePath.' belongs to no package & lets any program build a namespace through /usr/bin/bwrap. '.engineApplicationName().' does not use it. Left as it is. Remove it once nothing else needs it.'); }
@@ -2356,7 +2385,7 @@ function verifySandboxKernel($mayRepair) {
         $KernelFindings[] = array('Check' => 'apparmor userns restrict', 'Status' => 'BLOCKED', 'Detail' => 'Restricted, & the '.$profileName.' profile could not carry a sandbox. config.php forbids lifting the restriction'.$settingHint.', so no sandbox can be built.'); }
       else if (!$mayRepair or !$RunningAsRoot or $repairIsUnattended) {
         $KernelIsReady = FALSE;
-        $KernelFindings[] = array('Check' => 'apparmor userns restrict', 'Status' => 'BLOCKED', 'Detail' => 'Reads 1, & the '.$profileName.' profile could not carry a sandbox. '.($RunningInContainer ? 'This is a HOST setting. Correct it on the host, or run this container with --cap-add SYS_ADMIN.' : ($repairIsUnattended ? 'An unattended repair never lifts it. Run -fp as root.' : 'Run -fp as root.'))); }
+        $KernelFindings[] = array('Check' => 'apparmor userns restrict', 'Status' => 'BLOCKED', 'Detail' => 'Reads 1, & the '.$profileName.' profile could not carry a sandbox. '.($RunningInContainer ? 'This is a HOST setting. '.describeContainerSandbox() : ($repairIsUnattended ? 'An unattended repair never lifts it. Run -fp as root.' : 'Run -fp as root.'))); }
       else {
         // / THE FALLBACK. The restriction protects a general purpose desktop from a hostile local
         // / user. Leaving it in force where no sandbox can be built does not make a conversion

@@ -10,12 +10,11 @@ APPLICATION INFORMATION ...
 The HRProprietary Engine provides a coherent application environment. It is bundled with an application rather than installed beside one.
 
 FILE INFORMATION ...
-v3.8.8.
+v3.8.8ur.
 This file contains instructions for developers who want to add conversion pipelines.
 
 HARDWARE REQUIREMENTS ...
-This application requires at least a Raspberry Pi Model B+ or greater.
-This application will run on just about any x86 or x64 computer.
+See the application's README, where its requirements are kept & checked.
 
 DEPENDENCY REQUIREMENTS ...
 What the Engine itself needs is Resources/Engine/depends.php, & --setup installs it with the application's own half. Run  php <entry point> -v  to see what an installation has.
@@ -60,7 +59,7 @@ installed pipeline reports error 34005 rather than falling back to anything.
 
 THE LAST TWO ARE WRITTEN BY A TOOL & ARE NOT EDITED BY HAND.
 A pipeline is detachable, so the record of what it depends on travels with it. Run
-`python3 Documentation/Build/hrconvert2-approvals.py` after adding a pipeline, then `--readme`.
+`python3 Documentation/Build/engine-approvals.py` after adding a pipeline, then `--readme`.
 The only part a person writes is the audit answers in the approval record.
 The Engine reads that record too, from HRConvert2 v4.4.2. An installation that sets
 --Require Current Dependency Approvals-- TRUE offers a pipeline only while every approval in its
@@ -232,7 +231,7 @@ Read these before writing code. They are preconditions, not steps.
   5a. Nothing registers a new setting for the config check. The kernel reads every name the two
       templates hold, makes each a global as it reads `config.php` & refuses a `config.php` that
       lacks one, from v4.2.4. A template & its model that disagree fail check thirteen of
-      `hrconvert2-check.py`.
+      `engine-check.py`.
   5b. There is no list of required settings & no global declaration to add a setting to. Until
       v4.2.4 there were both, & a setting missing from either was silently not checked or not read.
   5c. A setting the kernel or the Engine reads is the Engine's, in `Resources/Engine/config-template.php`
@@ -371,6 +370,14 @@ Read these before writing code. They are preconditions, not steps.
       beside the staged input. The Data, LaTeX, Trace & Model pipelines copy the input in, run
       the tool there, move only the output out & take the folder away, & the Model pipeline
       gives its tool an in folder, read only, & an empty out folder, from v4.3.2.
+  8o. SAY WHY A FILE WAS REFUSED WHERE ITS USER CAN DO SOMETHING ABOUT IT, from HRConvert2 v4.5.0. Set
+      the global `$ConversionRefusal` as you fail, to `array('Kind' => 'too-many', 'Limit' => 127)`.
+      `Kind` is one lowercase word an interface has a sentence for, `too-many` or `too-large`, &
+      `Limit` the most there may be, or 0 where no number belongs to it. `convertFiles()` empties it
+      before each file & the user is told, by the file's name. Raise your error as always, because
+      the log is not the user's. Leave it alone for any other failure, & put nothing of the server
+      in it. The Image pipeline is the example. An application whose core does not read it loses
+      nothing.
 
 9. Check `convertFiles()` for globals & proper conversion type routing.
   9a. `convert()` no longer carries a branch per family. It asks Pipeline Core whether any

@@ -37,7 +37,7 @@ Free online converters are paid for with your files. Upload a contract, a medica
 | 🏠 **No analytics or telemetry** | HRConvert2 uses no cookies, no database, no CDN, no analytics and no telemetry. |
 | 👤 **No cookies, no account needed** | Each visitor gets an isolated folder nobody else can see. Optional accounts, off by default, let a user keep files of their own, still without a cookie. |
 | 🗑️ **Files expire** | Uploads and results are deleted automatically after an age you choose, unless a signed-in user keeps them. |
-| 🧱 **Sandboxed converters** | HRConvert2 runs its file converters inside a bubblewrap sandbox. A server that cannot build the sandbox refuses those conversions by default. In Docker, start the container with `--cap-add SYS_ADMIN` so it can build the sandbox. Without it, most converters are refused and the rest run unprotected, with a warning. |
+| 🧱 **Sandboxed converters** | HRConvert2 runs its file converters inside a bubblewrap sandbox. A server that cannot build the sandbox refuses those conversions by default. In Docker, start the container with the two `--security-opt` options the [Quick Start](#-docker) gives so it can build the sandbox. Without them, most converters are refused and the rest run unprotected, with a warning. |
 | 🌍 **Built for strangers** | Designed to be put on the public internet and attacked, and documented that way. |
 
 ---
@@ -163,10 +163,27 @@ Then open `http://your-server/HRProprietary/HRConvert2/convertCore.php` and star
 
 ### 🐳 Docker
 ```bash
-docker run -d -p 8080:80 --cap-add SYS_ADMIN -v hrconvert2-data:/DATA/HRConvert2 zelon88/hrconvert2
+docker run -d -p 8080:80 \
+  --security-opt seccomp=unconfined --security-opt apparmor=unconfined \
+  -v hrconvert2-data:/DATA/HRConvert2 zelon88/hrconvert2
 ```
 
-`SYS_ADMIN` lets the container build the sandbox HRConvert2 runs its converters in. Leave it off and the container cannot build one, so documents, e-books, SVG, drawings, 3D models, audio, video, subtitles, streams, images, OCR, traces and metadata stripping are refused, and everything else runs unprotected. No process that converts or serves a user's file holds `SYS_ADMIN`, or any other capability. Run `php convertCore.php -v` inside the container to confirm the sandbox works. The named volume keeps sessions, accounts and their files when you replace the container to update, and [DOCKER_BUILD_INSTRUCTIONS](Documentation/DOCKER_BUILD_INSTRUCTIONS.txt) lists what else to keep, such as your settings.
+The two `--security-opt` options let the container build the sandbox HRConvert2 runs its converters in, which Docker's own filters refuse. They take two of Docker's protections off this one container: its filter on the calls a program may make to the host's kernel, and its AppArmor profile. Docker's cover over `/proc` and `/sys` stays, and the options give the container no capability. Without them the container cannot build the sandbox, so documents, e-books, SVG, drawings, 3D models, audio, video, subtitles, streams, images, OCR, traces and metadata stripping are refused, and everything else runs unprotected. No process that converts or serves a user's file holds a capability. Run `php convertCore.php -v` inside the container to confirm the sandbox works.
+
+**On an Ubuntu host, 24.04 or later,** the host refuses the sandbox as well, whatever the options, until it is told to allow it. Run this once on the host, as root, and give the container `--security-opt apparmor=hrconvert2-docker` in place of `apparmor=unconfined`:
+
+```bash
+cat > /etc/apparmor.d/hrconvert2-docker <<'END'
+abi <abi/4.0>,
+include <tunables/global>
+profile hrconvert2-docker flags=(unconfined) {
+  userns,
+}
+END
+apparmor_parser -r /etc/apparmor.d/hrconvert2-docker
+```
+
+The named volume keeps sessions, accounts and their files when you replace the container to update, and [DOCKER_BUILD_INSTRUCTIONS](Documentation/DOCKER_BUILD_INSTRUCTIONS.txt) lists what else to keep, such as your settings.
 
 The image is built on Debian 12, whose Blender is older than HRConvert2 accepts, so the image draws no model previews and converts none of the formats only Blender reads.
 
@@ -218,7 +235,7 @@ sudo php convertCore.php -fp    # Repair permissions & the web server setup
 
 HRConvert2 assumes every tool that parses a hostile file can be exploited. So the sandbox is the security boundary, and everything else is a layer on top of it.
 
-- **🧱 Sandboxed converters.** HRConvert2 runs its file converters inside a bubblewrap sandbox. A server that cannot build the sandbox refuses those conversions by default. In Docker, start the container with `--cap-add SYS_ADMIN` so it can build the sandbox. Without it, most converters are refused and the rest run unprotected, with a warning.
+- **🧱 Sandboxed converters.** HRConvert2 runs its file converters inside a bubblewrap sandbox. A server that cannot build the sandbox refuses those conversions by default. In Docker, start the container with the two `--security-opt` options the [Quick Start](#-docker) gives so it can build the sandbox. Without them, most converters are refused and the rest run unprotected, with a warning.
 - **🧼 Hostile inputs disarmed.** OpenSCAD sources are rewritten before they render. Archives are listed before they are opened & measured while they are extracted, & their links are pruned before they reach anything. Stream URLs are inspected before FFmpeg sees them. Every model but an fbx, an x3d, a wrl or a dxf is judged by a gate program for its format before the reader that converts it opens it. From v4.4.8 Blender reads those four with no gate program, inside the sandbox. A model is converted in a folder of its own. Fetched files are checked before they are placed.
 - **📋 A supply chain you can check.** Every dependency is declared in one manifest, many with a minimum version and some with a maximum. Every pipeline carries a record for each dependency it uses, which says whether it has been audited and approved yet, and an approval expires every year. Where a distribution's package is too old, or carries more than HRConvert2 should run, HRConvert2 builds its own, pinned by commit or checksum: Assimp with three reviewed importers, 7-Zip, ImageMagick and FFmpeg.
 - **🏆 Reports are welcome and credited.** Every advisory is accepted, and every reporter is credited publicly once the fix ships. Two were credited in v4.0.0. See the [Security Policy](Documentation/SECURITY.md).
@@ -247,7 +264,7 @@ Arabic, Hebrew, Persian, Urdu and both Syriac script languages get proper right-
 - **🧩 Built on the HRProprietary Engine.** HRConvert2 is a thin application on a reusable engine. The engine provides sandboxing, dependency management, self-repairing configuration, resource budgets, workflows, accounts and data protection. Every conversion, scan and file operation is a version-pinned **pipeline** you can inspect with `--pipeline`.
 - **🔎 Honest about your server.** Each pipeline declares the tools it cannot run without, and a page offers only what your server has the tools for. `-v` names every pipeline it cannot offer, and what it is missing.
 - **⚙️ Resource-aware.** Optional processor and memory budgets keep a busy server responsive, and runaway conversions are stopped. Storage can span several disks, round-robin, least-active or as a standby, and work stops before any of them fills. A missing budget never stops a conversion.
-- **🔄 Updates that roll back.** `php convertCore.php -u` stages a release, swaps it in, and validates it. If the new version can't run, it rolls back on its own. Your configuration is kept. It's off until you turn on `--Enable Automatic Updates--`.
+- **🔄 Updates that roll back.** `php convertCore.php -u` stages a release, swaps it in, and validates it. If the new version can't run, it rolls back on its own. Your settings are kept. A list you changed goes back to the new release's, and the update names it. It's off until you turn on `--Enable Automatic Updates--`.
 - **🎨 Yours to brand.** Each interface and each language is a folder. Fork one, restyle it, and lock your visitors' choices in `config.php`.
 
 Everything is manageable from the terminal, as root:
@@ -281,7 +298,7 @@ Every command exits with a status a script can act on. See the [full command ref
 | :--- | :--- |
 | **OS** | Debian or Ubuntu Linux |
 | **Web server** | Apache 2.4 |
-| **PHP** | 8.0 or later |
+| **PHP** | 8.1 or later |
 | **Hardware** | HRConvert2 is developed and tested on x86_64, on Ubuntu 24.04. |
 | **Docker image** | Built for linux/amd64 and linux/arm64. |
 | **Sandbox** | Bubblewrap |

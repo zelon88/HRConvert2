@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.9.
+// / v5.1.8.
 // / The OCR pipeline. pipelineCore.php loads it only to dispatch an OCR operation.
 // / Error block 15000 through 15020 belongs to this pipeline.
 // / It also raises 8001 for ImageMagick.
@@ -21,9 +21,9 @@
 // / A pipeline never prints. See contract 6.
 // / It is dispatched by runOperationPipeline('OCR'), never through convert().
 // / It declares the LibreOffice shared module, as the Document pipeline does, & one request loads it once.
-// / It declares the work folder shared module, from v4.4.9, & reads every file in a folder of that file's own.
+// / It declares the work folder shared module, from v5.1.7, & reads every file in a folder of that file's own.
 // / Tesseract, Poppler Utils, PDFInfo, ImageMagick & Ghostscript come from verifiedToolPath().
-// / Files are scanned through runVirusScan(), & verifyFile() is the core's.
+// / Files are scanned through runVirusScan(), & verifyFile() is the Engine's.
 // / This pipeline carries its own ImageMagick policy, in Policy/policy.xml beside this file.
 // / It covers the page split that hands Tesseract an image, & nothing is written into the host.
 // / See Documentation/ABOUT_PIPELINE_COMPONENTS.txt for the contracts this file obeys.
@@ -39,13 +39,13 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 
 
 // / -----------------------------------------------------------------------------------
-// / A function to run one of OCR's tools in the sandbox, from v4.4.9.
+// / A function to run one of OCR's tools in the sandbox, from v5.1.7.
 // / Accepts the finished command, the path it reads, the path the sandbox lets it write beside, the file it writes, the name its output
 // / is logged under, & the ImageMagick policy folder & its variables, which only ImageMagick is given, in that order.
 // / Returns whether the command was let run, what it printed & how it ended, in that order.
 // / Every tool runs under the tesseract profile, which is never run without a sandbox, so a command no sandbox could be built for is
 // / never run, & its caller raises 15012. What a tool the time limit stopped or a signal ended left is removed before anything reads it.
-// / Until v4.4.9 each of the six commands carried these lines of its own.
+// / Until v5.1.7 each of the six commands carried these lines of its own.
 function runOcrTool($toolCommand, $readPath, $writePath, $outputPath, $converterName, $policyFolder, $policyVariables) {
   // / Set variables.
   global $Verbose, $Lol, $Lolol, $EnableMemoryProtection;
@@ -65,7 +65,7 @@ function runOcrTool($toolCommand, $readPath, $writePath, $outputPath, $converter
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to read a scan page by page, the advanced method, from v4.4.9.
+// / A function to read a scan page by page, the advanced method, from v5.1.7.
 // / Accepts the work folder, the PDF in it, the path its text is written to, ImageMagick, Tesseract, Ghostscript, & the ImageMagick
 // / policy folder & its variables, in that order.
 // / Returns whether every page was read & the text of all of them written, & whether anything went wrong, in that order.
@@ -100,11 +100,11 @@ function readScanPages($workFolder, $pdfPath, $textPath, $imageBinary, $tesserac
   if ($imageBinary === FALSE) errorEntry('The installed ImageMagick version is missing, unidentifiable, or too old!', 8001, FALSE);
   else if ($tesseractBinary === FALSE) errorEntry('The installed Tesseract version is missing, unidentifiable, or too old!', 15013, FALSE);
   else if (!$pageDecoderIsNamed) errorEntry('A file named pdf that holds no PDF was refused, so ImageMagick never read it!', 15015, FALSE);
-  // / ImageMagick reads no PDF itself & runs Ghostscript to, so a scan is not attempted without it, from v4.4.9. Until then every page
+  // / ImageMagick reads no PDF itself & runs Ghostscript to, so a scan is not attempted without it, from v5.1.7. Until then every page
   // / failed, & only ImageMagick's own line in the log said why. Purple_Team NCR-0047.
   else if ($ghostscriptBinary === FALSE) errorEntry('The installed Ghostscript version is missing, unidentifiable, or too old, & ImageMagick reads a PDF through it!', 15017, FALSE);
   else {
-    // / The page split is refused where no sandbox can be built, from v4.3.1, as every other step is, & is asked first, so nothing is
+    // / The page split is refused where no sandbox can be built, from v5.0.0, as every other step is, & is asked first, so nothing is
     // / counted or drawn where nothing could be. The decoder & the page number are escaped apart from the path, so the sandbox finds it.
     $probeCommand = escapeshellarg($imageBinary).' '.escapeshellarg($pageDecoder.':').escapeshellarg($pdfPath).escapeshellarg('[0]').' '.escapeshellarg($pagePath);
     list ($splitMayRun, $probeCommand) = sandboxCommand($probeCommand, $pdfPath, $pagePath, FALSE, 'tesseract', $policyFolder, $policyVariables);
@@ -165,7 +165,7 @@ function readScanPages($workFolder, $pdfPath, $textPath, $imageBinary, $tesserac
           // / The page's picture & text are taken away before the next page is drawn. Removing a name never follows it.
           @unlink($pagePath);
           @unlink($pageTextPath); }
-        // / The text of every page is handed over, from v4.4.9. It is written where nothing can take its name first, & nothing is handed
+        // / The text of every page is handed over, from v5.1.7. It is written where nothing can take its name first, & nothing is handed
         // / over where any page was not read.
         if ($pagesWereRead) {
           list ($textWasWritten, $textNotice) = writeFileWithoutFollowing($textPath, $combinedText, 0666 & ~umask());
@@ -189,14 +189,14 @@ function readScanPages($workFolder, $pdfPath, $textPath, $imageBinary, $tesserac
 // / Every route produces a text file, which is then converted to the requested output.
 // / Every binary comes from verifiedToolPath(), so the version verified is the version that runs.
 // / Every tool is sandboxed, & an operation that cannot be isolated is refused.
-// / Every tool runs through runPipelineCommand(), from v4.3.5, so how it ended is known, & what a tool the time limit stopped or a signal
+// / Every tool runs through runPipelineCommand(), from v5.1.7, so how it ended is known, & what a tool the time limit stopped or a signal
 // / ended left is removed by discardInterruptedOutput() before the next step can read it.
-// / What a tool left is taken only where it is a plain file, from v4.4.9, as pipelineOutputIsUsable() decides, before it is read, moved or
+// / What a tool left is taken only where it is a plain file, from v5.1.7, as pipelineOutputIsUsable() decides, before it is read, moved or
 // / handed to the next tool.
-// / A PDF or an image is read in a folder of its own, from v4.4.9, which makeSessionWorkFolder() makes for it & removeWorkFolder() takes away, &
+// / A PDF or an image is read in a folder of its own, from v5.1.7, which makeSessionWorkFolder() makes for it & removeWorkFolder() takes away, &
 // / the tools are handed a copy of it named document, so nothing a user named reaches their commands. Until then every file's tools wrote
-// / in one folder, & the pages of a scan were found there by their names, so a second scan in one request read the first's pages again, &
-// / a scan read the pages of an earlier PDF of its name. Purple_Team HOLD-0008 & NCR-0051.
+// / in one folder, & the pages of a scan were found there by their names, so a scan read the pages of an earlier PDF of its name.
+// / Purple_Team HOLD-0009 & NCR-0051.
 function ocrFiles($PDFWorkSelected, $UserFilename, $UserExtension, $Method) {
   // / Set variables.
   global $Verbose, $VirusScan, $Lol, $Lolol, $DirSep, $EnableMemoryProtection;
@@ -210,7 +210,7 @@ function ocrFiles($PDFWorkSelected, $UserFilename, $UserExtension, $Method) {
   $ocrCommand = $policyFolder = $textNotice = $pageText = $stageNotice = $pdfNotice = '';
   $policyVariables = array();
   $documentEnginePID = $exitStatus = 0;
-  // / The method asked for is each file's own, from v4.4.9, so the automatic choice tries the simple method first for every file.
+  // / The method asked for is each file's own, from v5.1.7, so the automatic choice tries the simple method first for every file.
   // / Until then the method one file fell back to was used for every file after it.
   $requestedMethod = $Method;
   // / The names of every file this operation produced, in the order they were produced.
@@ -273,7 +273,7 @@ function ocrFiles($PDFWorkSelected, $UserFilename, $UserExtension, $Method) {
     // / Only an input format this function knows how to read is attempted.
     if (in_array($inputExtension, $allowedOCR)) {
       // / The file is read in a folder of its own, as document & its extension, & the tools that read it write there & nowhere else, from
-      // / v4.4.9. What is read is a copy of the staged file, because that is the one the virus scan saw.
+      // / v5.1.7. What is read is a copy of the staged file, because that is the one the virus scan saw.
       list ($folderWasMade, $workFolder) = makeSessionWorkFolder('ocr');
       $workInput = $workFolder.$DirSep.'document.'.$inputExtension;
       $workText = $workFolder.$DirSep.'document.txt';
@@ -315,7 +315,7 @@ function ocrFiles($PDFWorkSelected, $UserFilename, $UserExtension, $Method) {
                   errorEntry('Could not complete the conversion using method 1. Reattempting using method 2.', 15004, FALSE);
                   $Method = 2; }
                 // / pdftotext leaves a file for a scan as well, holding nothing but white space, a form feed for each page. So the automatic
-                // / choice reads the start of what it left, & goes on to method 2 where that is all it holds, from v4.4.9. Until then it went
+                // / choice reads the start of what it left, & goes on to method 2 where that is all it holds, from v5.1.7. Until then it went
                 // / on only where pdftotext left no file, which it always leaves, so a scan was handed over as blank pages.
                 else if ($methodIsAutomatic) {
                   list ($textWasRead, $pageText, $textNotice) = readFileWithoutFollowing($workText, 1048576);
@@ -374,7 +374,7 @@ function ocrFiles($PDFWorkSelected, $UserFilename, $UserExtension, $Method) {
               list ($documentConverted, $returnData) = convertWithLibreOffice($workInput, $workPdf, 'pdf');
               // / Log the output of the operation to the logfile, if it is not blank.
               if ($Verbose && trim($returnData) !== '') logEntry('The converter (U-2) returned the following: '.$Lol.'  '.str_replace($Lol, $Lol.'  ', str_replace($Lolol, $Lol, str_replace($Lolol, $Lol, trim($returnData)))));
-              // / Perform the conversion using PDFTOTEXT. What LibreOffice left is handed to it only where it is a plain file, from v4.4.9.
+              // / Perform the conversion using PDFTOTEXT. What LibreOffice left is handed to it only where it is a plain file, from v5.1.7.
               list ($pdfIsUsable, $pdfNotice) = pipelineOutputIsUsable($workPdf);
               if (!$pdfIsUsable) {
                 $OperationErrors = TRUE;
@@ -389,7 +389,7 @@ function ocrFiles($PDFWorkSelected, $UserFilename, $UserExtension, $Method) {
           if (!file_exists($workText) && !is_link($workText)) {
             $OperationErrors = TRUE;
             errorEntry('Could not create an intermediate file at '.$workText.'!', 15009, FALSE); } }
-        // / The text the tools left is placed in the user's folder, or handed to LibreOffice, only where it is a plain file, from v4.4.9.
+        // / The text the tools left is placed in the user's folder, or handed to LibreOffice, only where it is a plain file, from v5.1.7.
         if ($textRouteRan) {
           clearstatcache(TRUE, $workText);
           $textIsUsable = FALSE;
@@ -398,7 +398,7 @@ function ocrFiles($PDFWorkSelected, $UserFilename, $UserExtension, $Method) {
             if (!$textIsUsable) {
               $OperationErrors = TRUE;
               warningEntry('The text OCR read was refused. '.$textNotice); } }
-          // / If the output file is a txt file it is placed as it is. The kernel's copyFileWithoutFollowing() copies it, from v4.4.9, on one
+          // / If the output file is a txt file it is placed as it is. The kernel's copyFileWithoutFollowing() copies it, from v5.1.7, on one
           // / filesystem & on two, & where it could not be, error 15011 says no file was made.
           if ($textIsUsable && $UserExtension === 'txt') {
             list ($textWasPlaced, $textNotice) = copyFileWithoutFollowing($workText, $newPathname, 0666 & ~umask());

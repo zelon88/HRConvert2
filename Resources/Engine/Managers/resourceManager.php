@@ -8,10 +8,11 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.0.0.
+// / v5.1.8.
 // / This file is the Resource Manager. It is a manager subcomponent of the Engine.
 // / The Resource Manager polls the host, calculates the budget every operation is granted from & sweeps anything that has outlived its welcome.
 // / It watches the free space on every disk holding a data location, & refuses what would write into the reserve kept on one.
+// / It counts how the work of every job ended, from v5.1.8, & answers the looking glass, which only looks.
 // /
 // / A manager is a role a long lived process runs under, with a socket & a place in a budget.
 // / This file holds what the role does.
@@ -32,7 +33,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A m
 
 // / -----------------------------------------------------------------------------------
 // / The version of this manager. Read by the Engine WITHOUT executing this file.
-$ManagerVersion = 'v5.0.0';
+$ManagerVersion = 'v5.1.8';
 // / -----------------------------------------------------------------------------------
 
 
@@ -66,6 +67,12 @@ function runResourceManager() {
   $storageWarningPercentage = $storageReserveBytes = 0;
   $storagePool = $storageRecords = $lastStorageStates = $storageRecord = array();
   $storageKey = $storageState = $storageReason = '';
+  $workerEnded = array();
+  // / What is counted begins again with this process, so it is told with when that was.
+  $jobTotals = array('Done' => 0, 'Failed' => 0, 'FellBack' => 0, 'GateRefused' => 0, 'Deferred' => 0, 'EndedByForce' => 0);
+  $countedSince = time();
+  $workersKilled = 0;
+  $replyIsWanted = TRUE;
   $socketPath = buildManagerSocketPath('resource-manager');
   list ($serverIsOpen, $socketServer) = openManagerSocketServer($socketPath);
   if (!$serverIsOpen) errorEntry('The Resource Manager could not open its socket!', 31002, TRUE);
@@ -105,7 +112,9 @@ function runResourceManager() {
         list ($sweepCompleted, $staleWorkers) = findStaleWorkers($workerRegistry, (int)$WorkerStaleGracePeriod);
         foreach ($staleWorkers as $staleToken => $staleRecord) {
           warningEntry('Reaping worker '.$staleRecord['WorkerPid'].'. '.$staleRecord['StaleReason'].'.');
-          sendManagerMessage(buildManagerSocketPath('worker-manager'), array('RequestType' => 'kill', 'WorkerPid' => (int)$staleRecord['WorkerPid']), 'internal', (int)$ManagerSocketTimeout);
+          // / The start time it was registered with goes too, from v5.1.8, so a number the kernel has given to another process is not signalled.
+          list ($messageWasDelivered, $workerEnded) = sendManagerMessage(buildManagerSocketPath('worker-manager'), array('RequestType' => 'kill', 'WorkerPid' => (int)$staleRecord['WorkerPid'], 'ProcessStartTime' => (int)$staleRecord['ProcessStartTime']), 'internal', (int)$ManagerSocketTimeout);
+          if ($staleRecord['IsOverdue'] === TRUE && $messageWasDelivered && isset($workerEnded['Approved']) && $workerEnded['Approved'] === TRUE) $jobTotals['EndedByForce']++;
           releaseTrackedWorker($workerRegistry, $staleToken); }
         // / Bound the session map so a listener that runs for months does not grow forever.
         $entriesDropped = evictExpiredSessionLocations($sessionLocations, ((int)$DeleteThreshold * 60) + 3600);
@@ -168,6 +177,7 @@ function runResourceManager() {
       $messageIndex = 0;
       while ($messageIndex < $messagesReceived) {
         $replyPayload = array('Approved' => FALSE, 'Reason' => 'Unrecognized resource request.');
+        $replyIsWanted = TRUE;
         if (isset($managerMessages[$messageIndex]['RequestType'])) {
           // / A data location request. Sticky for the life of the session.
           if ($managerMessages[$messageIndex]['RequestType'] === 'convertloc') {
@@ -192,11 +202,21 @@ function runResourceManager() {
               list ($workerWasRegistered, $budgetToken) = registerTrackedWorker($workerRegistry, ($managerMessages[$messageIndex]['WorkerPid'] ?? 0), ($managerMessages[$messageIndex]['ConversionCost'] ?? 0), ($managerMessages[$messageIndex]['ExpectedRuntime'] ?? 0));
               if (!$workerWasRegistered) $replyPayload = array('Approved' => FALSE, 'Reason' => 'The worker registry could not be updated.');
               else {
-                $replyPayload = array('Approved' => TRUE, 'Reason' => 'Approved.', 'BudgetToken' => $budgetToken, 'Limits' => ($limitsWereScaled ? $scaledLimits : array()));
-                if ($Verbose) logEntry('Resource Manager approved worker '.(int)($managerMessages[$messageIndex]['WorkerPid'] ?? 0).' at cost '.(int)($managerMessages[$messageIndex]['ConversionCost'] ?? 0).'. Token '.$budgetToken.'.'); } } }
+                $replyPayload = array('Approved' => TRUE, 'Reason' => 'Approved.', 'BudgetToken' => $budgetToken, 'Limits' => ($limitsWereScaled ? $scaledLimits : array()), 'TakesNames' => TRUE);
+                if ($Verbose) logEntry('Resource Manager approved worker '.(int)($managerMessages[$messageIndex]['WorkerPid'] ?? 0).' at cost '.(int)($managerMessages[$messageIndex]['ConversionCost'] ?? 0).'. Token '.$budgetToken.'.'); } }
+            // / A conversion that is refused is a deferral, whatever refused it.
+            if ($replyPayload['Approved'] !== TRUE) $jobTotals['Deferred']++; }
+          // / A notice of which pipeline a job runs now, from v5.1.8. Nobody waits for an answer to it.
+          else if ($managerMessages[$messageIndex]['RequestType'] === 'name') {
+            nameTrackedWorker($workerRegistry, ($managerMessages[$messageIndex]['BudgetToken'] ?? ''), ($managerMessages[$messageIndex]['PipelineName'] ?? ''));
+            $replyIsWanted = FALSE; }
+          // / The looking glass's question, from v5.1.8. Answering it changes nothing, writes nothing to a log & names no folder.
+          else if ($managerMessages[$messageIndex]['RequestType'] === 'look') $replyPayload = array('Approved' => TRUE, 'Reason' => 'Looked.', 'Look' => composeGlassLook($systemResources, $resourceBudget, $workerRegistry, $storageRecords, $jobTotals, $countedSince));
           // / A completion notice. The budget is reclaimed immediately.
+          // / How the job's work ended comes with it, & is counted only where the job was tracked, so nothing is counted twice.
           else if ($managerMessages[$messageIndex]['RequestType'] === 'release') {
             $workerWasReleased = releaseTrackedWorker($workerRegistry, ($managerMessages[$messageIndex]['BudgetToken'] ?? ''));
+            if ($workerWasReleased) addJobOutcomes($jobTotals, ($managerMessages[$messageIndex]['Outcomes'] ?? array()));
             $replyPayload = array('Approved' => $workerWasReleased, 'Reason' => $workerWasReleased ? 'Released.' : 'That budget token is not tracked.');
             if ($Verbose) logEntry('Resource Manager released a token. Reclaimed: '.($workerWasReleased ? 'yes' : 'no').'. Tracked now '.count($workerRegistry).'.'); }
           // / A runtime extension, against the configured ceiling & extension count.
@@ -217,13 +237,80 @@ function runResourceManager() {
             $replyPayload = array('Approved' => TRUE, 'Reason' => 'Reported.', 'TrackedWorkers' => count($workerRegistry), 'SessionLocations' => count($sessionLocations), 'Budget' => $resourceBudget, 'Limits' => ($limitsWereScaled ? $scaledLimits : array()), 'Storage' => $storageRecords, 'StorageWarningPercentage' => $storageWarningPercentage, 'StorageReserveBytes' => $storageReserveBytes); }
           // / A command line request to end every tracked worker.
           else if ($managerMessages[$messageIndex]['RequestType'] === 'kill-tracked') {
-            $replyPayload = array('Approved' => TRUE, 'Reason' => 'Ended '.killTrackedWorkers($workerRegistry).' tracked worker(s).'); } }
-        replyToManagerMessage($managerConnections[$messageIndex], $replyPayload, 'internal');
+            $workersKilled = killTrackedWorkers($workerRegistry);
+            $jobTotals['EndedByForce'] = $jobTotals['EndedByForce'] + $workersKilled;
+            $replyPayload = array('Approved' => TRUE, 'Reason' => 'Ended '.$workersKilled.' tracked worker(s).'); } }
+        if ($replyIsWanted) replyToManagerMessage($managerConnections[$messageIndex], $replyPayload, 'internal');
+        else if (is_resource($managerConnections[$messageIndex])) @fclose($managerConnections[$messageIndex]);
         $messageIndex++; } }
     $ResourceManagerExitedCleanly = TRUE; }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $socketServer, $serverIsOpen, $keepRunning, $resourcesPolled, $budgetCalculated, $requestApproved, $workerWasRegistered, $workerWasReleased, $extensionApproved, $sweepCompleted, $messageWasDelivered, $socketPath, $denialReason, $budgetToken, $sessionConvertLoc, $staleToken, $systemResources, $resourceBudget, $workerRegistry, $sessionLocations, $managerMessages, $managerConnections, $replyPayload, $staleWorkers, $staleRecord, $killReply, $scaledLimits, $limitsWereScaled, $environmentIsReady, $environmentFindings, $scriptFinding, $scriptStatus, $scriptDetail, $locationStatus, $hostedStatus, $hostedDetail, $dataIsProtected, $exposureStatus, $exposureDetail, $locationName, $findingCheck, $locationFinding, $messagesReceived, $messageIndex, $newExpectedRuntime, $lastLogRefresh, $lastPollTime, $lastReapTime, $lastSweepTime, $locationsSwept, $entriesDropped, $namespaceState, $lastNamespaceState, $namespacesInUse, $namespaceLimit, $thresholdsAreValid, $storageWasMeasured, $storageAllows, $storageWasReported, $storageWarningPercentage, $storageReserveBytes, $storagePool, $storageRecords, $lastStorageStates, $storageRecord, $storageKey, $storageState, $storageReason);
+  purgeSensitiveMemory($EnableMemoryProtection, $socketServer, $serverIsOpen, $keepRunning, $resourcesPolled, $budgetCalculated, $requestApproved, $workerWasRegistered, $workerWasReleased, $extensionApproved, $sweepCompleted, $messageWasDelivered, $socketPath, $denialReason, $budgetToken, $sessionConvertLoc, $staleToken, $systemResources, $resourceBudget, $workerRegistry, $sessionLocations, $managerMessages, $managerConnections, $replyPayload, $staleWorkers, $staleRecord, $killReply, $scaledLimits, $limitsWereScaled, $environmentIsReady, $environmentFindings, $scriptFinding, $scriptStatus, $scriptDetail, $locationStatus, $hostedStatus, $hostedDetail, $dataIsProtected, $exposureStatus, $exposureDetail, $locationName, $findingCheck, $locationFinding, $messagesReceived, $messageIndex, $newExpectedRuntime, $lastLogRefresh, $lastPollTime, $lastReapTime, $lastSweepTime, $locationsSwept, $entriesDropped, $namespaceState, $lastNamespaceState, $namespacesInUse, $namespaceLimit, $thresholdsAreValid, $storageWasMeasured, $storageAllows, $storageWasReported, $storageWarningPercentage, $storageReserveBytes, $storagePool, $storageRecords, $lastStorageStates, $storageRecord, $storageKey, $storageState, $storageReason, $workerEnded, $jobTotals, $countedSince, $workersKilled, $replyIsWanted);
   return $ResourceManagerExitedCleanly; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to keep the name of the pipeline a tracked worker runs now, from v5.1.8.
+// / Accepts the tracked worker registry, by reference, the budget token & the name, in that order. Returns whether the name was kept.
+// / A name is kept only where this application's contract accepts a pipeline of that name, so a job cannot have anything else shown.
+function nameTrackedWorker(&$workerRegistry, $budgetToken, $pipelineName) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $NameWasKept = FALSE;
+  $cleanToken = preg_replace('/[^a-f0-9]/', '', is_string($budgetToken) ? $budgetToken : '');
+  if ($cleanToken !== '' && isset($workerRegistry[$cleanToken]) && pipelineNameIsKnown($pipelineName)) {
+    $workerRegistry[$cleanToken]['PipelineName'] = $pipelineName;
+    $NameWasKept = TRUE; }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / The name is a copy in the registry, so this purge does not reach it.
+  purgeSensitiveMemory($EnableMemoryProtection, $cleanToken, $budgetToken, $pipelineName);
+  return $NameWasKept; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to add how one job's work ended to the totals, from v5.1.8.
+// / Accepts the totals, by reference, & the counts the job handed back, in that order. Returns how many counts were added.
+// / Each is a whole number from 0 to a million, or it is left out. A job counts Done, Failed, FellBack & GateRefused, as takeJobOutcomes() gathers them.
+function addJobOutcomes(&$jobTotals, $jobOutcomes) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $CountsAdded = 0;
+  $outcomeName = '';
+  if (is_array($jobOutcomes)) foreach (array('Done', 'Failed', 'FellBack', 'GateRefused') as $outcomeName) if (isset($jobOutcomes[$outcomeName]) && is_int($jobOutcomes[$outcomeName]) && $jobOutcomes[$outcomeName] >= 0 && $jobOutcomes[$outcomeName] <= 1000000) {
+    $jobTotals[$outcomeName] = $jobTotals[$outcomeName] + $jobOutcomes[$outcomeName];
+    $CountsAdded++; }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $outcomeName, $jobOutcomes);
+  return $CountsAdded; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say what the looking glass is shown, from v5.1.8.
+// / Accepts what the last poll measured, the budget as it was last worked out, the tracked workers, the disks, the totals & since when
+// / they count, in that order. Returns the look.
+// / Everything in it is a number, a disk's state or the name of a pipeline the contract accepts. It never holds a folder, a file, a session,
+// / a token or a process identifier, so there is none for anything to show.
+// / It asks nothing that could write a warning. The budget is put together from what was worked out last & the jobs tracked now.
+// / Budget is the share of what may be given that the jobs & the pressure the host is under have taken, so at 100 nothing is left to give.
+// / What was not measured is NULL. The oldest sixteen jobs are named & every one is counted.
+function composeGlassLook($systemResources, $resourceBudget, $workerRegistry, $storageRecords, $jobTotals, $countedSince) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $GlassLook = array('Since' => (int)$countedSince, 'Budget' => NULL, 'Load' => NULL, 'Memory' => NULL, 'JobCount' => count($workerRegistry), 'Jobs' => array(), 'Totals' => $jobTotals, 'Disks' => array());
+  $workerRecord = $storageRecord = array();
+  $givableBudget = $takenBudget = 0;
+  if (!empty($resourceBudget['TotalBudget'])) {
+    $givableBudget = (int)$resourceBudget['TotalBudget'] - (int)$resourceBudget['ReserveBudget'];
+    $takenBudget = (int)$resourceBudget['ConsumedBudget'] - (int)$resourceBudget['AllocatedBudget'] + trackedWorkerCost($workerRegistry);
+    $GlassLook['Budget'] = ($givableBudget > 0) ? min(100, max(0, (int)floor($takenBudget * 100 / $givableBudget))) : 100; }
+  if (!empty($systemResources['LoadWasRead'])) $GlassLook['Load'] = (int)round((float)$systemResources['LoadPercentage']);
+  if (!empty($systemResources['MemoryWasRead'])) $GlassLook['Memory'] = min(100, max(0, (int)round((float)$systemResources['MemoryUsedPercentage'])));
+  foreach (array_slice($workerRegistry, 0, 16) as $workerRecord) $GlassLook['Jobs'][] = array('Name' => (string)($workerRecord['PipelineName'] ?? ''), 'Ran' => max(0, time() - (int)$workerRecord['StartTime']), 'May' => (int)$workerRecord['ExpectedRuntime']);
+  foreach (array_slice(array_values((array)$storageRecords), 0, 16) as $storageRecord) $GlassLook['Disks'][] = array('Free' => (int)$storageRecord['FreeBytes'], 'Total' => (int)$storageRecord['TotalBytes'], 'State' => (string)$storageRecord['State']);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $GlassLook is not purged, because it is a return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $workerRecord, $storageRecord, $givableBudget, $takenBudget, $systemResources, $resourceBudget, $workerRegistry, $storageRecords, $jobTotals, $countedSince);
+  return $GlassLook; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.1.0ur.
+// / v5.1.7.
 // / THIS IS THE ENGINE'S HALF OF THE DEPENDENCY MANIFEST, & it lists what the Engine needs whatever application bundles it.
 // / This file is data. It defines nothing & does nothing.
 // / The Engine's verifyDependsManifest() reads it, & nothing else may.
@@ -50,7 +50,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, The
 
 // / -----------------------------------------------------------------------------------
 // / The version of this half. The Engine reads it without executing the file, & pins it exactly.
-$EngineDependsVersion = 'v5.1.0ur';
+$EngineDependsVersion = 'v5.1.7';
 // / -----------------------------------------------------------------------------------
 
 
@@ -79,7 +79,7 @@ $EngineDependsManifest = array(
     'License' => 'GPL-2.0-or-later', 'Source' => 'https://github.com/util-linux/util-linux', 'Purpose' => 'Starts a worker in a session of its own, so it outlives the request that started it.'),
   // / prlimit is apart from Util-linux, because a host can have setsid without it, & limitCommand() warns & runs a conversion
   // / without the limit where it is missing, so it is not required. mount & unshare are util-linux's too, & sandboxMountLauncher()
-  // / runs them, from v5.1.0ur, only where bubblewrap is older than 0.7.0. Debian & Ubuntu package mount apart, & always install it.
+  // / runs them, from v5.1.7, only where bubblewrap is older than 0.7.0. Debian & Ubuntu package mount apart, & always install it.
   array('Name' => 'Prlimit', 'Binary' => 'prlimit', 'Programs' => array('mount', 'unshare'), 'Type' => 'system', 'Package' => 'util-linux',
     'MinimumVersion' => '', 'VersionCommand' => 'prlimit --version', 'VersionPattern' => '/util-linux (\d+\.\d+)/',
     'Required' => FALSE, 'Subsystem' => 'Core', 'Requires' => array(),
@@ -131,7 +131,8 @@ $EngineDependsManifest = array(
     'License' => 'MIT', 'Source' => 'https://github.com/docker-library/php', 'Purpose' => 'Installs a PHP extension on the official PHP container image, which has no package for one.'),
 
   // / ---- Core. Nothing else can be installed or run without these. ----
-  // / mbstring is the Authentication Core's, which counts the characters in a password.
+  // / mbstring is the Authentication Core's, which counts the characters in a password, & from v5.1.7 the Engine's too, which
+  // / reads the log back for an administrator's page & replaces what is not UTF-8 in it.
   // / PHP 8.1 is the oldest, from v5.1.0, because a key & what encrypting a file sets aside are handed to the disk with fsync()
   // / before anything depends on them, & PHP has it from 8.1.
   array('Name' => 'PHP', 'Binary' => 'php', 'Type' => 'apt', 'Package' => 'php-cli php-mbstring',
@@ -162,6 +163,13 @@ $EngineDependsManifest = array(
     'MinimumVersion' => '', 'VersionCommand' => 'php -r "exit(extension_loaded(\'sodium\') ? 0 : 1);"', 'VersionPattern' => '',
     'Required' => FALSE, 'Subsystem' => 'Encryption', 'Requires' => array('PHP'),
     'License' => 'PHP-3.01', 'Source' => 'https://www.php.net/manual/en/book.sodium.php', 'Purpose' => 'Encrypts & decrypts every file a library at the install or the user level keeps, & keeps each user\'s own key. Without it nothing is written to such a library.'),
+  // / The Encryption Core compresses each chunk of a file a library that compresses keeps, before it seals it, with zlib's raw deflate,
+  // / & inflates it as it is read, from v5.1.7. A distribution builds it in, so it is seldom missing, & no package of its own
+  // / brings it. Without it nothing more is compressed, & a file compressed already cannot be read.
+  array('Name' => 'PHP Zlib', 'Binary' => '', 'Type' => 'php-extension', 'Package' => 'zlib',
+    'MinimumVersion' => '', 'VersionCommand' => 'php -r "exit(extension_loaded(\'zlib\') ? 0 : 1);"', 'VersionPattern' => '',
+    'Required' => FALSE, 'Subsystem' => 'Encryption', 'Requires' => array('PHP'),
+    'License' => 'PHP-3.01', 'Source' => 'https://www.php.net/manual/en/book.zlib.php', 'Purpose' => 'Compresses each file a library that compresses keeps as it is encrypted, & reads it back. Without it nothing more is compressed, & a file compressed already cannot be read.'),
   // / The Engine tests & reloads the configuration it writes with apachectl, or apache2ctl where that is all there is, & turns
   // / off a configuration an install turned on with a2disconf. All three come with the package that brings apache2.
   array('Name' => 'Apache', 'Binary' => 'apache2', 'Programs' => array(array('apachectl', 'apache2ctl'), 'a2disconf'), 'Type' => 'apt', 'Package' => 'apache2 libapache2-mod-php',

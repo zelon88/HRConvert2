@@ -14,12 +14,12 @@
 // / install secret & derives a visitor's session from it.
 // /
 // / File Information ...
-// / v5.1.0ur.
+// / v5.2.1.
 // / The kernel. An application's entry point requires it first & pins it exactly via $RequiredKernelVersion.
 // / Error 35000 is the direct load guard every component shares.
 // / It is a file of its own, so every application runs identical kernel code & compares it by version.
 // / It sits beside the Engine, not inside it, because it loads the Engine & must log when the Engine fails.
-// / Check nineteen of Documentation/Build/hrconvert2-check.py enforces three rules.
+// / Check nineteen of Documentation/Build/engine-check.py enforces three rules.
 // /   The kernel calls nothing an application defines, so it is identical in every one.
 // /   The kernel calls nothing the Engine defines without a function_exists guard, because it runs first.
 // /   Nothing here is guarded against redefinition, because a replaced kernel function is no longer the kernel.
@@ -58,7 +58,7 @@
 // /   $ProprietaryLoc          The HRProprietary folder, when the hosted location is inside it. A setting.
 // /   $AdditionalConvertLocs   The additional data locations. A setting.
 // / What a session reads besides.
-// /   $Date                    The date verifyTime sets. A session belongs to one day.
+// /   $Date                    The date verifyTime sets. A session belongs to the day it began.
 // /   $UniqueDailyLogHash      Whether the logfile suffix changes every day.
 // / What verifyLogs reads besides, to decide the logfile.
 // /   $ConvertLoc              The data location. Logs inside it is used when $LogDir cannot be made.
@@ -71,7 +71,8 @@
 // /   $LogWorkerIdentifier     Optional. Names a worker's logfile when workers have their own.
 // /   $EnginePerManagerLogFiles & $EnginePerWorkerLogFiles come from the Engine configuration.
 // /                            Each gives a manager or a worker a logfile of its own.
-// / The time globals are set by verifyTime, & $DefaultLogDir & $DefaultLogSize by verifyLogs.
+// / The time globals are set by verifyTime, $SessionDay, the day a session began, by verifyTokens, & $DefaultLogDir & $DefaultLogSize by
+// / verifyLogs.
 // / The log buffer & sequence are managed here, & so is $SecretPlacesWereOpen, which the install secret's functions set & read.
 // / -----------------------------------------------------------------------------------
 
@@ -87,7 +88,7 @@ if (count(get_included_files()) < 2) die('ERROR!!! Kernel-35000, The kernel cann
 // / The version of this kernel.
 // / The application reads it with a pattern BEFORE requiring this file, so a mismatched
 // / kernel is never executed. It cannot use readComponentVersion for that, which is below.
-$KernelVersion = 'v5.1.0ur';
+$KernelVersion = 'v5.2.1';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -115,24 +116,30 @@ function setTimeLimit() {
 
 // / -----------------------------------------------------------------------------------
 // / A function to set the date & time for the session.
+// / Accepts nothing. Returns whether PHP knows the server's time zone, the day, the time & the seconds since the epoch, in that order.
+// / PHP is asked to open the zone by its name, from v5.2.1, so every zone PHP runs with is accepted here. It is looked for in no list,
+// / because PHP's abbreviations leave out each zone whose abbreviation is a number, as America/Sao_Paulo's is, & its names leave out the
+// / older ones it still runs with, as US/Eastern.
+// / A name in php.ini that PHP takes & cannot read as a zone throws as the time is asked for. The day & the time are told in UTC then, &
+// / the caller is told that the zone is not known.
 function verifyTime() {
   // / Set variables.
   global $TimeIsSet, $Date, $Time, $EpochTime, $EnableMemoryProtection;
   $TimeIsSet = FALSE;
-  $tzAbbreviations = DateTimeZone::listAbbreviations();
-  $tzList = array();
-  // / Build a list of timezones supported by this PHP installation.
-  foreach ($tzAbbreviations as $zone) foreach ($zone as $item) if (is_string($item['timezone_id']) && $item['timezone_id'] !== '') $tzList[] = $item['timezone_id'];
-  $tzList = array_unique($tzList);
-  $zoneList = array_values($tzList);
+  $zoneName = '';
+  $zoneError = NULL;
   // / Check that the currently set timezone is valid.
-  if (in_array(@date_default_timezone_get(), $zoneList)) $TimeIsSet = TRUE;
-  // / Try to set the time regardless of whether or not the timezone is correct.
+  try {
+    $zoneName = @date_default_timezone_get();
+    if (@timezone_open($zoneName) !== FALSE) $TimeIsSet = TRUE; }
+  catch (Throwable $zoneError) { $TimeIsSet = FALSE; }
+  // / Set the time regardless of whether or not the timezone is correct.
+  if (!$TimeIsSet) date_default_timezone_set('UTC');
   $EpochTime = time();
   $Date = date("m_d_y");
   $Time = date("F j, Y, g:i a");
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $tzAbbreviations, $tzList, $zoneList, $zone, $item);
+  purgeSensitiveMemory($EnableMemoryProtection, $zoneName, $zoneError);
   return array($TimeIsSet, $Date, $Time, $EpochTime); }
 // / -----------------------------------------------------------------------------------
 
@@ -339,6 +346,8 @@ function getChildFunction() {
 // / This function does not free memory & a destroyed value still occupies its allocation.
 // / PHP separates a shared string on first write, so a second variable holding the same value keeps it.
 // / resolveSecretFile() relies on that behaviour to shred a key it is returning.
+// / An object cannot be shredded, so each is dropped & one line says how many were, whatever a call was handed, from v5.1.8. Until then each
+// / object had a line of its own, so a document an upload names could fill the log with them.
 // / Check the log for the named function whenever error 40000 or a purge warning appears.
 function purgeSensitiveMemory($FailureIsFatal, &...$variables) {
   // / Set variables.
@@ -347,6 +356,8 @@ function purgeSensitiveMemory($FailureIsFatal, &...$variables) {
   // / Neither ever holds sensitive data & both are released when the outermost call unwinds.
   static $callerName = '';
   static $recursionDepth = 0;
+  // / This one survives it as well, so the objects dropped at every depth are counted together.
+  static $objectsDropped = 0;
   $MemoryIsPurged = TRUE;
   $variableIsDestroyed = $loggingIsReady = FALSE;
   $mpStatus = 'Disabled';
@@ -397,8 +408,8 @@ function purgeSensitiveMemory($FailureIsFatal, &...$variables) {
     if (!$variableIsDestroyed) {
       // / A resource cannot be shredded, so dropping the reference is the right outcome & is not reported.
       // / A socket handle holds no bytes this process can overwrite, & every manager pass closes several.
-      // / Any other type reaching here is reported, because an object may hold a value in a property this never reached.
-      if ($loggingIsReady && $Verbose && strpos(gettype($variable), 'resource') === FALSE) logEntry('Dropped unshreddable reference type '.gettype($variable).' for the '.$callerName.' function.');
+      // / An object is counted, because it may hold a value in a property this never reached, & is reported once the call ends.
+      if (strpos(gettype($variable), 'resource') === FALSE) $objectsDropped++;
       $variable = NULL;
       if (is_null($variable)) $variableIsDestroyed = TRUE; }
     // / Halt or alert only once the fallback above has also failed to release the variable.
@@ -421,8 +432,12 @@ function purgeSensitiveMemory($FailureIsFatal, &...$variables) {
   // / Release the recursion state once the outermost call has finished with it.
   $recursionDepth--;
   if ($recursionDepth < 1) {
-    $recursionDepth = 0;
-    $callerName = ''; }
+    // / What was dropped is said once. The state is released first, because a line in the log purges memory of its own.
+    $droppedText = ($objectsDropped > 0) ? 'Dropped '.$objectsDropped.' object(s), which cannot be shredded, for the '.$callerName.' function.' : '';
+    $recursionDepth = $objectsDropped = 0;
+    $callerName = '';
+    if ($droppedText !== '' && $Verbose && isset($LogFile) && is_string($LogFile) && $LogFile !== '') logEntry($droppedText);
+    unset($droppedText); }
   return $MemoryIsPurged; }
 // / -----------------------------------------------------------------------------------
 
@@ -473,6 +488,7 @@ function locateDependency($binaryName) {
         break; } }
     // / Fall back to the shell only when the known locations did not have it.
     if ($BinaryPath === '') {
+      // / This does not use sandboxCommand(), because command -v asks the shell where a program is, & runs nothing it finds.
       $commandOutput = trim((string)@shell_exec('command -v '.escapeshellarg($binaryName).' 2>/dev/null'));
       if ($commandOutput !== '' && is_file($commandOutput) && is_executable($commandOutput)) $BinaryPath = $commandOutput; }
     if ($Verbose) logEntry('Dependency lookup: '.$binaryName.' '.($BinaryPath === '' ? 'NOT FOUND' : 'found at '.$BinaryPath).'.'); }
@@ -2216,7 +2232,7 @@ function enterFolderWithoutFollowing($folderPath) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to name the file a new one is made as, before it is given its own name, from v5.1.0ur.
+// / A function to name the file a new one is made as, before it is given its own name, from v5.1.7.
 // / Accepts the path the file is to have. Returns a path beside it, which is a dot, twelve random hex digits & .tmp.
 // / The name is random, so it cannot be predicted & occupied first. It is short, & holds none of the file's own, so a file whose name is
 // / as long as a filesystem allows is made as any other is.
@@ -2275,7 +2291,7 @@ function writeFileWithoutFollowing($targetPath, $fileContents, $fileMode) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to make a file only where nothing has its name, without following anything another account planted, from v5.1.0ur.
+// / A function to make a file only where nothing has its name, without following anything another account planted, from v5.1.7.
 // / Accepts the destination path, the contents & the mode the file is created with.
 // / Returns the open handle, which may be written to & not read, or FALSE, & the reason for a failure, in that order.
 // /
@@ -2334,7 +2350,7 @@ function createFileWithoutFollowing($targetPath, $fileContents, $fileMode) {
 // / failure, in that order.
 // /
 // / A file that is not there is made by createFileWithoutFollowing(), which makes one only where nothing has its name. Where another
-// / process makes it first, theirs is opened as any file that is there is, from v5.1.0ur, so neither of the two is refused.
+// / process makes it first, theirs is opened as any file that is there is, from v5.1.7, so neither of the two is refused.
 // / An existing file is opened only when it is a plain file with exactly one name. One that is being made has two for a moment, so a
 // / file with more than one is looked at again for up to ten milliseconds before it is refused.
 // / It is opened with r+ rather than a, because a creates a file wherever a link points & r+ creates nothing.
@@ -2429,7 +2445,7 @@ function readFileWithoutFollowing($filePath, $maximumBytes) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to copy a file without following anything another account planted, from v5.1.0ur.
+// / A function to copy a file without following anything another account planted, from v5.1.7.
 // / Accepts the path to copy from, the path to copy to & the mode the copy is created with.
 // / Returns a copy boolean & the reason for a failure, in that order.
 // /
@@ -3878,37 +3894,42 @@ function verifySession() {
 
 // / -----------------------------------------------------------------------------------
 // / A function to define the $SesHash related variables for the session.
-// / $SesHash  = per-server-per-day. The parent directory holding every session for today.
-// / $SesHash2 = per-session. The individual user directory inside today's parent.
+// / $SesHash  = per-server-per-day. The parent directory holding every session that began on one day.
+// / $SesHash2 = per-session. The individual user directory inside that parent.
 // / $SesHash3 = the combined relative path, "[server-daily]/[session]".
 // / $SesHash4 = per-server-per-day log file identifier. Never tied to any individual session.
+// / The first three are named for the day the session began, from v5.2.1, which verifyTokens() read from the pair & kept in $SessionDay.
+// / So a session has one folder for as long as it lasts, whatever the day is as it is asked for. The logfile is named for today.
+// / A caller that verified no pair has a session that begins today.
 // / Every one of these is derived with HMAC keyed on the per-install $SecretKey.
 // / Nothing here is derivable from the server name, the date, the version file, or a default
 // / config.php. An attacker who knows the machine still cannot compute any of these values.
 function verifySesHash($Token1) {
   // / Set variables.
-  global $Date, $SecretKey, $UniqueDailyLogHash, $EnableMemoryProtection;
+  global $Date, $SessionDay, $SecretKey, $UniqueDailyLogHash, $EnableMemoryProtection;
   $SesHashIsVerified = $inputsAreUsable = FALSE;
   $SesHash = $SesHash2 = $SesHash3 = $SesHash4 = FALSE;
-  $dailyContext = '';
+  $sessionContext = $dailyContext = '';
   // / Both the install secret & a well formed Token1 are required before anything can be derived.
   if (!empty($SecretKey) && strlen($SecretKey) === 64 && !empty($Token1) && ctype_digit((string)$Token1) && strlen((string)$Token1) === 18) $inputsAreUsable = TRUE;
   if ($inputsAreUsable) {
-    // / The daily context. Server name is included only for domain separation between vhosts
+    // / The context of the day the session began, & the context of today. They are one on the day it begins.
+    // / Server name is included only for domain separation between vhosts
     // / sharing one installation. It contributes no secrecy & is not relied on for entropy.
     // / HRC2 names these derivations rather than any one application. Every application derives with it,
     // / because changing it would end every session & rename every logfile at the next update.
+    $sessionContext = 'HRC2-DAILY|'.(empty($SessionDay) ? $Date : $SessionDay).'|'.($_SERVER['SERVER_NAME'] ?? '');
     $dailyContext = 'HRC2-DAILY|'.$Date.'|'.($_SERVER['SERVER_NAME'] ?? '');
     // / Per-server-per-day parent directory.
-    $SesHash = substr(hash_hmac('sha256', $dailyContext, $SecretKey), -18);
-    // / Per-session directory. Bound to the daily parent so a token cannot be replayed into a different day's directory tree.
+    $SesHash = substr(hash_hmac('sha256', $sessionContext, $SecretKey), -18);
+    // / Per-session directory. Bound to its parent, so a token names one directory in one day's tree & no other.
     $SesHash2 = substr(hash_hmac('sha256', 'HRC2-SESSION|'.$SesHash.'|'.(string)$Token1, $SecretKey), -18);
     // / The combined relative path the application uses everywhere else.
     // / DIRECTORY_SEPARATOR rather than $DirSep, because this runs before the application
     // / sets that global.
     $SesHash3 = $SesHash.DIRECTORY_SEPARATOR.$SesHash2;
     // / The log file identifier. Distinct context string so it can never collide with $SesHash.
-    // / Derived only from daily context so it is never tied to an individual user.
+    // / Derived only from today's context, so it turns with the day & is never tied to an individual user.
     if ($UniqueDailyLogHash) $SesHash4 = substr(hash_hmac('sha256', 'HRC2-LOG|'.$dailyContext, $SecretKey), -18);
     else $SesHash4 = substr(hash_hmac('sha256', 'HRC2-LOG|'.($_SERVER['SERVER_NAME'] ?? ''), $SecretKey), -18);
     // / Confirm every identifier came out the expected length before anything trusts them.
@@ -3916,34 +3937,56 @@ function verifySesHash($Token1) {
   // / Any failure at any point invalidates all four. Never hand back a partial set.
   if (!$SesHashIsVerified) $SesHash = $SesHash2 = $SesHash3 = $SesHash4 = FALSE;
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $dailyContext, $inputsAreUsable);
+  purgeSensitiveMemory($EnableMemoryProtection, $sessionContext, $dailyContext, $inputsAreUsable);
   return array($SesHashIsVerified, $SesHash, $SesHash2, $SesHash3, $SesHash4); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to write the second token of a session, which signs the first & the day the session began, from v5.2.1.
+// / Accepts the first token & the day, as six digits in the order $Date has them, in that order.
+// / Returns 64 characters: the day, & after it the last 58 of an HMAC over the day & the first token, keyed with the install secret.
+// / The day can be read by whoever holds the pair, & is no secret. The signature holds it to the first token, so neither can be changed.
+function signSessionToken($Token1, $sessionDigits) {
+  // / Set variables.
+  global $SecretKey, $EnableMemoryProtection;
+  $Token2 = '';
+  $Token2 = (string)$sessionDigits.substr(hash_hmac('sha256', 'HRC2-TOKEN|'.(string)$sessionDigits.'|'.(string)$Token1, (string)$SecretKey), -58);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $Token2 is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $sessionDigits);
+  return $Token2; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
 // / A function to set or validate the token pair used to identify a session.
 // / Token1 is the session credential & carries the entropy. It is an 18 digit random number.
-// / Token2 is an HMAC signature over Token1, keyed with the per-install $SecretKey.
-// / An attacker who does not hold $SecretKey cannot produce a valid Token2 for any Token1.
+// / Token2 is the day the session began & an HMAC signature over that day & Token1, keyed with the per-install $SecretKey, as
+// / signSessionToken() writes it.
+// / An attacker who does not hold $SecretKey cannot produce a valid Token2 for any Token1, or for another day.
+// / A pair that verifies is returned as it arrived. The day it began is kept in $SessionDay, as $Date writes a day, for verifySesHash(),
+// / so a session is found under the day it began, from v5.2.1, for as long as its files are kept.
 // / This validation touches no files & depends on no directory state.
 // / This validation runs BEFORE the session hashes exist & introduces no circular dependency.
 // / This validation is arithmetic only.
 function verifyTokens($Token1, $Token2) {
   // / Set variables.
-  global $SecretKey, $EnableMemoryProtection, $Verbose;
+  global $SecretKey, $Date, $SessionDay, $EnableMemoryProtection, $Verbose;
   $TokensAreValid = $randomCheck = $secretIsUsable = $issueNewSession = FALSE;
-  $expectedToken2 = '';
+  $expectedToken2 = $claimedDigits = $sessionDigits = $SessionDay = '';
   // / Without the install secret nothing can be validated or signed.
   if (!empty($SecretKey) && strlen($SecretKey) === 64) $secretIsUsable = TRUE;
   // / An absent or malformed Token1 means there is no session to validate, so issue a new one.
   // / Note this deliberately discards any Token2 that arrived with it. A Token2 signed
   // / over a token we are about to replace is meaningless.
   if (empty($Token1) or !ctype_digit((string)$Token1) or strlen((string)$Token1) !== 18) $issueNewSession = TRUE;
-  // / Token1 is well formed, so recompute what Token2 SHOULD be & compare.
+  // / Token1 is well formed, so recompute what Token2 SHOULD be for the day it names & compare.
   // / hash_equals() compares in constant time so the comparison itself leaks nothing.
   elseif ($secretIsUsable) {
-    $expectedToken2 = hash_hmac('sha256', (string)$Token1, $SecretKey);
-    if (!empty($Token2) && hash_equals($expectedToken2, (string)$Token2)) $TokensAreValid = TRUE;
+    if (is_string($Token2)) $claimedDigits = substr($Token2, 0, 6);
+    $expectedToken2 = signSessionToken($Token1, $claimedDigits);
+    if (preg_match('/^[0-9]{6}$/D', $claimedDigits) === 1 && hash_equals($expectedToken2, (string)$Token2)) {
+      $sessionDigits = $claimedDigits;
+      $TokensAreValid = TRUE; }
     // / The pair did not verify. Do not trust either half. Issue an entirely new session.
     else $issueNewSession = TRUE; }
   // / A new session is issued silently, which makes a lost one invisible.
@@ -3959,15 +4002,18 @@ function verifyTokens($Token1, $Token2) {
   // / somebody should know rather than the tier that means something is broken.
   if ($issueNewSession && $secretIsUsable && !empty($Token1)) warningEntry('A session token arrived & did not verify, so a new session was issued. The token was '.strlen((string)$Token1).' characters. A stale bookmark, a rotated install secret, or a request built by something other than this interface will all do this.');
   else if ($issueNewSession && $secretIsUsable && $Verbose && PHP_SAPI !== 'cli') logEntry('No session token arrived, so a new session was issued. This is a first visit.');
-  // / Issue a fresh token pair. This is the only place tokens are ever generated.
+  // / Issue a fresh token pair, for a session that begins today. This is the only place tokens are ever generated.
   if ($issueNewSession && $secretIsUsable) {
+    $sessionDigits = str_replace('_', '', (string)$Date);
     list ($Token1, $randomCheck) = generateRandomNumber();
-    if ($randomCheck) {
-      $Token2 = hash_hmac('sha256', (string)$Token1, $SecretKey);
+    if ($randomCheck && strlen($sessionDigits) === 6) {
+      $Token2 = signSessionToken($Token1, $sessionDigits);
       $TokensAreValid = TRUE; } }
   // / Any failure at any point invalidates both halves. Never hand back a partial pair.
   if (!$TokensAreValid) $Token1 = $Token2 = FALSE;
+  else $SessionDay = implode('_', str_split($sessionDigits, 2));
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $expectedToken2, $randomCheck, $secretIsUsable, $issueNewSession);
+  // / $SessionDay is not purged, because verifySesHash() reads it.
+  purgeSensitiveMemory($EnableMemoryProtection, $expectedToken2, $claimedDigits, $sessionDigits, $randomCheck, $secretIsUsable, $issueNewSession);
   return array($TokensAreValid, $Token1, $Token2); }
 // / -----------------------------------------------------------------------------------

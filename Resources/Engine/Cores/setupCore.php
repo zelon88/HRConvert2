@@ -12,15 +12,14 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / Fileinformation ...
-// / v5.1.2ur.
+// / v5.1.8.
 // / HRConvert2 Setup Core.
 // / A detachable installation & configuration component. convertCore.php runs without it.
 // / This file defines functions only. convertCore.php dispatches into them.
 // / Everything that installs, configures, updates or repairs an installation belongs here.
 // /
 // / Hardware requirements ...
-// / This application requires at least a Raspberry Pi Model B+ or greater.
-// / This application will run on just about any x86 or x64 computer.
+// / See the application's README, where its requirements are kept & checked.
 // /
 // / Dependency requirements ...
 // / The authoritative list of dependencies is Resources/Engine/depends.php & Resources/Contract/depends.php, the Engine's half & the application's, & nothing else.
@@ -39,14 +38,20 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A c
 
 // / -----------------------------------------------------------------------------------
 // / The component version. convertCore.php reads this without executing the file.
-$SetupCoreVersion = 'v5.1.2ur';
+$SetupCoreVersion = 'v5.1.8';
 // / -----------------------------------------------------------------------------------
 
 
 // / -----------------------------------------------------------------------------------
-// / A function to read a configuration file into sections, variables & comment blocks.
-// / Accepts the absolute path of the file to read.
-// / Returns a parse boolean & an array of sections, in that order.
+// / A function to sort the settings of a configuration file into its sections, from v5.1.8.
+// / Accepts the file's contents. Returns a success boolean & an array of sections, in that order.
+// / parseConfigFile() hands it a file as it is read, & applyConfigChanges() hands it the text it is changing, so both are read one way.
+// /
+// / Every setting is found by readConfigSettings(), which reads as PHP does. So a value ends where PHP ends it, whatever stands behind it.
+// / A setting's record holds its value, the comment block above it, the first & the last line it is on, counted from 0, the offsets
+// / it begins & ends at, the offset the comment behind its value ends at, & every line that assigns it, counted from 1.
+// / PHP takes the last assignment of a setting, so a setting assigned twice is recorded once, as its last one.
+// / A line any part of a setting is on is that setting's, & is never read as a header or as a comment block.
 // /
 // / A section header is three dashes either side of the name.
 // /   // / ---General Information---
@@ -59,39 +64,56 @@ $SetupCoreVersion = 'v5.1.2ur';
 // / A name the model recognizes is a section, & anything else is a label, which folds a mistyped label into the section it belongs to.
 // /
 // / The file header is not a section, & its lines, such as COPYRIGHT INFORMATION ..., match neither form.
-// /
-// / A variable assignment may span several lines. Reading continues until a line ends with
-// / a semicolon, so a multi line array is captured whole rather than truncated.
-function parseConfigFile($configPath) {
+function readConfigSections($configContents) {
   // / Set variables.
   global $EnableMemoryProtection;
-  $ParseSucceeded = FALSE;
+  $SectionsWereRead = FALSE;
   $DetectedSections = array();
-  $configLines = $headerMatch = $variableMatch = $knownSections = array();
-  $currentSection = $currentComment = $lineText = $assignmentBuffer = $variableName = $candidateName = '';
-  $lineIndex = $lineCount = $assignmentStart = 0;
-  $insideAssignment = FALSE;
+  $configSettings = $configSetting = $configLines = $headerMatch = $knownSections = $settingSections = $assignedLines = array();
+  $currentSection = $currentComment = $lineText = $candidateName = $settingName = '';
+  $lineIndex = $lineStart = $lineEnd = $settingIndex = $heldTo = 0;
+  $lineIsHeld = FALSE;
   // / The model decides what an ambiguous marker means, so the two are never out of step.
   $knownSections = array_keys(collectConfigModel());
-  if (!file_exists($configPath) or !is_readable($configPath)) warningEntry('The configuration file at '.$configPath.' could not be read.');
-  else {
-    $configLines = file($configPath, FILE_IGNORE_NEW_LINES);
-    if (!is_array($configLines) or count($configLines) < 1) warningEntry('The configuration file at '.$configPath.' is empty.');
-    else {
-      $lineCount = count($configLines);
-      $currentSection = 'Unsectioned';
-      $DetectedSections[$currentSection] = array('Variables' => array(), 'FirstLine' => 0);
-      while ($lineIndex < $lineCount) {
-        $lineText = $configLines[$lineIndex];
+  list ($SectionsWereRead, $configSettings) = readConfigSettings($configContents);
+  if ($SectionsWereRead) {
+    $currentSection = 'Unsectioned';
+    $DetectedSections[$currentSection] = array('Variables' => array(), 'FirstLine' => 0);
+    $configLines = explode("\n", (string)$configContents);
+    foreach ($configLines as $lineIndex => $lineText) {
+      $lineEnd = $lineStart + strlen($lineText);
+      // / A line that the setting before it runs on into is still that setting's.
+      $lineIsHeld = ($heldTo > $lineStart);
+      // / Every setting that begins on this line, because a line may hold more than one.
+      while (isset($configSettings[$settingIndex]) && $configSettings[$settingIndex]['Begin'] < $lineEnd) {
+        $configSetting = $configSettings[$settingIndex];
+        $settingName = $configSetting['Name'];
+        $assignedLines[$settingName][] = $lineIndex + 1;
+        if (isset($settingSections[$settingName])) unset($DetectedSections[$settingSections[$settingName]]['Variables'][$settingName]);
+        $settingSections[$settingName] = $currentSection;
+        $DetectedSections[$currentSection]['Variables'][$settingName] = array(
+          'Value' => $configSetting['Text'],
+          'Comment' => $currentComment,
+          'StartLine' => $lineIndex,
+          'EndLine' => $lineIndex + substr_count((string)substr((string)$configContents, $configSetting['Begin'], $configSetting['End'] - $configSetting['Begin']), "\n"),
+          'Begin' => $configSetting['Begin'],
+          'End' => $configSetting['End'],
+          'CommentEnd' => $configSetting['CommentEnd'],
+          'AssignedLines' => $assignedLines[$settingName]);
+        $currentComment = '';
+        $heldTo = $configSetting['CommentEnd'];
+        $lineIsHeld = TRUE;
+        $settingIndex++; }
+      if (!$lineIsHeld) {
         // / An unambiguous section header. Three dashes either side.
         // / A separator line is all dashes & would otherwise match, so a section name is
         // / required to begin with a letter & to carry no dashes of its own.
-        if (!$insideAssignment && preg_match('/^\/\/ \/ ---([A-Za-z][A-Za-z0-9 &]*)---\s*$/', $lineText, $headerMatch)) {
+        if (preg_match('/^\/\/ \/ ---([A-Za-z][A-Za-z0-9 &]*)---\s*$/', $lineText, $headerMatch)) {
           $currentSection = trim($headerMatch[1]);
           if (!isset($DetectedSections[$currentSection])) $DetectedSections[$currentSection] = array('Variables' => array(), 'FirstLine' => $lineIndex + 1);
           $currentComment = ''; }
         // / The ambiguous form. A name the model knows is a section, anything else a label.
-        else if (!$insideAssignment && preg_match('/^\/\/ \/ --([A-Za-z][A-Za-z0-9 &]*)--\s*$/', $lineText, $headerMatch)) {
+        else if (preg_match('/^\/\/ \/ --([A-Za-z][A-Za-z0-9 &]*)--\s*$/', $lineText, $headerMatch)) {
           $candidateName = trim($headerMatch[1]);
           if (in_array($candidateName, $knownSections, TRUE)) {
             $currentSection = $candidateName;
@@ -99,42 +121,64 @@ function parseConfigFile($configPath) {
             $currentComment = ''; }
           else $currentComment = $candidateName; }
         // / A comment line belonging to whatever variable comes next.
-        else if (!$insideAssignment && preg_match('/^\/\/ \/(.*)$/', $lineText, $headerMatch)) {
+        else if (preg_match('/^\/\/ \/(.*)$/', $lineText, $headerMatch)) {
           if (trim($headerMatch[1]) === '' or strpos($headerMatch[1], '-----') !== FALSE) $currentComment = '';
-          else $currentComment = ($currentComment === '' ? trim($headerMatch[1]) : $currentComment.PHP_EOL.trim($headerMatch[1])); }
-        // / The first line of a variable assignment.
-        else if (!$insideAssignment && preg_match('/^\$([A-Za-z_]\w*)\s*=\s*(.*)$/', $lineText, $variableMatch)) {
-          $variableName = $variableMatch[1];
-          $assignmentBuffer = $lineText;
-          $assignmentStart = $lineIndex;
-          if (preg_match('/;\s*$/', $lineText)) {
-            $DetectedSections[$currentSection]['Variables'][$variableName] = array(
-              'Value' => rtrim(trim($variableMatch[2]), ';'),
-              'Raw' => $assignmentBuffer,
-              'Comment' => $currentComment,
-              'StartLine' => $assignmentStart,
-              'EndLine' => $lineIndex);
-            $currentComment = ''; }
-          else $insideAssignment = TRUE; }
-        // / A continuation of a multi line assignment.
-        else if ($insideAssignment) {
-          $assignmentBuffer = $assignmentBuffer.PHP_EOL.$lineText;
-          if (preg_match('/;\s*$/', $lineText)) {
-            $DetectedSections[$currentSection]['Variables'][$variableName] = array(
-              'Value' => trim(substr($assignmentBuffer, strpos($assignmentBuffer, '=') + 1), " \t\n\r;"),
-              'Raw' => $assignmentBuffer,
-              'Comment' => $currentComment,
-              'StartLine' => $assignmentStart,
-              'EndLine' => $lineIndex);
-            $currentComment = '';
-            $insideAssignment = FALSE; } }
-        $lineIndex++; }
-      // / An unterminated assignment means the file is not shaped the way this expects.
-      if ($insideAssignment) warningEntry('The configuration file at '.$configPath.' ends inside an unterminated assignment.');
-      else $ParseSucceeded = TRUE; } }
+          else $currentComment = ($currentComment === '' ? trim($headerMatch[1]) : $currentComment.PHP_EOL.trim($headerMatch[1])); } }
+      $lineStart = $lineEnd + 1; } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $configLines, $headerMatch, $variableMatch, $knownSections, $currentSection, $currentComment, $lineText, $assignmentBuffer, $variableName, $candidateName, $lineIndex, $lineCount, $assignmentStart, $insideAssignment, $configPath);
+  // / $DetectedSections is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $configSettings, $configSetting, $configLines, $headerMatch, $knownSections, $settingSections, $assignedLines, $currentSection, $currentComment, $lineText, $candidateName, $settingName, $lineIndex, $lineStart, $lineEnd, $settingIndex, $heldTo, $lineIsHeld, $configContents);
+  return array($SectionsWereRead, $DetectedSections); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to read a configuration file into sections, variables & comment blocks.
+// / Accepts the absolute path of the file to read.
+// / Returns a parse boolean & an array of sections, in that order, as readConfigSections() gives them.
+// / A file that ends inside a value is not shaped the way this expects, & nothing is changed in one.
+function parseConfigFile($configPath) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $ParseSucceeded = FALSE;
+  $DetectedSections = array();
+  $configContents = '';
+  if (!file_exists($configPath) or !is_readable($configPath)) warningEntry('The configuration file at '.$configPath.' could not be read.');
+  else {
+    $configContents = (string)@file_get_contents($configPath);
+    if (trim($configContents) === '') warningEntry('The configuration file at '.$configPath.' is empty.');
+    else if (!function_exists('token_get_all')) warningEntry('The configuration file at '.$configPath.' could not be read, because this PHP has no tokenizer.');
+    else {
+      list ($ParseSucceeded, $DetectedSections) = readConfigSections($configContents);
+      if (!$ParseSucceeded) warningEntry('The configuration file at '.$configPath.' ends inside an unterminated assignment.'); } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $configContents, $configPath);
   return array($ParseSucceeded, $DetectedSections); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say which settings a configuration file assigns more than once, from v5.1.8.
+// / Accepts the detected sections. Returns a sentence for each such setting.
+// / PHP takes the last assignment & nothing says so, so the line that counts is named. Every other one is a value nobody uses.
+// / A repair before v5.1.8 could add a setting the file already had, below the administrator's own, so that one no longer counted.
+function describeRepeatedSettings($detectedSections) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $RepeatedSettings = array();
+  $sectionRecord = $variableRecord = $assignedLines = array();
+  $variableName = $timesText = '';
+  $lastLine = 0;
+  foreach ((array)$detectedSections as $sectionRecord) {
+    foreach ($sectionRecord['Variables'] as $variableName => $variableRecord) {
+      if (!isset($variableRecord['AssignedLines']) or count($variableRecord['AssignedLines']) < 2) continue;
+      $assignedLines = array_values(array_unique($variableRecord['AssignedLines']));
+      $timesText = (count($variableRecord['AssignedLines']) === 2) ? 'twice' : count($variableRecord['AssignedLines']).' times';
+      $lastLine = (int)end($assignedLines);
+      if (count($assignedLines) === 1) $RepeatedSettings[] = '$'.$variableName.' is set '.$timesText.' on line '.$lastLine.'. The last of them counts.';
+      else $RepeatedSettings[] = '$'.$variableName.' is set '.$timesText.', on lines '.implode(', ', array_slice($assignedLines, 0, -1)).' & '.$lastLine.'. Line '.$lastLine.' counts.'; } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $RepeatedSettings is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $sectionRecord, $variableRecord, $assignedLines, $variableName, $timesText, $lastLine, $detectedSections);
+  return $RepeatedSettings; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -318,107 +362,235 @@ function backupConfigFile($configPath, $backupPath) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to write a new configuration beside the one it is to replace, & to check that PHP can read it.
+// / Accepts the path of the configuration it is to replace & the complete new contents, in that order.
+// / Returns whether it is ready & where it is, in that order. One that does not parse is discarded.
+// / A configuration that does not parse never reaches the installation.
+// / config.php is code root runs, so the file is root's & 0644.
+// / The web server account reads it & cannot change it.
+function stageConfigFile($configPath, $configContents) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $StageIsReady = FALSE;
+  $StagedPath = '';
+  $lintOutput = array();
+  $lintExitCode = 1;
+  $bytesWritten = 0;
+  $StagedPath = $configPath.'.'.engineApplicationSlug().'-pending';
+  $bytesWritten = @file_put_contents($StagedPath, $configContents);
+  if ($bytesWritten !== strlen($configContents)) errorEntry('A configuration could not be staged at '.$StagedPath.'!', 32004, FALSE);
+  else {
+    // / Refuse to install a configuration that will not parse. There is no recovering from
+    // / a syntax error in config.php from a web request.
+    // / This does not use sandboxCommand(), because the point is to ask THIS interpreter, with
+    // / the extensions & version this installation actually runs, whether the file it is about
+    // / to load will parse. An answer from a different environment would not be the answer.
+    // / php -l is the interpreter already running this code rather than a managed
+    // / dependency, & the only path it is given was written by the line above from a model
+    // / this file owns. No part of it comes from a user.
+    exec(escapeshellarg(configLoaderProgram()).' -l '.escapeshellarg($StagedPath).' 2>&1', $lintOutput, $lintExitCode);
+    if ($lintExitCode !== 0) {
+      @unlink($StagedPath);
+      errorEntry('The staged configuration does not parse & was discarded. '.implode(' ', $lintOutput), 32005, FALSE); }
+    else {
+      @chmod($StagedPath, 0644);
+      $StageIsReady = TRUE; } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $lintOutput, $lintExitCode, $bytesWritten, $configPath, $configContents);
+  return array($StageIsReady, $StagedPath); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to move a staged configuration into place.
+// / Accepts where stageConfigFile() put it & the path it is to replace, in that order. Returns TRUE when it was moved.
+function placeConfigFile($stagedPath, $configPath) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $ConfigWasPlaced = FALSE;
+  if (@rename($stagedPath, $configPath)) {
+    $ConfigWasPlaced = TRUE;
+    logEntry('The configuration at '.$configPath.' was rewritten.'); }
+  else {
+    @unlink($stagedPath);
+    errorEntry('A staged configuration could not be moved into place at '.$configPath.'!', 32006, FALSE); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $stagedPath, $configPath);
+  return $ConfigWasPlaced; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to write a configuration file safely.
 // / Accepts the destination path & the complete new contents, in that order.
 // / Returns TRUE when the file was replaced & the replacement parses as PHP.
 // / The new contents are written beside the original, checked, & only then moved into place.
-// / A configuration that does not parse never reaches the installation.
-// / config.php is code root runs, so the file is root's & 0644.
-// / The web server account reads it & cannot change it.
+// / It writes a whole file where there is none to keep anything of. A change to one that is there is applyConfigChanges()'s,
+// / which looks at what PHP makes of both before the new one is moved.
 function writeConfigFile($configPath, $configContents) {
   // / Set variables.
   global $EnableMemoryProtection;
-  $WriteSucceeded = FALSE;
-  $temporaryPath = $writeCommand = '';
-  $lintOutput = array();
-  $lintExitCode = 1;
-  $bytesWritten = 0;
-  $temporaryPath = $configPath.'.'.engineApplicationSlug().'-pending';
-  $bytesWritten = @file_put_contents($temporaryPath, $configContents);
-  if ($bytesWritten !== strlen($configContents)) errorEntry('A configuration could not be staged at '.$temporaryPath.'!', 32004, FALSE);
-  else {
-    // / Refuse to install a configuration that will not parse. There is no recovering from
-    // / a syntax error in config.php from a web request.
-    // / This runs unsandboxed & convention 22 requires that to be said.
-    // / php -l is the interpreter already running this code rather than a managed
-    // / dependency, & the only path it is given was written by the line above from a model
-    // / this file owns. No part of it comes from a user.
-    // / Sandboxing it would also defeat it. The point is to ask THIS interpreter, with the
-    // / extensions & version this installation actually runs, whether the file it is about
-    // / to load will parse. An answer from a different environment would not be the answer.
-    exec('php -l '.escapeshellarg($temporaryPath).' 2>&1', $lintOutput, $lintExitCode);
-    if ($lintExitCode !== 0) {
-      @unlink($temporaryPath);
-      errorEntry('The staged configuration does not parse & was discarded. '.implode(' ', $lintOutput), 32005, FALSE); }
-    else {
-      @chmod($temporaryPath, 0644);
-      if (@rename($temporaryPath, $configPath)) {
-        $WriteSucceeded = TRUE;
-        logEntry('The configuration at '.$configPath.' was rewritten.'); }
-      else {
-        @unlink($temporaryPath);
-        errorEntry('A staged configuration could not be moved into place at '.$configPath.'!', 32006, FALSE); } } }
+  $WriteSucceeded = $stageIsReady = FALSE;
+  $stagedPath = '';
+  list ($stageIsReady, $stagedPath) = stageConfigFile($configPath, $configContents);
+  if ($stageIsReady) $WriteSucceeded = placeConfigFile($stagedPath, $configPath);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $temporaryPath, $writeCommand, $lintOutput, $lintExitCode, $bytesWritten, $configPath, $configContents);
+  purgeSensitiveMemory($EnableMemoryProtection, $stageIsReady, $stagedPath, $configPath, $configContents);
   return $WriteSucceeded; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to find the line a setting added to a configuration file goes after.
-// / Accepts the file lines, the name of the section the setting belongs to & the detected sections, in that order.
-// / Returns the index of the line the setting is added after.
-// / The end of a section is the last line of its last setting, so a file keeps the shape its author gave it.
-// / A section with no settings, or no section at all, means the end of the file.
-// / The end of the file is not the end of the php block, & a setting written after the closing tag is text the interpreter never reads.
-function configAdditionIndex($configLines, $sectionName, $detectedSections) {
+// / A function to name the PHP a configuration file is checked & loaded with, from v5.1.8.
+// / Accepts nothing. Returns the program, which is the one running this code, or php where PHP cannot say which that is.
+function configLoaderProgram() {
   // / Set variables.
-  global $EnableMemoryProtection;
-  $InsertIndex = $lineIndex = 0;
-  $variableRecord = array();
-  if (isset($detectedSections[$sectionName]) && isset($detectedSections[$sectionName]['Variables'])) {
-    foreach ($detectedSections[$sectionName]['Variables'] as $variableRecord) {
-      if (isset($variableRecord['EndLine']) && (int)$variableRecord['EndLine'] > $InsertIndex) $InsertIndex = (int)$variableRecord['EndLine']; } }
-  if ($InsertIndex === 0) {
-    $InsertIndex = count($configLines) - 1;
-    for ($lineIndex = count($configLines) - 1; $lineIndex >= 0; $lineIndex--) {
-      if (strpos((string)$configLines[$lineIndex], '?>') !== FALSE) {
-        $InsertIndex = $lineIndex - 1;
-        break; } } }
-  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $lineIndex, $variableRecord, $configLines, $sectionName, $detectedSections);
-  return $InsertIndex; }
+  $LoaderProgram = 'php';
+  if ((string)PHP_BINARY !== '') $LoaderProgram = (string)PHP_BINARY;
+  return $LoaderProgram; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to keep a reading of a configuration file true after a setting is added to it.
-// / Accepts the detected sections, the index the setting was added after, the number of lines added, the setting's name, its value & its section, in that order.
-// / Returns the detected sections, moved to match the file as it now stands.
-// / Every line after the ones added moves down by their count, & the setting joins its section, as its last line.
-// / So the next setting added to that section goes after it, & a change made after an addition lands on the line it was read from.
-// / A section the file did not hold is held from then on, so the settings added to it after the first go after the first & bring no header of their own.
-function noteConfigAddition($detectedSections, $insertIndex, $linesAdded, $variableName, $newValue, $sectionName) {
+// / A function to find what PHP sets when it loads a configuration file, from v5.1.8.
+// / Accepts the file's path.
+// / Returns whether PHP loaded it, a SHA-256 of each setting's value by name & what PHP said where it did not, in that order.
+// / A PHP process of its own loads the file as the application does, so what it sets is PHP's answer & not a reading of its text.
+// / Each value stays in that process & only its hash comes back, because two values are compared here & neither is ever shown.
+// / The process prints each hash on a line of its own & ends with their count, so an answer cut short is no answer.
+// / Root has loaded the installation's own config.php by the time any command runs, so it loads that file & the one staged beside it here.
+// / A file from anywhere else may be another account's, so the web server user loads it, as it would once the file was in use.
+function loadConfigSettings($configPath) {
+  // / Set variables.
+  global $InstLoc, $RunningAsRoot, $ApacheUser, $EnableMemoryProtection;
+  $SettingsWereLoaded = FALSE;
+  $SettingHashes = array();
+  $LoadNotice = '';
+  $loaderCode = $loaderCommand = $outputLine = '';
+  $loaderOutput = $lineMatch = array();
+  $loaderExitCode = 1;
+  $fileIsOurs = FALSE;
+  $loaderCode = '$CoreLoaded = TRUE; $heldNames = array_flip(array("_SERVER", "_ENV", "_REQUEST", "_SESSION")); $heldNames = array_merge($heldNames, get_defined_vars()); '
+    .'ob_start(); include $argv[1]; while (ob_get_level() > 0) ob_end_clean(); '
+    .'$settingValues = array_diff_key(get_defined_vars(), $heldNames); foreach ($settingValues as $settingName => $settingValue) { '
+    .'try { $settingHash = hash("sha256", serialize($settingValue)); } catch (Throwable $loadFailure) { $settingHash = hash("sha256", gettype($settingValue)); } '
+    .'print(PHP_EOL.$settingName." ".$settingHash); } print(PHP_EOL.count($settingValues)." settings".PHP_EOL);';
+  // / This does not use sandboxCommand(), because the program is the PHP already running this code & the file is the one this
+  // / application loads with every request. A sandbox would answer for another environment, & a host with none must still be configured.
+  $loaderCommand = escapeshellarg(configLoaderProgram()).' -d display_errors=stderr -d log_errors=0 -d html_errors=0 -d max_execution_time=30 -r '.escapeshellarg($loaderCode).' -- '.escapeshellarg((string)$configPath).' 2>&1';
+  $fileIsOurs = ((string)@realpath(dirname((string)$configPath)) === (string)@realpath($InstLoc.DIRECTORY_SEPARATOR.'Resources'));
+  if ($fileIsOurs or !$RunningAsRoot) exec($loaderCommand, $loaderOutput, $loaderExitCode);
+  else list ($loaderOutput, $loaderExitCode) = runAsAccount($loaderCommand, $ApacheUser);
+  foreach ($loaderOutput as $outputLine) {
+    if (preg_match('/^([^ ]+) ([0-9a-f]{64})$/D', $outputLine, $lineMatch) === 1) $SettingHashes[$lineMatch[1]] = $lineMatch[2];
+    else if (preg_match('/^([0-9]+) settings$/D', $outputLine, $lineMatch) === 1) $SettingsWereLoaded = ($loaderExitCode === 0 && (int)$lineMatch[1] === count($SettingHashes));
+    else if (trim($outputLine) !== '' && strlen($LoadNotice) < 400) $LoadNotice = trim($LoadNotice.' '.trim($outputLine)); }
+  if (!$SettingsWereLoaded && $LoadNotice === '') $LoadNotice = 'PHP said nothing & ended with status '.(int)$loaderExitCode.'.';
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $SettingHashes is not purged, because it is a return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $loaderCode, $loaderCommand, $outputLine, $loaderOutput, $lineMatch, $loaderExitCode, $fileIsOurs, $configPath);
+  return array($SettingsWereLoaded, $SettingHashes, $LoadNotice); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to list the settings whose values are written from others, from v5.1.8.
+// / Accepts the settings readConfigSettings() found & the names of those that change, in that order.
+// / Returns the names of those that change with them.
+// / $LogDir is written from $ConvertLoc, so it moves where $ConvertLoc does. A setting written from one of these is listed as well.
+function listFollowingSettings($configSettings, $changedNames) {
   // / Set variables.
   global $EnableMemoryProtection;
-  $MovedSections = $detectedSections;
-  $sectionKey = $variableKey = '';
-  $sectionRecord = $variableRecord = array();
-  foreach ($detectedSections as $sectionKey => $sectionRecord) {
-    if (isset($sectionRecord['FirstLine']) && (int)$sectionRecord['FirstLine'] > (int)$insertIndex) $MovedSections[$sectionKey]['FirstLine'] = (int)$sectionRecord['FirstLine'] + (int)$linesAdded;
-    foreach ($sectionRecord['Variables'] as $variableKey => $variableRecord) {
-      if (isset($variableRecord['StartLine']) && (int)$variableRecord['StartLine'] > (int)$insertIndex) $MovedSections[$sectionKey]['Variables'][$variableKey]['StartLine'] = (int)$variableRecord['StartLine'] + (int)$linesAdded;
-      if (isset($variableRecord['EndLine']) && (int)$variableRecord['EndLine'] > (int)$insertIndex) $MovedSections[$sectionKey]['Variables'][$variableKey]['EndLine'] = (int)$variableRecord['EndLine'] + (int)$linesAdded; } }
-  // / The assignment is the last of the lines added.
-  if (!isset($MovedSections[$sectionName])) $MovedSections[$sectionName] = array('Variables' => array(), 'FirstLine' => (int)$insertIndex + 1);
-  $MovedSections[$sectionName]['Variables'][$variableName] = array('Value' => $newValue, 'Raw' => '$'.$variableName.' = '.$newValue.';', 'Comment' => '', 'StartLine' => (int)$insertIndex + (int)$linesAdded, 'EndLine' => (int)$insertIndex + (int)$linesAdded);
+  $FollowingNames = array();
+  $configSetting = $movingNames = array();
+  $namesWereAdded = TRUE;
+  $movingNames = array_values((array)$changedNames);
+  while ($namesWereAdded) {
+    $namesWereAdded = FALSE;
+    foreach ($configSettings as $configSetting) {
+      if (in_array($configSetting['Name'], $movingNames, TRUE) or count(array_intersect($configSetting['Uses'], $movingNames)) === 0) continue;
+      $FollowingNames[] = $configSetting['Name'];
+      $movingNames[] = $configSetting['Name'];
+      $namesWereAdded = TRUE; } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $sectionKey, $variableKey, $sectionRecord, $variableRecord, $detectedSections, $insertIndex, $linesAdded, $variableName, $newValue, $sectionName);
-  return $MovedSections; }
+  purgeSensitiveMemory($EnableMemoryProtection, $configSetting, $movingNames, $namesWereAdded, $configSettings, $changedNames);
+  return $FollowingNames; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to prove that a staged configuration changes what was asked for & nothing else, from v5.1.8.
+// / Accepts the path of the configuration in place, the path of the staged one, the names of the settings whose values were to change & of
+// / those that were to be added, in that order.
+// / Returns whether it is so, a sentence that says why it is not & the settings that changed with one that was asked for, in that order.
+// / PHP loads each of the two, & every setting the one in place has is compared, however the file writes it & whether or not this
+// / utility can see it. A setting that was to be added must be one the staged file sets.
+// / So a repair keeps every value the file had, whatever the reading above it made of the file, & says so because it was looked at.
+// / A staged file that is not proven is discarded, & the configuration in place is untouched.
+function proveConfigChange($configPath, $stagedPath, $changedNames, $addedNames) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $ChangeIsProven = FALSE;
+  $ProofNotice = '';
+  $FollowingNames = array();
+  $configIsLoaded = $stagedIsLoaded = $settingsWereRead = FALSE;
+  $configHashes = $stagedHashes = $configSettings = $permittedNames = $unaskedNames = $unsetNames = array();
+  $settingName = $settingHash = $configNotice = $stagedNotice = '';
+  list ($configIsLoaded, $configHashes, $configNotice) = loadConfigSettings($configPath);
+  list ($stagedIsLoaded, $stagedHashes, $stagedNotice) = loadConfigSettings($stagedPath);
+  if (!$configIsLoaded or !$stagedIsLoaded) {
+    $ProofNotice = 'PHP could not load '.($configIsLoaded ? 'the new file. '.$stagedNotice : 'the file as it is. '.$configNotice);
+    errorEntry('A staged configuration could not be compared with '.$configPath.' & was discarded! '.$ProofNotice, 32018, FALSE); }
+  else {
+    // / A setting written from one that changes changes with it, & was not asked for by name.
+    list ($settingsWereRead, $configSettings) = readConfigSettings((string)@file_get_contents($configPath));
+    $permittedNames = listFollowingSettings($configSettings, $changedNames);
+    foreach ($configHashes as $settingName => $settingHash) {
+      if (in_array((string)$settingName, $changedNames, TRUE) or (isset($stagedHashes[$settingName]) && $stagedHashes[$settingName] === $settingHash)) continue;
+      if (in_array((string)$settingName, $permittedNames, TRUE) && isset($stagedHashes[$settingName])) $FollowingNames[] = (string)$settingName;
+      else $unaskedNames[] = (string)$settingName; }
+    foreach (array_merge($changedNames, $addedNames) as $settingName) if (!isset($stagedHashes[$settingName])) $unsetNames[] = (string)$settingName;
+    if (!empty($unaskedNames)) $ProofNotice = 'It would have changed $'.implode(' & $', $unaskedNames).', which was not asked for.';
+    if (!empty($unsetNames)) $ProofNotice = trim($ProofNotice.' It would not have set $'.implode(' & $', $unsetNames).'.');
+    if ($ProofNotice === '') $ChangeIsProven = TRUE;
+    else errorEntry('A staged configuration was discarded, because of what PHP makes of it! '.$ProofNotice, 32019, FALSE); }
+  if (!$ChangeIsProven) @unlink($stagedPath);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $configIsLoaded, $stagedIsLoaded, $settingsWereRead, $configHashes, $stagedHashes, $configSettings, $permittedNames, $unaskedNames, $unsetNames, $settingName, $settingHash, $configNotice, $stagedNotice, $configPath, $stagedPath, $changedNames, $addedNames);
+  return array($ChangeIsProven, $ProofNotice, $FollowingNames); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to find where in a configuration file a setting added to it goes.
+// / Accepts the file's contents, the name of the section the setting belongs to & the detected sections, in that order.
+// / Returns the offset the setting is added at, which is the end of a line.
+// / The end of a section is the end of the line its last setting ends on, with any comment behind that, so a file keeps the shape its author gave it.
+// / A section with no settings, or no section at all, means the end of the file.
+// / The end of the file is not the end of the php block, & a setting written after the closing tag is text the interpreter never reads.
+function configAdditionOffset($configContents, $sectionName, $detectedSections) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $AdditionOffset = $sectionEnd = $tokenOffset = 0;
+  $closingOffset = -1;
+  $lineBreak = FALSE;
+  $variableRecord = $configTokens = array();
+  $configToken = NULL;
+  if (isset($detectedSections[$sectionName]) && isset($detectedSections[$sectionName]['Variables'])) {
+    foreach ($detectedSections[$sectionName]['Variables'] as $variableRecord) $sectionEnd = max($sectionEnd, (int)$variableRecord['CommentEnd']); }
+  if ($sectionEnd > 0) $lineBreak = strpos($configContents, "\n", $sectionEnd);
+  else if (substr($configContents, -1) === "\n") $lineBreak = strlen($configContents) - 1;
+  $AdditionOffset = ($lineBreak === FALSE) ? strlen($configContents) : (int)$lineBreak;
+  // / A closing tag with nothing opened after it ends the PHP, & only the lines above its own are PHP to the end.
+  if (strpos($configContents, '?>') !== FALSE) {
+    $configTokens = token_get_all((string)$configContents);
+    foreach ($configTokens as $configToken) {
+      if (is_array($configToken) && $configToken[0] === T_CLOSE_TAG) $closingOffset = $tokenOffset;
+      else if (is_array($configToken) && in_array($configToken[0], array(T_OPEN_TAG, T_OPEN_TAG_WITH_ECHO), TRUE)) $closingOffset = -1;
+      $tokenOffset = $tokenOffset + strlen(is_array($configToken) ? $configToken[1] : $configToken); } }
+  if ($closingOffset > -1 && $AdditionOffset > $closingOffset) $AdditionOffset = (int)strrpos((string)substr($configContents, 0, $closingOffset), "\n");
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $sectionEnd, $tokenOffset, $closingOffset, $lineBreak, $variableRecord, $configTokens, $configToken, $configContents, $sectionName, $detectedSections);
+  return $AdditionOffset; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
 // / A function to ADD a setting that the configuration file does not contain.
-// / Accepts the file lines by reference, the setting name, its formatted value & the name
-// / of the section it belongs to. Returns whether the line was added.
+// / Accepts the file's contents, the setting name, its formatted value & the name of the section it belongs to, in that order.
+// / Returns whether the setting was added & the contents, in that order.
 // /
 // / replaceConfigAssignment() rewrites a line that exists. This writes one that does not,
 // / & the difference is what makes a configuration self healing rather than merely
@@ -431,61 +603,62 @@ function noteConfigAddition($detectedSections, $insertIndex, $linesAdded, $varia
 // / shape its author gave it. A section that is not in the file gets one, appended at the
 // / end with its own header, because a setting written into no section reads as though it
 // / belongs to whichever section happens to precede it.
-// / The header is three dashes either side of the name, which is the form parseConfigFile reads as a section.
-// / The sections passed in must match the file as it stands, & applyConfigChanges keeps them so with noteConfigAddition().
+// / The header is three dashes either side of the name, which is the form readConfigSections() reads as a section.
+// / The contents are read here, as they stand once the settings added before this one are in them, from v5.1.8.
 // / The default is written with a comment saying it was added & when. A value that appeared
 // / on its own with no explanation is the thing an administrator finds a year later &
 // / cannot account for.
-function appendConfigAssignment(&$configLines, $variableName, $newValue, $sectionName, $detectedSections) {
+function appendConfigAssignment($configContents, $variableName, $newValue, $sectionName) {
   // / Set variables.
   global $EnableMemoryProtection;
   $AssignmentWasAdded = FALSE;
-  $insertIndex = 0;
-  $newLines = array();
-  $sectionExists = FALSE;
-  $sectionExists = isset($detectedSections[$sectionName]) && isset($detectedSections[$sectionName]['Variables']);
-  $insertIndex = configAdditionIndex($configLines, $sectionName, $detectedSections);
-  $newLines[] = '';
-  if (!$sectionExists) {
-    $newLines[] = '// / ------------------------------';
-    $newLines[] = '// / ---'.$sectionName.'---'; }
-  $newLines[] = '// /   Added automatically on '.date('F j, Y').' because this release requires it.';
-  $newLines[] = '// /   The value below is the shipped default. Read the documentation for this setting';
-  $newLines[] = '// /   before relying on it.';
-  $newLines[] = '$'.$variableName.' = '.$newValue.';';
-  // / Splice rather than append, so the setting lands inside its own section.
-  array_splice($configLines, $insertIndex + 1, 0, $newLines);
-  $AssignmentWasAdded = TRUE;
+  $ChangedContents = (string)$configContents;
+  $sectionsWereRead = FALSE;
+  $detectedSections = $newLines = array();
+  $additionOffset = 0;
+  list ($sectionsWereRead, $detectedSections) = readConfigSections($configContents);
+  if ($sectionsWereRead) {
+    $additionOffset = configAdditionOffset($configContents, $sectionName, $detectedSections);
+    // / The first two are the end of the line above & an empty line.
+    $newLines = array('', '');
+    if (!isset($detectedSections[$sectionName])) {
+      $newLines[] = '// / ------------------------------';
+      $newLines[] = '// / ---'.$sectionName.'---'; }
+    $newLines[] = '// /   Added automatically on '.date('F j, Y').' because this release requires it.';
+    $newLines[] = '// /   The value below is the shipped default. Read the documentation for this setting';
+    $newLines[] = '// /   before relying on it.';
+    $newLines[] = '$'.$variableName.' = '.$newValue.';';
+    if ($additionOffset === strlen($configContents)) $newLines[] = '';
+    $ChangedContents = substr_replace($configContents, implode(PHP_EOL, $newLines), $additionOffset, 0);
+    $AssignmentWasAdded = TRUE; }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $insertIndex, $newLines, $sectionExists, $variableName, $newValue, $sectionName, $detectedSections);
-  return $AssignmentWasAdded; }
+  // / $ChangedContents is not purged, because it is a return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $sectionsWereRead, $detectedSections, $newLines, $additionOffset, $configContents, $variableName, $newValue, $sectionName);
+  return array($AssignmentWasAdded, $ChangedContents); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
 // / A function to replace the value of one variable in a configuration file.
-// / Accepts the file lines by reference, the detected variable record & the new value.
-// / Returns TRUE when the assignment was replaced.
-// / The comment block above the variable is never touched. Only the assignment changes.
-// / A multi line assignment is replaced whole & collapses to a single line.
-function replaceConfigAssignment(&$configLines, $variableRecord, $variableName, $newValue) {
+// / Accepts the file's contents, the detected variable record, the variable's name, its new value & whether it is a reset, in that order.
+// / Returns whether the assignment was replaced & the contents, in that order.
+// / The comment block above the variable is never touched, because it describes the setting whatever its value is.
+// / The assignment is replaced from its dollar sign to its semicolon, so one on several lines collapses to a single line.
+// / A comment behind the value describes that value, so a reset takes it out with it. A value set by hand & the stamp a repair raises keep it.
+// / Nothing else is touched, from v5.1.8, so a second setting on the line stays where it is.
+function replaceConfigAssignment($configContents, $variableRecord, $variableName, $newValue, $isReset) {
   // / Set variables.
   global $EnableMemoryProtection;
   $AssignmentWasReplaced = FALSE;
-  $replacementLine = $removalIndex = '';
-  $lineOffset = 0;
-  if (isset($variableRecord['StartLine']) && isset($configLines[$variableRecord['StartLine']])) {
-    $replacementLine = '$'.$variableName.' = '.$newValue.';';
-    $configLines[$variableRecord['StartLine']] = $replacementLine;
-    // / Blank every continuation line of a multi line assignment rather than deleting it,
-    // / so every later line number in the parse remains correct.
-    $lineOffset = (int)$variableRecord['StartLine'] + 1;
-    while ($lineOffset <= (int)$variableRecord['EndLine']) {
-      $configLines[$lineOffset] = NULL;
-      $lineOffset++; }
+  $ChangedContents = (string)$configContents;
+  $replacedTo = 0;
+  if (isset($variableRecord['Begin']) && isset($variableRecord['End']) && substr($ChangedContents, (int)$variableRecord['Begin'], strlen((string)$variableName) + 1) === '$'.$variableName) {
+    $replacedTo = ($isReset ? (int)$variableRecord['CommentEnd'] : (int)$variableRecord['End']);
+    $ChangedContents = substr_replace($ChangedContents, '$'.$variableName.' = '.$newValue.';', (int)$variableRecord['Begin'], $replacedTo - (int)$variableRecord['Begin']);
     $AssignmentWasReplaced = TRUE; }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $replacementLine, $removalIndex, $lineOffset, $variableRecord, $variableName, $newValue);
-  return $AssignmentWasReplaced; }
+  // / $ChangedContents is not purged, because it is a return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $replacedTo, $configContents, $variableRecord, $variableName, $newValue, $isReset);
+  return array($AssignmentWasReplaced, $ChangedContents); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -656,7 +829,7 @@ function updateConfigSection($sectionName, $sectionModel, $detectedVariables, &$
           if ((string)$variableModel['Default'] === '' or !isset($detectedVariables[$variableName]) or configVariableIsByHand($variableModel)) continue;
           list ($valueIsValid, $formattedValue) = formatConfigValue($variableModel['Type'], $variableModel['Default']);
           if ($valueIsValid) {
-            $pendingChanges[$variableName] = array('Section' => $sectionName, 'Value' => $formattedValue, 'Record' => $detectedVariables[$variableName]);
+            $pendingChanges[$variableName] = array('Section' => $sectionName, 'Value' => $formattedValue, 'Record' => $detectedVariables[$variableName], 'IsReset' => TRUE);
             $ChangesCollected++; } }
         print('   Queued '.$ChangesCollected.' reset(s). Nothing is written until you finish.'.$Lol); }
       else if (strpos($operatorChoice, 'reset ') === 0) {
@@ -669,7 +842,7 @@ function updateConfigSection($sectionName, $sectionModel, $detectedVariables, &$
           list ($valueIsValid, $formattedValue) = formatConfigValue($sectionModel['Variables'][$variableName]['Type'], $sectionModel['Variables'][$variableName]['Default']);
           if (!$valueIsValid) print('   The default for $'.$variableName.' could not be formatted. Nothing queued.'.$Lol);
           else {
-            $pendingChanges[$variableName] = array('Section' => $sectionName, 'Value' => $formattedValue, 'Record' => $detectedVariables[$variableName]);
+            $pendingChanges[$variableName] = array('Section' => $sectionName, 'Value' => $formattedValue, 'Record' => $detectedVariables[$variableName], 'IsReset' => TRUE);
             $ChangesCollected++;
             print('   Queued $'.$variableName.' = '.$formattedValue.$Lol); } } }
       else if (strpos($operatorChoice, 'set ') === 0) {
@@ -722,24 +895,24 @@ function configVariableCase($typedName, $sectionModel, $detectedVariables) {
 
 // / -----------------------------------------------------------------------------------
 // / A function to apply a collected change set to a configuration file.
-// / Accepts the file path, the detected sections & the pending change set, in that order.
-// / Returns a success boolean & the number of assignments replaced, in that order.
+// / Accepts the file path & the pending change set, in that order.
+// / Returns a success boolean & the number of assignments replaced or added, in that order.
 // / A backup is taken first, always, without being asked for. An operator who wanted this
 // / to be reversible & did not think to ask is the operator who most needs it to be.
-// / Every change is placed by the file as it stands when it is made, not as it was read.
-// / A setting added moves every line after it, so the reading moves with it, & the next setting added
-// / to the same section goes after it, in the order the change set holds them.
-function applyConfigChanges($configPath, $detectedSections, $pendingChanges) {
+// / A change with a Record names a setting the file holds, & its value is replaced where the file has it.
+// / One with none names a setting the file does not contain, & it is ADDED rather than skipped. Skipping it is what made a repair do nothing.
+// / Every change is placed by the text as it stands when it is made. The values are replaced from the end of the file backwards, so
+// / each still is where it was read, & a setting added to a section goes after the one added before it, in the order the change set holds them.
+// / The new file takes the place of the old one only once proveConfigChange() has PHP load both, from v5.1.8.
+function applyConfigChanges($configPath, $pendingChanges) {
   // / Set variables.
   global $Lol, $EnableMemoryProtection;
   $ChangesWereApplied = FALSE;
   $ChangesApplied = 0;
-  $insertIndex = $lineCount = 0;
-  $configLines = array();
-  $variableName = $backupPath = $backupStamp = $newContents = '';
-  $changeRecord = array();
-  $backupSucceeded = FALSE;
-  $backupNumber = 0;
+  $variableName = $backupPath = $backupStamp = $newContents = $stagedPath = $proofNotice = $foundSection = '';
+  $changeRecord = $detectedSections = $foundRecord = $replacedAt = $changedNames = $addedNames = $followingNames = array();
+  $backupSucceeded = $sectionsWereRead = $changeWasMade = $stageIsReady = $changeIsProven = FALSE;
+  $backupNumber = $replacedOffset = 0;
   if (empty($pendingChanges)) print($Lol.'No changes were queued. Nothing was written.'.$Lol);
   else {
     // / Two changes made in one second each keep a backup of their own, from v5.1.0. Both were named for the second
@@ -750,30 +923,34 @@ function applyConfigChanges($configPath, $detectedSections, $pendingChanges) {
     $backupSucceeded = backupConfigFile($configPath, $backupPath);
     if (!$backupSucceeded) print($Lol.'A backup could not be taken, so nothing was written.'.$Lol);
     else {
-      $configLines = file($configPath, FILE_IGNORE_NEW_LINES);
+      $newContents = (string)@file_get_contents($configPath);
+      list ($sectionsWereRead, $detectedSections) = readConfigSections($newContents);
       foreach ($pendingChanges as $variableName => $changeRecord) {
-        // / A change with no record names a setting the file does not contain, & it is
-        // / ADDED rather than skipped. Skipping it is what made a repair do nothing.
-        if (!isset($changeRecord['Record']) or !isset($changeRecord['Record']['StartLine'])) {
-          $insertIndex = configAdditionIndex($configLines, $changeRecord['Section'], $detectedSections);
-          $lineCount = count($configLines);
-          if (appendConfigAssignment($configLines, $variableName, $changeRecord['Value'], $changeRecord['Section'], $detectedSections)) {
-            $ChangesApplied++;
-            $detectedSections = noteConfigAddition($detectedSections, $insertIndex, count($configLines) - $lineCount, $variableName, $changeRecord['Value'], $changeRecord['Section']); } }
+        list ($foundSection, $foundRecord) = findConfigVariable($detectedSections, $variableName);
+        if (empty($changeRecord['Record'])) $addedNames[] = (string)$variableName;
         else {
-          // / The setting is changed where the file holds it now, which a setting added above it has moved.
-          if (isset($detectedSections[$changeRecord['Section']]['Variables'][$variableName]['StartLine'])) $changeRecord['Record'] = $detectedSections[$changeRecord['Section']]['Variables'][$variableName];
-          if (replaceConfigAssignment($configLines, $changeRecord['Record'], $variableName, $changeRecord['Value'])) $ChangesApplied++; } }
-      // / A blanked continuation line is dropped here rather than during the replacement,
-      // / so every line number stayed correct while the replacements were being made.
-      $newContents = implode(PHP_EOL, array_filter($configLines, function($lineText) { return $lineText !== NULL; })).PHP_EOL;
-      if (writeConfigFile($configPath, $newContents)) {
+          $changedNames[] = (string)$variableName;
+          if ($foundSection !== '') $replacedAt[(int)$foundRecord['Begin']] = array((string)$variableName, $foundRecord); } }
+      krsort($replacedAt);
+      foreach ($replacedAt as $replacedOffset => $changeRecord) {
+        list ($changeWasMade, $newContents) = replaceConfigAssignment($newContents, $changeRecord[1], $changeRecord[0], $pendingChanges[$changeRecord[0]]['Value'], !empty($pendingChanges[$changeRecord[0]]['IsReset']));
+        if ($changeWasMade) $ChangesApplied++; }
+      foreach ($addedNames as $variableName) {
+        list ($changeWasMade, $newContents) = appendConfigAssignment($newContents, $variableName, $pendingChanges[$variableName]['Value'], $pendingChanges[$variableName]['Section']);
+        if ($changeWasMade) $ChangesApplied++; }
+      list ($stageIsReady, $stagedPath) = stageConfigFile($configPath, $newContents);
+      if ($stageIsReady) list ($changeIsProven, $proofNotice, $followingNames) = proveConfigChange($configPath, $stagedPath, $changedNames, $addedNames);
+      if ($changeIsProven && placeConfigFile($stagedPath, $configPath)) {
         $ChangesWereApplied = TRUE;
         print($Lol.'Wrote '.$ChangesApplied.' change(s) to '.$configPath.'.'.$Lol);
+        if (!empty($followingNames)) print('$'.implode(' & $', $followingNames).' changed too, because the value is written from one that did.'.$Lol);
+        print('PHP reads every other setting as it did before.'.$Lol);
         print('The previous configuration is at '.$backupPath.'.'.$Lol); }
-      else print($Lol.'The configuration could not be written. The original is untouched.'.$Lol); } }
+      else {
+        if ($proofNotice !== '') print($Lol.$proofNotice.$Lol.'Edit it by hand. Error 32018 or 32019 in Documentation/ERROR_DESCRIPTIONS.txt says what to look for.'.$Lol);
+        print($Lol.'The configuration could not be written. The original is untouched.'.$Lol); } } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $configLines, $variableName, $backupPath, $backupStamp, $backupNumber, $newContents, $changeRecord, $backupSucceeded, $insertIndex, $lineCount, $configPath, $detectedSections, $pendingChanges);
+  purgeSensitiveMemory($EnableMemoryProtection, $variableName, $backupPath, $backupStamp, $backupNumber, $newContents, $stagedPath, $proofNotice, $foundSection, $changeRecord, $detectedSections, $foundRecord, $replacedAt, $replacedOffset, $changedNames, $addedNames, $followingNames, $backupSucceeded, $sectionsWereRead, $changeWasMade, $stageIsReady, $changeIsProven, $configPath, $pendingChanges);
   return array($ChangesWereApplied, $ChangesApplied); }
 // / -----------------------------------------------------------------------------------
 
@@ -839,6 +1016,7 @@ function verifyConfigAuthenticity($detectedSections) {
 // / So nothing granted here can be turned into privilege.
 // / Granting the web server user manage-units on the system bus instead would let that account start a service with User=root.
 // / Every step is idempotent & is safe to run again.
+// / This does not use sandboxCommand(), because loginctl & systemctl change the host's own service manager, which is their whole purpose.
 function enableConversionLimits() {
   // / Set variables.
   global $ApacheUser, $RunningAsRoot, $Lol, $EnableMemoryProtection;
@@ -933,6 +1111,7 @@ function enableConversionLimits() {
 // / With one command per name, find sets a folder's mode before it reads what is inside, so every name is reached through a folder only root can change.
 // / A file with more than one name is left alone, because changing the owner or the mode of one name changes every other.
 // / It is named in a warning, & the trust check that ends -fp refuses the tree until it is removed.
+// / This does not use sandboxCommand(), because find changes the owner & mode of the application's own files, which only the host can do.
 function applyCodeRole($treePath, $prunedPaths) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -1022,6 +1201,7 @@ function removeRetiredPaths($retiredPaths) {
 // / needs to read it, so nothing else can. It is walked the same way as an installation, top
 // / down & one name at a time, & a file with more than one name is left alone, for the reasons
 // / given at applyCodeRole. The caller has already refused a tree another account could replace.
+// / This does not use sandboxCommand(), because find changes the owner & mode of the application's own files, which only the host can do.
 function applyRootOnlyRole($treePath) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -1220,6 +1400,7 @@ function locationDiffersFromRole($locationPath, $roleName, $webAccount, $prunedP
     foreach ((array)$prunedPaths as $prunedPath) $pruneExpression .= ' -path '.escapeshellarg(addcslashes((string)$prunedPath, '*?[]\\')).' -prune -o';
     // / The walk gives every name but a file with more than one name to root, & sets the mode of
     // / every folder & of every file with one name, so those are what is compared.
+    // / This does not use sandboxCommand(), because find reads the owner & mode of the application's own files, which a sandbox would hide.
     exec($findPrefix.$pruneExpression.' \( \( ! \( -type f -links +1 \) \( ! -user 0 -o ! -group 0 \) \) -o \( -type d ! -perm '.$folderMode.' \) -o \( -type f -links 1 ! -perm '.$fileMode.' \) \) -print -quit 2>/dev/null', $commandOutput, $commandExitCode);
     $LocationDiffers = ($commandExitCode !== 0 or count($commandOutput) > 0); }
   else if ($roleName === 'data-root') $LocationDiffers = ((int)$folderStatus['uid'] !== 0 or (int)$folderStatus['gid'] !== 0 or $folderPermissions !== 0755);
@@ -1586,7 +1767,7 @@ function runConfigUtility($suppliedPath, $utilityMode, $modeTarget, $operatorCon
   $formattedValue = '';
   $changesApplied = 0;
   $stampChange = $settingsLeftMissing = array();
-  $conflictLines = $inertLines = array();
+  $conflictLines = $inertLines = $repeatedSettings = array();
   list ($targetWasResolved, $configTarget) = resolveConfigTarget($suppliedPath);
   // / A missing file is every setting missing, so repair is the mode that answers it, with a working default.
   // / Any other mode has nothing to work on & says so.
@@ -1631,6 +1812,9 @@ function runConfigUtility($suppliedPath, $utilityMode, $modeTarget, $operatorCon
         list ($sectionsAreTrusted, $validationFindings) = validateConfigSections($configModel, $detectedSections);
         print($Lol.'Sections'.$Lol);
         foreach ($validationFindings as $finding) print('  '.str_pad($finding['Status'], 13).str_pad($finding['Section'], 36).$finding['Detail'].$Lol);
+        // / A setting set twice is named, from v5.1.8, because PHP takes the last & the other reads as though it counted.
+        $repeatedSettings = describeRepeatedSettings($detectedSections);
+        if (!empty($repeatedSettings)) print($Lol.'Settings set more than once'.$Lol.'  '.implode($Lol.'  ', $repeatedSettings).$Lol);
         list ($configIsCoherent, $dependencyFindings) = validateConfigDependencies($configModel, $detectedSections);
         // / What the Engine's own state makes of the file is printed with what one setting says of another, as accounts without email are.
         $engineFindings = findEngineConfigContradictions($detectedSections);
@@ -1678,8 +1862,8 @@ function runConfigUtility($suppliedPath, $utilityMode, $modeTarget, $operatorCon
                 // / Reading it unconditionally raised an undefined key warning naming the
                 // / very setting that was missing, which read like a fault in the utility
                 // / rather than the thing it had correctly found.
-                // / applyConfigChanges treats a record with no StartLine as one to ADD.
-                if ($valueIsValid) $pendingChanges[$variableName] = array('Section' => $sectionName, 'Value' => $formattedValue, 'Record' => $foundRecord); } }
+                // / applyConfigChanges treats an empty record as a setting to ADD.
+                if ($valueIsValid) $pendingChanges[$variableName] = array('Section' => $sectionName, 'Value' => $formattedValue, 'Record' => $foundRecord, 'IsReset' => ($utilityMode !== 'repair')); } }
             // / A repair that completes the file raises its stamp too, & one that cannot names what it leaves missing, as planConfigRepairOutcome() decides.
             if ($utilityMode === 'repair') list ($settingsLeftMissing, $stampIsRaised, $stampChange) = planConfigRepairOutcome($configModel, $detectedSections, $pendingChanges, $detectedConfigVersion);
             // / The core refuses to run until every one of them is in the file, so each is named.
@@ -1706,14 +1890,14 @@ function runConfigUtility($suppliedPath, $utilityMode, $modeTarget, $operatorCon
               if ($operatorChoice !== 'YES') print($Lol.'Cancelled. Nothing was written.'.$Lol.$Lol);
               else {
                 if ($stampIsRaised) $pendingChanges['ConfigVersion'] = $stampChange;
-                list ($changesWereApplied, $changesApplied) = applyConfigChanges($configTarget, $detectedSections, $pendingChanges);
+                list ($changesWereApplied, $changesApplied) = applyConfigChanges($configTarget, $pendingChanges);
                 // / A repair that leaves a setting missing has not repaired the file, whatever it wrote.
                 $UtilityCompleted = ($changesWereApplied && empty($settingsLeftMissing)); } }
             else {
               if ($stampIsRaised) {
                 print($Lol.'The version stamp moves from v'.ltrim($detectedConfigVersion, 'vV').' to v'.ltrim((string)$RequiredConfigVersion, 'vV').'.'.$Lol);
                 $pendingChanges['ConfigVersion'] = $stampChange; }
-              list ($changesWereApplied, $changesApplied) = applyConfigChanges($configTarget, $detectedSections, $pendingChanges);
+              list ($changesWereApplied, $changesApplied) = applyConfigChanges($configTarget, $pendingChanges);
               $UtilityCompleted = ($changesWereApplied && empty($settingsLeftMissing)); } }
           else if ($utilityMode === 'reset-variable') {
             $variableName = ltrim(trim((string)$modeTarget), '$');
@@ -1724,10 +1908,10 @@ function runConfigUtility($suppliedPath, $utilityMode, $modeTarget, $operatorCon
                 $byHandRefused = TRUE;
                 continue; }
               list ($valueIsValid, $formattedValue) = formatConfigValue($sectionModel['Variables'][$variableName]['Type'], $sectionModel['Variables'][$variableName]['Default']);
-              if ($valueIsValid) $pendingChanges[$variableName] = array('Section' => $sectionName, 'Value' => $formattedValue, 'Record' => $detectedSections[$sectionName]['Variables'][$variableName]); }
+              if ($valueIsValid) $pendingChanges[$variableName] = array('Section' => $sectionName, 'Value' => $formattedValue, 'Record' => $detectedSections[$sectionName]['Variables'][$variableName], 'IsReset' => TRUE); }
             if ($byHandRefused) print($Lol.'$'.$variableName.' is changed only by editing config.php.'.$Lol.'Nothing was done.'.$Lol.$Lol);
             else if (empty($pendingChanges)) print($Lol.'$'.$variableName.' is unknown to this utility, has no default, or is not in this file.'.$Lol.'Nothing was done.'.$Lol.$Lol);
-            else { list ($changesWereApplied, $changesApplied) = applyConfigChanges($configTarget, $detectedSections, $pendingChanges); $UtilityCompleted = $changesWereApplied; } }
+            else { list ($changesWereApplied, $changesApplied) = applyConfigChanges($configTarget, $pendingChanges); $UtilityCompleted = $changesWereApplied; } }
           else {
             // / Interactive. Walk every section, collect changes, apply once at the end.
             print($Lol.'Walk each section & queue changes. Nothing is written until the end.'.$Lol);
@@ -1740,9 +1924,9 @@ function runConfigUtility($suppliedPath, $utilityMode, $modeTarget, $operatorCon
               foreach ($pendingChanges as $variableName => $sectionModel) print('  $'.str_pad($variableName, 36).$sectionModel['Value'].$Lol);
               $operatorChoice = promptOperator($Lol.'Type YES to write them. Anything else cancels. ');
               if ($operatorChoice !== 'YES') print($Lol.'Cancelled. Nothing was written.'.$Lol.$Lol);
-              else { list ($changesWereApplied, $changesApplied) = applyConfigChanges($configTarget, $detectedSections, $pendingChanges); $UtilityCompleted = $changesWereApplied; } } } } } } }
+              else { list ($changesWereApplied, $changesApplied) = applyConfigChanges($configTarget, $pendingChanges); $UtilityCompleted = $changesWereApplied; } } } } } } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $generatedOk, $generatedCount, $foundSection, $foundRecord, $changeName, $changeRecord, $configTarget, $detectedConfigVersion, $sectionName, $variableName, $operatorChoice, $configModel, $detectedSections, $validationFindings, $dependencyFindings, $engineFindings, $pendingChanges, $sectionModel, $variableModel, $finding, $targetWasResolved, $parseSucceeded, $configIsAuthentic, $sectionsAreTrusted, $configIsCoherent, $valueIsValid, $changesWereApplied, $byHandRefused, $formattedValue, $changesApplied, $stampIsRaised, $stampChange, $settingsLeftMissing, $conflictLines, $inertLines, $suppliedPath, $utilityMode, $modeTarget, $operatorConfirmed);
+  purgeSensitiveMemory($EnableMemoryProtection, $generatedOk, $generatedCount, $foundSection, $foundRecord, $changeName, $changeRecord, $configTarget, $detectedConfigVersion, $sectionName, $variableName, $operatorChoice, $configModel, $detectedSections, $validationFindings, $dependencyFindings, $engineFindings, $repeatedSettings, $pendingChanges, $sectionModel, $variableModel, $finding, $targetWasResolved, $parseSucceeded, $configIsAuthentic, $sectionsAreTrusted, $configIsCoherent, $valueIsValid, $changesWereApplied, $byHandRefused, $formattedValue, $changesApplied, $stampIsRaised, $stampChange, $settingsLeftMissing, $conflictLines, $inertLines, $suppliedPath, $utilityMode, $modeTarget, $operatorConfirmed);
   return $UtilityCompleted; }
 // / -----------------------------------------------------------------------------------
 // / A function to find a setting anywhere in a configuration file.
@@ -2259,7 +2443,7 @@ function installListenerService($enableService, $startIfStopped = FALSE) {
         errorEntry('The listener service unit could not be written to '.$unitPath.'!', 32013, FALSE); }
       else {
         @chmod($unitPath, 0644);
-        // / These two run unsandboxed & convention 22 requires that to be said.
+        // / Each of these two does not use sandboxCommand(), & convention 22 requires the reason to be said.
         // / systemctl changes the state of the host, which is the whole purpose of running
         // / it, & a namespace that isolated it from the host would leave it nothing to do.
         // / Neither command takes an argument that came from anywhere but this file.
@@ -2269,6 +2453,7 @@ function installListenerService($enableService, $startIfStopped = FALSE) {
           $commandOutput = array();
           // / --now is what starts it, & it is passed only when starting was asked for.
           // / enable alone writes the boot state & leaves a stopped service stopped.
+          // / This does not use sandboxCommand(), for the reason above.
           exec('systemctl enable '.($startIfStopped ? '--now ' : '').engineApplicationSlug().'-listener 2>&1', $commandOutput, $commandExitCode);
           if ($commandExitCode === 0) {
             $ServiceWasInstalled = TRUE;
@@ -2304,6 +2489,7 @@ function installListenerService($enableService, $startIfStopped = FALSE) {
 // / anybody is looking.
 // / systemd is required. A host without it gets nothing, & that is not a failure. The
 // / manager still runs by hand, which is the documented alternative.
+// / This does not use sandboxCommand(), because systemctl changes the state of the host's own service manager, which is its whole purpose.
 function installEnvironmentTimer($enableTimer) {
   // / Set variables.
   global $RunningAsRoot, $Lol, $EnableMemoryProtection;
@@ -2382,7 +2568,7 @@ function applicationCalendarIsReadable($calendarText) {
     $CalendarIsReadable = TRUE;
     $analyzeBinary = locateDependency('systemd-analyze');
     if ($analyzeBinary !== '') {
-      // / This runs unsandboxed & convention 22 requires that to be said.
+      // / This does not use sandboxCommand(), & convention 22 requires the reason to be said.
       // / It asks the host's own systemd what it reads, which nothing in a namespace could answer.
       // / It reads no file & changes nothing, & the one value it is handed is held to the characters above & escaped.
       exec(escapeshellarg($analyzeBinary).' calendar '.escapeshellarg($calendarText).' 2>&1', $commandOutput, $commandExitCode);
@@ -2724,7 +2910,7 @@ function installApplicationTimers($installMissing) {
       print('  '.str_pad('', 12).'  sudo systemctl restart '.$timerUnit.$Lol);
       print('  '.str_pad('', 12).'systemd may start the command at once, where the new calendar names a time since its last run.'.$Lol); } }
   if ($unitsWereWritten) {
-    // / This runs unsandboxed, as every systemctl call does, because reloading the host's service
+    // / This does not use sandboxCommand(), as no systemctl call does, because reloading the host's service
     // / manager is its whole purpose. It takes no argument from anywhere.
     exec('systemctl daemon-reload 2>&1', $commandOutput, $commandExitCode);
     if ($commandExitCode !== 0) warningEntry('The timers of '.engineApplicationName().' were written & systemd could not be told to read them again. '.printableText(implode(' ', $commandOutput), TRUE)); }
@@ -3042,6 +3228,7 @@ function retireApplicationTree($applicationPath, $backupLoc) {
   $backupIsUsable = ($parentIsTrusted && $resolvedParent === dirname($backupPath) && !$backupOverlaps);
   // / The backup before it is removed first. A link there is removed as a link, & a folder only
   // / when it is not a system folder, because a misconfigured backup would empty that instead.
+  // / This does not use sandboxCommand(), because it removes the application's own backup, which only the host can reach.
   if ($backupIsUsable && (is_link($backupPath) or (file_exists($backupPath) && pathIsSafeToModifyRecursively($backupPath)))) exec('rm -rf '.escapeshellarg($backupPath).' 2>&1');
   if ($backupIsUsable && !file_exists($backupPath) && !is_link($backupPath) && @rename($applicationPath, $backupPath)) {
     $TreeWasKept = TRUE;
@@ -3233,6 +3420,7 @@ function installApplicationTree($sourceTree, $applicationLoc, $backupLoc) {
           if ($TreeWasInstalled && !$treeWasKept && $asidePath !== '') list ($oldWasRemoved, $removalNotice) = removeTreeWithoutFollowing($asidePath);
           if ($TreeWasInstalled && !$treeWasKept && $asidePath !== '' && !$oldWasRemoved) warningEntry('The installation it replaced is left at '.$asidePath.', & could not be removed. '.$removalNotice.' Remove it by hand.'); }
         // / A staged copy that was not moved into place is removed. It is root's & only root can enter it.
+        // / This does not use sandboxCommand(), because it removes the application's own staged tree, which only the host can reach.
         if (!$TreeWasInstalled && is_dir($stagedPath)) exec('rm -rf '.escapeshellarg($stagedPath).' 2>&1'); } } }
   // / A failure is set only where installing was attempted, & it is the notice the caller is handed.
   if ($installFailure !== '') {
@@ -3606,6 +3794,7 @@ function apacheIsRunning($controlBinary) {
   $processId = 0;
   $outputLine = $serverRoot = $pidPath = $pidFolder = $pidText = $processName = $readNotice = '';
   $pidWasRead = FALSE;
+  // / This does not use sandboxCommand(), because it asks the web server how it runs, which nothing in a namespace could answer.
   exec(escapeshellarg((string)$controlBinary).' -t -D DUMP_RUN_CFG 2>/dev/null', $commandOutput, $commandExitCode);
   foreach ($commandOutput as $outputLine) {
     if (preg_match('/^ServerRoot: "(.+)"$/', trim((string)$outputLine), $pathMatch) === 1) $serverRoot = $pathMatch[1];
@@ -3652,6 +3841,7 @@ function apacheIsRunning($controlBinary) {
 // / A name the kernel cannot read as a plain file is left as it is & reported, because a file never examined cannot be put back.
 // / Only a running server is reloaded, & apacheIsRunning() says why.
 // / The file, the loader it lets run & the words it prints are named for the application.
+// / This does not use sandboxCommand(), because it asks the web server to test its own configuration & to reload it, which only the host can do.
 function verifyApacheConfiguration($mayRepair) {
   // / Set variables.
   global $RunningAsRoot, $Lol, $Verbose, $EnableMemoryProtection, $DirSep;
@@ -3938,6 +4128,7 @@ function downloadUpdatePackage($targetURL, $downloadPath) {
     .' -H '.escapeshellarg('User-Agent: '.engineApplicationName().'-Updater')
     .' -o '.escapeshellarg($downloadPath)
     .' '.escapeshellarg($targetURL).' 2>/dev/null';
+// / This does not use sandboxCommand(), because it fetches the application's update over the network, which a sandbox with no network cannot reach.
   exec($curlCommand, $curlOutput, $curlExitCode);
   // / curl exits 22 on an HTTP error, which for a tag means the tag does not exist.
   if ($curlExitCode === 22) errorEntry('The requested update version does not exist at the update source!', 29002, FALSE);
@@ -3951,10 +4142,12 @@ function downloadUpdatePackage($targetURL, $downloadPath) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to find every setting a configuration file assigns, from v5.1.2ur.
+// / A function to find every setting a configuration file assigns, from v5.1.7.
 // / Accepts the file's contents. Returns whether the file could be read & the settings it assigns, in that order.
 // / Each setting is a record of its name, where its value starts, the value's length in bytes, the value as it is written, the
 // / value without its comments & spaces, & whether it is an array. They are listed in the order the file assigns them.
+// / From v5.1.8 a record says too where the statement begins, at its dollar sign, & ends, after its semicolon, where the comment
+// / behind it on the same line ends, which is where the statement does if there is none, & which settings its value names.
 // /
 // / The file is read with PHP's tokenizer & never run, so a value written on several lines is found whole, & a semicolon, a
 // / dollar sign or a brace inside a string or a comment is never taken for code.
@@ -3970,7 +4163,9 @@ function readConfigSettings($configContents) {
   $configToken = NULL;
   $tokenType = $tokenText = $settingName = $plainValue = $readingState = '';
   $byteOffset = $braceDepth = $valueDepth = $valueStart = $valueEnd = 0;
-  $valueIsArray = $tokenIsQuiet = FALSE;
+  $statementStart = 0;
+  $valueUses = array();
+  $valueIsArray = $tokenIsQuiet = $commentIsAwaited = FALSE;
   if (function_exists('token_get_all')) {
     $configTokens = token_get_all((string)$configContents);
     $SettingsWereRead = TRUE;
@@ -3980,13 +4175,18 @@ function readConfigSettings($configContents) {
       $tokenType = is_array($configToken) ? $configToken[0] : $configToken;
       $tokenText = is_array($configToken) ? $configToken[1] : $configToken;
       $tokenIsQuiet = (is_array($configToken) && in_array($configToken[0], array(T_WHITESPACE, T_COMMENT, T_DOC_COMMENT, T_OPEN_TAG), TRUE));
+      // / Each comment behind a setting is that setting's, up to the end of the line or to whatever comes next on it.
+      // / PHP before 8 counts the line break into a comment that ends with one, & that break is not the comment's.
+      if ($commentIsAwaited && in_array($tokenType, array(T_COMMENT, T_DOC_COMMENT), TRUE)) $Settings[count($Settings) - 1]['CommentEnd'] = $byteOffset + strlen(rtrim($tokenText, "\r\n"));
+      if ($commentIsAwaited && (!$tokenIsQuiet or preg_match('/^[ \t]*[\r\n]|[\r\n]$/', $tokenText) === 1)) $commentIsAwaited = FALSE;
       // / A value is read to the semicolon that closes it, whatever it holds & however many lines it takes.
       if ($readingState === 'value') {
         // / An assignment with nothing before its semicolon assigns nothing, & is not a setting.
         if (!$tokenIsQuiet && $tokenType === ';' && $valueDepth === 0 && $valueStart === -1) $readingState = 'statement';
         else if (!$tokenIsQuiet && $tokenType === ';' && $valueDepth === 0) {
-          $settingRecord = array('Name' => $settingName, 'Start' => $valueStart, 'Length' => $valueEnd - $valueStart, 'Text' => (string)substr((string)$configContents, $valueStart, $valueEnd - $valueStart), 'Plain' => $plainValue, 'IsArray' => $valueIsArray);
+          $settingRecord = array('Name' => $settingName, 'Start' => $valueStart, 'Length' => $valueEnd - $valueStart, 'Text' => (string)substr((string)$configContents, $valueStart, $valueEnd - $valueStart), 'Plain' => $plainValue, 'IsArray' => $valueIsArray, 'Begin' => $statementStart, 'End' => $byteOffset + 1, 'CommentEnd' => $byteOffset + 1, 'Uses' => array_values(array_unique($valueUses)));
           array_push($Settings, $settingRecord);
+          $commentIsAwaited = TRUE;
           $readingState = 'statement'; }
         else if (!$tokenIsQuiet) {
           if ($valueStart === -1) {
@@ -3994,18 +4194,21 @@ function readConfigSettings($configContents) {
             $valueIsArray = ($tokenType === T_ARRAY or $tokenType === '['); }
           if (in_array($tokenType, array('(', '[', '{', T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES), TRUE)) $valueDepth++;
           else if (in_array($tokenType, array(')', ']', '}'), TRUE)) $valueDepth--;
+          if (in_array($tokenType, array(T_VARIABLE, T_STRING_VARNAME), TRUE)) $valueUses[] = ltrim($tokenText, '$');
           $plainValue = $plainValue.$tokenText;
           $valueEnd = $byteOffset + strlen($tokenText); } }
       else if (!$tokenIsQuiet) {
         // / Only a statement outside every brace can be a setting.
         if ($readingState === 'statement' && $braceDepth === 0 && $tokenType === T_VARIABLE) {
           $settingName = (string)substr($tokenText, 1);
+          $statementStart = $byteOffset;
           $readingState = 'name'; }
         else if ($readingState === 'name' && $tokenType === '=') {
           $readingState = 'value';
           $valueStart = -1;
           $valueEnd = $valueDepth = 0;
           $plainValue = '';
+          $valueUses = array();
           $valueIsArray = FALSE; }
         else {
           if (in_array($tokenType, array('{', T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES), TRUE)) $braceDepth++;
@@ -4017,7 +4220,7 @@ function readConfigSettings($configContents) {
     if ($readingState === 'value') $SettingsWereRead = FALSE; }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $Settings is not purged, because it is the return value.
-  purgeSensitiveMemory($EnableMemoryProtection, $configTokens, $settingRecord, $configToken, $tokenType, $tokenText, $settingName, $plainValue, $readingState, $byteOffset, $braceDepth, $valueDepth, $valueStart, $valueEnd, $valueIsArray, $tokenIsQuiet, $configContents);
+  purgeSensitiveMemory($EnableMemoryProtection, $configTokens, $settingRecord, $configToken, $tokenType, $tokenText, $settingName, $plainValue, $readingState, $byteOffset, $braceDepth, $valueDepth, $valueStart, $valueEnd, $statementStart, $valueUses, $valueIsArray, $tokenIsQuiet, $commentIsAwaited, $configContents);
   return array($SettingsWereRead, $Settings); }
 // / -----------------------------------------------------------------------------------
 
@@ -4026,15 +4229,15 @@ function readConfigSettings($configContents) {
 // / The NEW file provides the structure, the comments & the set of settings that exist.
 // / The OLD file provides the values, for every setting that exists in both.
 // / A setting that is new in this release keeps the new default.
-// / A setting that was removed in this release is discarded with the old file, & is named, from v5.1.2ur.
+// / A setting that was removed in this release is discarded with the old file, & is named, from v5.1.7.
 // / A setting whose name was corrected is treated as a removal & an addition. No attempt
 // / is made to guess that two differently spelled names mean the same thing.
 // /
 // / Arrays are not merged, so the new default is kept & the difference is reported.
 // / An array cannot be rewritten without reformatting it, which would destroy the alignment & comments in the new file.
 // / The administrator is told which arrays differed, so an intentional change can be reapplied by hand.
-// / Each file is read by readConfigSettings(), from v5.1.2ur, so a setting written on several lines is found as one on a line is.
-// / Until v5.1.2ur a pattern needing the whole setting on one line was used, & an array on several lines was reset unnamed.
+// / Each file is read by readConfigSettings(), from v5.1.7, so a setting written on several lines is found as one on a line is.
+// / Until v5.1.7 a pattern needing the whole setting on one line was used, & an array on several lines was reset unnamed.
 // / A value is replaced where it is written, & nothing else in the new file is touched, so every comment & alignment survives.
 // / Returns whether it worked, the values carried over, the arrays reset & the settings dropped, in that order.
 function mergeConfigFile($oldConfigPath, $newConfigPath) {
@@ -4090,6 +4293,31 @@ function mergeConfigFile($oldConfigPath, $newConfigPath) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to give a release that brings no config.php the installation's own, from v5.1.8.
+// / Accepts the installation's config.php & the path it takes in the release, which nothing may be at. Returns TRUE where the copy is whole.
+// / An application may ship none on purpose, so that unpacking a release over an installation leaves the one there. Its update does the same:
+// / the file goes across whole, its arrays, its comments & everything else an administrator wrote in it included, & the release's own
+// / --config --repair then adds what the release needs that the file lacks. Purple_Team NCR-0042.
+// / Each is read & written without following a link, as root reads & writes any file. The copy is root's & 0644, as config.php is.
+function carryConfigFile($installedPath, $releasePath) {
+  // / Set variables.
+  global $Verbose, $EnableMemoryProtection;
+  $ConfigWasCarried = $configWasRead = $configWasWritten = FALSE;
+  $configText = $readNotice = $writeNotice = '';
+  // / config.php is some tens of kilobytes, so 16 MiB is more than any will be.
+  list ($configWasRead, $configText, $readNotice) = readFileWithoutFollowing((string)$installedPath, 16777216);
+  if (!$configWasRead or $configText === '') errorEntry('Could not read a configuration file during the merge!', 29006, FALSE);
+  else {
+    list ($configWasWritten, $writeNotice) = writeFileWithoutFollowing((string)$releasePath, $configText, 0644);
+    if ($configWasWritten) $ConfigWasCarried = TRUE;
+    else errorEntry('Could not write the merged configuration file!', 29008, FALSE); }
+  if ($Verbose) logEntry('Configuration carried across: '.($ConfigWasCarried ? 'WHOLE' : 'FAILED. '.trim($readNotice.' '.$writeNotice)).'.');
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $configWasRead, $configWasWritten, $configText, $readNotice, $writeNotice, $installedPath, $releasePath);
+  return $ConfigWasCarried; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to update the application in place.
 // / Called by the -u & --update command line arguments, & never reachable from the web.
 // / Replacing application code needs write access to the installation, which shell access already implies.
@@ -4103,18 +4331,25 @@ function mergeConfigFile($oldConfigPath, $newConfigPath) {
 // / The work happens beside the installation, in a folder only root can change, & the update refuses to start when that folder is not one.
 // / The staged copy is root's & 0700 until it is in place, so nothing serves it early.
 // / The archive's own owners are ignored, so a release cannot hand a file to another account.
+// /
+// / A release that brings a config.php has the installation's settings merged into it by mergeConfigFile(), & one that brings none is given the
+// / installation's whole by carryConfigFile(), from v5.1.8. Once it is in place its own --config --repair adds each setting it needs that the
+// / file lacks, & changes no other. Until v5.1.8 such an application could not be updated here at all.
+// /
+// / This does not use sandboxCommand(), because it replaces the installation itself. It unpacks the project's own release, moves & removes the application's own trees, & runs the new entry point's -fp.
 function updateApplication($requestedVersion) {
   // / Set variables.
   global $InstLoc, $ProprietaryLoc, $DirSep, $EngineApplicationVersion, $AutoUpdateTargetVersion, $EnableAutoUpdates, $BackupLoc, $PermissionLevels, $Lol, $EnableMemoryProtection;
-  $UpdateSucceeded = $targetResolved = $packageDownloaded = $configMerged = $installationIsValid = FALSE;
+  $UpdateSucceeded = $targetResolved = $packageDownloaded = $configMerged = $configIsCarried = $installationIsValid = FALSE;
   $updatePermissionsFixed = $alreadyInstalled = $binaryIsReady = FALSE;
   $binaryStatus = $binaryDetail = '';
   $updateRepairExitCode = 1;
   $swapCompleted = $rolledBack = FALSE;
   $targetVersion = $targetURL = $workDir = $downloadPath = $extractedDir = $stagedDir = $oldDir = $backupOutput = '';
-  $preservedSettings = $changedArrays = $retiredSettings = $extractOutput = $extractedRoots = array();
-  $retiredSetting = '';
-  $extractExitCode = $backupExitCode = 1;
+  $preservedSettings = $changedArrays = $retiredSettings = $addedSettings = $carriedSettings = $repairedSettings = $extractOutput = $extractedRoots = $repairOutput = array();
+  $retiredSetting = $addedSetting = '';
+  $carriedWasRead = $repairedWasRead = FALSE;
+  $extractExitCode = $backupExitCode = $repairExitCode = 1;
   $parentIsTrusted = $backupIsHeld = FALSE;
   $resolvedParent = $trustNotice = $resolvedBackupParent = $backupNotice = '';
   $backupStatus = array();
@@ -4177,8 +4412,11 @@ function updateApplication($requestedVersion) {
         // / A release that does not contain a core is not a release.
         if (!file_exists($extractedDir.$DirSep.engineApplicationEntryPoint())) errorEntry('The update package does not contain '.engineApplicationEntryPoint().'!', 29013, FALSE);
         else {
-          print('Merging configuration ...'.$Lol);
-          list ($configMerged, $preservedSettings, $changedArrays, $retiredSettings) = mergeConfigFile(
+          // / A link at the name is something a release brings, so it is merged, which fails, & is never written through.
+          $configIsCarried = (@lstat($extractedDir.$DirSep.'Resources'.$DirSep.'config.php') === FALSE);
+          print(($configIsCarried ? 'Keeping' : 'Merging').' configuration ...'.$Lol);
+          if ($configIsCarried) $configMerged = carryConfigFile($InstLoc.$DirSep.'Resources'.$DirSep.'config.php', $extractedDir.$DirSep.'Resources'.$DirSep.'config.php');
+          else list ($configMerged, $preservedSettings, $changedArrays, $retiredSettings) = mergeConfigFile(
             $InstLoc.$DirSep.'Resources'.$DirSep.'config.php',
             $extractedDir.$DirSep.'Resources'.$DirSep.'config.php'); } } } }
   // / Carry the live data directory across & perform the swap.
@@ -4225,6 +4463,15 @@ function updateApplication($requestedVersion) {
         $swapCompleted = TRUE; } } }
   // / Validate the swapped installation & roll back if it cannot run.
   if ($swapCompleted) {
+    // / The new release says which settings it needs, & adds those a config.php it did not bring lacks. It refuses every other command until it has
+    // / them, so one that cannot be given them does not answer below, & is rolled back with the installation's own config.php as it was.
+    if ($configIsCarried) {
+      exec('php '.escapeshellarg($InstLoc.$DirSep.engineApplicationEntryPoint()).' --config --repair -y 2>&1', $repairOutput, $repairExitCode);
+      if ($repairExitCode !== 0) warningEntry('The new release could not add the settings it needs to config.php. Its --config --repair said: '.implode(' ', array_slice(array_filter($repairOutput), -3)));
+      // / What it added is read out of the two files, because the utility says how many it wrote & not which.
+      list ($carriedWasRead, $carriedSettings) = readConfigSettings((string)@file_get_contents($oldDir.$DirSep.'Resources'.$DirSep.'config.php'));
+      list ($repairedWasRead, $repairedSettings) = readConfigSettings((string)@file_get_contents($InstLoc.$DirSep.'Resources'.$DirSep.'config.php'));
+      if ($carriedWasRead && $repairedWasRead) $addedSettings = array_values(array_unique(array_diff(array_column($repairedSettings, 'Name'), array_column($carriedSettings, 'Name')))); }
     print('Validating ...'.$Lol);
     $installationIsValid = validateInstallation($InstLoc);
     if (!$installationIsValid) {
@@ -4295,22 +4542,27 @@ function updateApplication($requestedVersion) {
     logEntry('Application updated to '.$targetVersion.' from '.$EngineApplicationVersion.'.');
     print($Lol.'Updated to '.$targetVersion.'.'.$Lol);
     print('The previous installation is preserved at '.$BackupLoc.'.'.$Lol);
+    // / A config.php the release did not bring is the installation's, with nothing reset & nothing dropped, so only what was added is named.
+    if ($configIsCarried) print($Lol.'config.php was kept as it was.'.(count($addedSettings) === 0 ? '' : ' This release needs '.count($addedSettings).' setting(s) it lacked, so each was added at its default.').$Lol);
+    foreach ($addedSettings as $addedSetting) print('  $'.$addedSetting.$Lol);
     if (count($preservedSettings) > 0) print($Lol.count($preservedSettings).' configuration setting(s) were carried over.'.$Lol);
     if (count($changedArrays) > 0) {
       print($Lol.'The following array settings were RESET to the new defaults.'.$Lol);
       print('Reapply any intentional changes by hand.'.$Lol);
       foreach ($changedArrays as $changedArray) print('  $'.$changedArray.$Lol); }
-    // / A setting this release no longer has is named as well, from v5.1.2ur, because its value was dropped.
+    // / A setting this release no longer has is named as well, from v5.1.7, because its value was dropped.
     if (count($retiredSettings) > 0) {
       print($Lol.'The following settings are not in this release, so they were dropped.'.$Lol);
       print('The previous installation at '.$BackupLoc.' still holds them.'.$Lol);
       foreach ($retiredSettings as $retiredSetting) print('  $'.$retiredSetting.$Lol); }
     print($Lol.'Run  php '.engineApplicationEntryPoint().' -v  to confirm the new installation.'.$Lol.$Lol); }
   else if ($rolledBack) print($Lol.'The update failed validation & was rolled back. The previous version is running.'.$Lol.$Lol);
+  // / An update that stopped sooner says so as well, from v5.1.8, because its error is in the log alone. One refused above has said why already.
+  else if (!$UpdateSucceeded && $EnableAutoUpdates && $trustNotice === '') print($Lol.'The update was not installed, & the installation is as it was. The logfile says why.'.$Lol.$Lol);
   // / Remove the temporary working directory whatever the outcome.
   if ($workDir !== '' && is_dir($workDir)) exec('rm -rf '.escapeshellarg($workDir).' 2>&1');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $backupExitCode, $backupOutput, $changedArray, $retiredSettings, $retiredSetting, $targetResolved, $packageDownloaded, $configMerged, $installationIsValid, $swapCompleted, $rolledBack, $targetVersion, $targetURL, $workDir, $downloadPath, $extractedDir, $stagedDir, $oldDir, $preservedSettings, $changedArrays, $extractOutput, $extractedRoots, $extractExitCode, $requestedVersion, $updatePermissionsFixed, $updateRepairExitCode, $alreadyInstalled, $binaryIsReady, $binaryStatus, $binaryDetail, $parentIsTrusted, $resolvedParent, $trustNotice, $backupIsHeld, $resolvedBackupParent, $backupNotice, $backupStatus);
+  purgeSensitiveMemory($EnableMemoryProtection, $configIsCarried, $addedSettings, $addedSetting, $carriedSettings, $repairedSettings, $carriedWasRead, $repairedWasRead, $repairOutput, $repairExitCode, $backupExitCode, $backupOutput, $changedArray, $retiredSettings, $retiredSetting, $targetResolved, $packageDownloaded, $configMerged, $installationIsValid, $swapCompleted, $rolledBack, $targetVersion, $targetURL, $workDir, $downloadPath, $extractedDir, $stagedDir, $oldDir, $preservedSettings, $changedArrays, $extractOutput, $extractedRoots, $extractExitCode, $requestedVersion, $updatePermissionsFixed, $updateRepairExitCode, $alreadyInstalled, $binaryIsReady, $binaryStatus, $binaryDetail, $parentIsTrusted, $resolvedParent, $trustNotice, $backupIsHeld, $resolvedBackupParent, $backupNotice, $backupStatus);
   return $UpdateSucceeded; }
 // / -----------------------------------------------------------------------------------
 
@@ -4415,7 +4667,7 @@ function refreshEnvironmentTimer() {
     else {
       @chmod($servicePath, 0644);
       @chmod($timerPath, 0644);
-      // / This runs unsandboxed, as every systemctl call does, because reloading the host's service
+      // / This does not use sandboxCommand(), as no systemctl call does, because reloading the host's service
       // / manager is its whole purpose. It takes no argument from anywhere.
       exec('systemctl daemon-reload 2>&1', $commandOutput, $commandExitCode);
       $TimerStatus = 'updated';
@@ -4465,7 +4717,7 @@ function handOverToApplication($commandStatus) {
       $phpBinary = ((string)PHP_BINARY !== '') ? (string)PHP_BINARY : 'php';
       $listenerUnitPath = '/etc/systemd/system/'.engineApplicationSlug().'-listener.service';
       $listenerUnitBefore = is_file($listenerUnitPath) ? (string)@file_get_contents($listenerUnitPath) : '';
-      // / This runs unsandboxed, as every systemctl call does, because it reads the host's own
+      // / This does not use sandboxCommand(), as no systemctl call does, because it reads the host's own
       // / service state. It takes no argument but this application's own unit name.
       if ($listenerUnitBefore !== '' && systemdIsUsable()[0]) {
         exec('systemctl is-active --quiet '.escapeshellarg(engineApplicationSlug().'-listener').' 2>&1', $commandOutput, $commandExitCode);
@@ -4475,6 +4727,7 @@ function handOverToApplication($commandStatus) {
       // / The answer is not acted on, because installSandboxBinary() prints the copy's line & warns where it is not ready, & the installed copy's -fp reports what that leaves.
       if (function_exists('installSandboxBinary')) list ($binaryIsReady, $binaryStatus, $binaryDetail) = installSandboxBinary(12);
       print('  '.str_pad('Running', 12).$ApplicationLoc.DIRECTORY_SEPARATOR.engineApplicationEntryPoint().' -fp'.$Lol);
+      // / This does not use sandboxCommand(), because it runs the installed copy's own entry point, which is not a dependency.
       passthru(escapeshellarg($phpBinary).' '.escapeshellarg($ApplicationLoc.DIRECTORY_SEPARATOR.engineApplicationEntryPoint()).' -fp', $childStatus);
       $ExitStatus = (int)$childStatus;
       if ($listenerWasRunning && (string)@file_get_contents($listenerUnitPath) === $listenerUnitBefore) print($Lol.'  '.str_pad('Note', 12).'The listener still runs the release it started with. Restart it.'.$Lol.'  '.str_pad('', 12).'systemctl restart '.engineApplicationSlug().'-listener'.$Lol); } }

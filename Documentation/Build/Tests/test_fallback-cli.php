@@ -1,10 +1,10 @@
 <?php
-// HRProprietary Engine, from v5.1.0ur. The suite of the Pipeline Core's fallback: what the dispatcher does when the first pipeline that
+// HRProprietary Engine, from v5.1.8ur. The suite of the Pipeline Core's fallback: what the dispatcher does when the first pipeline that
 // converts a pair fails & another converts it too, from HRConvert2 v4.4.9, for Purple_Team WO-0015.
 //
 //   sudo bash Documentation/Build/Tests/contained.sh php Documentation/Build/Tests/test_fallback-cli.php [TREE] [EARLIER TREE]
 // Run it from the root of the application under test. A tree named after it is tested instead, & must be that root. An earlier tree
-// named after that, such as the release before, is the one whose first choices Part 8 compares, & Part 8 is skipped without one.
+// named after that, such as the release before, is the one whose first choices Part 8 compares, & 8.1 & 8.2 are skipped without one.
 //
 // The Pipeline Core's dispatcher & everything it asks of itself are lifted out of the tree exactly as the tree has it, & so are
 // limitCommand() & resolveConversionRuntime(), into a namespace where stand-ins answer for the gate, the Dependency Core & the host.
@@ -62,8 +62,14 @@ function verifySystemdRun(...$arguments) { notHere('verifySystemdRun'); }
 function resolveConversionLimit(...$arguments) { notHere('resolveConversionLimit'); }
 function sandboxProfileAsks(...$arguments) { notHere('sandboxProfileAsks'); }
 function namesInSentence($nameList) { return implode(' & ', (array)$nameList); }
+// What the Engine would tell the listener a job runs now, from v5.1.8. Here it is a list a check can read.
+$NamesGiven = $JobOutcomes = array();
+function nameRunningJob($pipelineName) { global $NamesGiven; $NamesGiven[] = $pipelineName; return TRUE; }
 
 liftFunctions($tree.'/Resources/Kernel/kernel.php', array('getChildFunction', 'purgeSensitiveMemory', 'redeclare', 'sanitizeString', 'sanitize', 'getExtension'), array());
+// The day an approval is judged on is the Dependency Core's own, from v5.1.8, where the tree has it.
+$dependencyCoreFile = $tree.'/Resources/Engine/Cores/dependencyCore.php';
+liftFunctions($dependencyCoreFile, functionsHeld($dependencyCoreFile, array('approvalsToday')), array());
 standInFor('fb', array('judgeInputAtGate', 'removeGateFolder', 'loadDependencyKnowledge', 'dependencyIsInstalled', 'readApprovalRecord', 'loadSharedModule',
   'applicationSetting', 'capabilityVerdict', 'locateDependency', 'verifySystemdRun', 'resolveConversionLimit', 'sandboxProfileAsks'));
 liftFunctionsInto('fb', $pipelineCoreFile, array('runConversion', 'resolvePipelineCandidates', 'pipelineClaimsConversion', 'readDeclaredPair', 'readPipelinePairPriorities',
@@ -75,6 +81,9 @@ liftFunctionsInto('fb', $engineFile, array('limitCommand', 'resolveConversionRun
 // resolveConversionRuntime() asks function_exists() whether the Pipeline Core is there, & that names the function outside any namespace, so
 // windowRuntime() is lifted there as well. Both copies are the tree's own, & both read the one window.
 liftFunctions($pipelineCoreFile, array('windowRuntime'), array());
+// The count of how a job's work ended is the tree's own, from v5.1.8, & so is how an operation is run.
+liftFunctions($pipelineCoreFile, functionsHeld($pipelineCoreFile, array('countJobOutcome')), array());
+liftFunctionsInto('fb', $pipelineCoreFile, array('runOperationPipeline'), array());
 
 // Empties the log the test library keeps & hands back what it held.
 function takeLog() { global $TestLog; $held = $TestLog; $TestLog = array(); return $held; }
@@ -360,34 +369,41 @@ takeLog();
 
 // Part 8. The first choice of every pair, against the tree named second, which is the release before. Pair places may put a pipeline
 // after another, & the first pipeline that converts each pair must be the same as it was.
-if ($earlierTree === '') fwrite(STDOUT, 'Part 8 skipped. Name the release before as a second tree to compare every pair\'s first choice.'.PHP_EOL);
-else {
-  $firstChoices = $convertingOrders = array();
-  foreach (array('now' => $tree, 'then' => $earlierTree) as $treeName => $treePath) {
-    $coreText = (string)file_get_contents($treePath.'/Resources/Engine/Cores/pipelineCore.php');
-    $readerNames = array('verifyPipelineComponent', 'validatePipelineDeclarations', 'readPipelineRequirements', 'readPipelineGates', 'resolvePipelineCandidates', 'pipelineClaimsConversion');
-    foreach (array('readDeclaredPair', 'readPipelinePairPriorities', 'readPipelineMayLack') as $readerName) if (strpos($coreText, 'function '.$readerName.'(') !== FALSE) $readerNames[] = $readerName;
-    standInFor($treeName, array('applicationSetting', 'capabilityVerdict'));
-    liftFunctionsInto($treeName, $treePath.'/Resources/Engine/Cores/pipelineCore.php', $readerNames, array());
-    $InstLoc = $treePath;
-    $Pipelines = array();
-    foreach ((array)glob($treePath.'/Resources/Pipelines/*/pipelineConfig.php') as $configPath) {
-      if (preg_match('/\$PipelineVersion\s*=\s*\'([^\']+)\'/', (string)file_get_contents($configPath), $versionFound) !== 1) continue;
-      list ($pipelineIsAvailable, $pipelineRecord) = call_user_func($treeName.'\\verifyPipelineComponent', basename(dirname($configPath)), $versionFound[1]);
-      if ($pipelineIsAvailable && $pipelineRecord['Kind'] === 'conversion') $Pipelines[basename(dirname($configPath))] = $pipelineRecord; }
-    foreach ($Pipelines as $folderName => $pipelineRecord) foreach ($pipelineRecord['Input'] as $inputExtension) foreach ($pipelineRecord['Output'] as $outputExtension) {
-      if ($inputExtension === $outputExtension or in_array($inputExtension.'>'.$outputExtension, $pipelineRecord['Exclude'], TRUE)) continue;
-      $pairKey = $pipelineRecord['Family'].' '.$inputExtension.'>'.$outputExtension;
-      if (isset($firstChoices[$treeName][$pairKey])) continue;
-      list ($candidatesAreResolved, $candidateFolders) = call_user_func($treeName.'\\resolvePipelineCandidates', $pipelineRecord['Family'], $inputExtension, $outputExtension);
-      $firstChoices[$treeName][$pairKey] = '';
-      $convertingOrders[$treeName][$pairKey] = array();
-      foreach ((array)$candidateFolders as $candidateFolder) {
-        $candidateRecord = $Pipelines[$candidateFolder];
-        if (in_array($inputExtension, $candidateRecord['Input'], TRUE) && in_array($outputExtension, $candidateRecord['Output'], TRUE) && !in_array($inputExtension.'>'.$outputExtension, $candidateRecord['Exclude'], TRUE)) $convertingOrders[$treeName][$pairKey][] = $candidateFolder; }
-      if (count($convertingOrders[$treeName][$pairKey]) > 0) $firstChoices[$treeName][$pairKey] = $convertingOrders[$treeName][$pairKey][0]; }
-    ksort($firstChoices[$treeName]); }
-  $InstLoc = $tree;
+// 8.3, from HRConvert2 v4.5.0, needs no earlier tree. The pipeline asked first for each pair is one that declares it reads the one & writes
+// the other. One that did not was asked first for 49 of the Model family's, refused each, & left an error in the log of a conversion that
+// went well. Purple_Team NCR-0068.
+$firstChoices = $convertingOrders = $askedFirst = array();
+if ($earlierTree === '') fwrite(STDOUT, '8.1 & 8.2 skipped. Name the release before as a second tree to compare every pair\'s first choice.'.PHP_EOL);
+foreach (($earlierTree === '' ? array('now' => $tree) : array('now' => $tree, 'then' => $earlierTree)) as $treeName => $treePath) {
+  $coreText = (string)file_get_contents($treePath.'/Resources/Engine/Cores/pipelineCore.php');
+  $readerNames = array('verifyPipelineComponent', 'validatePipelineDeclarations', 'readPipelineRequirements', 'readPipelineGates', 'resolvePipelineCandidates', 'pipelineClaimsConversion');
+  foreach (array('readDeclaredPair', 'readPipelinePairPriorities', 'readPipelineMayLack') as $readerName) if (strpos($coreText, 'function '.$readerName.'(') !== FALSE) $readerNames[] = $readerName;
+  standInFor($treeName, array('applicationSetting', 'capabilityVerdict'));
+  liftFunctionsInto($treeName, $treePath.'/Resources/Engine/Cores/pipelineCore.php', $readerNames, array());
+  $InstLoc = $treePath;
+  $Pipelines = array();
+  foreach ((array)glob($treePath.'/Resources/Pipelines/*/pipelineConfig.php') as $configPath) {
+    if (preg_match('/\$PipelineVersion\s*=\s*\'([^\']+)\'/', (string)file_get_contents($configPath), $versionFound) !== 1) continue;
+    list ($pipelineIsAvailable, $pipelineRecord) = call_user_func($treeName.'\\verifyPipelineComponent', basename(dirname($configPath)), $versionFound[1]);
+    if ($pipelineIsAvailable && $pipelineRecord['Kind'] === 'conversion') $Pipelines[basename(dirname($configPath))] = $pipelineRecord; }
+  foreach ($Pipelines as $folderName => $pipelineRecord) foreach ($pipelineRecord['Input'] as $inputExtension) foreach ($pipelineRecord['Output'] as $outputExtension) {
+    if ($inputExtension === $outputExtension or in_array($inputExtension.'>'.$outputExtension, $pipelineRecord['Exclude'], TRUE)) continue;
+    $pairKey = $pipelineRecord['Family'].' '.$inputExtension.'>'.$outputExtension;
+    if (isset($firstChoices[$treeName][$pairKey])) continue;
+    list ($candidatesAreResolved, $candidateFolders) = call_user_func($treeName.'\\resolvePipelineCandidates', $pipelineRecord['Family'], $inputExtension, $outputExtension);
+    $firstChoices[$treeName][$pairKey] = '';
+    $askedFirst[$treeName][$pairKey] = (string)(((array)$candidateFolders)[0] ?? '');
+    $convertingOrders[$treeName][$pairKey] = array();
+    foreach ((array)$candidateFolders as $candidateFolder) {
+      $candidateRecord = $Pipelines[$candidateFolder];
+      if (in_array($inputExtension, $candidateRecord['Input'], TRUE) && in_array($outputExtension, $candidateRecord['Output'], TRUE) && !in_array($inputExtension.'>'.$outputExtension, $candidateRecord['Exclude'], TRUE)) $convertingOrders[$treeName][$pairKey][] = $candidateFolder; }
+    if (count($convertingOrders[$treeName][$pairKey]) > 0) $firstChoices[$treeName][$pairKey] = $convertingOrders[$treeName][$pairKey][0]; }
+  ksort($firstChoices[$treeName]); }
+$InstLoc = $tree;
+$wrongFirst = array();
+foreach ($askedFirst['now'] as $pairKey => $askedFolder) if ($askedFolder !== $firstChoices['now'][$pairKey]) $wrongFirst[] = $pairKey.': '.$askedFolder.' is asked before '.$firstChoices['now'][$pairKey];
+check('8.3 the pipeline asked first for each of the '.count($askedFirst['now']).' pairs is one that declares it converts it', count($askedFirst['now']) > 0 && $wrongFirst === array(), count($wrongFirst).' are not. '.implode('; ', array_slice($wrongFirst, 0, 6)));
+if ($earlierTree !== '') {
   $changedChoices = array();
   foreach ($firstChoices['then'] as $pairKey => $earlierChoice) if (!isset($firstChoices['now'][$pairKey]) or $firstChoices['now'][$pairKey] !== $earlierChoice) $changedChoices[] = $pairKey.': '.$earlierChoice.' then, '.($firstChoices['now'][$pairKey] ?? 'nothing').' now';
   // Each pair two pipelines convert, in either tree, is printed with the order the pipelines that convert it are tried in, then & now.
@@ -395,6 +411,44 @@ else {
     fwrite(STDOUT, '  '.$pairKey.'  then '.implode(', ', $convertingOrders['then'][$pairKey] ?? array()).'  now '.implode(', ', $convertingOrders['now'][$pairKey]).PHP_EOL);
   check('8.1 the first choice of each of the '.count($firstChoices['then']).' pairs the earlier tree converts is the same here', count($firstChoices['then']) > 0 && $changedChoices === array(), implode('; ', $changedChoices));
   check('8.2 & this tree converts every pair it did', count(array_diff_key($firstChoices['then'], $firstChoices['now'])) === 0); }
+
+// Part 9. What the looking glass is told, from v5.1.8. Each conversion & operation is counted once, as it is judged, & each pipeline that begins is named.
+$Pipelines = array(
+  'Claimer' => madeUpRecord('Claimer', 400, array('zzz'), array('zzz'), array(), array()),
+  'First' => madeUpRecord('First', 450, array('aaa'), array('bbb'), array(), array(array('Present Tool'))),
+  'Second' => madeUpRecord('Second', 460, array('aaa'), array('bbb'), array(), array(array('Present Tool'))));
+$RequireCurrentDependencyApprovals = FALSE;
+$ApprovalWarningsGiven = $PipelineToolAnswers = array();
+// Runs one conversion as planned & hands back the pipelines named & what was counted, but for what counts nothing.
+function countedOnce($caseName, $firstPlan, $secondPlan, $gateAnswers) {
+  global $NamesGiven, $JobOutcomes, $FallbackPlan, $GateAnswers;
+  $NamesGiven = $JobOutcomes = array();
+  $FallbackPlan = array('Claimer' => 'nothing', 'First' => $firstPlan, 'Second' => $secondPlan);
+  $GateAnswers = $gateAnswers;
+  dispatchOnce($caseName, array('Claimer', 'First', 'Second'), 'bbb');
+  $GateAnswers = array();
+  return array($NamesGiven, array_filter($JobOutcomes)); }
+$counted = countedOnce('counteddone', 'converts', 'converts', array());
+check('9.1 a conversion is counted as done, & each pipeline is named as it begins', $counted === array(array('Claimer', 'First'), array('Done' => 1)), json_encode($counted));
+$counted = countedOnce('countedfell', 'nothing', 'converts', array());
+check('9.2 one another pipeline finished is counted as done & as fallen back', $counted === array(array('Claimer', 'First', 'Second'), array('Done' => 1, 'FellBack' => 1)), json_encode($counted));
+$counted = countedOnce('countedfailed', 'nothing', 'empty', array());
+check('9.3 one no pipeline finished is counted as failed, once', $counted === array(array('Claimer', 'First', 'Second'), array('Failed' => 1)), json_encode($counted));
+$counted = countedOnce('countedrefused', 'converts', 'converts', array('First' => 'refuse'));
+check('9.4 one the gate refused is not counted as failed, because the gate counts it', $counted === array(array('Claimer', 'First'), array()), json_encode($counted));
+$counted = countedOnce('countedunjudged', 'converts', 'converts', array('First' => 'unavailable', 'Second' => 'unavailable'));
+check('9.5 one no gate could judge is counted as failed', $counted[1] === array('Failed' => 1), json_encode($counted));
+$JobOutcomes = $OperationSaw = array();
+$OperationAnswer = array(TRUE, FALSE, array());
+eval('namespace fb; function entryOperation($selectedFiles, $userFilename, $userExtension, $operationMethod) { global $JobOutcomes, $OperationSaw, $OperationAnswer; $OperationSaw[] = $JobOutcomes; return $OperationAnswer; }');
+$Pipelines['Operation'] = array('Kind' => 'operation', 'Family' => 'Tidy', 'EntryPoint' => 'fb\\entryOperation') + madeUpRecord('Operation', 500, array('aaa'), array('bbb'), array(), array());
+$NamesGiven = array();
+\fb\runOperationPipeline('Tidy', array('one', 'two', 'three'), '', '', '');
+check('9.6 an operation is counted once, however many files it was handed, & is one that has begun until it is judged', $NamesGiven === array('Operation') && array_filter($JobOutcomes) === array('Done' => 1) && $OperationSaw === array(array('Begun' => 1)), json_encode(array($NamesGiven, $JobOutcomes, $OperationSaw)));
+$OperationAnswer = array(FALSE, TRUE, array());
+\fb\runOperationPipeline('Tidy', array('one'), '', '', '');
+\fb\runOperationPipeline('Nowhere', array('one'), '', '', '');
+check('9.7 an operation that failed is counted as failed, & so is one no pipeline provides', array_filter($JobOutcomes) === array('Done' => 1, 'Failed' => 2), json_encode($JobOutcomes));
 
 finish('test_fallback');
 ?>

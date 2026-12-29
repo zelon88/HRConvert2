@@ -12,19 +12,19 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.9.
+// / v5.1.8.
 // / The Model pipeline's converter. pipelineCore.php loads it only to dispatch a Model conversion.
 // / Error block 9000 through 9008 belongs to this pipeline.
 // / Assimp & Python 3.14 come from verifiedToolPath(), & trimesh, a library, from its verdict, which verifiedToolVerdict() gives.
-// / Assimp is HRConvert2's own build, from v4.3.2, with three importers, OBJ, FBX & glTF 2.0, & the depends.php entry says why.
-// / trimesh is the release pinned in depends.php by its SHA-256, from v4.4.6, in place of HRConvert2's build of PyMeshLab, which the
-// / Owner did not renew. That pipeline is kept, unloaded, in Resources/Pipelines/UNAPPROVED/ModelMeshLab, with what brings it back.
-// / Each upload is read by one program. Assimp reads obj, fbx, gltf & glb, & trimesh reads stl, ply & off. Until v4.4.6 MeshLab read
-// / stl, ply, off, 3ds & dae, & wrote stl, ply, off, dxf, wrl & ctm. 3ds & dae are read by nothing now, & dxf, wrl & ctm written by nothing.
+// / Assimp is the application's own build, from v5.1.7, with three importers, OBJ, FBX & glTF 2.0, & the depends.php entry says why.
+// / trimesh is the release pinned in depends.php by its SHA-256, from v5.1.7, in place of MeshLab & PyMeshLab, which the Owner did not
+// / renew. That pipeline is kept, unloaded, in Resources/Pipelines/UNAPPROVED/ModelMeshLab, with what brings it back.
+// / Each upload is read by one program. Assimp reads obj, fbx, gltf & glb, & trimesh reads stl, ply & off. Until v5.1.7 MeshLab read
+// / stl, ply, off & 3ds, & wrote off, dxf, wrl & ctm. This pipeline reads no 3ds now, & writes no dxf, wrl or ctm.
 // / Each runs in a folder of the conversion's own, given a copy of the upload & an empty folder to write into, & only the output leaves.
-// / Every input but fbx is judged by the gate before this pipeline is handed it, from v4.3.9, by the gate program pipelineConfig.php
+// / Every input but fbx is judged by the gate before this pipeline is handed it, from v5.1.6, by the gate program pipelineConfig.php
 // / names for its format, as the convenience on top of the sandbox. An OBJ that names a material library by a path is handed over
-// / as a copy without that line. Until v4.3.9 this file checked a glTF, an OBJ & an OFF itself, & nothing else.
+// / as a copy without that line.
 // / trimesh needs no display, so it runs under the trimesh sandbox profile as the Engine's own account, & Assimp under the assimp
 // / profile. Each holds its program's address space to the memory a model is allowed.
 // / See Documentation/ABOUT_PIPELINE_COMPONENTS.txt for the contracts this file obeys.
@@ -46,8 +46,8 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / Assimp is told the target format, because a guessed format fails with a message naming neither it nor the file.
 // / An obj target asks for objnomtl, one self contained obj.
 // / The obj exporter writes a material library as a second file, which nobody sees & nothing cleans.
-// / gltf & glb ask for gltf2 & glb2, from v4.3.2. Assimp names glTF 1.0 gltf & glb, & wrote a gltf & a glb in it until then.
-// / dae asks for collada, from v4.3.2, which is the name Assimp knows it by. It wrote one under dae as well, & said dae was unknown.
+// / gltf & glb ask for gltf2 & glb2, from v5.1.7. Assimp names glTF 1.0 gltf & glb, & wrote a gltf & a glb in it until then.
+// / dae asks for collada, from v5.1.7, which is the name Assimp knows it by. It wrote one under dae as well, & said dae was unknown.
 function buildAssimpCommand($assimpBinary, $inputPath, $outputPath, $targetExtension) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -72,12 +72,12 @@ function buildAssimpCommand($assimpBinary, $inputPath, $outputPath, $targetExten
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to find the interpreter that runs trimesh, from v4.4.6.
+// / A function to find the interpreter that runs trimesh, from v5.1.7.
 // / Accepts nothing. Returns the interpreter's path, or FALSE, & why it may not be used, in that order.
 // / trimesh is a library, so verifiedToolPath() verifies it by its version command & hands back no path for it, & its verdict says
 // / whether it may be used. That command asks the interpreter trimesh runs in, so a trimesh it cannot import is refused.
 // / The interpreter is Python 3.14, which verifiedToolPath() hands back where it is inside its window.
-// / Until v4.4.6 this found the interpreter of HRConvert2's build of PyMeshLab, as verifiedPyMeshLabInterpreter().
+// / Until v5.1.7 resolvePyMeshLabInterpreter() stood here, & found the interpreter that could load PyMeshLab.
 function verifiedTrimeshInterpreter() {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -100,7 +100,7 @@ function verifiedTrimeshInterpreter() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to build the trimesh command for one conversion, from v4.4.6.
+// / A function to build the trimesh command for one conversion, from v5.1.7.
 // / Accepts the interpreter, the input path & the output path, in order.
 // / Returns the command as a string.
 // / trimesh reads the format the input's extension names & writes the one the output's names, & needs no display & no environment.
@@ -108,7 +108,7 @@ function verifiedTrimeshInterpreter() {
 // / The program is one fixed line, & both paths reach it as arguments, so no path a user named is ever read as Python.
 // / It reads the model as one mesh, merging what a file holds as many, & writes nothing where the mesh holds no face, because every
 // / format it writes here holds faces, & a file of none is no model. trimesh reads a cloud of points as a mesh of no faces.
-// / Until v4.4.6 this pipeline ran HRConvert2's build of PyMeshLab here, through buildMeshLabCommand().
+// / Until v5.1.7 this pipeline ran MeshLab here, through buildMeshLabCommand().
 function buildTrimeshCommand($interpreterPath, $inputPath, $outputPath) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -121,7 +121,7 @@ function buildTrimeshCommand($interpreterPath, $inputPath, $outputPath) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to give the exit status one attempt of one stage or two is judged by, from v4.3.1.
+// / A function to give the exit status one attempt of one stage or two is judged by, from v5.1.7.
 // / Accepts the status the attempt was judged by before the stage that just ran, & that stage's status, in that order.
 // / Returns the status something outside the converter stopped the first stage with, where it did, & otherwise the status of the
 // / stage that just ran.
@@ -139,13 +139,13 @@ function modelAttemptStatus($attemptStatus, $stageStatus) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to say whether the Assimp in use reads only what HRConvert2's own build reads, from v4.3.2.
+// / A function to say whether the Assimp in use reads only what the application's own build reads, from v5.1.7.
 // / Accepts the program's path. Returns whether it does & the formats it reads besides, in that order.
-// / HRConvert2's own build reads obj, fbx, gltf & glb, & vrm, which is glTF 2.0 by another name, & nothing else. That is what keeps
+// / The application's own build reads obj, fbx, gltf & glb, & vrm, which is glTF 2.0 by another name, & nothing else. That is what keeps
 // / every other importer Assimp carries away from an upload, because Assimp chooses an importer by what a file holds where no
 // / importer claims its extension. Dependency Core uses no other build, & this holds where an operator names some other program in
 // / the manifest, so a distribution's Assimp is never handed an upload in its place.
-// / listext opens no file, so it runs outside the sandbox, as Dependency Core asks the program its version.
+// / This does not use sandboxCommand(), because listext opens no file, as Dependency Core asks the program its version.
 function assimpReadsOnlyItsOwn($assimpBinary) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -164,7 +164,7 @@ function assimpReadsOnlyItsOwn($assimpBinary) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to make the folders one model conversion works in, from v4.3.2.
+// / A function to make the folders one model conversion works in, from v5.1.7.
 // / Accepts the staged input's path. Returns whether all four were made, the work folder & the in, mid & out folders inside it, in that order.
 // / makeWorkFolder() makes the work folder beside the staged input, new & private to the account running the conversion. in holds the
 // / copy of the upload a converter reads, mid what the first of two converters writes for the second, & out what the last one writes.
@@ -188,14 +188,14 @@ function makeModelWorkFolders($pathname) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to move a converted model out of the folder it was written in, from v4.3.2.
+// / A function to move a converted model out of the folder it was written in, from v5.1.7.
 // / Accepts the path the converter wrote & the path the core chose for the output, in that order.
 // / Returns whether the output was placed & why it was not, in that order.
 // / Only the output leaves, & a gltf's buffer with it, under the name the gltf gives it, which was chosen free before the converter ran.
 // / The buffer takes its name by a link, which fails rather than replaces a name taken since, so nothing of the user's is written over.
 // / Each must be a plain file, because a link placed in the user's folder would be followed when it is downloaded. Whatever else the
 // / converter wrote goes with its folder, as a side file of the Collada exporter does, & as anything an exploited converter wrote would.
-// / The output is copied out by the kernel's copyFileWithoutFollowing(), from v4.4.9, on one filesystem & on two. It takes its name once it
+// / The output is copied out by the kernel's copyFileWithoutFollowing(), from v5.1.7, on one filesystem & on two. It takes its name once it
 // / is whole, in the place of whatever has the name, & the work folder goes with the copy the converter left.
 function placeModelOutput($workOutput, $newPathname) {
   // / Set variables.
@@ -231,27 +231,25 @@ function placeModelOutput($workOutput, $newPathname) {
 
 // / -----------------------------------------------------------------------------------
 // / A function to convert 3D model formats.
-// / Each upload is read by one program, from v4.3.2. Assimp reads obj, fbx, gltf & glb, & trimesh, from v4.4.6, reads stl, ply & off.
+// / Each upload is read by one program, from v5.1.7. Assimp reads obj, fbx, gltf & glb, & trimesh, from v5.1.7, reads stl, ply & off.
 // / Assimp writes every format it can, & trimesh writes the rest, so the route follows from what reads the input & what writes the
 // / output. Assimp alone, trimesh alone, trimesh before Assimp, called normalize, & Assimp before trimesh, called bridge.
 // / Between two, a model in the conversion's own folder carries it, & the second runs only where the first left one. It is a glb both
-// / ways, from v4.4.6, which each writes & reads. A glb holds a model's names as JSON strings, which both writers escape, so no name
+// / ways, from v5.1.7, which each writes & reads. A glb holds a model's names as JSON strings, which both writers escape, so no name
 // / in the model becomes a line or a tag the second program reads. A mesh's vertex colours cross where trimesh writes it. Where Assimp
-// / writes it, it holds a material, & trimesh keeps the colours apart from what it writes, as none crossed in the 3ds before it.
-// / Until then MeshLab wrote an obj for Assimp, & Assimp a 3ds for MeshLab, because meshlabserver 2020.09 read no obj at all.
-// / trimesh writes STL & PLY, as MeshLab did from v4.3.2, so no conversion runs Assimp's PreTransformVertices, which its STL & PLY
-// / exporters ran.
+// / writes it, it holds a material, & trimesh keeps the colours apart from what it writes. Until then an obj carried it, both ways.
+// / trimesh writes STL & PLY, from v5.1.7, so no conversion runs Assimp's PreTransformVertices, which its STL & PLY exporters ran.
 // / A format neither reads, or neither writes, is refused before anything runs.
-// / x, 3mf & dxf are written & not read, from v4.3.2, & x3d from v4.3.7. Assimp writes x, 3mf & x3d. dxf, wrl & ctm were written by
-// / MeshLab, & are written by nothing from v4.4.6, & 3ds & dae are read by nothing.
+// / x, 3mf, x3d, 3ds & dae are written & not read here, from v5.1.7, all by Assimp. dxf, wrl & ctm were MeshLab's to write, & this
+// / pipeline writes none of them from v5.1.7.
 // / Each converter reads a copy of the upload & writes into an empty folder, which makeModelWorkFolders() makes, & only the output
-// / leaves it, under the name the core chose. Until v4.3.2 a converter was shown the user's own folder, & wrote what it liked there.
-// / The gate judged the upload before this pipeline was handed it, from v4.3.9, & a refusal there is a warning, because an upload
-// / caused it & it was handled. An Assimp reading more than HRConvert2's own build reads is never used.
+// / leaves it, under the name the core chose. Until v5.1.7 a converter was shown the user's own folder, & wrote what it liked there.
+// / The gate judged the upload before this pipeline was handed it, from v5.1.6, & a refusal there is a warning, because an upload
+// / caused it & it was handled. An Assimp reading more than the application's own build reads is never used.
 // / The function is longer than most, so it returns the six value contract, whose first value is its sanity check.
 function convertModels($pathname, $newPathname, $extension) {
   // / Set variables.
-  global $Verbose, $Lol, $Lolol, $StopCounter, $SleepTimer, $DirSep, $EnableMemoryProtection;
+  global $Verbose, $Lol, $Lolol, $SleepTimer, $DirSep, $EnableMemoryProtection;
   // / The six value pipeline contract. Success, errors, path, extension, filename & PID.
   // / The last two keep their defaults, & $WorkerPID stays 0 unless a detached process is supervised.
   $OutputFilename = basename($newPathname);
@@ -267,9 +265,9 @@ function convertModels($pathname, $newPathname, $extension) {
   $inputExt = strtolower(pathinfo($pathname, PATHINFO_EXTENSION));
   $outputExt = strtolower(trim((string)$extension, '.'));
   // / Which program reads each upload & which writes each output. These are extensions rather than Assimp identifiers, &
-  // / buildAssimpCommand() maps the ones that differ. Assimp reads only what HRConvert2's own build has importers for, & trimesh reads
+  // / buildAssimpCommand() maps the ones that differ. Assimp reads only what the application's own build has importers for, & trimesh reads
   // / the rest, so an upload meets one reader. trimesh reads & writes more than this, & these are the formats offered.
-  // / Until v4.4.6 MeshLab read stl, ply, off, 3ds & dae here, & wrote ply, stl, off, dxf, wrl & ctm.
+  // / Until v5.1.7 MeshLab read stl, ply, off & 3ds here, & wrote off, dxf, wrl & ctm.
   $assimpReads = array('obj', 'fbx', 'gltf', 'glb');
   $trimeshReads = array('stl', 'ply', 'off');
   $assimpWrites = array('obj', '3ds', 'dae', 'x3d', 'fbx', 'gltf', 'glb', '3mf', 'x', 'assbin', 'json');
@@ -286,7 +284,7 @@ function convertModels($pathname, $newPathname, $extension) {
     errorEntry('Neither Assimp nor trimesh can write the '.$outputExt.' format!', 9004, FALSE); }
   $assimpIsNeeded = ($conversionRoute !== '' && $conversionRoute !== 'trimesh');
   $trimeshIsNeeded = ($conversionRoute !== '' && $conversionRoute !== 'assimp');
-  // / Assimp is what the manifest names, which is HRConvert2's own build, & is never used where it reads more than that build reads.
+  // / Assimp is what the manifest names, which is the application's own build, & is never used where it reads more than that build reads.
   if ($assimpIsNeeded) {
     $assimpBinary = verifiedToolPath('Assimp');
     if ($assimpBinary === FALSE) {
@@ -299,7 +297,7 @@ function convertModels($pathname, $newPathname, $extension) {
         $ConversionErrors = TRUE;
         $conversionRoute = '';
         errorEntry('The Assimp in use reads '.(count($otherFormats) > 0 ? implode(', ', array_slice($otherFormats, 0, 12)).(count($otherFormats) > 12 ? ' & more' : '') : 'nothing it will name').' besides obj, fbx, gltf & glb, so it was not used!', 9008, FALSE); } } }
-  // / trimesh is asked for only by a route that runs it, as the release depends.php pins, from v4.4.6. A route that needs it where it
+  // / trimesh is asked for only by a route that runs it, as the release depends.php pins, from v5.1.7. A route that needs it where it
   // / cannot be verified is refused here, rather than discovered inside the retry loop as a command that cannot work. A route Assimp
   // / alone runs never asks for it.
   if ($trimeshIsNeeded) {
@@ -332,13 +330,13 @@ function convertModels($pathname, $newPathname, $extension) {
         $conversionRoute = '';
         errorEntry('Could not stage '.basename((string)$pathname).' for conversion!', 9006, FALSE); } } }
   // / An intermediate file bridges the two utilities on any two stage route, in the mid folder, so neither sees the other's input.
-  // / It is a glb both ways, from v4.4.6. Until then it was an obj MeshLab wrote for Assimp, & a 3ds Assimp wrote for MeshLab.
+  // / It is a glb both ways, from v5.1.7. Until then it was an obj, both ways.
   $middlePath = $midFolder.$DirSep.'rectified_'.pathinfo($newPathname, PATHINFO_FILENAME).'.glb';
   $workOutput = $outFolder.$DirSep.$workName;
   if ($conversionRoute !== '' && $Verbose) logEntry('Model route selected: '.$conversionRoute.', '.$inputExt.' to '.$outputExt.'.');
   // / The interpreter that runs trimesh's half is recorded, under verbose only, because it is the one verified above.
   if ($conversionRoute !== '' && $trimeshIsNeeded && $Verbose) logEntry('trimesh work will run with '.$trimeshInterpreter.'.');
-  // / Attempt the conversion, & stop at the first attempt that leaves a file. From v4.3.1 a converter that ran to its end
+  // / Attempt the conversion, & stop at the first attempt that leaves a file. From v5.1.7 a converter that ran to its end
   // / & left none is not asked again, because it would leave none again, & one a signal stopped is, as pipelineRetryIsDue() decides.
   // / An attempt runs one stage or two, & is judged by the status modelAttemptStatus() gives it, so a signal stopping either is seen.
   while ($conversionRoute !== '' && pipelineRetryIsDue($workOutput, $stopper, $exitStatus)) {
@@ -369,7 +367,7 @@ function convertModels($pathname, $newPathname, $extension) {
       redeclare($lastCommand, $assimpCommand);
       list ($assimpData, $stageStatus) = runPipelineCommand($assimpCommand);
       redeclare($exitStatus, modelAttemptStatus($exitStatus, $stageStatus)); }
-    // / What a first stage the time limit stopped or a signal ended left between the stages is not a model, from v4.3.5, so it is taken
+    // / What a first stage the time limit stopped or a signal ended left between the stages is not a model, from v5.1.7, so it is taken
     // / away & the second stage never reads it. The attempt is judged by the first stage's status, & pipelineRetryIsDue() says so once.
     if (($conversionRoute === 'normalize' or $conversionRoute === 'bridge') && pipelineCommandWasInterrupted($stageStatus) && is_file($middlePath)) @unlink($middlePath);
     // / The second stage reads the model the first wrote, & runs only where the first left one, because the upload is read by one program.
@@ -395,7 +393,7 @@ function convertModels($pathname, $newPathname, $extension) {
         redeclare($lastCommand, $trimeshCommand);
         list ($returnData, $stageStatus) = runPipelineCommand($trimeshCommand);
         redeclare($exitStatus, modelAttemptStatus($exitStatus, $stageStatus)); } }
-    // / An output a converter that ended before it finished left may be part of one. pipelineRetryIsDue() takes it away, from v4.3.5, before
+    // / An output a converter that ended before it finished left may be part of one. pipelineRetryIsDue() takes it away, from v5.1.7, before
     // / the attempt is made again where that is allowed. This pipeline took it away itself until then.
     // / Count the number of conversions to avoid infinite loops.
     $stopper++; }

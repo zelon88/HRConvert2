@@ -1,23 +1,22 @@
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 COPYRIGHT INFORMATION ...
-HRConvert2, Copyright on 10/30/2026 by Justin Grimes, www.github.com/zelon88
+HRProprietary Engine, Copyright on 10/30/2026 by Justin Grimes, www.github.com/zelon88
 
 LICENSE INFORMATION ...
 This project is protected by the GNU GPLv3 Open-Source license.
 https://www.gnu.org/licenses/gpl-3.0.html
 
 APPLICATION INFORMATION ...
-This application is designed to provide a web-interface for converting file formats on a server for users of any web browser without authentication.
+The HRProprietary Engine provides a coherent application environment. It is bundled with an application rather than installed beside one.
 
 FILE INFORMATION ...
-v5.1.0.
+v5.1.8.
 This plain text file is the dependency approval record for the File Operations pipeline.
-It is written by Documentation/Build/hrconvert2-approvals.py. Every factual field is read from the dependency manifest & is rewritten by that tool. Every audit answer & every note is written by a person & is kept across a refresh.
+It is written by Documentation/Build/engine-approvals.py. Every factual field is read from the dependency manifest & is rewritten by that tool. Every audit answer & every note is written by a person & is kept across a refresh.
 The procedure these questions come from is in Documentation/ABOUT_DEPENDENCIES.txt.
 
 HARDWARE REQUIREMENTS ...
-This application requires at least a Raspberry Pi Model B+ or greater.
-This application will run on just about any x86 or x64 computer.
+See the application's README, where its requirements are kept & checked.
 
 DEPENDENCY REQUIREMENTS ...
 The authoritative list of dependencies is Resources/Engine/depends.php & Resources/Contract/depends.php, the Engine's half & the application's, & nothing else. Run  php convertCore.php -v  to see what this installation has.

@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.9.
+// / v5.1.7.
 // / The Data pipeline's converter. pipelineCore.php loads it only to dispatch a Data conversion.
 // / Error block 44000 through 44007 belongs to this pipeline.
 // / Dasel & yq come from verifiedToolPath().
@@ -50,7 +50,7 @@ function dataFormatName($extension) {
 // / Each tool reads its standard input & writes its standard output, which this pipeline opens, so it is handed no path.
 // / The sandbox is built around the work folder, which is empty, so a tool exploited by what it reads finds nothing there to read or change.
 // / A tool reading a hostile document is stopped by the Engine's time limit for Data, which --Maximum Per Conversion Runtime-- sets, because a
-// / document that never finishes parsing must not hold a request for ever. It was 300 seconds of this pipeline's own until v4.3.5.
+// / document that never finishes parsing must not hold a request for ever. It was 300 seconds of this pipeline's own until v5.1.7.
 function dataSandboxCommand($toolCommand, $workFolder, $sandboxProfile) {
   // / Set variables.
   global $DirSep, $EnableMemoryProtection;
@@ -63,7 +63,7 @@ function dataSandboxCommand($toolCommand, $workFolder, $sandboxProfile) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to open what a data tool is to read, from v4.4.9.
+// / A function to open what a data tool is to read, from v5.1.7.
 // / Accepts the path. Returns the open file or FALSE, & the reason it was not opened, in that order.
 // / It must be a plain file, & the open file is compared with what was examined, by device & inode, as the kernel's
 // / readFileWithoutFollowing() compares one. A document may be larger than memory, so it is handed on open & never read here. It is opened
@@ -94,7 +94,7 @@ function openDataInput($inputPath) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to make the file a data tool is to write, from v4.4.9.
+// / A function to make the file a data tool is to write, from v5.1.7.
 // / Accepts the path. Returns the open file or FALSE, & the reason it was not made, in that order.
 // / Whatever has the name already is taken away by its name, as the kernel's removeFileWithoutFollowing() takes one away. A new file is
 // / made beside it under a name nothing could know, & is given the output's by a rename, which replaces whatever took it since & opens
@@ -125,7 +125,7 @@ function openDataOutput($outputPath) {
 // / Returns whether it ran, its exit status, what it printed where that was kept & what it said on standard error, in that order.
 // / What it says on standard error is kept up to 65536 bytes, & read beside standard output so neither can fill & stall the tool.
 // / The files are opened here rather than by a redirection in the command, so no path is ever written into a command a shell reads.
-// / The input is opened only where it is a plain file, from v4.4.9, as openDataInput() opens it, & the output is always a new file, as
+// / The input is opened only where it is a plain file, from v5.1.7, as openDataInput() opens it, & the output is always a new file, as
 // / openDataOutput() makes it. The tool is handed both open. /dev/null, where what a tool prints is not wanted, is written to as it is.
 function dataRunCommand($commandToRun, $inputPath, $outputPath) {
   // / Set variables.
@@ -251,7 +251,7 @@ function convertDataFiles($pathname, $newPathname, $extension) {
           $structureIsRefused = TRUE;
           $ConversionErrors = TRUE;
           errorEntry(strtoupper($outputFormat).' needs '.(($outputFormat === 'toml') ? 'a table' : 'a list of records').' at the top of a document, & '.basename((string)$pathname).' holds '.(($topType === 'array') ? 'a list' : (($topType === 'map') ? 'a table' : 'a single value')).' there, so it cannot be written as '.strtoupper($outputFormat).'!', 44003, FALSE); } }
-      // / Attempt the conversion, & stop at the first attempt that leaves a file. From v4.3.1 a converter that ran to its end
+      // / Attempt the conversion, & stop at the first attempt that leaves a file. From v5.1.7 a converter that ran to its end
       // / & left none is not asked again, because it would leave none again, & one a signal stopped is, as pipelineRetryIsDue() decides.
       while (!$structureIsRefused && pipelineRetryIsDue($newPathname, $stopper, $exitStatus)) {
         // / If the last conversion attempt failed, wait a moment before trying again.

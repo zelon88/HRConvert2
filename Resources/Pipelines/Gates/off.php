@@ -1,21 +1,16 @@
 <?php
 // / -----------------------------------------------------------------------------------
 // / Copyright Information ...
-// / HRConvert2, Copyright on 11/28/2026 by Justin Grimes, www.github.com/zelon88
+// / HRProprietary Engine, Copyright on 11/28/2026 by Justin Grimes, www.github.com/zelon88
 // /
 // / License Information ...
 // / This project is protected by the GNU GPLv3 Open-Source license.
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
-// / Application Information ...
-// / This application is designed to provide a web-interface for converting file formats on
-// / a server for users of any web browser without authentication.
-// /
 // / File Information ...
-// / v4.3.9.
+// / v5.1.6.
 // / The OFF gate program, which the Gate Core runs on an off before a pipeline that names it opens the file. It converts nothing.
-// / It passes only the plainest OFF, read as MeshLab's reader reads one, & refuses every other. DEVELOPMENT_NOTES.txt says why.
-// / It was the Model pipeline's checkOffStructure() from v4.3.3 until v4.3.9.
+// / It passes only the plainest OFF, read as MeshLab's reader reads one, & refuses every other. ABOUT_THE_GATE.txt says what passes.
 // / It is version pinned exactly by the table in Resources/Contract/app-engine-config.php, & loaded once per request, when it is first named.
 // / See Documentation/ABOUT_THE_GATE.txt for the contract every gate program obeys.
 // /
@@ -24,15 +19,16 @@
 
 
 // / -----------------------------------------------------------------------------------
-// / A component may only be loaded by the core.
-if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000, A pipeline component cannot be loaded directly!'.PHP_EOL);
+// / A component may only be loaded by the core. The refusal names the application as applicationLabel() would, which is not loaded
+// / here: the name config.php gives it, else the name its entry point declares, else Application, as a file opened directly says.
+if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! '.((isset($ApplicationName) && is_string($ApplicationName) && $ApplicationName !== '') ? $ApplicationName : ((isset($DefaultApplicationName) && is_string($DefaultApplicationName) && trim($DefaultApplicationName) !== '') ? trim($DefaultApplicationName) : 'Application')).'-34000, A pipeline component cannot be loaded directly!'.PHP_EOL);
 // / -----------------------------------------------------------------------------------
 
 
 // / -----------------------------------------------------------------------------------
 // / What this gate program is. Each is read without executing this file, & the version is matched exactly against the pin in
 // / getAcceptedGatePrograms(). It judges off, by gateOffModel(), & never rewrites a file.
-$GateProgramVersion = 'v4.3.9';
+$GateProgramVersion = 'v5.1.6';
 $GateProgramFormats = array('off');
 $GateProgramEntryPoint = 'gateOffModel';
 $GateProgramRewrites = FALSE;
@@ -40,15 +36,14 @@ $GateProgramRewrites = FALSE;
 
 
 // / -----------------------------------------------------------------------------------
-// / The OFF gate program's entry point. A function to check an OFF before a reader opens it, from v4.3.3.
+// / The OFF gate program's entry point. A function to check an OFF before a reader opens it, from v5.1.6.
 // / Accepts the staged off & the path a copy would be written to, which this program never uses, in that order.
 // / Returns the verdict & its reason, in that order. The verdict is pass or refuse, or unable where the file could not be read.
 // / Lines are skipped & split as MeshLab's reader skips & splits them.
 // / A header of ST, C & N before OFF, in any order & each once at most, as MeshLab's reader reads one & its writer writes one, is
 // / followed by three counts, then each vertex on a line of its own, then each face.
 // / A face is a line naming 3 or 4 different vertices the file holds. A face's colour & a vertex's are 3 or 4 numbers or none.
-// / Any other OFF is refused. DEVELOPMENT_NOTES.txt says why.
-// / It was the Model pipeline's checkOffStructure() until v4.3.9.
+// / Any other OFF is refused.
 // / The function is longer than most, so its first return value is its sanity check.
 function gateOffModel($stagedPath, $copyPath) {
   // / Set variables.

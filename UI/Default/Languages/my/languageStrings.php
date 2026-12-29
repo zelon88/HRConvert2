@@ -16,8 +16,7 @@
 // / This file contains language specific GUI related text for performing file conversions.
 // /
 // / HARDWARE REQUIREMENTS ...
-// / This application requires at least a Raspberry Pi Model B+ or greater.
-// / This application will run on just about any x86 or x64 computer.
+// / See the application's README, where its requirements are kept & checked.
 // /
 // / DEPENDENCY REQUIREMENTS ...
 // / The authoritative list of dependencies is Resources/Contract/depends.php & nothing else.
@@ -31,7 +30,7 @@
 $LanguageStringsLoaded = TRUE;
 // / The version of this language pack for compatibility checking.
 // / Compatibility check takes place in convertCore.php, buildGui() function.
-$LanguageVersion = 'v4.4.9';
+$LanguageVersion = 'v4.5.0';
 $LanguageVersion = ltrim($LanguageVersion, 'vV');
 // / Set the reading direction for text on the page.
 $GUIDirection = 'ltr';
@@ -692,6 +691,17 @@ $Gui2Text261 = 'ပထမနည်းလမ်း မအောင်မြင်
 $Gui2Text262 = 'ပထမနည်းလမ်း မအောင်မြင်သောကြောင့် {file} ကို ဒုတိယနည်းလမ်းဖြင့် ပြောင်းလဲခဲ့သည်။ ၎င်းသည် ပထမနည်းလမ်းဖြင့် ပြုလုပ်သည့်အရာနှင့် ကွဲပြားနိုင်သည်။';
 // / 'the model's animation'
 $Gui2Text263 = 'မော်ဒယ်၏ အန်နီမေးရှင်း';
+// / Why a file was refused, or was not kept whole, from v4.5.0. {file} is its name, & {limit} the most pictures or pages one conversion takes.
+// / '{file} is infected, so it was not converted.'
+$Gui2Text264 = '{file} တွင် ဗိုင်းရပ်စ် ကူးစက်နေသောကြောင့် မပြောင်းလဲခဲ့ပါ။';
+// / '{file} holds more pictures or pages than one conversion takes. The most is {limit}.'
+$Gui2Text265 = '{file} တွင် တစ်ကြိမ်ပြောင်းလဲရာ၌ လက်ခံနိုင်သည်ထက် ပုံ သို့မဟုတ် စာမျက်နှာ ပိုများနေသည်။ အများဆုံး {limit} ခု ဖြစ်သည်။';
+// / '{file} takes more memory than this server allows for one picture, so it was not converted.'
+$Gui2Text266 = '{file} သည် ဤဆာဗာက ပုံတစ်ပုံအတွက် ခွင့်ပြုထားသည်ထက် မှတ်ဉာဏ် ပိုလိုအပ်သောကြောင့် မပြောင်းလဲခဲ့ပါ။';
+// / '{file} is larger than this server fetches, so only the first part of it was kept.'
+$Gui2Text267 = '{file} သည် ဤဆာဗာ ရယူနိုင်သော အရွယ်အစားထက် ပိုကြီးသောကြောင့် ၎င်း၏ ပထမပိုင်းကိုသာ သိမ်းထားသည်။';
+// / '{file} is no longer here or could not be used, so it was left out.'
+$Gui2Text268 = '{file} သည် ဤနေရာတွင် မရှိတော့သောကြောင့် သို့မဟုတ် အသုံးပြု၍ မရသောကြောင့် ချန်ထားခဲ့သည်။';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

@@ -16,8 +16,7 @@
 // / This file contains language specific GUI related text for performing file conversions.
 // /
 // / HARDWARE REQUIREMENTS ...
-// / This application requires at least a Raspberry Pi Model B+ or greater.
-// / This application will run on just about any x86 or x64 computer.
+// / See the application's README, where its requirements are kept & checked.
 // /
 // / DEPENDENCY REQUIREMENTS ...
 // / The authoritative list of dependencies is Resources/Contract/depends.php & nothing else.
@@ -31,7 +30,7 @@
 $LanguageStringsLoaded = TRUE;
 // / The version of this language pack for compatibility checking.
 // / Compatibility check takes place in convertCore.php, buildGui() function.
-$LanguageVersion = 'v4.4.9';
+$LanguageVersion = 'v4.5.0';
 $LanguageVersion = ltrim($LanguageVersion, 'vV');
 // / Set the reading direction for text on the page.
 $GUIDirection = 'rtl';
@@ -692,6 +691,17 @@ $Gui2Text261 = '{file} کو دوسرے طریقے سے تبدیل کیا گیا�
 $Gui2Text262 = '{file} کو دوسرے طریقے سے تبدیل کیا گیا، کیونکہ پہلا طریقہ ناکام رہا۔ ہو سکتا ہے یہ پہلے طریقے سے بننے والی فائل سے مختلف ہو۔';
 // / 'the model's animation'
 $Gui2Text263 = 'ماڈل کی اینیمیشن';
+// / Why a file was refused, or was not kept whole, from v4.5.0. {file} is its name, & {limit} the most pictures or pages one conversion takes.
+// / '{file} is infected, so it was not converted.'
+$Gui2Text264 = '{file} میں وائرس ہے، اس لیے اسے تبدیل نہیں کیا گیا۔';
+// / '{file} holds more pictures or pages than one conversion takes. The most is {limit}.'
+$Gui2Text265 = '{file} میں ایک تبدیلی کی حد سے زیادہ تصاویر یا صفحات ہیں۔ زیادہ سے زیادہ {limit} ہو سکتے ہیں۔';
+// / '{file} takes more memory than this server allows for one picture, so it was not converted.'
+$Gui2Text266 = '{file} کو اس سے زیادہ میموری درکار ہے جتنی یہ سرور ایک تصویر کے لیے دیتا ہے، اس لیے اسے تبدیل نہیں کیا گیا۔';
+// / '{file} is larger than this server fetches, so only the first part of it was kept.'
+$Gui2Text267 = '{file} اس سے بڑی ہے جتنی بڑی فائل یہ سرور لاتا ہے، اس لیے اس کا صرف پہلا حصہ رکھا گیا۔';
+// / '{file} is no longer here or could not be used, so it was left out.'
+$Gui2Text268 = '{file} اب یہاں نہیں ہے یا استعمال نہیں ہو سکی، اس لیے اسے چھوڑ دیا گیا۔';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

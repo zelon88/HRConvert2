@@ -1,0 +1,34 @@
+# HRProprietary Engine. v5.1.8.
+# The response headers every application must send while accounts are on, & what each must say. Purple_Team CAPA-0001 & ASP-0001.
+# A signed in page holds its key in its tab, & these keep it out of the reach of a page of another site. ABOUT_AUTHENTICATION.txt says how.
+#
+# Nothing that runs reads this list. The Engine sends its headers without it, so one its code loses is seen to be missing here, & is not lost twice.
+# Documentation/Build/Tests/testlib-cli.php reads it. test_headers-cli.php installs an application, asks it for its pages & holds every answer to it,
+# & an application's own suite hands headersLacking() the headers of each page that application draws.
+#
+# An entry begins HEADER & the header's name. Its fields:
+#   Value     What the header must say, exactly as it is written here. For Content-Security-Policy that is one directive, & a policy may hold more.
+#   Repeats   never, where a second one would change or cancel what the first says. may, where a browser holds a page to each one it is sent.
+#   Since     The Engine's version that first sent it.
+#   Against   What a page of another site could do without it.
+#
+# Add a header here once, & every application is held to it from then on.
+
+
+HEADER Cross-Origin-Opener-Policy
+Value: same-origin
+Repeats: never
+Since: v4.2.1
+Against: Keeping a hold on a tab it opened or sent here, or naming that tab with a key of its own.
+
+HEADER Content-Security-Policy
+Value: frame-ancestors 'self'
+Repeats: may
+Since: v5.1.1
+Against: Holding one of these pages in a frame.
+
+HEADER X-Frame-Options
+Value: SAMEORIGIN
+Repeats: never
+Since: v5.1.1
+Against: The same, in a browser that reads this & not frame-ancestors.

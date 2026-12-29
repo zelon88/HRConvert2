@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.9.
+// / v5.1.8.
 // / The PDF pipeline. pipelineCore.php loads it only to dispatch a Merge or a Split operation.
 // / Error block 42000 through 42019 belongs to this pipeline.
 // / It is an operation pipeline, which merges a selection of PDFs into one, or makes a PDF of each page of every PDF it is handed.
@@ -21,8 +21,8 @@
 // / It is dispatched by runOperationPipeline('PDF'), never through convert().
 // / PDFUnite merges, PDFSeparate splits & PDFInfo counts pages, each inside the sandbox, in a folder of its own beside the session's.
 // / A split is held to --Maximum Extracted Files-- & --Maximum Extracted Size--, as an extraction is, because each makes a great many files from one.
-// / Files are scanned through runVirusScan(), verifyFile() & placeSessionFile() are the core's, & makeSessionWorkFolder() & removeWorkFolder() are the
-// / workFolder.php shared module's, from v4.4.9.
+// / Files are scanned through runVirusScan(), verifyFile() & placeSessionFile() are the Engine's, & makeSessionWorkFolder() & removeWorkFolder() are the
+// / workFolder.php shared module's, from v5.1.7.
 // / See Documentation/ABOUT_PIPELINE_COMPONENTS.txt for the contracts this file obeys.
 // /
 // / <3 Open-Source
@@ -68,7 +68,7 @@ function verifyPageInput($fileName) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to make a folder of its own for one merge or one split, which makeSessionWorkFolder() makes beside the session's, from v4.4.9.
+// / A function to make a folder of its own for one merge or one split, which makeSessionWorkFolder() makes beside the session's, from v5.1.7.
 // / Accepts nothing. Returns whether it was made & its path, in that order.
 // / A tool writes only into this folder, so it never writes beside a file it did not make, & what it made is placed in the session from here.
 function makePageFolder() {
@@ -100,7 +100,7 @@ function removePageFolder($folderPath) {
 // / A function to run a tool on PDFs inside the sandbox, in the folder it writes into.
 // / Accepts the command, a file it reads, the file it writes & the folder, in that order. Returns whether it ran to its end & what it printed,
 // / in that order.
-// / A tool runs through runPipelineCommand(), from v4.3.5. One the time limit stopped or a signal ended did not run to its end, so nothing it
+// / A tool runs through runPipelineCommand(), from v5.1.7. One the time limit stopped or a signal ended did not run to its end, so nothing it
 // / wrote is merged or placed, & discardInterruptedOutput() removes the file it was writing. Until then a split it cut short placed the pages
 // / it had written.
 // / A merge reads many PDFs, which are copied into the folder & named relative to it, because the sandbox rewrites only the one input it is given.
@@ -130,7 +130,7 @@ function runPageTool($toolCommand, $readPath, $writePath, $folderPath) {
 // / Accepts the PDFs, in the order their pages are to follow one another, & the name to give what it makes, in that order.
 // / Returns whether a PDF was made, whether anything went wrong & the name of the PDF it made, in that order.
 // / Each PDF is copied into the folder as part-1.pdf, part-2.pdf & so on, so a tool never reads a name a user chose. The kernel's
-// / copyFileWithoutFollowing() copies it, from v4.4.9, as verifyFile() copies one.
+// / copyFileWithoutFollowing() copies it, from v5.1.7, as verifyFile() copies one.
 // / An empty name gives what it makes the name Merged, & a name that is taken is given the next free one.
 // / A selection holding one PDF a scan finds infected is not merged at all, because what it made would hold the infected one.
 function mergePdfFiles($FilesToMerge, $UserFilename) {
@@ -195,7 +195,7 @@ function mergePdfFiles($FilesToMerge, $UserFilename) {
 // / A function to read how many pages a PDF has, inside the sandbox.
 // / Accepts PDFInfo, the copy of the PDF & the folder the split is made in, in that order. Returns the number of pages, or 0 when it cannot be read.
 // / A PDF that is damaged, or locked with a password, has no number of pages PDFInfo will read, & is never split.
-// / A number is taken only where one line alone of what PDFInfo prints gives one, from v4.4.9, as readPdfPageCount() takes one.
+// / A number is taken only where one line alone of what PDFInfo prints gives one, from v5.1.7, as readPdfPageCount() takes one.
 function countPdfPages($pdfInfoBinary, $stagedCopy, $folderPath) {
   // / Set variables.
   global $EnableMemoryProtection;

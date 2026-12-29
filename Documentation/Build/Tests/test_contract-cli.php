@@ -96,8 +96,8 @@ function strictFindings($checkerRoot) {
   global $tree;
   $checkerFindings = array();
   if (!chdir($checkerRoot)) testStop($checkerRoot.' could not be entered.');
-  $checkerRuns = array('python' => runCommand(array('python3', '-I', '-B', $tree.'/Documentation/Build/hrconvert2-check.py', '--only', 'strict')),
-    'bash' => runCommand(array('bash', $tree.'/Documentation/Build/hrconvert2-check.sh', '--only', 'strict')));
+  $checkerRuns = array('python' => runCommand(array('python3', '-I', '-B', $tree.'/Documentation/Build/engine-check.py', '--only', 'strict')),
+    'bash' => runCommand(array('bash', $tree.'/Documentation/Build/engine-check.sh', '--only', 'strict')));
   if (!chdir($tree)) testStop($tree.' could not be entered again.');
   foreach ($checkerRuns as $checkerName => $checkerRun) {
     preg_match_all('/^  STRICT +(.+)$/m', $checkerRun[1], $reportedFindings);

@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 The HRProprietary Engine provides a coherent application environment. It is bundled with an application rather than installed beside one.
 
 FILE INFORMATION ...
-v3.8.8.
+v3.8.8ur.
 This file documents the contracts every detachable conversion pipeline obeys.
 This file describes the Pipeline Core component & the pipeline folders it accepts.
 For how a dependency is asked what it can do, see ABOUT_CAPABILITY_DETECTION.txt.
@@ -18,8 +18,7 @@ For the procedure for writing a pipeline, see CREATING_CONVERSION_PIPELINES.txt.
 For general quality & security standards, see CODING_CONVENTIONS.txt.
 
 HARDWARE REQUIREMENTS ...
-This application requires at least a Raspberry Pi Model B+ or greater.
-This application will run on just about any x86 or x64 computer.
+See the application's README, where its requirements are kept & checked.
 
 DEPENDENCY REQUIREMENTS ...
 What the Engine itself needs is Resources/Engine/depends.php, & --setup installs it with the application's own half. Run  php <entry point> -v  to see what an installation has.
@@ -93,8 +92,10 @@ because it converts nothing, & what it places is held to the names & formats an 
 The Metadata pipeline makes a copy of each file it is handed without the metadata it carries, with
 mat2, beside the file, & returns the name of every copy. The PDF pipeline serves two operations,
 & the method it is handed says which. merge puts a selection of PDFs into one & split makes a PDF
-of each page. Each places what it makes through the core's placeSessionFile(), as the Extractor
+of each page. Each places what it makes through the Engine's placeSessionFile(), as the Extractor
 does, so nothing in the session is written over & every name is held to what an upload's is.
+The Preview pipeline, from v5.1.7, draws a picture of each model of a selection with Blender, & places
+each picture through placeSessionFile() as the Metadata pipeline places a copy.
 From v4.2.3 a placed file is given the time it was placed, as an upload is, & not the time an archive gave it.
 HRConvert2's Preview pipeline, from its v4.4.8, draws a picture of each model of a selection with Blender, & places
 each picture through placeSessionFile() as the Metadata pipeline places a copy.
@@ -107,7 +108,9 @@ suspicious, incomplete or clean, & Lines is what the scanner said of that path i
 read, with no path of the server's in them. Incomplete is a file the scanner could not read in full,
 which is not known to be clean. runVirusScan() returns them as its fifth value, & keeps only a verdict
 it knows & no more than 100 lines of 2000 bytes each, so a scanner returning three values still works.
-ScanCore returns them, & Scan writes their lines into the user's report. ClamAV returns none.
+ScanCore & ClamAV return them, & Scan writes their lines into the user's report. A file a scanner gives no
+verdict is reported there as one that was not scanned, from HRConvert2 v4.5.0, & never as clean, so a
+scanner returning three values finds a threat & clears nothing.
 From v4.2.3 ScanCore v1.9 is bundled, & its Incomplete lines & its errors 600 & 610 make a file incomplete.
 From v4.3.8 ScanCore v2.0.0 is bundled, which holds what a caller reads still from one release to the next.
 Both kinds are verified, pinned, ordered & loaded identically. ONLY DISPATCH DIFFERS.
@@ -136,9 +139,23 @@ pins it exactly, from $EngineAcceptedGates, & runs it at dispatch. See ABOUT_THE
   Resources/Pipelines/Shared/index.html           Document root protection. Not optional.
   Resources/Pipelines/Gates/<name>.php            Gate program. Pinned EXACTLY by the Gate Core, from v4.3.9.
   Resources/Pipelines/Gates/index.html            Document root protection. Not optional.
+  Resources/Pipelines/UNAPPROVED/<Name>/          A parked pipeline, from v5.1.7. Never loaded. See below.
 
 Every file is UTF-8 with NO byte order mark. A BOM emits three bytes before any output.
 Every folder carries the stock index.html. Copy an existing one. Never write a new one.
+
+A PARKED PIPELINE IS KEPT WHOLE & NEVER RUNS, FROM v5.1.7.
+Resources/Pipelines/UNAPPROVED holds a pipeline that has no current approval: one that shipped & was
+retired, or one that was built & never approved. Its folder is kept as it last ran, with its record,
+& each of its files of PHP ends in .parked, so nothing reads it as PHP. Its REACTIVATE.md, or
+ACTIVATE.md for one never approved, names what brings it back: its folder, its pin, its manifest
+entries & its sandbox profile. Bringing one back does not approve it, & -v reports its dependencies
+as lapsed or never audited until it is.
+It cannot load. The Pipeline Core reads only the folders $EngineAcceptedPipelines names, & refuses a
+name with a slash in it, so neither UNAPPROVED nor a folder inside it is ever a pipeline. The code
+checkers, the message checker, the documentation checker & the approvals tool pass over it by name.
+Resources/Pipelines/UNAPPROVED/README.md lists what it holds. The Model pipeline of v5.1.6, which ran
+MeshLab & PyMeshLab, is the first, as ModelMeshLab.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -447,6 +464,13 @@ Contracts 1 through 3 are unchanged & still live in CREATING_CONVERSION_PIPELINE
         or TERM ended it, which a memory ceiling or a supervisor sends. From v4.3.2 a converter that
         crashed, with SEGV, ABRT, BUS, FPE or ILL, is not asked again either, because it would
         crash again on the same file. Until then any signal from 1 to 31 counted.
+    4l. What a converter left is taken only as a plain file, from v4.4.9. A pipeline that moves,
+        reads or hands on what a converter wrote holds it to one first, as pipelineOutputIsUsable()
+        does, & then copies, reads or writes it through the kernel's copyFileWithoutFollowing(),
+        readFileWithoutFollowing() & writeFileWithoutFollowing(), which take the file they examined.
+        The LaTeX & OCR pipelines do, & the shared LibreOffice module copies its input so, from
+        v4.5.0, as the Model pipeline's placeModelOutput() holds what it places. A converter writes
+        in a folder a file it reads can reach, so a name it leaves is not trusted to be what it says.
 
   5. A NON-ZERO $WorkerPID MEANS THE CORE MUST STAY ALIVE AFTER SERVING THE USER.
 
@@ -485,6 +509,11 @@ Contracts 1 through 3 are unchanged & still live in CREATING_CONVERSION_PIPELINE
         the Archiver refuses any other before it touches a file. Until v4.1.6 every bootable
         disk image was offered for archiving a file, & each failed, because only the Archive
         pipeline makes one, from an archive that already holds a bootloader.
+    6j. What an operation left out, it does not return. It goes on without a file verifyFile()
+        refuses, one that is gone among them, from v5.2.1. The core asks the Engine's
+        takeFilesLeftOut() for their names once the operation is done, & says them in its answer.
+        HRConvert2 prints a line of markup for each, as it does for what a second choice made. A
+        merge makes one file of a whole selection, so it makes nothing without one of them.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -609,7 +638,7 @@ core validators underneath.
 
 --A config note for whoever fetches next--
 
-$AllowStreamOverHTTP, $StreamConnectionTimeout, $MaxStreamInspectionFileSize & $StreamTemp
+$AllowStreamOverHTTP, $StreamConnectionTimeout & $MaxStreamInspectionFileSize
 are named for streaming because streaming was the only caller when they were written. They
 govern EVERY caller of downloadRemoteFileForInspection(), not only the Stream pipeline.
 They were not renamed, for the same reason $StreamWatchTimeout was not. An administrator's
@@ -695,8 +724,10 @@ The other three pieces are already written & are not yours to touch.
   bubblewrap dies with its parent.
 
   max_execution_time HAS TO EXCEED IT. A PHP worker is held for the whole supervision
-  window. verifyPhpConfiguration() already derives the limit from $StreamWatchTimeout &
-  writes it, so this is handled, but it is why the limit is what it is.
+  window. verifyPhpConfiguration() already derives the limit from $StreamWatchTimeout, which
+  is in minutes, & writes it in seconds with two minutes over, & never less than 20 minutes,
+  so this is handled, but it is why the limit is what it is. -fp writes it again once the
+  setting is changed.
 
 --The names are historical & are staying that way--
 
@@ -805,7 +836,8 @@ An earlier draft defined it as the union of config.php & what the tool reports. 
 magick -list format & read what ImageMagick offers as readable. MSL is a scripting language
 it executes. HTTP, HTTPS & FILE fetch a remote address without passing any guard this
 application owns. That definition would have made all four uploadable, because $Allowed is
-built from the accepted arrays & verifyFile() gates on $Allowed.
+built from the accepted arrays & the Engine's verifyFile() gates on it, through the contract's
+AllowedExtensions.
 The declaration is the ceiling. Detection is a filter beneath it. config.php is the veto
 beneath that. A format survives all three or it is not offered.
 

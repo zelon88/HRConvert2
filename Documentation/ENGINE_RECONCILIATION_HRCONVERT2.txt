@@ -14,8 +14,7 @@ v4.2.5.
 This plain text file records every change HRConvert2 makes to its copy of the HRProprietary Engine, so the copies other applications carry can be reconciled with it.
 
 HARDWARE REQUIREMENTS ...
-This application requires at least a Raspberry Pi Model B+ or greater.
-This application will run on just about any x86 or x64 computer.
+See the application's README, where its requirements are kept & checked.
 
 DEPENDENCY REQUIREMENTS ...
 The authoritative list of dependencies is Resources/Engine/depends.php & Resources/Contract/depends.php, the Engine's half & the application's, & nothing else. Run  php convertCore.php -v  to see what this installation has.
@@ -2171,4 +2170,154 @@ HOW TO TAKE IT. Canon & HRCloud3 are given the same words, so the three copies s
 --Still HRConvert2's--
 
 Everything under v4.4.4 to v4.4.8, & the changes above.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--v4.5.0--
+
+THE SYNC WITH CANON'S v5.2.1, & WHAT READING v4.4.9 BY HAND FOUND, PURPLE_TEAM WO-0022. EVERY FILE OF CANON'S IS CANON'S, BYTE FOR BYTE, BUT THE
+TWENTY ONE BELOW. OF THE ENGINE ITSELF THAT IS THE COMMENTS OF FOUR SETTINGS IN ITS TEMPLATE. NO SETTING IS NEW, & EACH CHANGE IS BACKWARD
+COMPATIBLE.
+
+  Resources/Engine/config-template.php                  v5.2.1ur  the comments of four settings
+  Resources/Pipelines/Scan/pipeline.php                 v5.1.8ur  a file no scanner gave a verdict
+  Resources/Pipelines/Image/pipeline.php                v5.1.8ur  what a picture is asked for, & why one is refused
+  Resources/Pipelines/Identify/pipeline.php             v5.1.7ur  an animation too long to list
+  Resources/Pipelines/OCR/pipelineConfig.php            v5.1.8ur  two formats it writes
+  Resources/Pipelines/ModelBlender/pipelineConfig.php   v5.1.8ur  the pairs Blender cannot convert here
+  Documentation/Build/Tests/test_outputs-cli.php        v5.1.7ur  Part 6
+  Documentation/Build/Tests/test_fallback-cli.php       v5.1.8ur  8.3
+  Documentation/Build/Tests/test_pdf_pages-cli.php      v5.1.7ur  the name an upload was kept under
+  Documentation/Build/Tests/test_sessions-cli.php       v5.2.1ur  a request that is refused in words
+  Documentation/Build/Tests/test_updater-cli.php        v5.1.8ur  a config.php in the tree
+  Documentation/Build/Tests/README.txt                  no stamp  the lines of the first two of those suites
+  Documentation/ERROR_DESCRIPTIONS.txt                  v3.9.7ur  HRConvert2's errors & warnings beside the Engine's
+  Documentation/CREATING_CONVERSION_PIPELINES.txt       v3.8.8ur  step 8o
+  Documentation/ABOUT_PIPELINE_COMPONENTS.txt           v3.8.8ur  what a scanner returns, & the Preview pipeline
+  Documentation/ABOUT_NETWORK_ISOLATION.txt             v3.9.0ur  the profile a container is given, & which profiles need a sandbox
+  Documentation/ABOUT_AUTHENTICATION.txt                v4.2.0ur  what a page being left does with its key
+  Documentation/ABOUT_WORKFLOWS.txt                     v4.1.4ur  the Preview step, & what a threat is
+  Documentation/ABOUT_QUALITY_CONTROL.txt               v3.9.0ur  HRConvert2's own tools
+  Documentation/ABOUT_DEPENDENCIES.txt                  v3.9.7ur  Calibre. Nothing of it is new
+  Documentation/ABOUT_CAPABILITY_DETECTION.txt          v3.8.8ur  Assimp. Nothing of it is new
+
+EACH IS CANON'S v5.2.1 WITH HRCONVERT2'S LINES, & ITS HEADER HAS CANON'S NUMBER WITH ur. A pipeline's $PipelineVersion & the contract's pin of it
+say canon's number alone, because the Pipeline Core takes a plain number there & refuses ur, as it does for HRProtect's Quarantine pipeline.
+convertCore.php pins the kernel, the Engine & every core at canon's own number. In a document an older number may be HRConvert2's, as v4.4.9 is
+where canon's copy says v5.1.7, because each names the release that brought it to its own users.
+
+--The template's words--
+
+WHAT CHANGED. The comments of four settings in config-template.php. --Server URL--'s says accessible. --Delete Build Environment-- & --Delete
+Development Documentation-- say to move the folder out of the installation, where they named a folder a web server serves, which the
+installation is not in. --Allow Streams Over HTTP-- names  ffmpeg -version , because  ffmpeg -v  is an error.
+
+WHY. Purple_Team NCR-0077. Each said what is not so.
+
+HOW TO TAKE IT. Copy the comments. An application that ships a config.php composes it again, & no setting's value changes. Canon's v5.2.1 already
+says the rest of what HRConvert2 v4.5.0's config.php does, in its own words or in these.
+
+--A file no scanner gave a verdict--
+
+WHAT CHANGED. The Scan pipeline reports a file as clean only where its scanner called it clean. A file with no verdict is reported as one that
+was not scanned, with the reason, which is that the session no longer holds it or that the scanner said nothing of it. The scan is then one
+that met an error, as with any other file that could not be judged. One warning is new. ABOUT_PIPELINE_COMPONENTS.txt says what this makes of
+a scanner that returns three values.
+
+WHY. Purple_Team NCR-0075. A scanner passes over a file that is not there, & no verdict was read as clean.
+
+HOW TO TAKE IT. Take the pipeline, its warning & the document's lines. No function's arguments or answer changed.
+
+--What a picture is asked for, & why one is refused--
+
+WHAT CHANGED. In the Image pipeline's convertImages(), what a transparency hides is made white in every format written here that holds none,
+& not in a jpg alone. An OpenEXR & a Radiance HDR are turned from light into shades as they are read, & an OpenEXR back as it is written.
+The new imageRefusalReason() reads from what ImageMagick said & how it ended whether a picture holds more pictures than its policy lists or
+takes more memory than an image is allowed, & the errors say so. Where it is one of the two, the pipeline sets $ConversionRefusal, a word & a
+number, for the application to tell its user. CREATING_CONVERSION_PIPELINES.txt's 8o says how any pipeline may.
+In the Identify pipeline's identifyAskImageMagick(), an image that holds more frames than its policy lists is asked for its first alone, & its
+count is given as the least it may be. Until then the report said that the image could not be read.
+
+WHY. Purple_Team NCR-0061. ImageMagick writes a Radiance HDR from light & reads one as light, but takes the numbers of an OpenEXR for shades.
+
+HOW TO TAKE IT. Take both pipelines, with the lines 8000, 8005 & 8007 gained in the catalogue. An application whose core reads nothing of
+$ConversionRefusal loses nothing. HRConvert2's convertFiles() empties it before each file, & its core prints a line of markup for each.
+
+--What OCR writes, & what Blender is asked for--
+
+WHAT CHANGED. The OCR pipeline declares ott & fodt, which the shared LibreOffice module writes from its text as it writes an odt. ModelBlender's
+$PipelineExclude names every pair Blender cannot convert here: each that writes dae, 3mf, x, off, assbin or json, & each that reads an off.
+
+WHY. OCR refused two formats its page offered. The Pipeline Core hands a pipeline every pair its exclusions do not name, whatever its lists say,
+so Blender was asked first for 49 pairs it refuses, & the log kept an error of a conversion that then went well. Purple_Team NCR-0068.
+
+HOW TO TAKE IT. Take both declarations. A copy of either that reads or writes other formats names its own. test_fallback-cli.php's 8.3 finds each
+pair whose first pipeline does not declare it.
+
+--The suites--
+
+WHAT CHANGED. test_outputs-cli.php has a Part 6 for the Image & Identify lines above, with the words ImageMagick & its encoders end with.
+test_fallback-cli.php's 8.3 is above, & needs no earlier tree.
+test_pdf_pages-cli.php reads the name a scan was kept under out of the answer to its upload, because an application may keep it under the next
+free name. test_updater-cli.php moves a shipped config.php out of a release that is to bring none, because an application's tree may have one.
+test_sessions-cli.php takes a request that is refused in words for one that was told of no file. These three pass on canon's Example as before, &
+the first two do once it has the pipelines above.
+
+WHY. HRConvert2 does all three.
+
+HOW TO TAKE IT. Copy the five, & the README's lines.
+
+--A page that is being left, & one reloaded twice--
+
+WHAT CHANGED. HRC2-SignIn.js begins no trade of a key while its page is being left, however it is left, where it held one back for ten seconds &
+for a form alone. The hold ends one --Sign In Exchange Interval-- before the key does, because a browser does not say when a user stays after
+all. A page reloaded again before it is back stays signed in, where the tab was taken for that of a page that had come back unsigned already.
+
+WHY. A page goes on running until the next one arrives, so a trade it began spent the key the next page found, & the sign in ended with a warning
+that somebody else may have held a copy. HRCloud3 v1.1.6 found & fixed it in the copy it took. The second is Purple_Team NCR-0066.
+
+HOW TO TAKE IT. An application that took the file takes it again, with ABOUT_AUTHENTICATION.txt's two paragraphs. hrconvert2-test-signin.py's Part 8
+holds both in a browser.
+
+--What a core may take--
+
+HRConvert2's core is its own, & canon's Example shows one as v4.4.9's was. What changed in HRConvert2's & any core may want: an upload is answered
+by the name each file was kept under, or by a line of markup that says why it was not, requestedOperations() is the one list of the inputs
+that are answered with no page, a request for files whose tokens do not verify is refused with 38, & with 40 one that signs nobody in where every
+visitor must sign in, a fetch is answered with its file's name or with 39, & the logo is a button of a form that posts the tokens.
+
+HOW TO TAKE IT. Nothing of that has to be taken. ABOUT_REST_API.txt says what each request is answered with.
+
+--A conversion type that is turned off--
+
+WHAT CHANGED. The core asks, where each operation is run, whether its type is in --Allowed Conversion Types-- & its format in the list its
+administrator keeps. operationTypeIsAllowed(), operationMayRun() & operationMayWrite() are the question, & a button, a workflow & a request come
+to the same one. offeredOperations(), offeredFamilyFormats() & ocrOperationFormats() draw the page by it.
+
+WHY. Purple_Team NCR-0079. Until v4.5.0 the page hid the button & the core did not ask. A request that asked still had text recognition with OCR or
+Document taken out, files packed & an archive unpacked with Archive taken out, & a model's preview with Model taken out. A kind taken out of
+--Supported OCR Formats-- was still read, & one taken out of --Supported Document Output Formats-- or --Supported Archive Formats-- still written
+by text recognition or by the Archiver.
+
+HOW TO TAKE IT. Canon's Example has the core's lines as they were, so a new application begins with the fault. Take the six functions, & what calls
+them, into the Example. hrconvert2-test-requests-cli.php turns each type off & asks for it, & fails on v4.4.9.
+
+--What came from canon--
+
+Everything else, in v5.2.1, which holds canon's v5.1.8 & the six corrections built after it: every time zone PHP runs with, a session that outlives
+the server's day, a request that goes on without a file that is gone, names counted in characters, a result that loses its last extension alone,
+& a sandbox built in a container. It holds canon's corrections for Purple_Team NCR-0073 & NCR-0082 as well: a fetched file is kept beside the
+session & not in it, nothing writes an index.html in a folder a converter can reach, & a scan reads ScanCore's log only where it is a plain file.
+Purple_Team NCR-0090 is not corrected in it. ScanCore still writes its log in the session's temporary folder, which HRConvert2's contract hands it
+as ScannerScratchFolder.
+ABOUT_NETWORK_ISOLATION.txt calls the profile a container is given hrconvert2-docker, as HRConvert2's other documents do, where canon's calls it
+hrproprietary-container.
+Twelve functions the core carried are the Engine's or the library's now. The contract maps DangerousFiles & ModelInputFormats, which
+applicationSetting() hands them, & the core asks the Pipeline Core for a list through pipelineCoreList(), as canon's Example does.
+The six tools canon renamed are engine-*, with a file of the old name that runs each. The Model & Scad pipelines name what they shell out to,
+as canon's copies do.
+
+--Still HRConvert2's--
+
+What this section names, & nothing older. Canon's v5.2.1 holds what every section above lists, in its own words or in HRConvert2's.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

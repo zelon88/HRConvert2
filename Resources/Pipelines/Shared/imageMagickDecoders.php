@@ -12,11 +12,12 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.9.
+// / v5.1.8.
 // / The ImageMagick decoder shared module, which is not a pipeline & converts nothing on its own.
 // / It names the decoder ImageMagick reads an image with, which a command puts before the image's path, as DECODER:path.
-// / It counts a PDF's pages too, from v4.4.9, so a pipeline can hold what ImageMagick gave to every page.
-// / The Image & OCR pipelines both hand ImageMagick a file a user gave, so neither of them owns it.
+// / It counts a PDF's pages too, from v5.1.7, so a pipeline can hold what ImageMagick gave to every page.
+// / It covers the policy the installed ImageMagick reads with the one a pipeline carries, from v5.1.8, which each application did for itself.
+// / The Identify, Image, OCR & Trace pipelines each hand ImageMagick a file a user gave, or one made of it, so none of them owns it.
 // / It is version pinned exactly as a pipeline is, by the table in Resources/Contract/app-engine-config.php.
 // / It is loaded once per request, before the first pipeline that declared it.
 // / It raises no error of its own. A pipeline whose file is refused raises its own, because it knows what it was converting.
@@ -35,7 +36,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / -----------------------------------------------------------------------------------
 // / The version of this shared module. Read without executing this file, then matched
 // / exactly against the pin in getAcceptedSharedModules().
-$SharedModuleVersion = 'v4.4.9';
+$SharedModuleVersion = 'v5.1.8';
 // / -----------------------------------------------------------------------------------
 
 
@@ -101,7 +102,7 @@ function imageMagickDecoder($imagePath, $imageExtension) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to count the pages of a PDF ImageMagick is to read, from v4.4.9.
+// / A function to count the pages of a PDF ImageMagick is to read, from v5.1.7.
 // / Accepts the PDF's path & a path its folder may be written beside, in that order, as sandboxCommand() takes them.
 // / Returns whether the pages were counted, how many there are & why they were not, in that order. The reason is empty where they were.
 // / ImageMagick ends with 0 where it gave fewer pages than a PDF holds, & says nothing of it. 7.1.2-36 reads one page of a PDF read whole,
@@ -135,6 +136,74 @@ function readPdfPageCount($pdfPath, $writePath) {
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $commandMayRun, $sandboxIsBuilt, $infoCommand, $infoOutput, $pdfInfoBinary, $exitStatus, $pageMatch, $pdfPath, $writePath);
   return array($PagesWereCounted, $PageCount, $CountNotice); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to ask ImageMagick where its configuration actually lives.
+// / Accepts no arguments.
+// / Returns the absolute configuration directory, or an empty string when none is found.
+// / A distribution package puts policy.xml in /etc/ImageMagick-7, & a build from source puts it under its prefix, usually /usr/local/etc/ImageMagick-7.
+// / ImageMagick reports its own configuration path, so it is asked rather than guessed.
+// / Nothing is written there, & it is asked so the policy an earlier release wrote there is found & put back.
+// / It was every application's own until v5.1.8, one copy in each, & nothing kept them alike.
+function resolveImageMagickConfigDir() {
+  // / Set variables.
+  global $Verbose, $EnableMemoryProtection;
+  static $cachedDirectory = NULL;
+  $ConfigDirectory = '';
+  $magickBinary = $outputLine = '';
+  $commandOutput = $pathMatches = $candidateDirectories = array();
+  $commandExitCode = 1;
+  $candidateDirectory = '';
+  if ($cachedDirectory !== NULL) $ConfigDirectory = $cachedDirectory;
+  else {
+    $magickBinary = locateDependency('magick');
+    if ($magickBinary === '') $magickBinary = locateDependency('convert');
+    // / -list configure prints CONFIGURE_PATH, which is where this build reads policy.xml.
+    if ($magickBinary !== '') {
+      // / This does not use sandboxCommand(), because it asks ImageMagick where its configuration lives, which only the tool where it actually lives can answer.
+      exec(escapeshellarg($magickBinary).' -list configure 2>&1', $commandOutput, $commandExitCode);
+      if ($commandExitCode === 0) {
+        foreach ($commandOutput as $outputLine) {
+          if ($ConfigDirectory === '' && preg_match('/^CONFIGURE_PATH\s+(\S.*?)\s*$/', (string)$outputLine, $pathMatches)) $ConfigDirectory = rtrim(trim($pathMatches[1]), DIRECTORY_SEPARATOR); } } }
+    // / A build that will not say is looked for in the usual places, newest first.
+    if ($ConfigDirectory === '') {
+      $candidateDirectories = array('/usr/local/etc/ImageMagick-7', '/etc/ImageMagick-7', '/usr/local/etc/ImageMagick-6', '/etc/ImageMagick-6');
+      foreach ($candidateDirectories as $candidateDirectory) {
+        if ($ConfigDirectory === '' && is_dir($candidateDirectory)) $ConfigDirectory = $candidateDirectory; }
+      if ($ConfigDirectory !== '') warningEntry('ImageMagick would not report its configuration path, so '.$ConfigDirectory.' was located by search. Confirm it is the directory this build actually reads.'); }
+    if ($Verbose) logEntry('ImageMagick configuration path: '.($ConfigDirectory === '' ? 'NOT FOUND' : $ConfigDirectory).'.');
+    $cachedDirectory = $ConfigDirectory; }
+  // / The static is never purged. The answer is kept for the life of the process, because ImageMagick is asked by
+  // / running it, & purging a static empties it. It holds a path & nothing secret.
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $magickBinary, $outputLine, $commandOutput, $pathMatches, $candidateDirectories, $commandExitCode, $candidateDirectory);
+  return $ConfigDirectory; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to cover the policy.xml the installed ImageMagick reads, inside one sandbox profile.
+// / Accepts the sandbox profile a conversion is about to run under.
+// / Returns TRUE when that profile now covers the file, & FALSE when ImageMagick named no folder.
+// / The profiles name where a package or a build from source keeps the policy. A build with another
+// / prefix keeps it somewhere else, so ImageMagick is asked, as it is everywhere else, & the answer
+// / joins the profile's Overlays. It is asked as a conversion that needs the answer is about to run,
+// / because asking as every request starts would run ImageMagick for requests that convert nothing.
+// / It was every application's own until v5.1.8, one copy in each, & nothing kept them alike.
+function coverResolvedImageMagickPolicy($sandboxProfile) {
+  // / Set variables.
+  global $EngineSandboxProfiles, $DirSep, $EnableMemoryProtection;
+  $PolicyIsCovered = FALSE;
+  $configDirectory = $policyPath = '';
+  $configDirectory = resolveImageMagickConfigDir();
+  if ($configDirectory !== '' && is_array($EngineSandboxProfiles) && isset($EngineSandboxProfiles[$sandboxProfile]) && is_array($EngineSandboxProfiles[$sandboxProfile])) {
+    $policyPath = $configDirectory.$DirSep.'policy.xml';
+    if (!isset($EngineSandboxProfiles[$sandboxProfile]['Overlays']) or !is_array($EngineSandboxProfiles[$sandboxProfile]['Overlays'])) $EngineSandboxProfiles[$sandboxProfile]['Overlays'] = array();
+    if (!isset($EngineSandboxProfiles[$sandboxProfile]['Overlays'][$policyPath])) $EngineSandboxProfiles[$sandboxProfile]['Overlays'][$policyPath] = 'policy.xml';
+    $PolicyIsCovered = TRUE; }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $configDirectory, $policyPath, $sandboxProfile);
+  return $PolicyIsCovered; }
 // / -----------------------------------------------------------------------------------
 
 ?>

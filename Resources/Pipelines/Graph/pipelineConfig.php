@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.5.
+// / v5.1.8.
 // / This file declares what the Graph conversion pipeline is & what it can do.
 // / It is read by pipelineCore.php on every request & it must stay cheap.
 // / It assigns variables & does nothing else, with no functions, no logic & no output.
@@ -33,7 +33,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / The version of this pipeline folder. Read without executing this file, then matched
 // / exactly against the pin in getAcceptedPipelines(). This version covers the whole
 // / folder, so pipeline.php beside it ships & moves with this file.
-$PipelineVersion = 'v4.3.5';
+$PipelineVersion = 'v5.1.8';
 
 // / What this pipeline is dispatched as. A conversion pipeline takes one file & returns
 // / the six value contract.
@@ -54,7 +54,7 @@ $PipelineEntryPoint = 'convertGraph';
 
 // / The depends.php subsystem this pipeline needs. Dependency Core owns installation.
 // / This string must match a Subsystem name in depends.php exactly.
-// / It is Graphs, because --subsystem matches any subsystem whose name holds what is typed, & no other subsystem holds Graphs.
+// / It is Graphs, & no other subsystem's name holds that word, which --subsystem would match as well.
 $PipelineSubsystem = 'Graphs';
 
 // / Shared modules this pipeline needs, loaded before its converter is loaded.

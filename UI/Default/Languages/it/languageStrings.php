@@ -16,8 +16,7 @@
 // / This file contains language specific GUI related text for performing file conversions.
 // /
 // / HARDWARE REQUIREMENTS ...
-// / This application requires at least a Raspberry Pi Model B+ or greater.
-// / This application will run on just about any x86 or x64 computer.
+// / See the application's README, where its requirements are kept & checked.
 // /
 // / DEPENDENCY REQUIREMENTS ...
 // / The authoritative list of dependencies is Resources/Contract/depends.php & nothing else.
@@ -31,7 +30,7 @@
 $LanguageStringsLoaded = TRUE;
 // / The version of this language pack for compatibility checking.
 // / Compatibility chec takes place in convertCore.php, buildGui() function.
-$LanguageVersion = 'v4.4.9';
+$LanguageVersion = 'v4.5.0';
 $LanguageVersion = ltrim($LanguageVersion, 'vV');
 // / Set the reading direction for text on the page.
 $GUIDirection = 'ltr';
@@ -692,6 +691,17 @@ $Gui2Text261 = '{file} è stato convertito in un secondo modo, perché il primo 
 $Gui2Text262 = '{file} è stato convertito in un secondo modo, perché il primo non è riuscito. Potrebbe essere diverso da ciò che produce il primo modo.';
 // / 'the model's animation'
 $Gui2Text263 = 'l\'animazione del modello';
+// / Why a file was refused, or was not kept whole, from v4.5.0. {file} is its name, & {limit} the most pictures or pages one conversion takes.
+// / '{file} is infected, so it was not converted.'
+$Gui2Text264 = '{file} è infetto, quindi non è stato convertito.';
+// / '{file} holds more pictures or pages than one conversion takes. The most is {limit}.'
+$Gui2Text265 = '{file} contiene più immagini o pagine di quante ne accetti una conversione. Il massimo è {limit}.';
+// / '{file} takes more memory than this server allows for one picture, so it was not converted.'
+$Gui2Text266 = '{file} richiede più memoria di quanta questo server ne consenta per un\'immagine, quindi non è stato convertito.';
+// / '{file} is larger than this server fetches, so only the first part of it was kept.'
+$Gui2Text267 = '{file} è più grande di quanto questo server scarichi, quindi ne è stata conservata solo la prima parte.';
+// / '{file} is no longer here or could not be used, so it was left out.'
+$Gui2Text268 = '{file} non è più qui o non è stato possibile usarlo, quindi è stato tralasciato.';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

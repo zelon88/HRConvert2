@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.1.
+// / v5.1.7.
 // / The FFMPEG demuxer shared module, which is not a pipeline & converts nothing on its own.
 // / It names the demuxers FFMPEG & FFprobe may read a file with, which a command passes them as -format_whitelist.
 // / The Video, Audio, Subtitle, Metadata, Stream & Identify pipelines each run one on a file a user gave, so none of them owns it.
@@ -34,7 +34,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / -----------------------------------------------------------------------------------
 // / The version of this shared module. Read without executing this file, then matched
 // / exactly against the pin in getAcceptedSharedModules().
-$SharedModuleVersion = 'v4.3.1';
+$SharedModuleVersion = 'v5.1.7';
 // / -----------------------------------------------------------------------------------
 
 
@@ -48,7 +48,7 @@ $SharedModuleVersion = 'v4.3.1';
 // / A file is read by any demuxer of FFMPEG 6.1 but those that open a file another file names, hls, dash, concat & imf, & those that
 // / open a network address a file names, sdp, rtsp, rtp & sap. Input devices are left out too, because no file is ever read by one.
 // / A demuxer a later FFMPEG adds is not named, & a file only it reads is refused until it is traced & named here. Those FFMPEG 7.0
-// / through 8.1 added were traced at v4.3.1, in each one's source. apv, g728, hxvs, iamf, jpegxs_pipe, lc3, qoa & rcwt read nothing but
+// / through 8.1 added were traced in each one's source, from v5.1.7. apv, g728, hxvs, iamf, jpegxs_pipe, lc3, qoa & rcwt read nothing but
 // / the file they are given, & are named. dvdvideo opens the files of the DVD folder or image it is given, so it is not.
 // / A stream is read by hls, & each segment it names by mpegts, mov, aac, mp3, ac3, eac3 or webvtt, & by nothing else, so a playlist
 // / naming a manifest or a list is refused at that segment. A ts is read by mpegts alone.

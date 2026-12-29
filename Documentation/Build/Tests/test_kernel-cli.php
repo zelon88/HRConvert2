@@ -10,8 +10,8 @@
 // Workflow Core's printableWorkflowText() returns what that Engine's returned. That tree is read, & that one function of it is run.
 // It starts short processes that end by themselves: workers of an entry point it writes into the scratch folder.
 // It runs ls, to read which files a command this process runs is handed, & mv, to have another process change a name. It removes nothing.
-// From v5.1.0ur it copies files beneath the scratch folder as the kernel does, & as convertCore.php's verifyFile() does where the tree
-// holds one. It runs mkfifo, & a short process that writes to that FIFO, which it ends itself. A copy the kernel could not move into place
+// From v5.1.7 it copies files beneath the scratch folder as the kernel does, & as the Example's verifyFile() does where the tree is the
+// Example. It runs mkfifo, & a short process that writes to that FIFO, which it ends itself. A copy the kernel could not move into place
 // is removed by the kernel, & verifyFile() removes a file already served under a name it serves, though none of these is ever there.
 // Every check but those marked From HRProtect's v0.0.6 is the one HRProtect's suite held before it was moved onto its testlib.php.
 // Those hold what a change by rule to every line of the functions showed was not held. For some of them startApplicationWorker()
@@ -165,7 +165,8 @@ $alphabet = array('a', 'Z', ' ', '/', '.', "\n", "\r", "\x1b", "\x7f", "\x00", "
 for ($i = 0; $i < 4000; $i++) { $sample = ''; $length = mt_rand(0, $i % 10 === 0 ? 1400 : 40); for ($j = 0; $j < $length; $j++) $sample .= $alphabet[mt_rand(0, count($alphabet) - 1)]; $samples[] = $sample; }
 $differing = 0;
 if (function_exists('mb_strcut')) foreach ($samples as $sample) if (printableText($sample, TRUE) !== formerPrintable($sample)) $differing++;
-check('strict shows every one of '.count($samples).' samples as the four copies did', function_exists('mb_strcut') && $differing === 0, $differing.' differ');
+check('strict shows every one of '.count($samples).' samples as the four copies did', function_exists('mb_strcut') && $differing === 0,
+  function_exists('mb_strcut') ? $differing.' differ' : 'PHP\'s mbstring extension is not loaded here, so nothing was compared. The copies cut a text with it.');
 if ($kit !== '' && is_file($kit.'/Resources/Engine/Cores/workflowCore.php')) {
   liftAs($kit.'/Resources/Engine/Cores/workflowCore.php', 'printableWorkflowText', 'kitPrintableWorkflowText');
   liftAs($tree.'/Resources/Engine/Cores/workflowCore.php', 'printableWorkflowText', 'treePrintableWorkflowText');
@@ -379,8 +380,8 @@ $wasMoved = @rename($againFolder.'/only-again', mustBeScratch($againFolder.'/mov
 $heldAfter = isset(realpath_cache_get()[$againFolder]);
 clearstatcache();
 check('rename() goes where a name leads now as well, & PHP forgets every path when it renames anything, which is why another process changes the name for these checks', $wasMoved === TRUE && is_array(@lstat($againFolder.'/moved')) && !is_array(@lstat($firstFolder.'/moved')) && $againRemembers === $phpRemembers && $heldBefore === $phpRemembers && $heldAfter === FALSE, json_encode(array($wasMoved, $againRemembers, $heldBefore, $heldAfter)));
-// A file is copied without following anything planted where it is, from v5.1.0ur. copyFileWithoutFollowing() copies only a plain file
-// with one name, from a handle checked to be the file that was examined, & never waits on a FIFO. Where the tree holds a convertCore.php, its
+// A file is copied without following anything planted where it is, from v5.1.7. copyFileWithoutFollowing() copies only a plain file
+// with one name, from a handle checked to be the file that was examined, & never waits on a FIFO. Where the tree is the Example, its
 // verifyFile() copies a session's file into the folder it is served from through it, as a download asks & as a conversion asks, &
 // refuses a link out of the session, a link to another of its files & a FIFO, each with a warning, at once, & serves nothing.
 // The FIFO is written to twice, a few seconds on, by a process this suite starts, which timeout ends where nothing reads it, so a copy
@@ -422,30 +423,68 @@ check('a FIFO is not copied, & is refused at once rather than waited on', $wasCo
 list ($wasCopied, $copyNotice, $wasLeft, $tookSeconds) = copyOnce('absent.txt', 'absent.txt');
 check('a name that is not there is not copied, & says so', $wasCopied === FALSE && !$wasLeft && strpos($copyNotice, 'does not exist') !== FALSE, $copyNotice);
 check('no copy that was refused left a file beside where it would have gone', count(glob($servedFolder.'/.*.tmp')) === 0, implode(' ', glob($servedFolder.'/.*.tmp')));
-if (!is_file($tree.'/convertCore.php')) check('this tree holds no convertCore.php, so no verifyFile() is asked', TRUE);
-else {
-  liftFunctions($tree.'/Resources/Kernel/kernel.php', array_values(array_filter(array('getExtension', 'redeclare'), function ($name) { return !function_exists($name); })), array());
-  liftFunctions($tree.'/convertCore.php', array('extensionIsDangerous', 'findFreeOutputName', 'verifyFile'), array('unlink'));
-  $ConvertDir = $copyFolder.'/';
-  $ConvertTempDir = makeFolder(scratchPath('served-by-verifyfile'), 0700).'/';
-  $Allowed = array('txt');
-  $DangerousFiles = array('.php', 'php');
-  // Asks verifyFile() for one name, as a download does or as a conversion to another name does, & says whether it was verified,
-  // what it warned, whether anything is served under that name & how long it took.
-  function verifyOnce($sourceName, $asConversion) {
-    global $ConvertTempDir, $TestLog;
-    $TestLog = array();
-    $began = microtime(TRUE);
-    if ($asConversion) list ($isVerified) = verifyFile($sourceName, 'converted-'.pathinfo($sourceName, PATHINFO_FILENAME), 'txt', TRUE, TRUE, FALSE);
-    else list ($isVerified) = verifyFile($sourceName, FALSE, FALSE, TRUE, TRUE, FALSE);
-    clearstatcache();
-    return array($isVerified, implode(' | ', $TestLog), is_array(@lstat($ConvertTempDir.$sourceName)), microtime(TRUE) - $began); }
-  list ($isVerified, $logged, $isServed, $tookSeconds) = verifyOnce('plain.txt', FALSE);
-  check('convertCore.php\'s verifyFile() serves a plain file of the session as a download asks', $isVerified === TRUE && $isServed && file_get_contents($ConvertTempDir.'plain.txt') === 'a plain file', $logged);
-  foreach (array('out.txt' => 'a link out of the session', 'in.txt' => 'a link to another of its files', 'fifo.txt' => 'a FIFO') as $plantedName => $plantedWhat) {
-    foreach (array(FALSE => 'a download', TRUE => 'a conversion') as $asConversion => $askedBy) {
-      list ($isVerified, $logged, $isServed, $tookSeconds) = verifyOnce($plantedName, (bool)$asConversion);
-      check('verifyFile() refuses '.$plantedWhat.' asked for by '.$askedBy.', with a warning, at once, & serves nothing', $isVerified === FALSE && !$isServed && $tookSeconds < 2 && strpos($logged, 'WARNING!!! The file '.$plantedName.' could not be copied as a plain file & was refused.') !== FALSE && strpos($logged, 'ERROR!!!') === FALSE, round($tookSeconds, 2).'s, '.$logged); } } }
+liftFunctions($tree.'/Resources/Kernel/kernel.php', array_values(array_filter(array('getExtension', 'redeclare'), function ($name) { return !function_exists($name); })), array());
+liftFunctions($tree.'/Resources/Kernel/kernel.php', array_values(array_filter(array('applicationSetting'), function ($name) { return !function_exists($name); })), array());
+liftFunctions($tree.'/Resources/Engine/engine.php', array('dangerousFileNames', 'extensionIsHandled', 'extensionIsDangerous', 'findFreeOutputName', 'verifyFile'), array('unlink'));
+$ConvertDir = $copyFolder.'/';
+$ConvertTempDir = makeFolder(scratchPath('served-by-verifyfile'), 0700).'/';
+$Allowed = array('txt');
+$DangerousFiles = array('.php', 'php');
+$EngineSettingNames = array('AllowedExtensions' => 'Allowed', 'DangerousFiles' => 'DangerousFiles');
+// Asks verifyFile() for one name, as a download does or as a conversion to another name does, & says whether it was verified,
+// what it warned, whether anything is served under that name & how long it took.
+function verifyOnce($sourceName, $asConversion) {
+  global $ConvertTempDir, $TestLog;
+  $TestLog = array();
+  $began = microtime(TRUE);
+  if ($asConversion) list ($isVerified) = verifyFile($sourceName, 'converted-'.pathinfo($sourceName, PATHINFO_FILENAME), 'txt', TRUE, TRUE, FALSE);
+  else list ($isVerified) = verifyFile($sourceName, FALSE, FALSE, TRUE, TRUE, FALSE);
+  clearstatcache();
+  return array($isVerified, implode(' | ', $TestLog), is_array(@lstat($ConvertTempDir.$sourceName)), microtime(TRUE) - $began); }
+list ($isVerified, $logged, $isServed, $tookSeconds) = verifyOnce('plain.txt', FALSE);
+check('verifyFile() serves a plain file of the session as a download asks', $isVerified === TRUE && $isServed && file_get_contents($ConvertTempDir.'plain.txt') === 'a plain file', $logged);
+foreach (array('out.txt' => 'a link out of the session', 'in.txt' => 'a link to another of its files', 'fifo.txt' => 'a FIFO') as $plantedName => $plantedWhat) {
+  foreach (array(FALSE => 'a download', TRUE => 'a conversion') as $asConversion => $askedBy) {
+    list ($isVerified, $logged, $isServed, $tookSeconds) = verifyOnce($plantedName, (bool)$asConversion);
+    check('verifyFile() refuses '.$plantedWhat.' asked for by '.$askedBy.', with a warning, at once, & serves nothing', $isVerified === FALSE && !$isServed && $tookSeconds < 2 && strpos($logged, 'WARNING!!! The file '.$plantedName.' could not be copied as a plain file & was refused.') !== FALSE && strpos($logged, 'ERROR!!!') === FALSE, round($tookSeconds, 2).'s, '.$logged); } }
+// What an application refuses & what it handles are its own lists, read through its contract. One that maps neither has the Engine's own refusals,
+// & every other format judged by its scanner & its pipelines, as a fetched file is.
+$DangerousFiles = array(NULL, '.exe', 'secret.txt');
+$Allowed = array('txt', '7Z');
+check('an extension is refused by the application\'s own list, with or without its dot, & so is none at all', extensionIsDangerous('exe') && extensionIsDangerous('EXE') && extensionIsDangerous('') && !extensionIsDangerous('txt') && !extensionIsDangerous('php'));
+check('& handled where its list of formats names it', extensionIsHandled('txt') && extensionIsHandled('TXT') && !extensionIsHandled('pdf') && !extensionIsHandled(''));
+$EngineSettingNames = array();
+$servedByEngine = array('php', 'phtml', 'phar', 'html', 'htm', 'svg', 'js', 'css', 'htaccess', 'cgi', 'recipe', 'opf', 'txt', 'pdf');
+check('an application that maps no list has the Engine\'s own, which is what a web server or a browser would run & what calibre does', array_values(array_filter($servedByEngine, 'extensionIsDangerous')) === array('php', 'phtml', 'phar', 'html', 'htm', 'js', 'css', 'htaccess', 'cgi', 'recipe', 'opf')
+  && extensionIsDangerous('') && in_array('index.html', dangerousFileNames(), TRUE), implode(' ', array_filter($servedByEngine, 'extensionIsDangerous')));
+check('& handles every format, because nothing here knows which it converts', extensionIsHandled('txt') && extensionIsHandled('anything'));
 proc_terminate($fifoWriter[0]);
 waitCommand($fifoWriter);
+
+// What purgeSensitiveMemory() says of what it could not shred, from v5.1.8. An object is dropped, & one line for each call says how many
+// were, at whatever depth, so a document an upload names cannot fill the log. Until then each object had a line of its own. A resource
+// is dropped without a word, & a call that dropped no object says nothing. The functions named hand it what a decoded document would.
+function purgeDocument($decodedDocument) { return purgeSensitiveMemory(FALSE, $decodedDocument); }
+function purgeTwice($firstObject, $secondObject) { return purgeSensitiveMemory(FALSE, $firstObject, $secondObject); }
+$keptLog = array($LogFile ?? NULL, $Verbose ?? NULL, $EnableMemoryProtection ?? NULL);
+list ($LogFile, $Verbose, $EnableMemoryProtection, $TestLog) = array(scratchPath('purge.txt'), TRUE, FALSE, array());
+$openDocument = json_decode(str_replace('ITEMS', implode(',', array_fill(0, 500, '{"a":[{"b":1},{}],"c":"text"}')), '[ITEMS]'));
+$documentPurged = purgeDocument($openDocument);
+$documentSaid = $TestLog;
+$TestLog = array();
+$pairPurged = purgeTwice(array('first' => new stdClass(), 'second' => array(new stdClass())), new stdClass());
+$pairSaid = $TestLog;
+$TestLog = array();
+$openFile = fopen('/dev/null', 'rb');
+$plainPurged = purgeTwice($openFile, array('text', 7, TRUE, NULL, array()));
+$plainSaid = $TestLog;
+$Verbose = FALSE;
+$quietPurged = purgeDocument(new stdClass());
+$quietSaid = array_diff($TestLog, $plainSaid);
+check('purgeSensitiveMemory() says once how many objects it dropped, naming the function that handed them, however many & however deep they were', $documentPurged === TRUE && $pairPurged === TRUE
+  && $documentSaid === array('Op-Act: Dropped 500 object(s), which cannot be shredded, for the purgeDocument function.') && $pairSaid === array('Op-Act: Dropped 3 object(s), which cannot be shredded, for the purgeTwice function.'),
+  count($documentSaid).' '.implode(' | ', array_slice(array_merge($documentSaid, $pairSaid), 0, 4)));
+check('& nothing of a call that dropped none, of a resource, or where --Enhanced Logging Verbosity-- is off', $plainPurged === TRUE && $quietPurged === TRUE && $plainSaid === array() && $quietSaid === array(),
+  implode(' | ', array_merge($plainSaid, $quietSaid)));
+list ($LogFile, $Verbose, $EnableMemoryProtection, $TestLog) = array($keptLog[0], $keptLog[1], $keptLog[2], array());
 finish('test_kernel');

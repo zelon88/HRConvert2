@@ -14,8 +14,7 @@ v3.7.0.
 This plain text file describes the process for creating, formatting, and installing additional language packs into HRConvert2.
 
 HARDWARE REQUIREMENTS ...
-This application requires at least a Raspberry Pi Model B+ or greater.
-This application will run on just about any x86 or x64 computer.
+See the application's README, where its requirements are kept & checked.
 
 DEPENDENCY REQUIREMENTS ...
 The authoritative list of dependencies is Resources/Contract/depends.php & nothing else. Run  php convertCore.php -v  to see what this installation has.
@@ -226,6 +225,9 @@ a number reads correctly after it, as a colon does in English. Sign in is a verb
 From v4.4.9 a pack carries $Gui2Text261 through $Gui2Text263, what the page tells a user where a second choice made a
 file. $Gui2Text261 & $Gui2Text262 carry {file}, the file's name, & $Gui2Text261 carries {lack} as well, which $Gui2Text263
 fills in, so $Gui2Text263 is written to read correctly in that place, in whatever case the language needs there.
+From v4.5.0 a pack carries $Gui2Text264 through $Gui2Text268, what the page tells a user where a file was refused, was
+not kept whole or was left out. Each carries {file}, the file's name, & $Gui2Text265 carries {limit} as well, a number from 127 up,
+so it is written to read correctly with one.
 From v4.2.2 a pack carries $Gui2Text230 through $Gui2Text237, the staging box an administrator's page is offered.
 $Gui2Text234 is followed by the line root runs, so it ends where that line reads correctly after it. $Gui2Text235
 carries {name}, the name of the workflow an install takes the place of. root is the name of an account, & is never

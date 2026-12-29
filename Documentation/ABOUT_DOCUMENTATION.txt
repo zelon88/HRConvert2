@@ -93,7 +93,7 @@ The version in FILE INFORMATION is changed by the maintainer & by nothing else.
 Older files use rules of 83 dashes & titles written as -----TITLE-----. That is an older
 style rather than a defect, & those files keep it.
 
-Documentation/Build/hrconvert2-doccheck.py holds every plain text file to this layout & holds
+Documentation/Build/engine-doccheck.py holds every plain text file to this layout & holds
 ERROR_DESCRIPTIONS.txt to its own. Run it from the installation root after changing a
 document. ABOUT_QUALITY_CONTROL.txt says what it checks & what it cannot see.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

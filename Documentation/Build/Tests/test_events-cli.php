@@ -759,9 +759,9 @@ if ($mountStatus === 0) {
 
 
 // Part 15. Several writers at once.
-// From v5.1.0ur a line that holds nothing is passed over, as readEventDay() passes over it. The writer that created the day's file holds
+// From v5.1.7 a line that holds nothing is passed over, as readEventDay() passes over it. The writer that created the day's file holds
 // it open for writing alone, so where another writer took the lock first, it cannot read the last byte & writes a line break before its
-// event, as recordEvent() says it does. Until then this check counted that empty line, & failed now & then on a busy machine.
+// event, as recordEvent() says it does. Until then this check counted that empty line, & failed one run in four of candidate 5.
 $writersFolder = eventFolder('p15');
 awayFromMidnight();
 $writers = array();
@@ -791,6 +791,27 @@ foreach ($writtenLines as $writtenLine) {
 check('the record holds 1000 lines & every one is a whole event', count($writtenLines) === 1000 && $everyLineWhole === TRUE, (string)count($writtenLines));
 check('no two events were given one identifier', count($writtenIdentifiers) === 1000, (string)count($writtenIdentifiers));
 check('each writer\'s events are in the order it kept them, with none missing', $inOrder === TRUE && $lastNumber === array('a' => 250, 'b' => 250, 'c' => 250, 'd' => 250), json_encode($lastNumber));
+// Two writers begin a day at once, every time. The one whose event this is finds no record for the day, & before it can make one the other
+// has made it & kept an event there, in a stand-in for umask(), which the kernel calls just before it makes a file. Left to chance it was met
+// in one run of fifty, & the first writer's event was lost until v5.1.7. Purple_Team WO-0016 item 3.
+eventFolder('p15-first');
+awayFromMidnight();
+standInFor('Race', array('umask'));
+liftFunctionsInto('Race', $kernelFile, array('openFileWithoutFollowing', 'createFileWithoutFollowing'), array('rename', 'unlink'));
+liftFunctionsInto('Race', $coreFile, array('recordEvent'), array());
+$otherKept = array();
+setHooks(array('umask' => function ($arguments, $callNumber) use (&$otherKept) {
+  if ($callNumber === 1) $otherKept = recordEvent(array('Source' => 'scan', 'Kind' => 'test.written', 'Category' => 4, 'Severity' => 'info', 'Summary' => 'The other writer began the day.'));
+  return NULL; }));
+$firstKept = Race\recordEvent(array('Source' => 'scan', 'Kind' => 'test.written', 'Category' => 4, 'Severity' => 'info', 'Summary' => 'This writer found no record for the day.'));
+setHooks(array());
+list ($daysWereRead, $raceEvents) = readEvents(time() - 60, 'info', 10);
+$raceIdentifiers = array_column((array)$raceEvents, 'Id');
+sort($raceIdentifiers);
+$keptIdentifiers = array((string)field($otherKept, 1), (string)field($firstKept, 1));
+sort($keptIdentifiers);
+check('where another writer makes the day\'s record between two looks at it, both events are kept', field($otherKept, 0) === TRUE && field($firstKept, 0) === TRUE && $raceIdentifiers === $keptIdentifiers && $keptIdentifiers[0] !== $keptIdentifiers[1],
+  json_encode(array($otherKept, $firstKept, $raceIdentifiers)));
 
 
 // Part 16. What was kept is what is read.

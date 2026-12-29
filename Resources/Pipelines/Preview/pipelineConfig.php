@@ -12,8 +12,8 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.9.
-// / This file declares what the Preview operation pipeline is & what it can do, from v4.4.8.
+// / v5.1.8.
+// / This file declares what the Preview operation pipeline is & what it can do, from v5.1.7.
 // / It is read by pipelineCore.php on every request & it must stay cheap.
 // / It assigns variables & does nothing else, with no functions, no logic & no output.
 // / Error block 9200 through 9219 belongs to this pipeline.
@@ -33,7 +33,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / The version of this pipeline folder. Read without executing this file, then matched
 // / exactly against the pin in getAcceptedPipelines(). This version covers the whole
 // / folder, so pipeline.php beside it ships & moves with this file.
-$PipelineVersion = 'v4.4.9';
+$PipelineVersion = 'v5.1.8';
 
 // / This is an operation pipeline, as the Metadata pipeline is.
 // / It takes a selection of models & draws a picture of each one, with Blender, beside it in the session.
@@ -63,7 +63,7 @@ $PipelineSubsystem = '3D Scenes';
 
 // / Shared modules this pipeline needs, loaded before its converter is loaded.
 // / blender.php builds the command Blender runs, & holds the part of its program that reads a scene, which ModelBlender uses too.
-// / workFolder.php gives an operation a folder of its own beside the session's, from v4.4.9.
+// / workFolder.php gives an operation a folder of its own beside the session's, from v5.1.7.
 $PipelineSharedModules = array('blender.php', 'workFolder.php');
 
 // / The request fields this pipeline actually reads.
@@ -73,7 +73,7 @@ $PipelineRequestFields = array('Filename', 'Extension', 'Method');
 // / What this pipeline can read & what it can write.
 // / It reads every format Blender reads here, as blenderFormats() lists them, & draws a picture in jpg or webp. It draws no blend, for
 // / the reason blenderFormats() gives.
-// / A format is offered only where config.php's model input list names it too, as previewOperationFormats() says.
+// / A format is offered only where the application's model input list names it too, as previewOperationFormats() says.
 $Capabilities = array(
   'Input' => array('obj', 'ply', 'stl', 'fbx', 'gltf', 'glb', 'x3d', 'wrl', '3ds', 'dxf'),
   'Output' => array('jpg', 'webp'));

@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.5.
+// / v5.1.7.
 // / The Graph pipeline's converter. pipelineCore.php loads it only to dispatch a Graph conversion.
 // / Error block 49000 through 49004 belongs to this pipeline.
 // / Graphviz comes from verifiedToolPath().
@@ -74,7 +74,7 @@ function graphFirstError($outputLines) {
 // / so it reads no file but the graph, as Graphviz does for a web server, & leaves out what was named, which is warned about.
 // / The setting is passed with the command rather than kept in the graphviz sandbox profile, so it holds where no sandbox could be built too.
 // / The Engine's time limit for Graph stops it, because a large graph can take a layout engine a very long time. It is --Maximum Per
-// / Conversion Runtime--'s from v4.3.5, & --Graph Conversion Timeout-- is retired.
+// / Conversion Runtime--'s from v5.1.7, & --Graph Conversion Timeout-- is retired.
 // / The function is longer than most, so it returns the six value contract, whose first value is its sanity check.
 function convertGraph($pathname, $newPathname, $extension) {
   // / Set variables.
@@ -108,7 +108,7 @@ function convertGraph($pathname, $newPathname, $extension) {
       errorEntry('Bubblewrap is missing or non functional, so this graph cannot be isolated!', 49002, FALSE); }
     else {
       if ($Verbose) logEntry('Drawing a graph.');
-      // / Attempt the conversion, & stop at the first attempt that leaves a file. From v4.3.1 a converter that ran to its end
+      // / Attempt the conversion, & stop at the first attempt that leaves a file. From v5.1.7 a converter that ran to its end
       // / & left none is not asked again, because it would leave none again, & one a signal stopped is, as pipelineRetryIsDue() decides.
       // / A graph that ran out of time is not attempted again, because it would run out of time again.
       while (!$timedOut && pipelineRetryIsDue($newPathname, $stopper, $exitStatus)) {

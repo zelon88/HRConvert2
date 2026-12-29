@@ -10,18 +10,19 @@ APPLICATION INFORMATION ...
 The HRProprietary Engine provides a coherent application environment. It is bundled with an application rather than installed beside one.
 
 FILE INFORMATION ...
-v4.2.0.
+v4.2.0ur.
 This file documents accounts. Signing in, the key a signed in page holds, registering, confirming an address, recovering an
 account, changing a password or an address while signed in, each user's own encryption key & recovery key, from v5.1.0,
 the terms of service & the privacy policy a user may be asked to agree to, from v5.1.0, the files a signed in user keeps,
-the emails, the administrator's commands & the settings.
+the emails, the administrator's commands & the settings. From v5.1.7 it documents an administrator's page too, & --disable
+& --enable ending every sign in, the appearance a signed in user keeps in their account, & a pass that keeps the encryption
+keys its sign in keeps, which HRCloud3 brought to its copy of the Engine.
 It describes the Authentication Core, the Email Core & the Authentication Manager, which are the Engine's, & the sign in pages
 of both interfaces. For the requests, see ABOUT_REST_API.txt. For the commands, see ABOUT_COMMAND_LINE_ARGUMENTS.txt.
 For what another application must supply, see ABOUT_ENGINE_CONTRACT.txt. For each warning & error, see ERROR_DESCRIPTIONS.txt.
 
 HARDWARE REQUIREMENTS ...
-This application requires at least a Raspberry Pi Model B+ or greater.
-This application will run on just about any x86 or x64 computer.
+See the application's README, where its requirements are kept & checked.
 
 DEPENDENCY REQUIREMENTS ...
 What the Engine itself needs is Resources/Engine/depends.php, & --setup installs it with the application's own half. Run  php <entry point> -v  to see what an installation has.
@@ -93,8 +94,13 @@ While accounts are on, every response carries Content-Security-Policy frame-ance
 X-Frame-Options SAMEORIGIN beside Cross-Origin-Opener-Policy, from sendFramingPolicy() in the
 Authentication Core, so a browser draws a page of this site in a frame of this site alone. A
 page sent after something was written before its headers goes without them, & a WARNING says
-so. It was published on 12/09/2026 as GHSA-m3wr-pvgw-v8p9. An administrator who cannot update
-an older Engine yet sends both headers from the web server's configuration, or turns accounts off.
+so. A response that sends a policy of its own later, as a download does, replaces the first
+header & keeps the second. It was published on 12/09/2026 as GHSA-m3wr-pvgw-v8p9. An
+administrator who cannot update an older Engine yet sends both headers from the web server's
+configuration, or turns accounts off.
+Documentation/Build/engine-headers.txt lists each of these headers & what it must say, from
+v5.1.8, & test_headers-cli.php holds an application's answers to it. ABOUT_QUALITY_CONTROL.txt
+says how.
 HRC2-SignIn.js is a second layer behind the headers, from HRConvert2 v4.4.4, for a browser that
 does not enforce them. In a page another site frames it takes up no key the frame was named
 with, & keeps none, not even the one a sign in made inside the frame was answered with, so the
@@ -123,6 +129,9 @@ A RELOAD STAYS SIGNED IN.
 A reloaded page is drawn as a visitor's, because a reload sends no key. Its script finds the key
 the tab kept, trades it, & draws the page again signed in. That works while the key lives, so a
 tab whose timer was stopped for longer than a key's life, as a sleeping laptop's is, is signed out.
+A page reloaded again before it is back stays signed in as well, from HRConvert2 v4.5.0. Until then the
+second reload was signed out & nothing said why, because the tab looked like that of a page that had come
+back unsigned once already. A page that keeps coming back unsigned by itself still gives up after once.
 
 A KEY TRADED TWICE ENDS THE SIGN IN.
 A key is traded once. A spent key traded again means two pages held the same key, so the sign in
@@ -130,7 +139,7 @@ is ended for both, the user signs in again, & a WARNING is logged. A browser tha
 key into a second tab does it too, & that ends the sign in & nothing more. The same trade asked
 again with its number is not a key traded twice, as below.
 
-A TRADE WHOSE ANSWER IS LOST IS ASKED AGAIN, & ANSWERED WITH THE SAME KEY, FROM v5.1.1ur.
+A TRADE WHOSE ANSWER IS LOST IS ASKED AGAIN, & ANSWERED WITH THE SAME KEY, FROM v5.1.5.
 The page sends each trade with a number of its own, 32 hexadecimal digits from the browser's own
 source of randomness, & keeps it beside the key in memory & in window.name until any answer comes.
 A trade that met no answer is asked again at the next tick with the same key & the same number, &
@@ -140,7 +149,7 @@ sign in keeps, so the same trade asked again works out the same key. While that 
 been traded, the trade asked again is answered with it, & nothing is changed. One asked again once
 that key's life is over is signed-out, because the sign in lapsed. A spent key with any other
 number, or with none, still ends the sign in with the WARNING, so a copy of a key alone is caught as
-it was. Until v5.1.1ur a trade whose answer was lost, to the network, to a proxy's error or to a
+it was. Until v5.1.5 a trade whose answer was lost, to the network, to a proxy's error or to a
 page left during it, left the page holding the key that trade spent, & its next trade ended the sign
 in with the WARNING, though nobody held a copy.
 This is not a grace in which an old key is honoured. The number exists only while a trade is under
@@ -149,9 +158,9 @@ a moment later, so asking again hands nobody a key they could not already have. 
 same key, so it never makes a second key that works. The number is never kept, & neither is any
 secret, so a copy of the accounts folder works out no key.
 
-AN UPLOAD IS SIGNED IN BY A PASS, HOWEVER LONG IT TAKES, FROM v5.1.1ur.
+AN UPLOAD IS SIGNED IN BY A PASS, HOWEVER LONG IT TAKES, FROM v5.1.5.
 A request is judged once the whole of it has arrived, & the page trades its key while an upload is
-sent, so until v5.1.1ur an upload longer than a trade or two was judged by a key spent before it
+sent, so until v5.1.5 an upload longer than a trade or two was judged by a key spent before it
 arrived, & was kept as a visitor's, or refused where visitors must sign in. Just before it sends an
 upload, the page asks for a PASS with the key it holds, as it asks for any action, & sends the
 upload with the pass & the key. A pass is the sign in's identifier & a secret of its own, 96
@@ -171,24 +180,57 @@ Where PHP is run another way that takes the time a request began once its body h
 upload is refused, & the page says the upload failed. So is a long upload that reaches Apache
 through a proxy that holds the whole of an upload before it passes it on, as nginx does by default,
 because Apache then reads the request's first line only once the body has come. In nginx,
-proxy_request_buffering off;  in the location that passes requests to HRConvert2 stops it, & so does
-the setting that turns request buffering off in any other proxy.
+proxy_request_buffering off;  in the location that passes requests to the application stops it, &
+so does the setting that turns request buffering off in any other proxy.
+
+A PASS KEEPS THE KEYS ITS SIGN IN KEEPS, FROM v5.1.7.
+The keys a sign in keeps for a library at the user level open only with a key the sign in still
+honours, so an upload a pass signed in once its key was spent could not be sealed with its user's key,
+& was refused, & its page asked to sign in again. From v5.1.7 a pass keeps them too. They are
+opened with the key that asks for the pass & wrapped again for the pass's own secret, as each trade
+wraps them for a new key, so the upload the pass signs in opens them with the pass it presents. The
+sign in keeps only a hash of the pass's secret, so a copy of the accounts folder opens none of them,
+& they leave the record with the pass, as it is spent or let go among the newest 16. A sign in that
+keeps no keys gives a pass that keeps none. Keys that cannot be wrapped for a pass are a WARNING, & the
+pass is given without them, & keys a pass keeps that cannot be opened are a WARNING, & the page is
+asked to sign in again. Nothing about how a pass is judged changes.
 
 A PAGE LEFT AS ITS KEY IS TRADED STAYS SIGNED IN, FROM HRConvert2 v4.4.4.
-Until v4.4.4 a page left while a trade was in flight lost the answer with the page, & the next
+Canon ships no page, & what this says is of HRConvert2's, which every application's interface may
+follow. Until then a page left while a trade was in flight lost the answer with the page, & the next
 page traded the key that trade had spent, which ended the sign in. Every form the page sends to
 its own core waits for a trade under way, one a script sends as well as one a user does, so the
-next page carries the newest key. Once a form that takes the page away is sent, no trade is begun
-for ten seconds, & the next page trades the key it was sent with. A form sent out of the page & its
+next page carries the newest key. Once a form that takes the page away is sent, no trade is begun,
+& the next page trades the key it was sent with. A form sent out of the page & its
 frames carries no key & waits for nothing, because the page it opens holds none.
+From HRConvert2 v4.5.0 no trade is begun however the page is left, by a reload, an address or a link as
+well. A page goes on running until the next one arrives, & a browser hands the next one what the tab held
+as the first was left, so a trade begun between the two spent the key the next page found. A browser does
+not say when a user stays after all, so the page trades again once its key has one
+--Sign In Exchange Interval-- left to live, which is 24 seconds after the key was made, as the two settings
+come. A next page that takes longer than that to arrive may find its key spent, & the sign in over.
+Until v4.5.0 the hold was ten seconds, & only for a form.
+
+A PAGE BEING LEFT BEGINS NO TRADE, HOWEVER IT IS LEFT, FROM HRCLOUD3 v1.1.6.
+A page goes on running after a reload or an address begins, until the next page arrives, & so does its
+timer. A browser hands the next page what the tab held as the first was left, & not what the first
+wrote into it since, as Chrome 158 does. So a trade begun between the two spent the key the next page
+found, with no number beside it, & the server ended the sign in as it must for a copied key. From
+v1.1.6 HRCloud3's page begins none once the browser says it is being left, by a reload, an address, a
+link or a form, & the next page trades the key it finds. A browser never says that a page was not left
+after all, because its user stayed, or what they asked for was a download. So a page that is still
+there trades its key once it has one --Sign In Exchange Interval-- left to live, which is 24 seconds
+after it came by default, & goes on as before. A next page that takes longer than that to arrive may
+still find its key spent. A trade already under way as the page is left is asked again, as above. A
+spent key traded again still ends the sign in.
 
 A FORM SENT OUT OF THE PAGE CARRIES NO KEY, WHEREVER ITS TARGET SENDS IT, FROM HRConvert2 v4.4.6.
 The target is the formtarget of the button that sent it, else the form's own, else the page's base
 target, & a browser reads its keywords in any case. _blank, & a name no frame of the page carries,
 which opens a window by that name, each send a form out of the page, & a key an earlier sending
-left in it is taken out first. Until v4.4.6 only a target written _blank was let go, so a form sent
-to _BLANK or to a window by name carried the key out of the page. hrconvert2-test-signin.py's
-checks 2.9 to 2.12 send each.
+left in it is taken out first. Until then HRConvert2's page let go only a target written _blank, so a
+form sent to _BLANK or to a window by name carried the key out of the page. HRConvert2's own check of
+its page sends a form each way. Canon has none, because it ships no page.
 
 A SIGN IN ENDS WHEN
   The user signs out, which removes it.
@@ -216,9 +258,19 @@ A PASSWORD is at least --Minimum Password Length-- characters, which is 12 & nev
 most 1024 bytes. Any character may be used. It is never sanitized, written, logged or shown. It is
 hashed with Argon2id where PHP has it, & with bcrypt over an HMAC-SHA256 of the password where it
 does not, because bcrypt reads only the first 72 bytes. A record names the scheme it was hashed
-with. A username no account has is checked against a hash made from the parameters a new hash is
-made with, & nothing is hashed to make it, so a wrong username takes as long to refuse as a wrong
-password. Until v4.2.1 one was hashed first, which took as long again & said the username was free.
+with. The command line's PHP hashes with bcrypt over an HMAC always, from v5.1.7, because the web
+server's PHP checks what it hashes & may be another PHP, built without Argon2id. Until v5.1.7 an
+account made or given a password at the command line by a PHP with Argon2id could not sign in where
+the web server's PHP had none, & was told its credentials were wrong. Such an account still cannot,
+& a warning now says why. An administrator's --account --password gives it one every PHP can check.
+A WRONG PASSWORD TAKES AS LONG TO REFUSE WHATEVER THE ACCOUNT KEEPS, & a username no account has
+takes as long as both. Every check does the same work: one check with Argon2id, wherever PHP has
+it, & bcrypt's at a cost of 12, from v5.1.7. The scheme that keeps the account's password is
+checked against the hash it keeps, & the other against a hash made from the parameters a new one is
+made with. Nothing is hashed to make that, & no password opens it. A username no account has is
+checked against two such hashes. Until v4.2.1 one was hashed first, which took as long again & said
+the username was free. A bcrypt hash made at a lower cost, as PHP before 8.4 made one, is checked
+with the work it lacks added, & where PHP has no Argon2id it is replaced as its user signs in.
 
 AN ADDRESS is never said to be in use. An address may hold several accounts, & nothing tells a
 visitor whether an address is known here.
@@ -283,6 +335,37 @@ WARNING. Neither change touches the files the account keeps.
 The outcomes a page names are password-changed, address-code-sent, address-unsent &
 address-changed, beside the outcomes signing in already names. Any interface may offer both
 changes. HRCloud3's settings page does.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--The Appearance A Signed In User Keeps--
+
+A SIGNED IN USER MAY KEEP THE INTERFACE, THE LANGUAGE & THE COLOR THEIR PAGES ARE DRAWN IN, FROM
+v5.1.7. Their own page sends the action appearance with its key, & any of SignInInterface,
+SignInLanguage & SignInColor. Each is kept in the account's record, as Appearance, under the
+record's lock, & a choice the page leaves out is kept as it was, so a page may send one choice at a
+time & two sent at once are both kept. It asks for no password, because it changes only how the
+user's own pages look. It is answered
+  appearance-saved      The account keeps every choice the page sent.
+  appearance-invalid    The page sent none, or one that is not a choice beside any that are. Nothing
+                        of any is kept, so a choice is never kept in part.
+  signed-out            The page sent no key, or one that signs nobody in.
+  unavailable           The account could not be read or written, which is a WARNING.
+Each kept is logged as an Op-Act line naming the account & what it keeps.
+
+A CHOICE is 1 to 64 letters, digits, underscores & dashes, sanitized & refused where sanitizing would
+change it. Every name of an interface, code of a language & name of a color the Page Core takes is
+within that, & the Page Core holds each to its own pattern as it draws a page. Whether a choice is
+offered is not judged as it is kept, so the Authentication Core never needs the Page Core. A choice
+an administrator stops offering is passed over without a word, as one a request asks for is, & is
+kept meanwhile, so it is used again once it is offered again.
+
+EVERY PAGE A SIGNED IN USER IS SHOWN IS DRAWN WITH WHAT THEIR ACCOUNT KEEPS, where users may choose
+& it is offered, in place of whatever the request carries, on every tab & device they sign in on. A
+choice the account does not keep is the request's, so a page carries its choices from page to page
+as it always has until its user keeps one. A visitor's page is drawn with what its request carries
+alone. $SignedInAccount names them as Appearance, as accountAppearance() reads them. See ABOUT_PAGES.txt.
+An application whose pages send no appearance draws every page as before.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -358,7 +441,9 @@ Failures are counted for each kind of attempt & each address a request comes fro
 kind is refused from that address until the oldest is that old. The defaults are 5 & 900.
 
   signin    A wrong password. Counted for the account as well, so one account's password cannot be
-            guessed from many addresses at once.
+            guessed from many addresses at once. From v5.1.0 a password a signed in page gives again,
+            to change its own keys, is counted here too, & from v5.1.7 one an administrator's
+            page gives to change an account.
   register  Every account asked for with a usable username, address & password, made or not.
   code      A wrong code, confirming an address or recovering an account.
   resend    Every code sent again.
@@ -367,7 +452,7 @@ kind is refused from that address until the oldest is that old. The defaults are
 A refused attempt is answered too-many, whatever the password was. The limit tripping is a
 WARNING. A correct password forgets the account's failures.
 
-EACH ATTEMPT IS COUNTED AS IT IS MADE, FROM v5.1.1ur. Each attempt is counted as it is made, before
+EACH ATTEMPT IS COUNTED AS IT IS MADE, FROM v5.1.5. Each attempt is counted as it is made, before
 its password or its code is read, & taken back once it did not fail, so no more than --Sign In
 Attempt Limit-- of a kind are judged inside --Sign In Attempt Window--. An attempt counts toward the
 limit while it is judged, so one sent while the last the limit allows are judged is refused, even
@@ -532,8 +617,12 @@ in & its address. It never shows a password, a hash or a key.
 --add makes an account that is confirmed already, & shows a password of 20 characters once.
 --password gives an account a new password, shows it once & ends every sign in made with the old.
 From v5.1.0 it locks the account's encryption keys first, as a reset does.
---disable ends every sign in the account has from its next request, & --enable undoes it.
---admin & --user set the account's role.
+--disable ends every sign in the account has from its next request, & --enable undoes it. From
+v5.1.1 each moves the account's Generation on, as --password does, so a sign in --disable
+ended stays ended once the account is enabled again. Until then a key that was still in its life
+signed its page in again.
+--admin & --user set the account's role. Neither ends a sign in, so a page signed in before is told
+the role the account has now with its next request.
 --remove asks first, & removes the account & every file its user kept. -y answers yes. From
 v5.1.0 it takes the account's encryption keys away too.
 
@@ -545,7 +634,62 @@ The commands work while accounts are off, so an administrator may prepare accoun
 
 A ROLE is user or admin. A page is told the role of the user it was drawn for. From v4.2.2 an admin's
 page may stage a workflow for every user, with a description in each language, which root installs.
-See --Staging For Every User-- in ABOUT_WORKFLOWS.txt.
+See --Staging For Every User-- in ABOUT_WORKFLOWS.txt. From v5.1.7 an admin's page may see
+every account & change one that is not an admin's, as --An Administrator's Page-- says.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--An Administrator's Page--
+
+From v5.1.7 a page signed in as an admin may see every account & confirm, disable or enable one, or
+end every sign in it has, which HRCloud3's Admin page does. Adding & removing an account, its role & a new
+password stay with --account, which root runs.
+
+WHAT IT SEES. describeAccountsForAdministrator() describes every account for the page an application draws
+for a signed in admin, & hands nothing to any other request, which is a WARNING. Each account is
+  Username    As it was made.
+  Role        user or admin.
+  State       active, unconfirmed or disabled, as --account --list says.
+  Address     The address the account keeps.
+  LastSignIn  When it last signed in, 0 for never.
+  Keys        How many encryption keys it has.
+  Locked      How many of them a password it did not choose locked.
+  Recovery    Whether a recovery key could unlock them.
+  KeysRead    Whether its record of keys could be read.
+  You         Whether it is the admin's own.
+in the order of the usernames. Nothing else of a record is handed back: no hash, no sign in, no key, no
+seal, no folder & no record's name. At most 1000 are described, & how many there are is said beside
+them. A record that cannot be read is left out & is a WARNING naming it. The records are listed by the
+Authentication Manager, which the core loads where it is not loaded, & one that cannot be loaded is a
+WARNING, & nothing is shown.
+
+WHAT IT CHANGES. Each change is an action a page sends, with the page's key as SignInKey, the admin's own
+password as SignInPassword & the username of the account it changes as SignInAccount.
+  account-confirm    Confirms the account's address, because the admin vouches for it.
+  account-disable    Disables it, & ends every sign in it has.
+  account-enable     Lets it sign in again. Every sign in it had stays ended.
+  account-signout    Ends every sign in it has. It signs in again with its password.
+disable, enable & signout move the account's Generation on, as a new password does, which is what ends a
+sign in. Nothing is sent to the account's address, as --account sends nothing.
+
+EACH IS CHECKED IN THIS ORDER, & the first that fails is the answer.
+  signed-out           No key, or a key that signs nothing in.
+  credentials-wrong    No password.
+  account-unknown      SignInAccount is not a username.
+  admin-only           The page's account is not an admin's, as its record says now. It is a WARNING, &
+                       the password is never checked or counted, so the page learns nothing of it.
+  too-many             Too many wrong passwords for the account or the address. See --Too Many Attempts--.
+  credentials-wrong    The password is not the admin's. It is counted as signing in counts one.
+  account-unknown      There is no such account.
+  account-self         It is the admin's own account. Their own sign ins end when they change their password.
+  account-admin        It is another admin's, read again under the lock its change is made under. So no page
+                       can lock an admin out, & a page whose password somebody learned cannot lock out the rest.
+  account-unchanged    It already was as asked, & nothing is written. signout always changes an account.
+  account-confirmed, account-disabled, account-enabled & account-signed-out   The change was made.
+  unavailable          The account could not be opened or written, which is a WARNING, or a sanity check failed.
+A reply that names the account changed, or already as asked, carries it as Account, as WHAT IT SEES describes
+one, so the page shows it as it is now. Each change made is a WARNING naming the account, the admin & the
+change, as --account's is.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -554,22 +698,24 @@ See --Staging For Every User-- in ABOUT_WORKFLOWS.txt.
   Accounts/salt.php           The accounts salt, made once.
   Accounts/Users/<NAME>.php   One account. Its username, address, password hash & scheme, role,
                               whether it is confirmed or disabled, when it was made & last signed
-                              in, its folder, its generation & how long its files are kept.
+                              in, its folder, its generation & how long its files are kept, & from
+                              v5.1.7 the appearance it keeps for its pages.
   Accounts/Codes/<NAME>.php   One code. Its purpose, a hash of it, when it expires & its tries.
   Accounts/SignIns/<ID>.php   One sign in. Its account & generation, a fingerprint of the install
                               secret, when it was made & ends, hashes of its current & previous
                               keys & when each was issued, & the last eight keys it spent. From
-                              v5.1.1ur the random bytes its last trade made its key with, & a
-                              hash of each pass it gave & when, its newest 16.
+                              v5.1.5 the random bytes its last trade made its key with, & a
+                              hash of each pass it gave & when, its newest 16, & from v5.1.7
+                              the encryption keys each keeps, wrapped for that pass.
   Accounts/Limits/<NAME>.php  The recent failures of one kind of attempt from one subject, & from
-                              v5.1.1ur each attempt of that kind still being judged.
+                              v5.1.5 each attempt of that kind still being judged.
   Accounts/Keys/<NAME>.php    One account's encryption keys, from v5.1.0. Each wrapped
                               under its password & sealed for its recovery key, & the salts, & its
                               recovery key's public half. Written whole & renamed into place, never
                               changed in place. Named as the account is.
   Accounts/swept              The time of the last sweep.
   Users/<FOLDER>/             The files one user keeps.
-  Users/.workflow-<FOLDER>/   What the Engine keeps about that user's workflow, from v4.4.9.
+  Users/.workflow-<FOLDER>/   What the Engine keeps about that user's workflow, from v5.1.7.
 
 A RECORD IS READ AS TEXT & NEVER RUN. Its first line ends any attempt to run it as PHP, & its second
 holds the record as JSON. A record is changed in place under a lock, so two requests never write
@@ -596,7 +742,7 @@ A sweep removes what is over.
   is gone, unconfirmed, disabled or of a newer generation.
   A code that has expired.
   The failures of a subject once the newest is older than --Sign In Attempt Window--, or once it
-  holds none, as one whose every attempt was taken back does from v5.1.1ur.
+  holds none, as one whose every attempt was taken back does from v5.1.5.
   An account that did not confirm its address inside --Unconfirmed Account Lifetime--, with its empty
   folder.
   A file a user kept longer than they chose to keep it, from v4.2.3, unless a workflow is running in
@@ -621,7 +767,7 @@ the application calls it. After unpacking a drop in, run --config --repair befor
   --Sign In Key Lifetime--           $SignInKeyLifetime = 30. Seconds a key lives. Never under 10.
   --Sign In Exchange Interval--      $SignInExchangeInterval = 6. Seconds between trades. 2 to half a key's life.
   --Sign In Upload Pass Window--     $SignInUploadPassWindow = 5. Seconds an upload has to begin once its
-                                     pass is given, from v5.1.1ur. 1 to a key's life.
+                                     pass is given, from v5.1.5. 1 to a key's life.
   --Sign In Maximum Lifetime--       $SignInMaximumLifetime = 43200. Seconds a sign in may last. 0 keeps no limit.
   --Minimum Password Length--        $MinimumPasswordLength = 12. Never under 8.
   --Sign In Attempt Limit--          $SignInAttemptLimit = 5. Failures of one kind before it is refused.
@@ -673,15 +819,17 @@ through $GuiAuthText53 are the panel's choice of how long files are kept, from v
 
 IT DEFENDS AGAINST
   A guessed password, with the limits on attempts & a slow hash.
-  A copy of an upload sent again, from v5.1.1ur, because the pass it carries is spent as the first
+  A copy of an upload sent again, from v5.1.5, because the pass it carries is spent as the first
   is judged, & a request held open from before its pass was given cannot take the pass up.
   Learning which usernames & addresses exist, because sign in answers alike & takes as long for an
   account that exists & one that does not, & confirmation & recovery answer alike. Registering
   says a username is taken, & a fifth wrong code says a code was sent, & both are limited.
   A page of another site naming a tab with a key of its own, or holding a tab & reading its key,
   over HTTPS & on localhost. See --Signing In & The Key A Page Holds--.
+  A page of another site holding one of these pages in a frame, from v5.1.1, which could
+  read its key, or sign its user in as somebody else, until then. GHSA-m3wr-pvgw-v8p9.
   A key leaking through a log, an address, a Referer header or a cookie, because it is in none.
-  A copied key, which ends the sign in the first time both copies are traded. From v5.1.1ur a trade
+  A copied key, which ends the sign in the first time both copies are traded. From v5.1.5 a trade
   asked again with its number is answered with the key it was answered with, & only a holder of
   the trade itself, or of the tab while it was under way, has the number.
   A request forged by another site, because a key is never sent by the browser on its own. A page

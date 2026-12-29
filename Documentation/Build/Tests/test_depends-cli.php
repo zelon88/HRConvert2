@@ -17,6 +17,8 @@
 // From v5.1.0 subsystemInstallNames() is lifted with them, & the real refreshSandboxBinary() is lifted on its own, with a
 // stand-in for installSandboxBinary(), so what a subsystem's install covers is tested too.
 // From v5.1.0 namesInSentence() is lifted with them, because resolveDependencyState() & installDepends() name a list with it.
+// From v5.1.7 installOneDependency() is held to install the entry this host has, with an architecture's override applied, which needs
+// no machine of that architecture: an override that names this host's architecture is enough.
 // The dependency approval records are test_approvals-cli.php's.
 //
 // It installs, upgrades & removes nothing, runs no package manager, & writes & removes nothing.
@@ -61,6 +63,8 @@ liftFunctions($tree.'/Resources/Kernel/kernel.php', array('getChildFunction', 'p
 liftFunctions($tree.'/Resources/Engine/engine.php', array('getAcceptedEngineManifest', 'compareVersionMinimum'), array());
 // The manifest is read as the Dependency Core reads it, by its own functions, in a namespace of their own so the stand-ins never touch them.
 liftFunctionsInto('real', $dependencyFile, array('verifyDependsManifest', 'readEngineDependsManifest', 'joinDependsManifests'), array());
+// How a subsystem is named, from v5.1.8. A tree from before is held to what it has.
+liftFunctions($dependencyFile, functionsHeld($dependencyFile, array('subsystemIsNamed')), array());
 // What is tested, in a namespace where each stand-in answers.
 standInFor('deps', array('locateDependency', 'runInstallCommand', 'dependencyEnvironmentPrefix', 'dependencyVersionCommand', 'resolveDependencyChoice', 'ownBuildIsDeclared',
   'ownBuildIsDeclaredHere', 'validateDependencyAuthorization', 'detectPackageManager', 'promptOperator', 'enabledApacheConfs', 'turnOffApacheConfsInstallEnabled',
@@ -455,7 +459,15 @@ $coverManifest = array(subsystemEntry('Alpha', 'Sub One', 'absent', array('Beta'
 check('a subsystem covers its own entries first, then what each requires, & what that requires, each naming what needs it, in that order',
   \deps\subsystemInstallNames($coverManifest, 'Sub One') === array('Alpha' => '', 'Epsilon' => '', 'Zeta' => '', 'Beta' => 'Alpha', 'Gamma' => 'Beta'),
   json_encode(\deps\subsystemInstallNames($coverManifest, 'Sub One')));
-check('& matches its name as --subsystem always has, by what the name holds, in any case', \deps\subsystemInstallNames($coverManifest, 'two') === array('Beta' => '', 'Delta' => '', 'Gamma' => 'Beta'));
+check('& is named by whole words of its name, in any case', \deps\subsystemInstallNames($coverManifest, 'two') === array('Beta' => '', 'Delta' => '', 'Gamma' => 'Beta'));
+// Until v5.1.8 any part of a name was enough, so --subsystem=Data covered Metadata as well, for an install & a removal alike.
+$wordManifest = array(subsystemEntry('Dasel', 'Structured Data', 'ok', array()), subsystemEntry('MAT2', 'Metadata', 'ok', array()), subsystemEntry('Assimp', '3D Models', 'ok', array()),
+  subsystemEntry('Blender', '3D Scenes', 'ok', array()), subsystemEntry('Odd', 'C++ (tools)', 'ok', array()));
+$wordCovers = array();
+foreach (array('Data', 'structured data', 'META', 'Metadata', '3D', '3d models', 'Model', 'c++', '(tools)', 'tools', 'Data ', '.*') as $typedName) $wordCovers[$typedName] = array_keys(\deps\subsystemInstallNames($wordManifest, $typedName));
+check('a whole word of a name covers each subsystem that has it, a part of a word covers none, & nothing typed is read as a pattern', $wordCovers === array('Data' => array('Dasel'), 'structured data' => array('Dasel'),
+  'META' => array(), 'Metadata' => array('MAT2'), '3D' => array('Assimp', 'Blender'), '3d models' => array('Assimp'), 'Model' => array(), 'c++' => array('Odd'), '(tools)' => array('Odd'), 'tools' => array('Odd'),
+  'Data ' => array('Dasel'), '.*' => array()), json_encode($wordCovers));
 check('a filter that is empty covers every entry, & names nothing as borrowed', \deps\subsystemInstallNames($coverManifest, ' ') === array('Alpha' => '', 'Beta' => '', 'Gamma' => '', 'Delta' => '', 'Epsilon' => '', 'Zeta' => ''));
 check('a name the manifest does not hold is not covered, & one no entry holds covers nothing',
   !array_key_exists('Nowhere', \deps\subsystemInstallNames($coverManifest, 'Sub One')) && \deps\subsystemInstallNames($coverManifest, 'Sub Nine') === array());
@@ -491,16 +503,41 @@ setHooks(array_merge(fakeHooks(array(subsystemEntry('Gl', 'Models Testing', 'ok'
 list ($removeResult, $removeText) = printedBy(function () { return \deps\uninstallDepends('token', 'Books', TRUE); });
 check('--uninstall-depends removes only what the subsystem declares, & never what it requires from another', strpos($removeText, str_pad('Book', 20).'removed') !== FALSE
   && strpos($removeText, 'Gl') === FALSE && field($TestHookCalls, 'dependencyPackageCommand') === 1, $removeText);
+setHooks(array_merge(fakeHooks($wordManifest), array('dependencyPackageCommand' => function ($arguments) { return array('answer', 'true'); }, 'runInstallCommand' => function ($arguments) { return array('answer', array(TRUE, array(), 0)); })));
+list ($removeResult, $removeText) = printedBy(function () { return \deps\uninstallDepends('token', 'Data', TRUE); });
+check('& --uninstall-depends --subsystem=Data leaves Metadata\'s tools where they are', strpos($removeText, str_pad('Dasel', 20).'removed') !== FALSE && strpos($removeText, 'MAT2') === FALSE
+  && field($TestHookCalls, 'dependencyPackageCommand') === 1, $removeText);
 // The real refreshSandboxBinary(), with a stand-in for the copy it makes, refreshes the copy wherever the install covers bubblewrap.
 function installSandboxBinary(...$arguments) { refuseRealCall('installSandboxBinary'); }
 standInFor('sbx', array('installSandboxBinary'));
 liftFunctionsInto('sbx', $dependencyFile, array('refreshSandboxBinary', 'subsystemInstallNames'), array());
 $sandboxManifest = array(array_merge(subsystemEntry('Wrap', 'Sandbox', 'ok', array()), array('Binary' => 'bwrap')), subsystemEntry('Book', 'Books', 'ok', array('Wrap')), subsystemEntry('Mesh', 'Models', 'ok', array()));
-foreach (array('' => 1, 'Sand' => 1, 'Books' => 1, 'Models' => 0) as $filterText => $refreshCount) {
+foreach (array('' => 1, 'sandbox' => 1, 'Sand' => 0, 'Books' => 1, 'Models' => 0) as $filterText => $refreshCount) {
   setHooks(array('installSandboxBinary' => function ($arguments) { return array('answer', array(TRUE, 'ready', '')); }));
   $refreshed = \sbx\refreshSandboxBinary($sandboxManifest, (string)$filterText);
   check('the copy of bubblewrap is refreshed '.($refreshCount === 1 ? '' : 'not ').'for '.((string)$filterText === '' ? 'every subsystem' : (string)$filterText),
     $refreshed === TRUE && (int)field(array_merge(array('installSandboxBinary' => 0), $TestHookCalls), 'installSandboxBinary') === $refreshCount, json_encode($TestHookCalls)); }
+setHooks(array());
+
+
+// Part 12. installOneDependency() installs the entry this host has, from v5.1.7, with its architecture's overrides applied, as every
+// function that probes or settles one applies them. Its build command is the override's where this host's architecture names one, &
+// the manifest's first where it names another. Until v5.1.7 it ran the first everywhere, & no suite installed from an override.
+$architectureEntry = array_merge(fakeEntry('Rebuilt', 'source', FALSE, 'absent'), array('BuildCommand' => 'echo first', 'ArchitectureOverrides' => array(
+  'arm' => array('BuildCommand' => 'echo for arm'))));
+foreach (array('x86_64' => 'echo second', 'arm64' => 'echo first') as $overriddenOn => $expectedCommand) {
+  $hostEntry = $architectureEntry;
+  $hostEntry['ArchitectureOverrides'][$overriddenOn] = array('BuildCommand' => 'echo second');
+  if ($overriddenOn !== 'x86_64') unset($hostEntry['ArchitectureOverrides']['x86_64']);
+  $TestLog = array();
+  $commandsRun = array();
+  setHooks(array(
+    'dependencyEnvironmentPrefix' => function ($arguments) { return array('answer', ''); },
+    'resolveTargetVersion' => function ($arguments) { return array('answer', array('', 'This entry names no version source, so its build command decides.')); },
+    'runInstallCommand' => function ($arguments) use (&$commandsRun) { $commandsRun[] = (string)$arguments[0]; return array('answer', array(TRUE, array('built'), 0)); }));
+  list ($installResult, $installText) = printedBy(function () use ($hostEntry) { return \deps\installOneDependency($hostEntry, 'testpm'); });
+  check('12.'.($overriddenOn === 'x86_64' ? '1' : '2').' on an x86_64 host, an entry whose override names '.$overriddenOn.' is built by '.($overriddenOn === 'x86_64' ? 'the override\'s' : 'the manifest\'s first').' command',
+    field($installResult, 0) === TRUE && $commandsRun === array('('.$expectedCommand.')'), json_encode($commandsRun).' '.$installText); }
 setHooks(array());
 
 finish('test_depends');

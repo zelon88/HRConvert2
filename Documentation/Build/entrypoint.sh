@@ -12,7 +12,7 @@
 # / on a server for users of any web browser without authentication.
 # /
 # / File Information ...
-# / v3.8.6.
+# / v4.5.0.
 # / This file is the HRConvert2 container entrypoint. It corrects everything a mounted
 # / volume may have arrived with, starts the listener when the configuration asks for one,
 # / then hands the foreground to the web server.
@@ -27,8 +27,7 @@
 # / no explanation at all.
 # /
 # / Hardware Requirements ...
-# / This application requires at least a Raspberry Pi Model B+ or greater.
-# / This application will run on just about any x86 or x64 computer.
+# / See the application's README, where its requirements are kept & checked.
 # /
 # / Dependency Requirements ...
 # / This file requires bash, php & Apache, & runs as root in the official container image.
@@ -90,8 +89,8 @@ else
   say "config.php was not found. The core will report why."
 fi
 
-# / Report the sandbox before serving anything. A container without SYS_ADMIN cannot build
-# / a namespace, & finding that out from a failed conversion is worse than being told now.
+# / Report the sandbox before serving anything. A container started without the options README.md
+# / gives cannot build one, & finding that out from a failed conversion is worse than being told now.
 php "$CORE" --status 2>/dev/null || true
 
 # / THE WEB SERVER CONFIGURATION IS TESTED BEFORE THE WEB SERVER IS HANDED THE FOREGROUND.

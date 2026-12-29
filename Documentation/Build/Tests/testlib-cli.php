@@ -19,6 +19,8 @@
 //   7. It runs a suite inside contained-install.sh too, from the Engine's v4.3.2. There /DATA, /var/www/html & the folders PHP
 //      reads its configuration from are memory made for the run, so a suite can install a whole application & run it. A suite
 //      writes there only through mustBeInstallFolder(), & only inside contained-install.sh.
+//   8. It copies the application there, runs it, serves it on the loopback & asks it for a page, from v5.1.8, & says what an answer's headers
+//      lack of Documentation/Build/engine-headers.txt. From v5.2.1 it has the kernel issue a pair of tokens, for a suite that asks for no page.
 //
 // What it does not have: a function that removes a file or a folder. No suite needs one. A suite makes
 // new names & removes nothing, & what it made is memory that is gone when the contained run ends.
@@ -400,3 +402,163 @@ function waitCommand($started) {
 
 function runCommand($commandParts) {
   return waitCommand(startCommand($commandParts)); }
+
+// Stops the suite where this PHP lacks an extension it needs, & says what for, from v5.1.8. A check that fails for want of one says nothing of
+// it. Purple_Team NCR-0034.
+function requireExtension($extensionName, $neededFor) {
+  if (!extension_loaded($extensionName)) testStop('PHP\'s '.$extensionName.' extension is not loaded here, & '.$neededFor.'. Distributions package it as php-'.$extensionName.'.');
+  return TRUE; }
+
+// Stops the suite where the account named cannot build a sandbox with this machine's bubblewrap inside the runner, & says why, from v5.1.8.
+// Ubuntu 24.04 denies an account no AppArmor profile speaks for every capability in a user namespace it makes. On an installation -fp answers
+// that with a copy of bubblewrap & a profile of the application's own, which nothing can install in here. Purple_Team NCR-0034.
+// A sandbox with a /proc of its own is asked for first, & one that shares the /proc here where that is refused, from v5.2.1, as the Engine asks.
+function requireSandboxAs($userNumber, $groupNumber, $accountName) {
+  $probeStatus = 1;
+  foreach (array(array('--proc', '/proc'), array('--ro-bind', '/proc', '/proc')) as $procArguments) if ($probeStatus !== 0) list ($probeStatus, $probeSaid) = runCommand(array_merge(
+    array('setpriv', '--reuid='.(int)$userNumber, '--regid='.(int)$groupNumber, '--clear-groups', '--', 'bwrap', '--unshare-all', '--die-with-parent', '--new-session', '--ro-bind', '/', '/'), $procArguments, array('--dev', '/dev', '--tmpfs', '/tmp', 'true')));
+  if ($probeStatus !== 0) testStop('The account '.$accountName.' cannot build a sandbox with bubblewrap in here, & what this suite tests runs one as that account.'
+    .' Where the host keeps user namespaces from unprivileged accounts, as Ubuntu 24.04 does by AppArmor, run it as Documentation/Build/Tests/README.txt says under WHAT THEY NEED OF THE HOST. bubblewrap said: '.trim($probeSaid));
+  return TRUE; }
+
+// Waits until no more of this machine's processors are busy than the share named, for five minutes at most, & stops the suite where more still
+// are, from v5.1.8. A listener lets no job in on a machine that is busy, which is what it is for, so beside other work a suite of the listener
+// would fail checks that say nothing of the reason. The load is the one minute average, as the Engine reads it.
+// It ends the suite with 75, & not with testStop()'s 4, because the same command passes once the machine is quiet, where one that ends with 4
+// is asked of a machine or a tree that lacks something.
+function requireQuietMachine($busiestShare = 40) {
+  $processorCount = max(1, preg_match_all('/^processor\s*:/m', (string)@file_get_contents('/proc/cpuinfo')));
+  for ($waitedSeconds = 0; ($loadShare = (int)round(sys_getloadavg()[0] * 100 / $processorCount)) > $busiestShare && $waitedSeconds < 300; $waitedSeconds += 5) sleep(5);
+  if ($loadShare > $busiestShare) {
+    fwrite(STDERR, 'STOPPED. This machine is busy, at '.$loadShare.'% of its '.$processorCount.' processor(s) after five minutes of waiting, & a listener lets no job in on a busy one. Run this suite with nothing else going.'.PHP_EOL);
+    exit(75); }
+  return TRUE; }
+
+
+// Copies the application under test to /var/www/html/HRProprietary & writes its configuration there with --config --repair, as root, as an
+// administrator would, inside contained-install.sh alone, from v5.1.8. Returns its name, its entry point & the folder it is served from.
+// The suite changes what settings it needs & then installs it with -fp, through runHosted().
+function hostApplication($treePath) {
+  $contractText = (string)@file_get_contents($treePath.'/Resources/Contract/app-engine-config.php');
+  if (preg_match('/^\$EngineApplicationName = \'([A-Za-z0-9]+)\';$/m', $contractText, $nameMatch) !== 1) testStop($treePath.' holds no contract that names its application.');
+  $hosted = mustBeInstallFolder('/var/www/html/HRProprietary/'.$nameMatch[1]);
+  list ($madeStatus, $madeSaid) = runCommand(array('mkdir', '-p', $hosted));
+  list ($copyStatus, $copySaid) = runCommand(array('cp', '-a', $treePath.'/.', $hosted.'/'));
+  if ($madeStatus !== 0 or $copyStatus !== 0) testStop('The '.$nameMatch[1].' could not be copied to '.$hosted.'. '.$madeSaid.$copySaid);
+  list ($configStatus, $configSaid) = runHosted($hosted, testEntryPoint($treePath), array('--config', '--repair'));
+  if ($configStatus !== 0 or !is_file($hosted.'/Resources/config.php')) testStop('The configuration could not be written. '.substr($configSaid, -1500));
+  return array($nameMatch[1], testEntryPoint($treePath), $hosted); }
+
+// Runs an entry point in the folder hostApplication() gave, as root, with the arguments named. Returns its exit status & what it said.
+function runHosted($hosted, $entryPoint, $arguments) {
+  if (!chdir(mustBeInstallFolder($hosted))) testStop($hosted.' could not be entered.');
+  return runCommand(array_merge(array(PHP_BINARY, $entryPoint), $arguments)); }
+
+// Reads the install secret out of the file an installation keeps it in, from v5.2.1, as PHP's tokenizer finds it, so nothing in a comment is taken.
+function readInstallSecret($secretPath) {
+  $secretFound = '';
+  $tokens = token_get_all((string)@file_get_contents($secretPath));
+  foreach ($tokens as $index => $token) if (is_array($token) && $token[0] === T_VARIABLE && $token[1] === '$SecretKey') {
+    $next = $index + 1;
+    while (isset($tokens[$next]) && ($tokens[$next] === '=' or (is_array($tokens[$next]) && $tokens[$next][0] === T_WHITESPACE))) $next++;
+    if (isset($tokens[$next]) && is_array($tokens[$next]) && $tokens[$next][0] === T_CONSTANT_ENCAPSED_STRING) $secretFound = trim($tokens[$next][1], '\'"'); }
+  if (preg_match('/^[0-9a-f]{64}$/D', $secretFound) !== 1) testStop($secretPath.' holds no install secret this suite can read.');
+  return $secretFound; }
+
+// Has the kernel of the tree issue the pair of tokens a new session is given, from v5.2.1, under the install secret named. The session begins today,
+// or on the day named, which is written as the kernel's $Date is. A page hands a visitor such a pair, & a suite that asks for no page is given one
+// here, so no suite knows how a pair is signed. Returns the two tokens.
+function issueTokens($treePath, $secretKey, $dayBegan = '') {
+  global $SecretKey, $Date, $SessionDay, $EnableMemoryProtection, $Verbose;
+  $kernelFile = $treePath.'/Resources/Kernel/kernel.php';
+  if (!function_exists('issued\\verifyTokens')) liftFunctionsInto('issued', $kernelFile, array_merge(array('getChildFunction', 'purgeSensitiveMemory', 'redeclare', 'generateRandomNumber', 'verifyTokens'), functionsHeld($kernelFile, array('signSessionToken'))), array());
+  $setBefore = array($SecretKey, $Date, $SessionDay, $EnableMemoryProtection, $Verbose);
+  list ($SecretKey, $Date, $EnableMemoryProtection, $Verbose) = array($secretKey, ($dayBegan === '') ? date('m_d_y') : $dayBegan, TRUE, FALSE);
+  list ($pairWasIssued, $tokenOne, $tokenTwo) = \issued\verifyTokens('', '');
+  list ($SecretKey, $Date, $SessionDay, $EnableMemoryProtection, $Verbose) = $setBefore;
+  if ($pairWasIssued !== TRUE) testStop('The kernel of '.$treePath.' issued no pair of tokens.');
+  return array($tokenOne, $tokenTwo); }
+
+// Serves /var/www/html with PHP's own web server, as the account named & on the loopback alone, from v5.1.8. Returns its process, its port & the
+// file it logs in, for askServed() & stopServing(). From v5.2.1 it is given the PHP settings named, as date.timezone, each beside its value.
+function startServing($webAccount, $phpSettings = array()) {
+  $settingArguments = array();
+  foreach ($phpSettings as $settingName => $settingValue) $settingArguments = array_merge($settingArguments, array('-d', $settingName.'='.$settingValue));
+  $listening = stream_socket_server('tcp://127.0.0.1:0', $listenNumber, $listenText);
+  if ($listening === FALSE) testStop('No port could be had on the loopback. '.$listenText);
+  $serverPort = (int)substr(strrchr((string)stream_socket_get_name($listening, FALSE), ':'), 1);
+  fclose($listening);
+  $serverLog = writeScratchFile(scratchPath('served-'.$serverPort.'.log'), '', 0600);
+  $server = proc_open(array_merge(array('setsid', 'setpriv', '--reuid='.$webAccount['uid'], '--regid='.$webAccount['gid'], '--clear-groups', '--', PHP_BINARY), $settingArguments, array('-S', '127.0.0.1:'.$serverPort, '-t', '/var/www/html')),
+    array(0 => array('file', '/dev/null', 'r'), 1 => array('file', $serverLog, 'a'), 2 => array('file', $serverLog, 'a')), $serverPipes, '/var/www/html', array('PATH' => '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'));
+  if (!is_resource($server)) testStop('PHP\'s own web server could not be started.');
+  for ($attempt = 0; $attempt < 50; $attempt++) {
+    $probe = @stream_socket_client('tcp://127.0.0.1:'.$serverPort, $probeNumber, $probeText, 1);
+    if ($probe !== FALSE) break;
+    usleep(100000); }
+  if ($probe === FALSE) testStop('PHP\'s own web server never answered. '.file_get_contents($serverLog));
+  fclose($probe);
+  return array('Process' => $server, 'Port' => $serverPort, 'Log' => $serverLog); }
+
+// Asks what startServing() serves for a page, as a visitor does, or sends it a form where any field or file is named, as a page does. A file is its
+// name & its contents. Returns the status, the headers as lines & the answer, in that order.
+function askServed($served, $pagePath, $fields = array(), $files = array()) {
+  $boundary = 'suite'.bin2hex(random_bytes(12));
+  $body = '';
+  foreach ($fields as $fieldName => $fieldValue) $body .= '--'.$boundary."\r\nContent-Disposition: form-data; name=\"".$fieldName."\"\r\n\r\n".$fieldValue."\r\n";
+  foreach ($files as $fileName => $fileContents) $body .= '--'.$boundary."\r\nContent-Disposition: form-data; name=\"file[]\"; filename=\"".$fileName."\"\r\nContent-Type: application/octet-stream\r\n\r\n".$fileContents."\r\n";
+  $isForm = ($body !== '');
+  if ($isForm) $body .= '--'.$boundary."--\r\n";
+  $request = ($isForm ? 'POST ' : 'GET ').$pagePath." HTTP/1.0\r\nHost: 127.0.0.1:".$served['Port']."\r\nUser-Agent: HRProprietary test suite\r\n"
+    .($isForm ? 'Content-Type: multipart/form-data; boundary='.$boundary."\r\nContent-Length: ".strlen($body)."\r\n" : '')."\r\n".$body;
+  $connection = @stream_socket_client('tcp://127.0.0.1:'.$served['Port'], $askNumber, $askText, 10);
+  if ($connection === FALSE) return array(0, array(), 'Nothing answered. '.$askText);
+  stream_set_timeout($connection, 300);
+  for ($sent = 0; $sent < strlen($request); $sent += $written) {
+    $written = (int)@fwrite($connection, substr($request, $sent, 65536));
+    if ($written < 1) break; }
+  list ($answerHead, $answer) = array_pad(explode("\r\n\r\n", (string)stream_get_contents($connection), 2), 2, '');
+  fclose($connection);
+  return array((preg_match('/^HTTP\/[0-9.]+ ([0-9]{3})/', $answerHead, $statusMatch) === 1) ? (int)$statusMatch[1] : 0, explode("\r\n", $answerHead), $answer); }
+
+// Stops what startServing() began, & gives back what PHP raised of its own while it answered, or an empty string.
+function stopServing($served) {
+  proc_terminate($served['Process']);
+  $serverStatus = proc_get_status($served['Process']);
+  for ($attempt = 0; $attempt < 50 && $serverStatus['running']; $attempt++) {
+    usleep(100000);
+    $serverStatus = proc_get_status($served['Process']); }
+  preg_match_all('/PHP (?:Fatal error|Warning|Notice|Deprecated|Parse error).*/', (string)file_get_contents($served['Log']), $raised);
+  return implode(' | ', array_slice($raised[0], 0, 4)); }
+
+
+// Reads the headers every answer must carry while accounts are on out of Documentation/Build/engine-headers.txt, from v5.1.8. Returns a list, each
+// with its Name, its Value & whether it Repeats. A list that is missing, is empty or holds a line this cannot read stops the suite, because
+// nothing could be found lacking of it.
+function headersRequired() {
+  static $required = NULL;
+  if ($required !== NULL) return $required;
+  $required = array();
+  $listPath = dirname(__DIR__).'/engine-headers.txt';
+  foreach (explode("\n", (string)@file_get_contents($listPath)) as $lineNumber => $line) {
+    if (trim($line) === '' or $line[0] === '#') continue;
+    if (preg_match('/^HEADER ([A-Za-z]+(?:-[A-Za-z]+)*)$/D', $line, $found) === 1) $required[] = array('Name' => $found[1], 'Value' => '', 'Repeats' => '');
+    else if ($required !== array() && preg_match('/^(Value|Repeats|Since|Against): (\S.*)$/D', $line, $found) === 1) $required[count($required) - 1][$found[1]] = $found[2];
+    else testStop('Line '.($lineNumber + 1).' of '.$listPath.' cannot be read: '.$line); }
+  foreach ($required as $entry) if ($entry['Value'] === '' or !in_array($entry['Repeats'], array('never', 'may'), TRUE)) testStop($listPath.' does not say what '.$entry['Name'].' must be, or whether it may be sent twice.');
+  if ($required === array()) testStop($listPath.' is not there, or names no header, so nothing could be held to it.');
+  return $required; }
+
+// Says what an answer's headers lack of that list, in a few words each, & gives back an empty list where they lack nothing. Accepts the headers as
+// lines, or as the text a server sent. An application's own suite hands it the headers of each page the application draws.
+// A header may say more after a semicolon, as a policy of several directives does.
+function headersLacking($headerLines) {
+  $lacking = array();
+  foreach (headersRequired() as $entry) {
+    $saidEach = array();
+    foreach (is_array($headerLines) ? $headerLines : preg_split('/\r?\n/', (string)$headerLines) as $headerLine) if (stripos($headerLine, $entry['Name'].':') === 0) $saidEach[] = trim(substr($headerLine, strlen($entry['Name']) + 1));
+    $isSaid = (array_filter($saidEach, function ($said) use ($entry) { return in_array($entry['Value'], array_map('trim', explode(';', $said)), TRUE); }) !== array());
+    if ($saidEach === array()) $lacking[] = 'there is no '.$entry['Name'];
+    else if (!$isSaid) $lacking[] = $entry['Name'].' says '.implode(' & ', $saidEach).', & not '.$entry['Value'];
+    else if ($entry['Repeats'] === 'never' && count($saidEach) > 1) $lacking[] = $entry['Name'].' is sent '.count($saidEach).' times'; }
+  return $lacking; }

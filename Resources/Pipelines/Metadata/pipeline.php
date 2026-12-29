@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.9.
+// / v5.1.8.
 // / The Metadata pipeline. pipelineCore.php loads it only to dispatch a Strip Metadata operation.
 // / Error block 41000 through 41019 belongs to this pipeline.
 // / It declares the FFMPEG demuxer shared module, which Pipeline Core loads before it.
@@ -21,10 +21,10 @@
 // / A pipeline never prints. See contract 6.
 // / It is dispatched by runOperationPipeline('Metadata'), never through convert().
 // / mat2 strips the metadata, in its lightweight mode, inside the sandbox. A photo is not encoded again & a PDF keeps its text.
-// / FFMPEG strips a video's, a WAV's & an AIFF's, from v4.3.1, with the command mat2 ran for each, inside the sandbox FFMPEG is never run without.
+// / FFMPEG strips a video's, a WAV's & an AIFF's, from v5.1.7, with the command mat2 ran for each, inside the sandbox FFMPEG is never run without.
 // / mat2 is started by verifiedToolCommand(), as the Dependency Core verified it, which is by the distribution's own Python.
-// / Files are scanned through runVirusScan(), verifyFile(), metadataOperationFormats() & placeSessionFile() are the core's, & makeSessionWorkFolder() &
-// / removeWorkFolder() are the workFolder.php shared module's, from v4.4.9.
+// / Files are scanned through runVirusScan(), metadataOperationFormats() is the Pipeline Core's, verifyFile() & placeSessionFile() are the Engine's, & makeSessionWorkFolder() &
+// / removeWorkFolder() are the workFolder.php shared module's, from v5.1.7.
 // / See Documentation/ABOUT_PIPELINE_COMPONENTS.txt for the contracts this file obeys.
 // /
 // / <3 Open-Source
@@ -57,7 +57,7 @@ function mat2SandboxFlag($mat2Binary) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to name the formats whose metadata FFMPEG strips, & the one demuxer that reads each, from v4.3.1.
+// / A function to name the formats whose metadata FFMPEG strips, & the one demuxer that reads each, from v5.1.7.
 // / Accepts nothing. Returns each extension with the demuxer that reads it.
 // / mat2 strips a video, a WAV & an AIFF by running FFMPEG on it, with no demuxer named, & outside the sandbox FFMPEG is never run
 // / without where the settings allowed. FFMPEG chooses a demuxer by what a file holds, so a DASH manifest named mp4 or wav was read by
@@ -72,7 +72,7 @@ function metadataDemuxers() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to build the command FFMPEG strips the metadata of a video, a WAV or an AIFF with, from v4.3.1.
+// / A function to build the command FFMPEG strips the metadata of a video, a WAV or an AIFF with, from v5.1.7.
 // / Accepts the path of FFMPEG, the staged copy, the path of the clean copy & the extension of both, in that order.
 // / Returns the command, or an empty string where no demuxer is allowed to read a file of that extension.
 // / It is the command mat2 0.13 runs, which copies every stream as it is & writes no metadata, no chapter & no disposition.
@@ -101,14 +101,14 @@ function ffmpegStripCommand($ffmpegBinary, $stagedInput, $cleanedOutput, $fileEx
 // / Accepts mat2 with the arguments that keep it from starting a sandbox of its own, the verified copy of the file, the file's extension & the name the clean copy is given, in that order.
 // / Returns whether a clean copy was placed, the name it was placed under & whether anything went wrong, in that order.
 // / The file is copied into the folder as input & its extension, so no tool reads a name a user chose or writes beside a file it did not make.
-// / It is copied by the kernel's copyFileWithoutFollowing(), from v4.4.9, as verifyFile() copies one.
+// / It is copied by the kernel's copyFileWithoutFollowing(), from v5.1.7, as verifyFile() copies one.
 // / mat2 writes the clean copy beside what it read, as input.cleaned & the extension, & that copy is what is placed. FFMPEG is told to write it there.
 // / Lightweight mode removes what ExifTool, Mutagen & mat2's own readers can see, & leaves what a file shows as it was.
 // / Its other mode turns every page of a PDF into a picture & encodes a photo again, so it is never used here.
-// / A video, a WAV & an AIFF are stripped by FFMPEG, from v4.3.1, under the ffmpeg profile, as metadataDemuxers() says, & mat2 strips everything else.
+// / A video, a WAV & an AIFF are stripped by FFMPEG, from v5.1.7, under the ffmpeg profile, as metadataDemuxers() says, & mat2 strips everything else.
 // / Neither profile is run without a sandbox, so neither tool reads a file outside the sandbox. FFMPEG is asked for as it is verified.
-// / The folder is one makeSessionWorkFolder() makes beside the session's & removeWorkFolder() takes away, from v4.4.9, whatever happened in it.
-// / The tool runs through runPipelineCommand(), from v4.3.5, so a copy a tool the time limit stopped or a signal ended left is removed by
+// / The folder is one makeSessionWorkFolder() makes beside the session's & removeWorkFolder() takes away, from v5.1.7, whatever happened in it.
+// / The tool runs through runPipelineCommand(), from v5.1.7, so a copy a tool the time limit stopped or a signal ended left is removed by
 // / discardInterruptedOutput() before it can be placed.
 function stripOneFile($mat2Command, $verifiedCopy, $fileExtension, $copyName) {
   // / Set variables.

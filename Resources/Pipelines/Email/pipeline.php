@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.3.5.
+// / v5.1.7.
 // / The Email pipeline's converter. pipelineCore.php loads it only to dispatch an Email conversion.
 // / Error block 47000 through 47004 belongs to this pipeline.
 // / msgconvert comes from verifiedToolPath().
@@ -33,7 +33,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / msgconvert writes the message as an EML file with --outfile, or delivers it into an mbox mailbox with --mbox. The output is always a new
 // / file, so the mailbox holds the one message.
 // / msgconvert is a Perl program reading a file format with tables that point at each other, so a message that loops is stopped by the
-// / Engine's time limit for Email, from v4.3.5, which --Maximum Per Conversion Runtime-- sets. It was 120 seconds of this pipeline's own.
+// / Engine's time limit for Email, from v5.1.7, which --Maximum Per Conversion Runtime-- sets. It was 120 seconds of this pipeline's own.
 // / msgconvert asks for the server's full name while it writes, & says on standard error that the sandbox has none. That changes nothing it writes.
 // / The function is longer than most, so it returns the six value contract, whose first value is its sanity check.
 function convertEmails($pathname, $newPathname, $extension) {
@@ -68,7 +68,7 @@ function convertEmails($pathname, $newPathname, $extension) {
       errorEntry('Bubblewrap is missing or non functional, so this email conversion cannot be isolated!', 47002, FALSE); }
     else {
       if ($Verbose) logEntry('Converting an email.');
-      // / Attempt the conversion, & stop at the first attempt that leaves a file. From v4.3.1 a converter that ran to its end
+      // / Attempt the conversion, & stop at the first attempt that leaves a file. From v5.1.7 a converter that ran to its end
       // / & left none is not asked again, because it would leave none again, & one a signal stopped is, as pipelineRetryIsDue() decides.
       // / A message that ran out of time is not attempted again, because it would run out of time again.
       while (!$timedOut && pipelineRetryIsDue($newPathname, $stopper, $exitStatus)) {

@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.0.0.
+// / v5.1.8.
 // / This file scans files with ScanCore & reports what it found.
 // /
 // / It changes nothing.
@@ -117,7 +117,8 @@ function readScanCoreLines($logLines, $pathToScan) {
 // / found, the findings & a verdict for each path, in that order.
 // / The findings are the Infected, Suspicious & Incomplete lines, as an operator reads them. Each verdict is keyed by its path & holds Verdict,
 // / infected, suspicious, incomplete or clean, & Lines, every Infected, Suspicious, Classified & Incomplete line about it.
-// / A path ScanCore could not be run against is incomplete, because a path nothing scanned is not known to be clean.
+// / A path ScanCore could not be run against is incomplete, because a path nothing scanned is not known to be clean. So is one whose log
+// / could not be read to its end, unless what ScanCore said on the console was worse.
 // / A path that no longer exists is passed over & given no verdict, because there is nothing to say about it.
 // /
 // / ScanCore ships inside this pipeline's folder, so it needs no dependency check beyond the file existing.
@@ -129,11 +130,11 @@ function scanWithScanCore($pathsToScan) {
   $ScanCompleted = FALSE;
   $ThreatWasFound = FALSE;
   $ScanFindings = $ScanVerdicts = array();
-  $scanCoreFile = $scanCoreDir = $scanCommand = $pathToScan = $scratchFolder = $scratchLog = $userLine = $pathVerdict = $skipReason = '';
+  $scanCoreFile = $scanCoreDir = $scanCommand = $pathToScan = $scratchFolder = $scratchLog = $userLine = $pathVerdict = $skipReason = $logText = $logNotice = '';
   $scanVerbose = $scanDebug = '';
   $commandOutput = $logLines = $userLines = array();
-  $commandExitCode = $memoryLimit = $chunkSize = 0;
-  $commandMayRun = FALSE;
+  $commandExitCode = $memoryLimit = $chunkSize = $logLimit = 0;
+  $commandMayRun = $logWasRead = FALSE;
   if (!is_array($pathsToScan)) $pathsToScan = array($pathsToScan);
   $scanCoreDir = dirname(__FILE__).$DirSep.'ScanCore';
   $scanCoreFile = $scanCoreDir.$DirSep.'ScanCore.php';
@@ -147,6 +148,8 @@ function scanWithScanCore($pathsToScan) {
     $scanDebug = applicationSetting('ScanCoreDebug', FALSE) ? ' -d' : '';
     // / Sized once for every path, because every path runs under the same Scan ceiling.
     list ($memoryLimit, $chunkSize) = scanCoreFootprint();
+    // / ScanCore begins another log where the next line would pass the size it is given, so a log is at most that & one line, & a line is far below a megabyte.
+    $logLimit = max(4096, (int)$MaxLogSize) + 1048576;
     foreach ($pathsToScan as $pathToScan) {
       if (!file_exists($pathToScan)) continue;
       $commandOutput = $logLines = $userLines = array();
@@ -195,17 +198,27 @@ function scanWithScanCore($pathsToScan) {
         // / Both are read, because a scanner that cannot open its log still reports on stdout
         // / & a finding nobody reads is not a finding.
         $logLines = $commandOutput;
-        if (file_exists($scratchLog)) $logLines = array_merge($logLines, (array)@file($scratchLog, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES));
+        $logWasRead = TRUE;
+        clearstatcache(TRUE, $scratchLog);
+        if (is_array(@lstat($scratchLog))) {
+          list ($logWasRead, $logText, $logNotice) = readFileWithoutFollowing($scratchLog, $logLimit + 1);
+          if ($logWasRead && strlen($logText) > $logLimit) list ($logWasRead, $logNotice) = array(FALSE, 'It is longer than ScanCore writes one.');
+          if ($logWasRead) $logLines = array_merge($logLines, array_filter(explode("\n", $logText), 'strlen')); }
         // / ScanCore opens a line with a timestamp, then Infected for an exact match, Suspicious for a heuristic, Classified for what a file may contain
         // / or Incomplete for what it could not read. Only Infected is a threat, as ScanCore intends. Its summary, such as Found 0 infected files, is none of them.
         list ($pathVerdict, $userLines) = readScanCoreLines($logLines, $pathToScan);
         if ($pathVerdict === 'infected') $ThreatWasFound = TRUE;
+        if (!$logWasRead) {
+          $ScanCompleted = FALSE;
+          if ($pathVerdict === 'clean') $pathVerdict = 'incomplete';
+          $userLines[] = 'ScanCore\'s log of '.printableText(basename($pathToScan), TRUE).' could not be read, so it was not scanned in full.';
+          warningEntry('The log ScanCore wrote as it scanned '.printableText(basename($pathToScan), TRUE).' could not be read, so what it found is not known in full. '.$logNotice); }
         foreach ($userLines as $userLine) if (strpos($userLine, 'Classified: ') !== 0 && !in_array($userLine, $ScanFindings, TRUE)) $ScanFindings[] = $userLine; }
-      if ($scratchLog !== '' && file_exists($scratchLog)) @unlink($scratchLog);
+      if ($scratchLog !== '' && is_array(@lstat($scratchLog))) @unlink($scratchLog);
       $ScanVerdicts[$pathToScan] = array('Verdict' => $pathVerdict, 'Lines' => $userLines); }
     if ($Verbose) logEntry('ScanCore examined '.count($pathsToScan).' path(s) & reported '.count($ScanFindings).' finding(s).'); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $scanCoreFile, $scanCoreDir, $scanCommand, $pathToScan, $scratchFolder, $scratchLog, $userLine, $pathVerdict, $skipReason, $scanVerbose, $scanDebug, $commandOutput, $logLines, $userLines, $commandExitCode, $commandMayRun, $memoryLimit, $chunkSize, $pathsToScan);
+  purgeSensitiveMemory($EnableMemoryProtection, $scanCoreFile, $scanCoreDir, $scanCommand, $pathToScan, $scratchFolder, $scratchLog, $userLine, $pathVerdict, $skipReason, $logText, $logNotice, $logLimit, $logWasRead, $scanVerbose, $scanDebug, $commandOutput, $logLines, $userLines, $commandExitCode, $commandMayRun, $memoryLimit, $chunkSize, $pathsToScan);
   return array($ScanCompleted, $ThreatWasFound, $ScanFindings, $ScanVerdicts); }
 // / -----------------------------------------------------------------------------------
 ?>

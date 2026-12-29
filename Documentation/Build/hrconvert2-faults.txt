@@ -7,7 +7,7 @@
 # https://www.gnu.org/licenses/gpl-3.0.html
 #
 # File Information ...
-# v4.4.9.
+# v4.5.0.
 # The faults HRConvert2's own tools are calibrated with, declared so that anybody plants the same faults & sees the same
 # failures. Documentation/Build/hrconvert2-plant-faults.py plants them, one at a time, & says whether each was caught.
 # Purple_Team NCR-0010 asked for this list, because a fault planter is the reference every calibration rests on.
@@ -18,6 +18,8 @@
 #   Where      tree, the default, planted in a copy of the tree. installed, planted in the Application folder of an installation
 #              kept for testing, or hosted, planted in its hosted folder. Each is written back as it was afterwards.
 #   Needs      Programs the tool needs. A fault whose programs this machine lacks is skipped.
+#   Wants      Settings the installation's config.php must hold, from v4.5.0, as AllowUserVirusScan=TRUE, for a fault planted in an
+#              installation. A fault whose settings are otherwise is skipped.
 #   File       The file planted in, from the root of where it is planted.
 #   Find       The text the fault replaces. It must occur exactly once, or the fault is refused.
 #   Replace    The text put in its place. Empty takes Find out.
@@ -93,7 +95,7 @@ Tool: T-HRCONVERT2-012 hrconvert2-test-signin.py
 Measures: a trade is begun while a form takes the page away
 Where: hosted
 File: UI/Default/Resources/JS/HRC2-SignIn.js
-Find:     if (!this.key || this.presenting > 0 || Date.now() < this.leavingUntil) { if (onDone) onDone(false); return; }
+Find:     if (!this.key || this.leaving || this.presenting > 0) { if (onDone) onDone(false); return; }
 Replace:     if (!this.key || this.presenting > 0) { if (onDone) onDone(false); return; }
 Run: python3 -I -B Documentation/Build/hrconvert2-test-signin.py --parts=2
 Expect: FAIL  2.5 no trade is begun while a form takes the page away
@@ -258,8 +260,8 @@ Tool: T-HRCONVERT2-012 hrconvert2-test-signin.py
 Measures: a trade is begun while an action that presents the key waits for its answer
 Where: hosted
 File: UI/Default/Resources/JS/HRC2-SignIn.js
-Find:     if (!this.key || this.presenting > 0 || Date.now() < this.leavingUntil) { if (onDone) onDone(false); return; }
-Replace:     if (!this.key || Date.now() < this.leavingUntil) { if (onDone) onDone(false); return; }
+Find:     if (!this.key || this.leaving || this.presenting > 0) { if (onDone) onDone(false); return; }
+Replace:     if (!this.key || this.leaving) { if (onDone) onDone(false); return; }
 Run: python3 -I -B Documentation/Build/hrconvert2-test-signin.py --parts=4
 Expect: FAIL  4.6 no trade is begun while the sign out waits for its answer
 
@@ -523,7 +525,7 @@ Expect: FAIL  3.28 NumPy's version command, as the manifest holds it, exits 1 wh
 FAULT F49
 Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
 Measures: verifyFile() copies a session's file without copyFileWithoutFollowing(), so it copies what that function refuses
-File: convertCore.php
+File: Resources/Engine/engine.php
 Find:       list ($fileWasCopied, $copyNotice) = copyFileWithoutFollowing($OldPathname, $Pathname, 0666 & ~umask());
 Replace:       $fileWasCopied = @copy($OldPathname, $Pathname);
 Run: bash Documentation/Build/hrconvert2-run-suites.sh test_kernel
@@ -1072,8 +1074,8 @@ Timeout: 1800
 
 FAULT F109
 Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
-Measures: the core places whatever it is handed
-File: convertCore.php
+Measures: the Engine places whatever it is handed
+File: Resources/Engine/engine.php
 Find:   else if (is_file((string)$sourcePath) && !is_link((string)$sourcePath)) {
 Replace:   else if (is_file((string)$sourcePath)) {
 Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
@@ -1081,8 +1083,8 @@ Expect: FAIL  test_session_files
 
 FAULT F110
 Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
-Measures: the core renames a file into a session on another filesystem
-File: convertCore.php
+Measures: the Engine renames a file into a session on another filesystem
+File: Resources/Engine/engine.php
 Find:         if ($fileWasCopied) $FileWasPlaced = @rename($heldPath, $candidatePath);
 Replace:         if (TRUE) $FileWasPlaced = @rename($heldPath, $candidatePath);
 Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
@@ -1276,8 +1278,8 @@ FAULT F131
 Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
 Measures: ImageMagick is not asked whether it can hold the pictures of a webp
 File: Resources/Pipelines/Image/pipeline.php
-Find: .$pagesPrint.$picturesAsked.$outputFormat
-Replace: .$pagesPrint.$outputFormat
+Find: .$pagesPrint.$picturesAsked.$writeLight.$outputFormat
+Replace: .$pagesPrint.$writeLight.$outputFormat
 Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
 Expect: FAIL  test_outputs
 
@@ -1313,8 +1315,8 @@ Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
 Measures: the installation does not ask ImageMagick whether it can hold the pictures of a webp, as F131 has it in the tree
 Where: installed
 File: Resources/Pipelines/Image/pipeline.php
-Find: .$pagesPrint.$picturesAsked.$outputFormat
-Replace: .$pagesPrint.$outputFormat
+Find: .$pagesPrint.$picturesAsked.$writeLight.$outputFormat
+Replace: .$pagesPrint.$writeLight.$outputFormat
 Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=4
 Expect: FAIL  4.33 a gif of 100 pictures that hold only what changes on a canvas of 2000 by 2000 gives a webp of every picture, or none & the user is told, & takes no more than half again what an image is allowed
 Timeout: 1800
@@ -1365,3 +1367,289 @@ Find: DIRECTORY_SEPARATOR.'.'.$randomPart.'.tmp';
 Replace: DIRECTORY_SEPARATOR.'.'.basename((string)$targetPath).'.'.$randomPart.'.tmp';
 Run: bash Documentation/Build/hrconvert2-run-suites.sh test_kernel
 Expect: FAIL  test_kernel
+
+FAULT F141
+Tool: T-HRCONVERT2-029 hrconvert2-test-requests-cli.php
+Measures: a request to fetch a file is answered with a page
+File: convertCore.php
+Find:   $operationInputs = array('upload' => TRUE, 'download' => TRUE, 'userURLDownload' => TRUE,
+Replace:   $operationInputs = array('upload' => TRUE, 'download' => TRUE,
+Run: php Documentation/Build/hrconvert2-test-requests-cli.php
+Expect: FAIL  1.3 a request that sends userURLDownload is answered without a page
+
+FAULT F142
+Tool: T-HRCONVERT2-029 hrconvert2-test-requests-cli.php
+Measures: a rename pattern is counted in bytes
+File: convertCore.php
+Find: preg_match('/^.{0,64}$/suD', $rawPattern) === 1
+Replace: preg_match('/^.{0,64}$/sD', $rawPattern) === 1
+Run: php Documentation/Build/hrconvert2-test-requests-cli.php
+Expect: FAIL  2.1 a pattern of 64 characters is taken, whatever alphabet it is in
+
+FAULT F143
+Tool: T-HRCONVERT2-029 hrconvert2-test-requests-cli.php
+Measures: the interface an administrator chose is not tried before Default
+File: convertCore.php
+Find:   if (isset($DefaultGui) && in_array($DefaultGui, $SupportedGuis) && !in_array($DefaultGui, $candidateGuis)) array_push($candidateGuis, $DefaultGui);\n
+Replace:
+Run: php Documentation/Build/hrconvert2-test-requests-cli.php
+Expect: FAIL  2.4 where the interface a user chose cannot be used, the administrator's, Original, is
+
+FAULT F144
+Tool: T-HRCONVERT2-029 hrconvert2-test-requests-cli.php
+Measures: what the settings do not allow is refused
+File: convertCore.php
+Find:   $OperationMayRun = operationTypeIsAllowed($operationName);
+Replace:   $OperationMayRun = TRUE;
+Run: php Documentation/Build/hrconvert2-test-requests-cli.php
+Expect: FAIL  3.1 with Archive taken out, Archive is not run, & the log says why
+
+FAULT F145
+Tool: T-HRCONVERT2-029 hrconvert2-test-requests-cli.php
+Measures: the name in the line that names a file left out is not written as text
+File: convertCore.php
+Find: '<hrc2-notice data-kind="left-out" data-file="'.str_replace('!', '&#33;', htmlspecialchars((string)$fileName, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')).
+Replace: '<hrc2-notice data-kind="left-out" data-file="'.(string)$fileName.
+Run: php Documentation/Build/hrconvert2-test-requests-cli.php
+Expect: FAIL  4.3 a file an operation left out is named once, & its name is written as text
+
+FAULT F146
+Tool: T-HRCONVERT2-029 hrconvert2-test-requests-cli.php
+Measures: a page has no words for a file an operation left out
+File: UI/Original/convertGui2.php
+Find: , 'left-out' => $Gui2Text268
+Replace:
+Run: php Documentation/Build/hrconvert2-test-requests-cli.php
+Expect: FAIL  4.5 UI/Original/convertGui2.php has words for each
+
+FAULT F147
+Tool: T-HRCONVERT2-029 hrconvert2-test-requests-cli.php
+Measures: a format the settings do not list is refused
+File: convertCore.php
+Find:   $OperationMayWrite = ($outputFormat !== '' && in_array($outputFormat, (array)$allowedFormats, TRUE));
+Replace:   $OperationMayWrite = ($outputFormat !== '');
+Run: php Documentation/Build/hrconvert2-test-requests-cli.php
+Expect: FAIL  5.7 OCR does not write a format UserDocumentOutputArray does not list
+
+FAULT F148
+Tool: T-HRCONVERT2-029 hrconvert2-test-requests-cli.php
+Measures: a request for files is served whether its tokens verified or not
+File: convertCore.php
+Find:   if ($EngineAnswer === '' && $FilesAreActedOn && !$SessionWasSent && empty($EnginePageState['SignedIn'])) errorEntry(
+Replace:   if ($EngineAnswer === '' && FALSE && !$SessionWasSent && empty($EnginePageState['SignedIn'])) errorEntry(
+Run: php Documentation/Build/hrconvert2-test-requests-cli.php
+Expect: FAIL  6.1 an upload without them is refused with 38
+
+FAULT F149
+Tool: T-HRCONVERT2-029 hrconvert2-test-requests-cli.php
+Measures: a request that signs nobody in where every visitor must is told nothing
+File: convertCore.php
+Find:   if ($EngineAnswer === 'page' && $OperationIsRequested && empty($EnginePageState['SignedIn'])
+Replace:   if ($EngineAnswer === 'page' && $FilesAreActedOn && empty($EnginePageState['SignedIn'])
+Run: php Documentation/Build/hrconvert2-test-requests-cli.php
+Expect: FAIL  6.1 one that asks which workflows there are, there is refused with 40
+
+FAULT F150
+Tool: T-HRCONVERT2-027 hrconvert2-test-config-cli.php
+Measures: a comment in the config.php a release ships is not the one the Engine writes
+File: Resources/config.php
+Find: Externally or internally accessible domain or IP.
+Replace: Externally or internally accesible domain or IP.
+Run: php Documentation/Build/hrconvert2-test-config-cli.php
+Expect: FAIL  1.2 the config.php this release ships is that file, line for line
+
+FAULT F151
+Tool: T-HRCONVERT2-028 hrconvert2-test-image-cli.php
+Measures: a Docker image that lacks a converter is judged a sound one
+File: Documentation/Build/hrconvert2-image-check.py
+Find:     else: problems.append(line.strip())
+Replace:     else: allowed.append(line.strip())
+Run: php Documentation/Build/hrconvert2-test-image-cli.php
+Expect: WRONG  an image without FFMPEG: the smoke test passed it
+
+FAULT F152
+Tool: T-HRCONVERT2-028 hrconvert2-test-image-cli.php
+Measures: the Docker image is checked as no document says to start it
+File: .github/workflows/docker-build.yml
+Find: --security-opt seccomp=unconfined --security-opt apparmor=hrconvert2-docker temp-test-image
+Replace: --privileged temp-test-image
+Run: php Documentation/Build/hrconvert2-test-image-cli.php
+Expect: WRONG  The workflow does not start the image with the options README.md gives for an Ubuntu host
+
+FAULT F153
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a pipeline is asked first for a pair it does not convert
+File: Resources/Pipelines/ModelBlender/pipelineConfig.php
+Find:     'obj>dae', 'obj>3mf',
+Replace:     'obj>3mf',
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_fallback
+Expect: FAIL  test_fallback
+
+FAULT F154
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: what a picture's transparency hides is shown in a format that holds none
+File: Resources/Pipelines/Image/pipeline.php
+Find: $opaqueOutputs = array('jpg', 'jpeg', 'jpe', 'pnm',
+Replace: $opaqueOutputs = array('jpg', 'jpeg', 'jpe',
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F155
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: the light an OpenEXR holds is taken for shades
+File: Resources/Pipelines/Image/pipeline.php
+Find:     if ($inputDecoder === 'EXR') $readLight = '-set colorspace RGB -colorspace sRGB ';
+Replace:     if ($inputDecoder === 'EXR') $readLight = '';
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F156
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a user is not told that a picture takes more memory than an image is allowed
+File: Resources/Pipelines/Image/pipeline.php
+Find:   else if ((int)$exitStatus === 137 or preg_match(
+Replace:   else if (preg_match(
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F157
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: an animation that holds more pictures than Identify may list is not identified
+File: Resources/Pipelines/Identify/pipeline.php
+Find:     if ($listIsTooLong) {
+Replace:     if (FALSE) {
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
+Expect: FAIL  test_outputs
+
+FAULT F158
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: an upload is written over the file of its name
+Where: installed
+File: convertCore.php
+Find:         list ($fileWasPlaced, $placedName, $nameWasRefused) = placeSessionFile($sourcePath, $file);
+Replace:         @unlink($ConvertDir.$file);\n        list ($fileWasPlaced, $placedName, $nameWasRefused) = placeSessionFile($sourcePath, $file);
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=7
+Expect: FAIL  7.1 an upload whose name the session holds is kept beside it, & the first is as it was
+
+FAULT F159
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: a file of an upload that was not kept is not named in the answer
+Where: installed
+File: convertCore.php
+Find:       $UploadAnswers[] = refusalNoticeLine($file, $refusalKind, 0); } }
+Replace:       } }
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=7
+Expect: FAIL  7.3 each file of an upload of three is answered in its place, the one refused with why
+
+FAULT F160
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: a file its scanner gave no verdict is called clean
+Where: installed
+Wants: AllowUserVirusScan=TRUE
+File: Resources/Pipelines/Scan/pipeline.php
+Find: ($scanVerdicts[$ConvertDir.$file]['Verdict'] ?? ''));
+Replace: ($scanVerdicts[$ConvertDir.$file]['Verdict'] ?? 'clean'));
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=7
+Expect: FAIL  7.9 a scan says that a file the session does not hold was not scanned, & why, & never that it is clean
+
+FAULT F161
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: a fetch that is refused is answered with nothing
+Where: installed
+File: convertCore.php
+Find:       if ($URLFetchReason !== '') errorEntry('Fetch Failed! '.$URLFetchReason, 39, TRUE); }
+Replace:       }
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=7
+Expect: FAIL  7.13 a fetch that is refused is answered in one line, with 39 & why, & no page
+
+FAULT F162
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: an address on a page holds a token
+Where: installed
+File: convertCore.php
+Find:     if (sortCodeIsValid($Sort)) $logoQuery[] = 'sort='.rawurlencode($Sort);\n    if (!empty($logoQuery))
+Replace:     $logoQuery[] = 'Token1='.rawurlencode((string)$Token1);\n    if (!empty($logoQuery))
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=7
+Expect: FAIL  7.15 no address on a page of Default holds a token
+
+FAULT F163
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: the logo comes back to a new session
+Where: installed
+File: UI/Default/convertGui1.php
+Find: <form id='logoForm' name='logoForm' method='post' action='<?php echo htmlspecialchars($ResolvedLogoURL, ENT_QUOTES, 'UTF-8'); ?>'>\n        <input type='hidden' name='Token1' value='<?php echo htmlspecialchars($Token1, ENT_QUOTES, 'UTF-8'); ?>'>
+Replace: <form id='logoForm' name='logoForm' method='post' action='<?php echo htmlspecialchars($ResolvedLogoURL, ENT_QUOTES, 'UTF-8'); ?>'>
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=7
+Expect: FAIL  7.16 the logo above the upload page of Default comes back to the same session
+
+FAULT F164
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: a language that is not text ends the request in a PHP error
+Where: installed
+File: convertCore.php
+Find:   if (!is_string($Language)) {
+Replace:   if (FALSE) {
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=7
+Expect: FAIL  7.17 a language that is not text is refused, & the page is drawn in the default one
+
+FAULT F165
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: a download names no address
+Where: installed
+File: convertCore.php
+Find:       foreach ($DownloadAddresses as $DownloadAddress) print($DownloadAddress.$Lol);\n
+Replace:
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=7
+Expect: FAIL  7.18 a download is answered with the address of each file, one to a line, & each address gives its file
+
+FAULT F166
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: a file a download left out is not named
+Where: installed
+File: convertCore.php
+Find: print($DownloadAddress.$Lol);\n      foreach (leftOutNoticeLines() as $LeftOutLine) print($LeftOutLine.$Lol);\n
+Replace: print($DownloadAddress.$Lol);\n
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=7
+Expect: FAIL  7.19 a request for three files, one of them gone, gives the two & names the third
+
+FAULT F167
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: a header is sent with the first page alone
+Where: installed
+Wants: EnableAuthentication=TRUE
+File: Resources/Engine/Cores/authenticationCore.php
+Find:     header('X-Frame-Options: SAMEORIGIN');
+Replace:     if (!isset($_GET['showFiles'])) header('X-Frame-Options: SAMEORIGIN');
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=2
+Expect: FAIL  2.6 with accounts on, the page of a session's files, in Default carries every header engine-headers.txt lists
+
+FAULT F168
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: a picture as ImageMagick makes it shows what its transparency hides, which F154 has a made up tool say
+Where: installed
+Needs: magick
+File: Resources/Pipelines/Image/pipeline.php
+Find: 'ppm', 'pcx'
+Replace: 'pcx'
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=8
+Expect: FAIL  8.1 what a clear part of a picture hides is white in a ppm
+
+FAULT F169
+Tool: T-HRCONVERT2-012 hrconvert2-test-signin.py
+Measures: a page being left by a reload trades its key
+Where: hosted
+File: UI/Default/Resources/JS/HRC2-SignIn.js
+Find:     window.addEventListener('beforeunload', function () { self.leave(); });\n
+Replace:
+Run: python3 -I -B Documentation/Build/hrconvert2-test-signin.py --parts=8
+Expect: FAIL  8.1 a page left by a reload
+
+FAULT F170
+Tool: T-HRCONVERT2-012 hrconvert2-test-signin.py
+Measures: a page reloaded again before it is back is signed out
+Where: hosted
+File: UI/Default/Resources/JS/HRC2-SignIn.js
+Find:     if (!options.signedIn && /:R$/.test(stored) && this.wasAskedForAgain()) stored = stored.replace(/:R$/, '');\n
+Replace:
+Run: python3 -I -B Documentation/Build/hrconvert2-test-signin.py --parts=8
+Expect: FAIL  8.3 a page reloaded again before it is back comes back signed in

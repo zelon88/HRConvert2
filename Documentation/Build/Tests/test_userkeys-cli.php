@@ -4,10 +4,12 @@
 // says, as TestRecoveryKeys stands in for it: offered, required, forbidden & a value that is none of the three. From v5.1.0 it holds
 // the core to the terms of service & the privacy policy an administrator may ask a user to agree to, as TestTermsFile, TestPrivacyFile,
 // TestRequireAgreement & TestAgreeAgain stand in for them, in Part 10.
-// From v5.1.1ur it holds the core to the limit on attempts, in Part 13, to what an attempt that did not fail takes back, & to an attempt
-// whose record cannot be opened, which is refused. From v5.1.1ur it holds the core to a trade asked again & to a pass for an upload, in
+// From v5.1.5 it holds the core to the limit on attempts, in Part 13, to what an attempt that did not fail takes back, & to an attempt
+// whose record cannot be opened, which is refused. From v5.1.5 it holds the core to a trade asked again & to a pass for an upload, in
 // Part 14, with each upload's $_FILES & REQUEST_TIME_FLOAT made up here, & to a pass given before its account is disabled or takes a new
-// password, which signs nothing in.
+// password, which signs nothing in. From v5.1.7 it holds the core to a pass that keeps the keys its sign in keeps, in Part 15, & to the
+// limit on attempts for the password a signed in page gives again, which checkSignInPassword() counts, in Part 16, as Part 13 holds
+// signing in, & to a wrong password that takes as long to refuse whatever the account keeps, in Part 17.
 //
 //   sudo bash Documentation/Build/Tests/contained.sh php Documentation/Build/Tests/test_userkeys-cli.php
 // Run it from the root of the application under test. A tree named after it is tested instead, & must be that root.
@@ -32,7 +34,8 @@ requireContainment();
 $authenticationCoreFile = $tree.'/Resources/Engine/Cores/authenticationCore.php';
 $encryptionCoreFile = $tree.'/Resources/Engine/Cores/encryptionCore.php';
 if (!is_file($authenticationCoreFile) or !is_file($encryptionCoreFile)) testStop($tree.' has no Authentication Core or no Encryption Core. This suite tests the keys they keep, from v5.1.0.');
-if (!extension_loaded('sodium')) testStop('PHP\'s sodium extension is not loaded here, & a user\'s key is made of it.');
+requireExtension('sodium', 'a user\'s key is made of it');
+requireExtension('mbstring', 'the Authentication Core counts the characters of a password with it');
 
 // What the kernel, the Engine & the application would have set before the Authentication Core was loaded.
 $EnableMemoryProtection = TRUE;
@@ -64,14 +67,14 @@ liftFunctions($encryptionCoreFile, array('encryptionFormat', 'encryptionIsAvaila
   'unwrapUserKey', 'recoveryKeyText', 'makeRecoveryKey', 'readRecoveryKey', 'sealUserKey', 'openSealedUserKey', 'wrapKeyRing', 'openKeyRing'), array());
 liftFunctions($authenticationCoreFile, array('authenticationSettings', 'authenticationInput', 'accountUsernameIsUsable', 'accountAddressIsUsable', 'requestAddress', 'authenticationFolder',
   'authenticationRecordText', 'parseAuthenticationRecord', 'authenticationRecordPath', 'readAuthenticationRecord', 'lockAuthenticationRecord', 'saveAuthenticationRecord',
-  'releaseAuthenticationRecord', 'accountsSalt', 'accountRecordName', 'hashAccountPassword', 'unknownAccountHash', 'verifyAccountPassword', 'attemptIsAllowed', 'recordFailedAttempt',
+  'releaseAuthenticationRecord', 'accountsSalt', 'accountRecordName', 'accountBcryptCost', 'hashAccountPassword', 'unknownAccountHash', 'verifyAccountPassword', 'attemptIsAllowed', 'recordFailedAttempt',
   'claimAttempt', 'withdrawAttempt', 'forgetFailedAttempts', 'emailCoreIsLoaded', 'accountByUsername', 'keepAccountCode', 'issueAccountCode', 'checkAccountCode', 'sendAccountCode', 'registerAccount', 'resetAccountPassword',
   'signInFingerprint', 'startSignIn', 'signInAccount', 'signInIsLive', 'presentSignInKey', 'sendAccountNotice', 'changeAccountPassword', 'accountFolderPath', 'answerAuthenticationAction',
   'confirmAccount', 'resendAccountCode', 'requestAccountRecovery', 'accountFileLifetimes', 'setAccountFileLifetime', 'requestAddressChange', 'confirmAddressChange',
   'accountKeysAreUsable', 'accountKeysAreOffered', 'emptyAccountKeys', 'accountKeysAreWhole', 'readAccountKeys', 'accountKeyIds', 'settleAccountKeys', 'openAccountKeys', 'rewrapAccountKeys',
-  'lockKeysOfAccount', 'keepSignInKeys', 'exchangeKeyRing', 'signedInUserKeys', 'checkKeyPassword', 'makeAccountRecoveryKey', 'unlockAccountKeys', 'readRecoveryKeySetting', 'recoveryKeyPolicy',
-  'describeRecoveryKeys', 'readAgreementDocument', 'agreementDocuments', 'judgeAgreement', 'webAccountMayReadDocument', 'describeAgreement', 'tradeSecret', 'issueUploadPass',
-  'requestCarriesUpload', 'spendUploadPass'), array());
+  'lockKeysOfAccount', 'keepSignInKeys', 'exchangeKeyRing', 'signedInUserKeys', 'checkSignInPassword', 'checkKeyPassword', 'makeAccountRecoveryKey', 'unlockAccountKeys', 'readRecoveryKeySetting', 'recoveryKeyPolicy',
+  'describeRecoveryKeys', 'readAgreementDocument', 'agreementDocuments', 'judgeAgreement', 'webAccountMayReadDocument', 'describeAgreement', 'tradeSecret', 'passKeyRing', 'issueUploadPass',
+  'requestCarriesUpload', 'spendUploadPass', 'authenticationFieldWasSent', 'appearanceChoiceIsUsable', 'accountAppearance', 'setAccountAppearance'), array());
 liftFunctions($authenticationCoreFile, array('createAuthenticationRecord', 'removeAuthenticationRecord', 'spendAccountCode', 'exchangeSignInKey', 'signOutKey', 'writeAccountKeys', 'removeAccountKeys'),
   array('unlink', 'rename'));
 
@@ -193,13 +196,13 @@ check('nothing on the disk holds the key, or anything the page holds, so a copy 
   && count(filesHolding($AccountLoc, (string)$bobKey)) === 0 && count(filesHolding($AccountLoc, substr($firstSignIn, 32))) === 0);
 list ($secondOutcome, $secondSignIn) = signIn('bob', 'bob password one');
 check('signing in again opens the key it has, & gives it no other', $secondOutcome === 'signed-in' && count(keysOnDisk($bobName)['Keys']) === 1 && keysFor($secondSignIn)[1] === array($bobKeyId => $bobKey));
-list ($exchangeOutcome, $exchangedKey) = exchangeSignInKey($secondSignIn, '');
+list ($exchangeOutcome, $exchangedKey) = exchangeSignInKey($secondSignIn);
 check('an exchange hands the keys on to the new key, & the key before it keeps them for its grace', $exchangeOutcome === 'exchanged' && keysFor($exchangedKey)[1] === array($bobKeyId => $bobKey)
   && keysFor($secondSignIn)[1] === array($bobKeyId => $bobKey) && (string)signInOnDisk($exchangedKey)['KeyRing'] !== (string)signInOnDisk($exchangedKey)['PreviousKeyRing']);
 $ringBeforeKeeping = (string)signInOnDisk($exchangedKey)['KeyRing'];
 check('keys handed to a sign in through the key before it are kept for that key alone, & the key now keeps the ring it had', keepSignInKeys($secondSignIn, array($bobKeyId => $bobKey)) === TRUE
   && (string)signInOnDisk($exchangedKey)['KeyRing'] === $ringBeforeKeeping && keysFor($exchangedKey)[1] === array($bobKeyId => $bobKey) && keysFor($secondSignIn)[1] === array($bobKeyId => $bobKey));
-list ($nextOutcome, $nextKey) = exchangeSignInKey($exchangedKey, '');
+list ($nextOutcome, $nextKey) = exchangeSignInKey($exchangedKey);
 check('a key two exchanges old has no keys, because it signs nothing in', $nextOutcome === 'exchanged' && keysFor($nextKey)[1] === array($bobKeyId => $bobKey) && keysFor($secondSignIn)[3] === 'signed-out');
 $damagedSignIn = signInOnDisk($nextKey);
 $lockedSignIn = lockAuthenticationRecord($AccountLoc.'/SignIns/'.substr($nextKey, 0, 32).'.php', FALSE);
@@ -207,7 +210,7 @@ $damagedSignIn['KeyRing'] = substr((string)$damagedSignIn['KeyRing'], 0, -2).((s
 saveAuthenticationRecord($lockedSignIn[0], $damagedSignIn);
 $GLOBALS['TestLog'] = array();
 $damagedKeys = keysFor($nextKey);
-list ($damagedExchange, $afterDamage) = exchangeSignInKey($nextKey, '');
+list ($damagedExchange, $afterDamage) = exchangeSignInKey($nextKey);
 check('keys a sign in keeps that were changed open nothing, are a warning, & are let go at the next exchange, so the page is asked to sign in again', $damagedKeys === array(FALSE, array(), $bobFolder, 'no-keys')
   && logHolds('WARNING!!! The encryption keys the sign in of bob keeps could not be opened') && $damagedExchange === 'exchanged' && (string)signInOnDisk($afterDamage)['KeyRing'] === ''
   && logHolds('WARNING!!! The encryption keys a sign in kept could not be opened as its key was exchanged'), implode("\n", $GLOBALS['TestLog']));
@@ -555,7 +558,7 @@ $frankWritten = writeAccountKeys($frankName, array_merge(emptyAccountKeys(), arr
   'Keys' => array(array('Id' => $digitId, 'Wrap' => wrapUserKey($digitKey, $digitId, $frankWrapKey), 'Previous' => '', 'Seal' => '')))));
 $logBeforeFrank = count($TestLog);
 list ($frankOutcome, $frankSignIn) = signIn('frank', 'frank password');
-list ($frankExchange, $frankExchanged) = exchangeSignInKey($frankSignIn, '');
+list ($frankExchange, $frankExchanged) = exchangeSignInKey($frankSignIn);
 $frankLog = array_slice($TestLog, $logBeforeFrank);
 check('a key whose identifier is a whole number in decimal digits is kept by a sign in & handed on at an exchange, as any other is',
   preg_match('/^[1-9][0-9]{15}$/D', $digitId) === 1 && $frankWrapMade && $frankWritten === TRUE && $frankOutcome === 'signed-in' && keysFor($frankSignIn)[1] === array($digitId => $digitKey)
@@ -730,6 +733,23 @@ check('disabling an account & enabling it again ends every sign in it had, & mov
   json_encode(array($victorOutcome, $liveBefore, $victorDisabled, $liveWhileDisabled, $victorEnabled, $liveAfterEnable, $generationBefore, $victorRecord['Generation'] ?? NULL)));
 list ($againOutcome, $againKey) = signIn('victor', 'victor password one');
 check('an account enabled again signs in anew', presentSignInKey($againKey)[0] === TRUE, (string)$againOutcome);
+// An administrator's new password ends every sign in made with the old one, from v5.1.1, because it moves the account's Generation
+// on too, as the two changes above do. Its record's new hash alone would leave a key held before it alive. Purple_Team NCR-0014
+// asked for this check, from v5.1.7.
+liftFunctions($tree.'/Resources/Engine/Managers/authenticationManager.php', array('generateAccountPassword'), array());
+makeAccount('rosa', 'rosa password one');
+list ($rosaOutcome, $rosaKey) = signIn('rosa', 'rosa password one');
+$rosaLiveBefore = presentSignInKey($rosaKey)[0];
+$rosaGenerationBefore = (int)(accountByUsername('rosa')[1]['Generation'] ?? 1);
+list ($rosaChanged, $rosaNewPassword) = changeAccountByAdministrator('rosa', 'password');
+$rosaLiveAfter = presentSignInKey($rosaKey)[0];
+$rosaGenerationAfter = (int)(accountByUsername('rosa')[1]['Generation'] ?? 0);
+check('an administrator\'s new password ends every sign in made with the old one, & moves the Generation on once',
+  $rosaLiveBefore === TRUE && $rosaChanged === TRUE && (string)$rosaNewPassword !== '' && $rosaLiveAfter === FALSE && $rosaGenerationAfter === $rosaGenerationBefore + 1,
+  json_encode(array($rosaOutcome, $rosaLiveBefore, $rosaChanged, $rosaLiveAfter, $rosaGenerationBefore, $rosaGenerationAfter)));
+list ($rosaNewOutcome, $rosaNewKey) = signIn('rosa', (string)$rosaNewPassword);
+check('the new password signs in, & the old one does not', presentSignInKey($rosaNewKey)[0] === TRUE
+  && presentSignInKey(signIn('rosa', 'rosa password one')[1])[0] !== TRUE, (string)$rosaNewOutcome);
 
 // Part 12. Every page is kept out of a frame of a page of another site, from v5.1.1, beside its opener policy. Both functions are lifted
 // into Frame, where a stand-in for header() notes every header sent, & one for headers_sent() says whether something was written.
@@ -753,7 +773,7 @@ check('every request the core judges is sent the framing policy right after its 
   preg_match('/if \(!sendOpenerPolicy\(\)\) warningEntry\([^\n]*\);\n\s*if \(!sendFramingPolicy\(\)\) warningEntry\(\'This page was sent without a policy that keeps it out of a frame of another site, because something was written before its headers\. A page of another site could hold it in a frame\.\'\);\n/',
   (string)file_get_contents($authenticationCoreFile)) === 1);
 
-// Part 13. The limit on attempts, from v5.1.1ur. Each attempt is counted as it is made, before its password is checked. Twice the limit
+// Part 13. The limit on attempts, from v5.1.5. Each attempt is counted as it is made, before its password is checked. Twice the limit
 // of processes, forked here, each send kim a wrong password at one moment, & each writes what it was answered to a file of its own.
 forgetFailedAttempts('register', requestAddress());
 $kimName = makeAccount('kim', 'kim password');
@@ -823,7 +843,7 @@ check('an attempt whose record cannot be opened is refused, counts nothing & is 
   && count(preg_grep('/^WARNING!!! An attempt of the kind signin could not be counted, because the record that counts it could not be opened or written, so it was refused\./', array_slice($TestLog, $logBeforeBlocked))) === 1,
   implode("\n", array_slice($TestLog, $logBeforeBlocked)));
 
-// Part 14. A trade asked again, & a pass for an upload, from v5.1.1ur. A page sends each trade with a number of its own, & asks again
+// Part 14. A trade asked again, & a pass for an upload, from v5.1.5. A page sends each trade with a number of its own, & asks again
 // with the same key & the same number where it had no answer, & is answered with the key it was answered with, while that key lives &
 // has not been traded. A spent key with any other number, or with none, still ends the sign in. A pass signs in the one upload that
 // presents it, begun within PassWindow seconds of the pass being given, however long it takes, & is spent as it is judged.
@@ -929,7 +949,7 @@ check('a pass signs nothing in once its sign in is over, & a key that signs noth
   && $strangerPass === '');
 // A pass given before its account is disabled, or before the account takes a new password, signs nothing in, because either ends the sign
 // in & leaves its record on the disk, where the pass is found & spent all the same. Each upload begins half a second after its pass was
-// given, so only the sign in decides. Purple_Team REL-HRConvert2-v4.4.7 finding 6 asked for both, from HRConvert2 v4.4.8.
+// given, so only the sign in decides. Purple_Team REL-HRConvert2-v4.4.7 finding 6 asked for both, from v5.1.7.
 list ($disabledSignedIn, $disabledKey) = signIn('lena', 'lena password one');
 list ($disabledPassOutcome, $disabledPass) = issueUploadPass($disabledKey);
 list ($lenaDisabled) = changeAccountByAdministrator('lena', 'disable');
@@ -949,6 +969,309 @@ check('a pass given before its account takes a new password signs nothing in, th
   && (signInOnDisk($renewedKey)['Passes'] ?? NULL) === array(), json_encode(array($renewedPassOutcome, $renewedOutcome, $renewedSpent[0], $renewedSpent[2] === $lenaName)));
 $_FILES = array();
 unset($_SERVER['REQUEST_TIME_FLOAT']);
+
+// Part 15. A pass that keeps keys, from v5.1.7. A pass keeps the encryption keys its sign in keeps for the key that asks for it,
+// opened with that key & wrapped again for the pass's own secret, so the upload the pass signs in opens them with the pass once its page's
+// key is spent. Each upload is made up as Part 14 makes one up, & sends SignInPass beside its key, as a page does. $SignedInAccount is set
+// as adoptAuthenticationIdentity() sets it where a pass signs an upload in, because that function is not lifted. Every key opened is held
+// to the one lena's password opens with sodium alone. Her password is the one the checks above gave her, from v5.1.7, where canon's suite
+// changed it before this part, as HRCloud3's did not.
+$TestUserLevel = TRUE;
+$madeUpload = array('file' => array('name' => 'upload.txt', 'type' => 'text/plain', 'tmp_name' => '', 'error' => UPLOAD_ERR_NO_FILE, 'size' => 0));
+$lenaKeys = keysOnDisk($lenaName);
+$lenaKeyId = (string)($lenaKeys['Keys'][0]['Id'] ?? '');
+$lenaKey = unwrapIndependently((string)($lenaKeys['Keys'][0]['Wrap'] ?? ''), $lenaKeyId, 'lena password two', (string)($lenaKeys['KeySalt'] ?? ''), (string)($lenaKeys['KeyCost'] ?? ''));
+list ($ringSignedIn, $ringKey) = signIn('lena', 'lena password two');
+$ringSignIn = substr($ringKey, 0, 32);
+list ($ringOutcome, $ringPass) = issueUploadPass($ringKey);
+$ringKept = signInOnDisk($ringKey);
+$ringGiven = $ringKept['Passes'][0] ?? array();
+check('a pass keeps the keys its sign in keeps, wrapped for the pass alone, so the key that asked for it opens nothing of it, & the disk holds neither key nor pass',
+  $ringSignedIn === 'signed-in' && $ringOutcome === 'pass' && strlen((string)$lenaKey) === 32 && keysFor($ringKey)[1] === array($lenaKeyId => $lenaKey)
+  && openKeyRing((string)($ringGiven['KeyRing'] ?? ''), substr($ringPass, 32), $ringSignIn) === array(TRUE, array($lenaKeyId => $lenaKey))
+  && openKeyRing((string)($ringGiven['KeyRing'] ?? ''), substr($ringKey, 32), $ringSignIn)[0] === FALSE && (string)($ringGiven['KeyRing'] ?? '') !== (string)($ringKept['KeyRing'] ?? '')
+  && count(filesHolding($AccountLoc, bin2hex((string)$lenaKey))) === 0 && count(filesHolding($AccountLoc, (string)$lenaKey)) === 0 && count(filesHolding($AccountLoc, substr($ringPass, 32))) === 0,
+  json_encode(array($ringOutcome, array_keys($ringGiven))));
+list ($firstTrade, $ringOnce) = exchangeSignInKey($ringKey, bin2hex(random_bytes(16)));
+list ($secondTrade, $ringTwice) = exchangeSignInKey($ringOnce, bin2hex(random_bytes(16)));
+$_FILES = $madeUpload;
+$_SERVER['REQUEST_TIME_FLOAT'] = (float)($ringGiven['Given'] ?? 0) + 0.5;
+list ($ringPassIsValid, $ringAccount, $ringName, $ringPassSignIn) = spendUploadPass($ringPass);
+$ringLeft = $UploadPassRing;
+$SignedInAccount = array('Name' => $ringName, 'Username' => (string)($ringAccount['Username'] ?? ''), 'Folder' => (string)($ringAccount['Folder'] ?? ''), 'SignIn' => $ringPassSignIn);
+$_POST = array('SignInKey' => $ringKey, 'SignInPass' => $ringPass);
+$passKeys = signedInUserKeys();
+$_POST = array();
+check('an upload sent with a key two trades spent is signed in by its pass, & opens the keys the pass keeps with it, which leave the sign in\'s record with the pass',
+  $firstTrade === 'exchanged' && $secondTrade === 'exchanged' && presentSignInKey($ringKey)[0] === FALSE && $ringPassIsValid === TRUE && $ringLeft === (string)($ringGiven['KeyRing'] ?? 'x')
+  && $passKeys === array(TRUE, array($lenaKeyId => $lenaKey), (string)($ringAccount['Folder'] ?? ''), '') && signInOnDisk($ringTwice)['Passes'] === array()
+  && keysFor($ringTwice)[1] === array($lenaKeyId => $lenaKey), json_encode(array($firstTrade, $secondTrade, $ringPassIsValid, $passKeys[0], $passKeys[3])));
+list ($graceTrade, $ringThrice) = exchangeSignInKey($ringTwice, bin2hex(random_bytes(16)));
+list ($graceOutcome, $gracePass) = issueUploadPass($ringTwice);
+$graceGiven = signInOnDisk($ringThrice)['Passes'][0] ?? array();
+check('a pass asked for with the key before the newest, while that key is still good, keeps the keys it opens', $graceTrade === 'exchanged' && $graceOutcome === 'pass'
+  && openKeyRing((string)($graceGiven['KeyRing'] ?? ''), substr($gracePass, 32), $ringSignIn) === array(TRUE, array($lenaKeyId => $lenaKey)), json_encode(array($graceTrade, $graceOutcome)));
+$_SERVER['REQUEST_TIME_FLOAT'] = (float)($graceGiven['Given'] ?? 0) + authenticationSettings()['PassWindow'] + 1;
+list ($lateRingIsValid) = spendUploadPass($gracePass);
+$lateLeft = $UploadPassRing;
+$SignedInAccount = array('Name' => $ringName, 'Username' => 'lena', 'Folder' => (string)($ringAccount['Folder'] ?? ''), 'SignIn' => $ringSignIn);
+$_POST = array('SignInKey' => $ringKey, 'SignInPass' => $gracePass);
+$lateKeys = signedInUserKeys();
+$_POST = array();
+check('a pass taken up too late leaves no keys for its request, so nothing it kept opens, even for a request held as its sign in\'s', $lateRingIsValid === FALSE && $lateLeft === ''
+  && $lateKeys[0] === FALSE && $lateKeys[1] === array() && signInOnDisk($ringThrice)['Passes'] === array(), json_encode(array($lateRingIsValid, $lateKeys[3])));
+list ($damageOutcome, $damagePass) = issueUploadPass($ringThrice);
+$damageLock = lockAuthenticationRecord($AccountLoc.'/SignIns/'.$ringSignIn.'.php', FALSE);
+$damagedRing = (string)($damageLock[2]['Passes'][0]['KeyRing'] ?? '');
+$damageLock[2]['Passes'][0]['KeyRing'] = substr($damagedRing, 0, -2).((substr($damagedRing, -2) === '00') ? '01' : '00');
+saveAuthenticationRecord($damageLock[0], $damageLock[2]);
+$_SERVER['REQUEST_TIME_FLOAT'] = (float)($damageLock[2]['Passes'][0]['Given'] ?? 0) + 0.5;
+list ($damagedIsValid, $damagedAccount, $damagedName, $damagedSignIn) = spendUploadPass($damagePass);
+$SignedInAccount = array('Name' => $damagedName, 'Username' => (string)($damagedAccount['Username'] ?? ''), 'Folder' => (string)($damagedAccount['Folder'] ?? ''), 'SignIn' => $damagedSignIn);
+$logBeforeDamage = count($TestLog);
+$_POST = array('SignInKey' => $ringKey, 'SignInPass' => $damagePass);
+$damagedKeys = signedInUserKeys();
+$_POST = array();
+check('keys a pass keeps that were changed on the disk open nothing, & that is a warning, as the page is asked to sign in again', $damageOutcome === 'pass' && $damagedRing !== ''
+  && $damagedIsValid === TRUE && $damagedKeys === array(FALSE, array(), (string)($damagedAccount['Folder'] ?? ''), 'no-keys')
+  && count(preg_grep('/^WARNING!!! The encryption keys the pass of an upload by lena keeps could not be opened, so its page is asked to sign in again\.$/', array_slice($TestLog, $logBeforeDamage))) === 1,
+  implode("\n", array_slice($TestLog, $logBeforeDamage)));
+$brokenLock = lockAuthenticationRecord($AccountLoc.'/SignIns/'.$ringSignIn.'.php', FALSE);
+$brokenRing = (string)($brokenLock[2]['KeyRing'] ?? '');
+$brokenLock[2]['KeyRing'] = substr($brokenRing, 0, -2).((substr($brokenRing, -2) === '00') ? '01' : '00');
+saveAuthenticationRecord($brokenLock[0], $brokenLock[2]);
+$logBeforeBroken = count($TestLog);
+list ($brokenOutcome, $brokenPass) = issueUploadPass($ringThrice);
+$brokenGiven = (array)(signInOnDisk($ringThrice)['Passes'] ?? array());
+$brokenLast = (array)end($brokenGiven);
+check('a sign in whose keys do not open gives a pass that keeps none, & that is a warning', $brokenOutcome === 'pass' && $brokenRing !== '' && array_key_exists('Hash', $brokenLast)
+  && !array_key_exists('KeyRing', $brokenLast)
+  && count(preg_grep('/^WARNING!!! The encryption keys a sign in kept could not be wrapped for a pass it gave, so an upload the pass signs in cannot be sealed at the user level, & its page must sign in again\.$/',
+  array_slice($TestLog, $logBeforeBroken))) === 1, implode("\n", array_slice($TestLog, $logBeforeBroken)));
+// From v5.1.8, REL-HRCloud3-v1.1.5 finding 2. A pass whose account was disabled, or given a new password, since the pass was given
+// signs nothing in, & leaves no keys for its request, though its sign in's record still holds it, because spendUploadPass() asks
+// signInIsLive() of the sign in. Each pass is spent all the same. changeAccountByAdministrator() was lifted for Part 11.
+forgetFailedAttempts('register', requestAddress());
+makeAccount('pia', 'pia password one');
+list ($piaSignedIn, $piaKey) = signIn('pia', 'pia password one');
+list ($piaOutcome, $piaPass) = issueUploadPass($piaKey);
+$piaGiven = signInOnDisk($piaKey)['Passes'][0] ?? array();
+list ($piaDisabled) = changeAccountByAdministrator('pia', 'disable');
+$piaHeld = count((array)(signInOnDisk($piaKey)['Passes'] ?? array()));
+$_FILES = $madeUpload;
+$_SERVER['REQUEST_TIME_FLOAT'] = (float)($piaGiven['Given'] ?? 0) + 0.5;
+list ($piaIsValid, $piaAccount, $piaName, $piaSignIn) = spendUploadPass($piaPass);
+$piaLeft = $UploadPassRing;
+check('a pass whose account was disabled since it was given signs nothing in, & leaves no keys, though its sign in\'s record held it, & is spent',
+  $piaSignedIn === 'signed-in' && $piaOutcome === 'pass' && (string)($piaGiven['KeyRing'] ?? '') !== '' && $piaDisabled === TRUE && $piaHeld === 1 && $piaIsValid === FALSE && $piaLeft === ''
+  && $piaAccount === array() && $piaName === '' && $piaSignIn === '' && (array)(signInOnDisk($piaKey)['Passes'] ?? array('x')) === array(), json_encode(array($piaSignedIn, $piaOutcome, $piaDisabled, $piaHeld, $piaIsValid)));
+forgetFailedAttempts('register', requestAddress());
+makeAccount('quill', 'quill password one');
+list ($quillSignedIn, $quillKey) = signIn('quill', 'quill password one');
+list ($quillOtherIn, $quillOtherKey) = signIn('quill', 'quill password one');
+list ($quillOutcome, $quillPass) = issueUploadPass($quillKey);
+$quillGiven = signInOnDisk($quillKey)['Passes'][0] ?? array();
+list ($quillChange) = changeAccountPassword($quillOtherKey, 'quill password one', 'quill password two');
+$quillHeld = count((array)(signInOnDisk($quillKey)['Passes'] ?? array()));
+$_SERVER['REQUEST_TIME_FLOAT'] = (float)($quillGiven['Given'] ?? 0) + 0.5;
+list ($quillIsValid, $quillAccount, $quillName, $quillSignIn) = spendUploadPass($quillPass);
+$quillLeft = $UploadPassRing;
+check('& so does one whose account was given a new password since, from another sign in', $quillSignedIn === 'signed-in' && $quillOtherIn === 'signed-in' && $quillOutcome === 'pass'
+  && (string)($quillGiven['KeyRing'] ?? '') !== '' && $quillChange === 'password-changed' && $quillHeld === 1 && $quillIsValid === FALSE && $quillLeft === '' && $quillAccount === array()
+  && $quillSignIn === '', json_encode(array($quillSignedIn, $quillOtherIn, $quillOutcome, $quillChange, $quillHeld, $quillIsValid)));
+// From v5.1.8, the Inspector's I115-06. A pass's keys are opened only for a request held as the pass's own sign in, so a request
+// held as one sign in that presents the pass of another, with that pass's keys left for it, opens nothing, & is answered signed-out.
+list ($otherIn, $otherKey) = signIn('lena', 'lena password two');
+list ($otherOutcome, $otherPass) = issueUploadPass($otherKey);
+$otherGiven = signInOnDisk($otherKey)['Passes'][0] ?? array();
+$UploadPassRing = (string)($otherGiven['KeyRing'] ?? '');
+$SignedInAccount = array('Name' => $ringName, 'Username' => 'lena', 'Folder' => (string)($ringAccount['Folder'] ?? ''), 'SignIn' => $ringSignIn);
+$logBeforeOther = count($TestLog);
+$_POST = array('SignInKey' => $ringKey, 'SignInPass' => $otherPass);
+$crossedKeys = signedInUserKeys();
+$_POST = array('SignInKey' => $ringKey, 'SignInPass' => $otherPass);
+$SignedInAccount['SignIn'] = substr($otherKey, 0, 32);
+$ownKeys = signedInUserKeys();
+$_POST = array();
+check('a request held as one sign in that presents the pass of another opens none of its keys, & is answered signed-out, with no warning, where the pass\'s own sign in opens them',
+  $otherIn === 'signed-in' && $otherOutcome === 'pass' && $UploadPassRing !== '' && substr($otherKey, 0, 32) !== $ringSignIn && $crossedKeys === array(FALSE, array(), '', 'signed-out')
+  && $ownKeys === array(TRUE, array($lenaKeyId => $lenaKey), (string)($ringAccount['Folder'] ?? ''), '') && count(array_slice($TestLog, $logBeforeOther)) === 0,
+  json_encode(array($crossedKeys[0], $crossedKeys[3], $ownKeys[0], $ownKeys[3])).implode("\n", array_slice($TestLog, $logBeforeOther)));
+$UploadPassRing = '';
+$TestUserLevel = FALSE;
+forgetFailedAttempts('register', requestAddress());
+makeAccount('nora', 'nora password');
+list ($noraSignedIn, $noraKey) = signIn('nora', 'nora password');
+$logBeforeNora = count($TestLog);
+list ($noraOutcome, $noraPass) = issueUploadPass($noraKey);
+$noraGiven = signInOnDisk($noraKey)['Passes'][0] ?? array();
+check('a sign in that keeps no keys gives a pass that keeps none, & warns of nothing', $noraSignedIn === 'signed-in' && $noraOutcome === 'pass'
+  && (string)(signInOnDisk($noraKey)['KeyRing'] ?? '') === '' && array_keys($noraGiven) === array('Hash', 'Given') && count(preg_grep('/^WARNING!!! /', array_slice($TestLog, $logBeforeNora))) === 0,
+  json_encode(array_keys($noraGiven)));
+$TestUserLevel = TRUE;
+$_FILES = $_POST = $SignedInAccount = array();
+$UploadPassRing = '';
+unset($_SERVER['REQUEST_TIME_FLOAT']);
+
+// Part 16. The limit on attempts for the password a signed in page gives again, from v5.1.7, which checkSignInPassword() counts,
+// for keys & for administration. Each check is counted as it is made, before its password is checked, as Part 13
+// holds signing in to. Twice the limit of processes, forked here, each send a wrong password with one page's key at one moment.
+forgetFailedAttempts('register', requestAddress());
+$oscarName = makeAccount('oscar', 'oscar password');
+list ($oscarSignedIn, $oscarKey) = signIn('oscar', 'oscar password');
+forgetFailedAttempts('signin', requestAddress());
+forgetFailedAttempts('signin', $oscarName);
+$checkOutcomes = array();
+if (!function_exists('pcntl_fork') or !function_exists('pcntl_waitpid')) $checkOutcomes[] = 'PHP\'s pcntl extension is not loaded here, so no checks could be sent at once.';
+else {
+  $checkFolder = makeFolder(scratchPath('checkburst'), 0700);
+  $checkStart = microtime(TRUE) + 1;
+  $checkChildren = array();
+  for ($checkIndex = 0; $checkIndex < $burstSize; $checkIndex++) {
+    $checkChild = pcntl_fork();
+    if ($checkChild === -1) testStop('A process could not be forked to check a password.');
+    if ($checkChild === 0) {
+      while (microtime(TRUE) < $checkStart) usleep(1000);
+      list ($childOutcome) = checkKeyPassword($oscarKey, 'not oscar password');
+      writeScratchFile($checkFolder.'/'.$checkIndex, (string)$childOutcome, 0600);
+      exit(0); }
+    $checkChildren[] = $checkChild; }
+  foreach ($checkChildren as $checkChild) pcntl_waitpid($checkChild, $childStatus);
+  for ($checkIndex = 0; $checkIndex < $burstSize; $checkIndex++) $checkOutcomes[] = (string)@file_get_contents($checkFolder.'/'.$checkIndex); }
+$checkCounts = array_count_values($checkOutcomes);
+check('of twice the limit of wrong passwords a signed in page gives again at once, only the limit are judged, & the rest are refused before their password is read',
+  $oscarSignedIn === 'signed-in' && ($checkCounts['credentials-wrong'] ?? 0) === $attemptSettings['AttemptLimit'] && ($checkCounts['too-many'] ?? 0) === $burstSize - $attemptSettings['AttemptLimit']
+  && attemptIsAllowed('signin', $oscarName) === array(FALSE, $attemptSettings['AttemptLimit']) && attemptIsAllowed('signin', requestAddress()) === array(FALSE, $attemptSettings['AttemptLimit']),
+  json_encode($checkOutcomes));
+forgetFailedAttempts('signin', requestAddress());
+forgetFailedAttempts('signin', $oscarName);
+
+// Part 17. How long a wrong password takes to refuse, from v5.1.7. The command line hashes with bcrypt & a web request with Argon2id, so
+// accounts of both are kept at once, & a username may have no account. Each check is held to one amount of work: one check with Argon2id, at what
+// PHP makes a new hash with, & bcrypt's at a cost of 12. The functions that hash, check & sign in are lifted twice more: into WebPhp, where they run as
+// a web request's PHP runs them, & into OldPhp, where defined() & password_get_info() answer as a PHP built without Argon2id answers.
+// password_verify() is counted in both. Then the time itself is measured, through signing in.
+$passwordFunctions = array('accountBcryptCost', 'hashAccountPassword', 'unknownAccountHash', 'verifyAccountPassword', 'signInAccount');
+define('WebPhp\\PHP_SAPI', 'apache2handler');
+define('OldPhp\\PHP_SAPI', 'apache2handler');
+standInFor('WebPhp', array('password_verify'));
+standInFor('OldPhp', array('password_verify', 'password_get_info', 'defined'));
+liftFunctionsInto('WebPhp', $authenticationCoreFile, $passwordFunctions, array());
+liftFunctionsInto('OldPhp', $authenticationCoreFile, $passwordFunctions, array());
+$oldPhpHooks = array(
+  'defined' => function ($arguments) { return array('answer', $arguments[0] !== 'PASSWORD_ARGON2ID' && defined($arguments[0])); },
+  'password_get_info' => function ($arguments) { return (strpos((string)$arguments[0], '$argon2') === 0) ? array('answer', array('algo' => NULL, 'algoName' => 'unknown', 'options' => array())) : NULL; },
+  'password_verify' => function ($arguments) { return (strpos((string)$arguments[1], '$argon2') === 0) ? array('answer', FALSE) : NULL; });
+
+// Says what work a wrong password is refused with: the parameters of each check with Argon2id, & bcrypt's as two to the power of each cost, added up.
+function workOfWrongPassword($checkFunction, $keptHash, $keptScheme, $phpHooks) {
+  $checkedHashes = array();
+  $phpHooks['password_verify'] = function ($arguments) use (&$checkedHashes) { $checkedHashes[] = (string)$arguments[1]; return array('answer', FALSE); };
+  setHooks($phpHooks);
+  $wrongIsRight = $checkFunction('not the password', $keptHash, $keptScheme);
+  setHooks(array());
+  $argonChecks = array();
+  $bcryptWork = 0;
+  foreach ($checkedHashes as $checkedHash) {
+    $hashFacts = password_get_info($checkedHash);
+    if ($hashFacts['algoName'] === 'bcrypt') $bcryptWork += 2 ** $hashFacts['options']['cost'];
+    else $argonChecks[] = ($hashFacts['algoName'] === 'argon2id') ? $hashFacts['options'] : $checkedHash; }
+  return array($wrongIsRight, $argonChecks, $bcryptWork); }
+
+// Gives an account a password hash as it would have been kept, & hands back its record name.
+function keepPasswordHash($accountUsername, $keptHash, $keptScheme) {
+  list ($accountWasFound, $accountRecord, $accountName, $accountPath) = accountByUsername($accountUsername);
+  list ($accountHandle, $recordWasRead, $lockedRecord) = lockAuthenticationRecord($accountPath, FALSE);
+  if (!$accountWasFound or !$recordWasRead) testStop('The account '.$accountUsername.' could not be given a password hash.');
+  $lockedRecord['PasswordHash'] = $keptHash;
+  $lockedRecord['PasswordScheme'] = $keptScheme;
+  saveAuthenticationRecord($accountHandle, $lockedRecord);
+  return $accountName; }
+
+// Reads the password hash & the scheme an account keeps.
+function keptPasswordHash($accountUsername) {
+  list ($accountWasFound, $accountRecord) = accountByUsername($accountUsername);
+  return array((string)($accountRecord['PasswordHash'] ?? ''), (string)($accountRecord['PasswordScheme'] ?? '')); }
+
+$keyedPassword = base64_encode(hash_hmac('sha256', 'paula password', 'HRC2-PASSWORD', TRUE));
+list ($commandLineHash, $commandLineScheme) = hashAccountPassword('paula password');
+list ($webHash, $webScheme) = WebPhp\hashAccountPassword('paula password');
+setHooks($oldPhpHooks);
+list ($oldWebHash, $oldWebScheme) = OldPhp\hashAccountPassword('paula password');
+setHooks(array());
+$argonDefaults = array('memory_cost' => PASSWORD_ARGON2_DEFAULT_MEMORY_COST, 'time_cost' => PASSWORD_ARGON2_DEFAULT_TIME_COST, 'threads' => PASSWORD_ARGON2_DEFAULT_THREADS);
+check('the command line, & a web request whose PHP has no Argon2id, hash with bcrypt over an HMAC at a cost of 12, & any other web request with Argon2id',
+  $commandLineScheme === 'bcrypt-hmac' && strpos($commandLineHash, '$2y$12$') === 0 && $oldWebScheme === 'bcrypt-hmac' && strpos($oldWebHash, '$2y$12$') === 0
+  && $webScheme === 'argon2id' && password_get_info($webHash)['options'] === $argonDefaults,
+  implode(' ', array($commandLineScheme, $commandLineHash, $oldWebScheme, $oldWebHash, $webScheme, $webHash)));
+
+$keptHashes = array('no account' => array('', ''), 'the hash a web request keeps' => array($webHash, $webScheme), 'the hash the command line keeps' => array($commandLineHash, $commandLineScheme),
+  'a bcrypt hash of cost 10' => array(password_hash($keyedPassword, PASSWORD_BCRYPT, array('cost' => 10)), 'bcrypt-hmac'),
+  'a bcrypt hash of cost 11' => array(password_hash($keyedPassword, PASSWORD_BCRYPT, array('cost' => 11)), 'bcrypt-hmac'), 'a hash PHP cannot read' => array('damaged', 'bcrypt-hmac'));
+$webWork = $oldWork = array();
+foreach ($keptHashes as $keptWhat => $keptHash) {
+  $webWork[$keptWhat] = workOfWrongPassword('WebPhp\verifyAccountPassword', $keptHash[0], $keptHash[1], array());
+  $oldWork[$keptWhat] = workOfWrongPassword('OldPhp\verifyAccountPassword', $keptHash[0], $keptHash[1], $oldPhpHooks); }
+check('a wrong password is refused with the same work whatever is kept: one check with Argon2id as PHP makes a new hash, & bcrypt\'s at a cost of 12',
+  count($webWork) === 6 && count(array_filter($webWork, function ($checkedWork) use ($argonDefaults) { return $checkedWork === array(FALSE, array($argonDefaults), 4096); })) === 6, json_encode($webWork));
+check('where the web server\'s PHP has no Argon2id, a wrong password is refused with bcrypt\'s work at a cost of 12, whatever is kept, & nothing is asked of Argon2id',
+  count($oldWork) === 6 && count(array_filter($oldWork, function ($checkedWork) { return $checkedWork === array(FALSE, array(), 4096); })) === 6, json_encode($oldWork));
+
+$rightAnswers = $wrongAnswers = array();
+foreach (array('the hash a web request keeps', 'the hash the command line keeps', 'a bcrypt hash of cost 10') as $keptWhat) {
+  $rightAnswers[] = WebPhp\verifyAccountPassword('paula password', $keptHashes[$keptWhat][0], $keptHashes[$keptWhat][1]);
+  $wrongAnswers[] = WebPhp\verifyAccountPassword('paula passwore', $keptHashes[$keptWhat][0], $keptHashes[$keptWhat][1]);
+  $wrongAnswers[] = WebPhp\verifyAccountPassword('paula password', $keptHashes[$keptWhat][0], ($keptHashes[$keptWhat][1] === 'argon2id') ? 'bcrypt-hmac' : 'argon2id'); }
+list ($longHash, $longScheme) = hashAccountPassword(str_repeat('p', 80).'a');
+$rightAnswers[] = WebPhp\verifyAccountPassword(str_repeat('p', 80).'a', $longHash, $longScheme);
+$wrongAnswers[] = WebPhp\verifyAccountPassword(str_repeat('p', 80).'b', $longHash, $longScheme);
+check('the right password is right with each hash an account may keep, & nothing else is, nor two long passwords that differ at their ends',
+  $rightAnswers === array(TRUE, TRUE, TRUE, TRUE) && $wrongAnswers === array_fill(0, 7, FALSE), json_encode(array($rightAnswers, $wrongAnswers)));
+
+forgetFailedAttempts('register', requestAddress());
+makeAccount('paula', 'paula password');
+makeAccount('quinn', 'paula password');
+makeAccount('ruben', 'paula password');
+keepPasswordHash('quinn', $webHash, $webScheme);
+keepPasswordHash('ruben', $keptHashes['a bcrypt hash of cost 10'][0], 'bcrypt-hmac');
+$paulaBefore = keptPasswordHash('paula');
+$TestLog = array_values($TestLog);
+$linesBefore = count($TestLog);
+setHooks($oldPhpHooks);
+$oldPhpOutcomes = array();
+foreach (array('paula', 'quinn', 'ruben') as $signingIn) {
+  forgetFailedAttempts('signin', requestAddress());
+  list ($oldPhpOutcomes[]) = OldPhp\signInAccount($signingIn, 'paula password'); }
+setHooks(array());
+$argonWarnings = preg_grep('/^WARNING!!! A password kept with Argon2id could not be checked/', array_slice($TestLog, $linesBefore));
+check('an account the command line gave its password signs in where the web server\'s PHP has no Argon2id, & one kept with Argon2id is refused & says why',
+  $oldPhpOutcomes === array('signed-in', 'credentials-wrong', 'signed-in') && count($argonWarnings) === 1, json_encode(array($oldPhpOutcomes, $argonWarnings)));
+check('there, a bcrypt hash of a lower cost is replaced by one of 12 as its user signs in, & one of 12 is kept as it is',
+  keptPasswordHash('paula') === $paulaBefore && strpos(keptPasswordHash('ruben')[0], '$2y$12$') === 0 && keptPasswordHash('ruben')[1] === 'bcrypt-hmac',
+  json_encode(array($paulaBefore, keptPasswordHash('paula'), keptPasswordHash('ruben'))));
+forgetFailedAttempts('signin', requestAddress());
+list ($webPhpOutcome) = WebPhp\signInAccount('paula', 'paula password');
+check('where the web server\'s PHP has Argon2id, the same account signs in, & keeps a hash made with it from then on',
+  $webPhpOutcome === 'signed-in' && keptPasswordHash('paula')[1] === 'argon2id' && strpos(keptPasswordHash('paula')[0], '$argon2id$') === 0, json_encode(array($webPhpOutcome, keptPasswordHash('paula'))));
+
+// The time itself, as a page sees it. Each kind of account is refused in turn, so a machine that slows down slows them all.
+keepPasswordHash('paula', $commandLineHash, $commandLineScheme);
+keepPasswordHash('quinn', $webHash, $webScheme);
+keepPasswordHash('ruben', $keptHashes['a bcrypt hash of cost 10'][0], 'bcrypt-hmac');
+$refusalTimes = $refusalOutcomes = array();
+for ($timedRound = 0; $timedRound < 5; $timedRound++) foreach (array('paula', 'quinn', 'ruben', 'nobodyhere') as $refusedName) {
+  forgetFailedAttempts('signin', requestAddress());
+  forgetFailedAttempts('signin', accountByUsername($refusedName)[2]);
+  $refusalStart = hrtime(TRUE);
+  list ($refusalOutcomes[]) = signInAccount($refusedName, 'not the password');
+  $refusalTimes[$refusedName][] = (hrtime(TRUE) - $refusalStart) / 1000000; }
+$refusalMedians = array();
+foreach ($refusalTimes as $refusedName => $timesTaken) {
+  sort($timesTaken);
+  $refusalMedians[$refusedName] = round($timesTaken[2], 1); }
+check('signing in with a wrong password takes as long for an account the command line gave its password, one a web request did, one of an earlier version & a username no account has',
+  array_unique($refusalOutcomes) === array('credentials-wrong') && max($refusalMedians) < min($refusalMedians) * 1.5, json_encode(array(array_unique($refusalOutcomes), $refusalMedians)).' ms');
+forgetFailedAttempts('signin', requestAddress());
 
 check('nothing was ever logged as an error but the one record of keys this suite damaged on purpose, & the one it kept from being written',
   count(preg_grep('/^ERROR!!! (?!43004|43003, The encryption keys of gina could not be written)/', $TestLog)) === 0, implode("\n", $TestLog));

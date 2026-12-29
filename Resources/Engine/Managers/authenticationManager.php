@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.1.1ur.
+// / v5.1.7.
 // / This file is the Authentication Manager. It looks after accounts over time, where the Authentication Core answers a request.
 // /
 // / It is not a manager in the sense the four the listener dispatches are. It opens no socket & runs as no role of its own.
@@ -20,7 +20,7 @@
 // / Removing an account removes its spaces in the libraries too, through the Engine, which are that account's as well, from v5.0.0.
 // / A new password an administrator gives an account locks its encryption keys, as a password reset does, & removing an account takes
 // / its keys away, from v5.1.0. Disabling an account, & enabling it again, ends every sign in it had, from v5.1.1, as -h says.
-// / What the Engine keeps about a user's workflow, which is beside their folder from v5.1.1ur, goes with their account too.
+// / What the Engine keeps about a user's workflow, which is beside their folder from v5.1.7, goes with their account too.
 // / It relies on the Authentication Core for every record, & is never loaded where that core is not.
 // / See Documentation/ABOUT_AUTHENTICATION.txt.
 // /
@@ -36,7 +36,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A m
 
 // / -----------------------------------------------------------------------------------
 // / The version of this manager. Read by the Engine WITHOUT executing this file.
-$ManagerVersion = 'v5.1.1ur';
+$ManagerVersion = 'v5.1.7';
 // / -----------------------------------------------------------------------------------
 
 
@@ -355,7 +355,7 @@ function addAccountByAdministrator($accountUsername, $emailAddress) {
 // / Accepts the username. Returns TRUE when the account is gone.
 // / Its sign ins end with it, because a sign in whose account is gone signs nothing in. Its codes are left to expire & be swept.
 // / The files are removed through cleanFiles(), which refuses anything outside the users folder, & so is what the Engine keeps about a
-// / workflow of theirs, where its workflowFolderPath() says, from v5.1.1ur.
+// / workflow of theirs, where its workflowFolderPath() says, from v5.1.7.
 // / What the user kept in an application's libraries goes too, through the Engine's removeAccountLibraries(), from v5.0.0.
 // / Its encryption keys go with it, from v5.1.0, & one that cannot be taken away is a warning.
 function removeAccountByAdministrator($accountUsername) {

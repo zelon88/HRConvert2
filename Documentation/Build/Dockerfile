@@ -11,14 +11,14 @@
 # on a server for users of any web browser without authentication.
 #
 # FILE INFORMATION ...
-# v4.2.7.
+# v4.5.0.
 # This file contains the Docker build file for the project.
 #
 # Build this from the repository root, not from this directory.
 #   docker build -t hrconvert2 -f Documentation/Build/Dockerfile .
 #
 # Run this with...
-#   docker run -d -p 8080:80 --cap-add SYS_ADMIN hrconvert2
+#   docker run -d -p 8080:80 --security-opt seccomp=unconfined --security-opt apparmor=unconfined hrconvert2
 #
 # THE BUILD CONTEXT IS THE SOURCE. THIS FILE DOES NOT CLONE.
 # An earlier version fetched the repository from GitHub & checked out a reference passed
@@ -29,17 +29,19 @@
 # GitHub halfway through. The context is copied instead, so the image contains exactly
 # what the build was handed. Keep .dockerignore beside this file's repository root.
 #
-# SYS_ADMIN IS REQUIRED FOR THE SANDBOX.
-# Every conversion runs inside a bubblewrap namespace with no network. A container cannot
-# create that namespace without the capability. Without it the sandbox is unavailable, so
-# documents, e-books, SVG, drawings, models, audio, video, subtitles & streams are refused, &
+# BOTH OPTIONS ARE REQUIRED FOR THE SANDBOX.
+# HRConvert2 runs its file converters inside a bubblewrap sandbox, & Docker's own seccomp
+# profile & its AppArmor profile each refuse one. The options take those two off the container
+# & leave Docker's cover over /proc & /sys. Without them the sandbox is unavailable, so documents, e-books, SVG, drawings, models,
+# audio, video, subtitles, streams, images, OCR, traces & Strip Metadata are refused, &
 # every other conversion runs unprotected with a warning, which is not recommended for
 # anything public facing. --Require Sandbox On Docker-- set to TRUE in config.php refuses
 # those too.
-# No process that converts or serves a user's file holds SYS_ADMIN, or any other capability.
-# An alternative to the capability is  --security-opt seccomp=unconfined  on some hosts.
+# The options give the container no capability, & no process that converts or serves a user's
+# file holds one. Until v4.5.0 this said --cap-add SYS_ADMIN, with which no container builds the sandbox.
 # A container makes no copy of bubblewrap & writes no AppArmor profile. The host's kernel
-# decides both, so a restricting host is corrected on the host.
+# decides both, so a restricting host, as Ubuntu 24.04 is, is corrected on the host. See
+# Documentation/INSTALLATION_INSTRUCTIONS.txt, STEP 1.
 #
 # DEPENDENCY REQUIREMENTS ...
 # Nothing is listed here on purpose. The manifest is Resources/Engine/depends.php for the Engine &
@@ -123,10 +125,9 @@ RUN mkdir -p /DATA/HRConvert2
 # / THE INSTALL IS THE SAME ONE A BARE METAL HOST RUNS.
 # / --install-complete creates the data locations, corrects permissions, writes the PHP
 # / drop in & verifies the result. Nothing is written into ImageMagick's configuration. Each
-# / pipeline that runs it carries its own policy into every conversion's sandbox. Without
-# / SYS_ADMIN there is no sandbox, & that policy is read before the image's own, whose rules
-# / decide any coder they name. The image's own is ImageMagick's secure policy, from v4.3.0, so
-# / there no PDF is read, & no image over 8000 pixels wide or high or 32 frames long.
+# / pipeline that runs it carries its own policy into every conversion's sandbox, & none of them
+# / runs it without one, from v4.3.1. The image's own is ImageMagick's secure policy, from
+# / v4.3.0, which decides for ImageMagick run by hand in the container.
 # / The dependency stage above has already run, so it finds every dependency present & moves on.
 # / -y answers the confirmation, because a build has nobody to ask.
 # / The listener service unit is not installed. A container has no systemd & the entrypoint

@@ -1,21 +1,17 @@
 <?php
 // / -----------------------------------------------------------------------------------
 // / Copyright Information ...
-// / HRConvert2, Copyright on 11/28/2026 by Justin Grimes, www.github.com/zelon88
+// / HRProprietary Engine, Copyright on 11/28/2026 by Justin Grimes, www.github.com/zelon88
 // /
 // / License Information ...
 // / This project is protected by the GNU GPLv3 Open-Source license.
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
-// / Application Information ...
-// / This application is designed to provide a web-interface for converting file formats on
-// / a server for users of any web browser without authentication.
-// /
 // / File Information ...
-// / v4.3.9.
+// / v5.1.6.
 // / The PLY gate program, which the Gate Core runs on a ply before a pipeline that names it opens the file. It converts nothing.
 // / It reads a PLY's header & body as MeshLab's reader reads them, & passes only one whose every value is where its header puts it,
-// / & whose every vertex index names a vertex read before it. DEVELOPMENT_NOTES.txt says why.
+// / & whose every vertex index names a vertex read before it. ABOUT_THE_GATE.txt says what it holds a file to.
 // / It is version pinned exactly by the table in Resources/Contract/app-engine-config.php, & loaded once per request, when it is first named.
 // / See Documentation/ABOUT_THE_GATE.txt for the contract every gate program obeys.
 // /
@@ -24,15 +20,16 @@
 
 
 // / -----------------------------------------------------------------------------------
-// / A component may only be loaded by the core.
-if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000, A pipeline component cannot be loaded directly!'.PHP_EOL);
+// / A component may only be loaded by the core. The refusal names the application as applicationLabel() would, which is not loaded
+// / here: the name config.php gives it, else the name its entry point declares, else Application, as a file opened directly says.
+if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! '.((isset($ApplicationName) && is_string($ApplicationName) && $ApplicationName !== '') ? $ApplicationName : ((isset($DefaultApplicationName) && is_string($DefaultApplicationName) && trim($DefaultApplicationName) !== '') ? trim($DefaultApplicationName) : 'Application')).'-34000, A pipeline component cannot be loaded directly!'.PHP_EOL);
 // / -----------------------------------------------------------------------------------
 
 
 // / -----------------------------------------------------------------------------------
 // / What this gate program is. Each is read without executing this file, & the version is matched exactly against the pin in
 // / getAcceptedGatePrograms(). It judges ply, by gatePlyModel(), & never rewrites a file.
-$GateProgramVersion = 'v4.3.9';
+$GateProgramVersion = 'v5.1.6';
 $GateProgramFormats = array('ply');
 $GateProgramEntryPoint = 'gatePlyModel';
 $GateProgramRewrites = FALSE;
@@ -40,7 +37,7 @@ $GateProgramRewrites = FALSE;
 
 
 // / -----------------------------------------------------------------------------------
-// / A function to read a PLY's header as MeshLab's reader reads it, from v4.3.9.
+// / A function to read a PLY's header as MeshLab's reader reads it, from v5.1.6.
 // / Accepts the PLY's open handle, at the start of the file. Leaves the handle at the first byte of the body.
 // / Returns whether the header was read whole, what is wrong with it, the body's format, the elements, & the grid's columns & rows
 // / its comments give, which are -1 where none is given, in that order.
@@ -108,7 +105,7 @@ function gatePlyReadHeader($plyHandle) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to plan how a PLY's body is walked, & refuse elements MeshLab's reader would read wrongly, from v4.3.9.
+// / A function to plan how a PLY's body is walked, & refuse elements MeshLab's reader would read wrongly, from v5.1.6.
 // / Accepts the elements gatePlyReadHeader() read, the body's format & the grid's size, in that order.
 // / Returns whether the plan was made, what is wrong where it was not, & a plan for each element, in that order.
 // / MeshLab reads vertex indices from a face's one vertex_indices or vertex_index list, in the pairs of value & count types its
@@ -185,7 +182,7 @@ function gatePlyPlanElements($plyElements, $bodyFormat, $gridSize) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to judge the vertex indices of one triangle strip or one grid cell, as MeshLab reads them, from v4.3.9.
+// / A function to judge the vertex indices of one triangle strip or one grid cell, as MeshLab reads them, from v5.1.6.
 // / Accepts the element's role, the indices in the order the file gives them & the first index the vertices before them do not hold.
 // / Returns what is wrong, which is empty where nothing is.
 // / A grid cell names one vertex or none. A strip is read in threes: each triangle's first vertex must be held, & a -1 two places on
@@ -210,7 +207,7 @@ function gatePlyJudgeList($elementRole, $listValues, $indexBound) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to read the next values of a text PLY's body, from v4.3.9.
+// / A function to read the next values of a text PLY's body, from v5.1.6.
 // / Accepts the PLY's open handle, the values the gate has not used yet & the part of a value the last read cut off, in that order.
 // / Returns the values with up to 256 KiB more read onto them, where the next is, how many there are, the part of a value this read
 // / cut off, whether the file has ended & what is wrong, in that order.
@@ -244,7 +241,7 @@ function gatePlyNextValues($plyHandle, $valuesLeft, $carriedText) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to walk a text PLY's body, from v4.3.9.
+// / A function to walk a text PLY's body, from v5.1.6.
 // / Accepts the PLY's open handle, at the start of the body, & the plans gatePlyPlanElements() made, in that order.
 // / Returns whether the body was walked whole, what is wrong, & whether it could not be read, in that order.
 // / A list's count is a whole number, as MeshLab reads it, of no more than 255 where the list is stored in place. A whole type's value
@@ -315,7 +312,7 @@ function gatePlyWalkText($plyHandle, $elementPlans) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to top up the part of a binary PLY's body the gate holds, from v4.3.9.
+// / A function to top up the part of a binary PLY's body the gate holds, from v5.1.6.
 // / Accepts the PLY's open handle, the bytes held, where the next of them to read is, where in the file they start & how many bytes
 // / are wanted from the next one on, in that order.
 // / Returns the bytes held, where the next of them to read is, where in the file they start & whether a read failed, in that order.
@@ -338,7 +335,7 @@ function gatePlyFillBuffer($plyHandle, $bufferText, $bufferAt, $bufferStart, $by
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to walk a binary PLY's body, from v4.3.9.
+// / A function to walk a binary PLY's body, from v5.1.6.
 // / Accepts the PLY's open handle, at the start of the body, the plans gatePlyPlanElements() made & the file's size, in that order.
 // / Returns whether the body was walked whole, what is wrong, & whether it could not be read, in that order.
 // / An element whose values all have one size & that names no vertex is passed over whole. Every other is read a value at a time,
@@ -412,7 +409,7 @@ function gatePlyWalkBinary($plyHandle, $elementPlans, $fileSize) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / The PLY gate program's entry point. A function to check a PLY before MeshLab's reader opens it, from v4.3.9.
+// / The PLY gate program's entry point. A function to check a PLY before MeshLab's reader opens it, from v5.1.6.
 // / Accepts the staged ply & the path a copy would be written to, which this program never uses, in that order.
 // / Returns the verdict & its reason, in that order. The verdict is pass or refuse, or unable where the file could not be read.
 // / The header is read by gatePlyReadHeader(), planned by gatePlyPlanElements(), & the body walked by gatePlyWalkText() or

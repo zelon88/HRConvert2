@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / File information ...
-// / v4.4.9.
+// / v4.5.0.
 // / HRConvert2 Dependency Manifest, the application's half.
 // / This file is data. It defines nothing & does nothing.
 // / The Engine's verifyDependsManifest() reads it. Nothing else may.
@@ -109,8 +109,7 @@
 // / Detection narrows what a pipeline already declared, & never adds to it.
 // /
 // / Hardware requirements ...
-// / This application requires at least a Raspberry Pi Model B+ or greater.
-// / This application will run on just about any x86 or x64 computer.
+// / See the application's README, where its requirements are kept & checked.
 // /
 // / Dependency requirements ...
 // / This file & Resources/Engine/depends.php are the authoritative list of dependencies, & nothing else is.
@@ -129,7 +128,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-2: Thi
 
 // / -----------------------------------------------------------------------------------
 // / The component version. convertCore.php reads this without executing the file.
-$DependsVersion = 'v4.4.9';
+$DependsVersion = 'v4.5.0';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -314,10 +313,10 @@ $DependsManifest = array(
     'MinimumVersion' => '0.45', 'VersionCommand' => 'resvg --version', 'VersionPattern' => '/^(\d+\.\d+\.\d+)\s*$/m',
     'ArchitectureOverrides' => array(
       'x86_64' => array('Fallback' => array('Method' => 'release', 'Version' => '0.49.0', 'Sha256' => '216637e75e909e53e3098b0875cd5f7da2fdc8b4359771b4a29b539afff9d3f5',
-        'BuildCommand' => 'bash '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Documentation'.DIRECTORY_SEPARATOR.'Build'.DIRECTORY_SEPARATOR.'hrconvert2-release-fetch.sh').' resvg '.escapeshellarg('https://github.com/linebender/resvg/releases/download/v{version}/resvg-linux-x86_64.tar.gz').' '.escapeshellarg('resvg'),
+        'BuildCommand' => 'bash '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Documentation'.DIRECTORY_SEPARATOR.'Build'.DIRECTORY_SEPARATOR.'engine-release-fetch.sh').' resvg '.escapeshellarg('https://github.com/linebender/resvg/releases/download/v{version}/resvg-linux-x86_64.tar.gz').' '.escapeshellarg('resvg'),
         'Source' => 'https://github.com/linebender/resvg', 'License' => 'Apache-2.0')),
       'arm64' => array('Fallback' => array('Method' => 'release', 'Version' => '0.49.0', 'Sha256' => '00356cb6984836d7638fe10597a01ec4776b0c356e164538f165eca067f0d982',
-        'BuildCommand' => 'bash '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Documentation'.DIRECTORY_SEPARATOR.'Build'.DIRECTORY_SEPARATOR.'hrconvert2-release-fetch.sh').' resvg '.escapeshellarg('https://github.com/linebender/resvg/releases/download/v{version}/resvg-linux-aarch64.tar.gz').' '.escapeshellarg('resvg'),
+        'BuildCommand' => 'bash '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Documentation'.DIRECTORY_SEPARATOR.'Build'.DIRECTORY_SEPARATOR.'engine-release-fetch.sh').' resvg '.escapeshellarg('https://github.com/linebender/resvg/releases/download/v{version}/resvg-linux-aarch64.tar.gz').' '.escapeshellarg('resvg'),
         'Source' => 'https://github.com/linebender/resvg', 'License' => 'Apache-2.0'))),
     'Required' => FALSE, 'Subsystem' => 'SVG', 'Requires' => array('Bubblewrap'),
     'License' => 'Apache-2.0', 'Source' => 'https://github.com/linebender/resvg', 'Purpose' => 'Renders SVG to PNG before Inkscape is asked.'),
@@ -566,7 +565,7 @@ $DependsManifest = array(
     'License' => 'LGPL-3.0', 'Source' => 'https://0xacab.org/jvoisin/mat2', 'Purpose' => 'Strips the metadata a file carries for Strip Metadata.'),
 
   // / ---- Ebooks. ----
-  // / XZ Utils unpacks the tar.xz Calibre publishes, through tar, when hrconvert2-release-fetch.sh fetches Calibre, from v4.4.1. Nothing
+  // / XZ Utils unpacks the tar.xz Calibre publishes, through tar, when engine-release-fetch.sh fetches Calibre, from v4.4.1. Nothing
   // / runs it once Calibre is in service. It is part of the operating system on every distribution this application supports, & APT
   // / removes the build tools with it, so it is system, & never installed or removed. The fetch says so where it is missing.
   array('Name' => 'XZ Utils', 'Binary' => 'xz', 'Type' => 'system', 'Package' => 'xz-utils',
@@ -609,10 +608,10 @@ $DependsManifest = array(
     'Architectures' => array('x86_64', 'arm64'),
     'ArchitectureOverrides' => array(
       'x86_64' => array('Fallback' => array('Method' => 'release', 'Version' => '9.13.0', 'Sha256' => 'd664fe74953463f1b679945a5460234b61cbf539da48fc78f2111ff8d9503cc0', 'Always' => TRUE,
-        'BuildCommand' => 'bash '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Documentation'.DIRECTORY_SEPARATOR.'Build'.DIRECTORY_SEPARATOR.'hrconvert2-release-fetch.sh').' ebook-convert '.escapeshellarg('https://download.calibre-ebook.com/{version}/calibre-{version}-x86_64.txz').' ebook-convert tree',
+        'BuildCommand' => 'bash '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Documentation'.DIRECTORY_SEPARATOR.'Build'.DIRECTORY_SEPARATOR.'engine-release-fetch.sh').' ebook-convert '.escapeshellarg('https://download.calibre-ebook.com/{version}/calibre-{version}-x86_64.txz').' ebook-convert tree',
         'Source' => 'https://calibre-ebook.com', 'License' => 'GPL-3.0')),
       'arm64' => array('Fallback' => array('Method' => 'release', 'Version' => '9.13.0', 'Sha256' => 'a700fd765309b5b0fe5725ad907159fe77832f4a78fee59e34eeb31b8002cb7a', 'Always' => TRUE,
-        'BuildCommand' => 'bash '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Documentation'.DIRECTORY_SEPARATOR.'Build'.DIRECTORY_SEPARATOR.'hrconvert2-release-fetch.sh').' ebook-convert '.escapeshellarg('https://download.calibre-ebook.com/{version}/calibre-{version}-arm64.txz').' ebook-convert tree',
+        'BuildCommand' => 'bash '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Documentation'.DIRECTORY_SEPARATOR.'Build'.DIRECTORY_SEPARATOR.'engine-release-fetch.sh').' ebook-convert '.escapeshellarg('https://download.calibre-ebook.com/{version}/calibre-{version}-arm64.txz').' ebook-convert tree',
         'Source' => 'https://calibre-ebook.com', 'License' => 'GPL-3.0'))),
     'Required' => FALSE, 'Subsystem' => 'Ebooks', 'Requires' => array('Bubblewrap', 'libEGL', 'libOpenGL'),
     'License' => 'GPL-3.0', 'Source' => 'https://calibre-ebook.com', 'Purpose' => 'Converts between ebook formats.'),
@@ -629,13 +628,13 @@ $DependsManifest = array(
     'Architectures' => array('x86_64', 'arm64', 'arm'),
     'ArchitectureOverrides' => array(
       'x86_64' => array('Fallback' => array('Method' => 'release', 'Version' => '3.11.2', 'Sha256' => '5006ee3a4239ab6a3edb1bf5c932874d814f7c276117ca677352697a4f547799',
-        'BuildCommand' => 'bash '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Documentation'.DIRECTORY_SEPARATOR.'Build'.DIRECTORY_SEPARATOR.'hrconvert2-release-fetch.sh').' dasel '.escapeshellarg('https://github.com/TomWright/dasel/releases/download/v{version}/dasel_linux_amd64'),
+        'BuildCommand' => 'bash '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Documentation'.DIRECTORY_SEPARATOR.'Build'.DIRECTORY_SEPARATOR.'engine-release-fetch.sh').' dasel '.escapeshellarg('https://github.com/TomWright/dasel/releases/download/v{version}/dasel_linux_amd64'),
         'Source' => 'https://github.com/TomWright/dasel', 'License' => 'MIT')),
       'arm64' => array('Fallback' => array('Method' => 'release', 'Version' => '3.11.2', 'Sha256' => 'df33920a792cd8ee5573cec3632a710cd2178d7bc4fc3892c6be78f35e7cbcc6',
-        'BuildCommand' => 'bash '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Documentation'.DIRECTORY_SEPARATOR.'Build'.DIRECTORY_SEPARATOR.'hrconvert2-release-fetch.sh').' dasel '.escapeshellarg('https://github.com/TomWright/dasel/releases/download/v{version}/dasel_linux_arm64'),
+        'BuildCommand' => 'bash '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Documentation'.DIRECTORY_SEPARATOR.'Build'.DIRECTORY_SEPARATOR.'engine-release-fetch.sh').' dasel '.escapeshellarg('https://github.com/TomWright/dasel/releases/download/v{version}/dasel_linux_arm64'),
         'Source' => 'https://github.com/TomWright/dasel', 'License' => 'MIT')),
       'arm' => array('Fallback' => array('Method' => 'release', 'Version' => '3.11.2', 'Sha256' => '6b1057cbaf17602352d9d2b5a6c0d47189f4e3ef4cda630001db9d02209c7df5',
-        'BuildCommand' => 'bash '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Documentation'.DIRECTORY_SEPARATOR.'Build'.DIRECTORY_SEPARATOR.'hrconvert2-release-fetch.sh').' dasel '.escapeshellarg('https://github.com/TomWright/dasel/releases/download/v{version}/dasel_linux_arm32'),
+        'BuildCommand' => 'bash '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Documentation'.DIRECTORY_SEPARATOR.'Build'.DIRECTORY_SEPARATOR.'engine-release-fetch.sh').' dasel '.escapeshellarg('https://github.com/TomWright/dasel/releases/download/v{version}/dasel_linux_arm32'),
         'Source' => 'https://github.com/TomWright/dasel', 'License' => 'MIT'))),
     'Required' => FALSE, 'Subsystem' => 'Structured Data', 'Requires' => array('Bubblewrap'),
     'License' => 'MIT', 'Source' => 'https://github.com/TomWright/dasel', 'Purpose' => 'Converts JSON, YAML, TOML, XML & CSV into one another.'),
@@ -651,13 +650,13 @@ $DependsManifest = array(
     'Architectures' => array('x86_64', 'arm64', 'arm'),
     'ArchitectureOverrides' => array(
       'x86_64' => array('Fallback' => array('Method' => 'release', 'Version' => '4.50.1', 'Sha256' => 'c7a1278e6bbc4924f41b56db838086c39d13ee25dcb22089e7fbf16ac901f0d4',
-        'BuildCommand' => 'bash '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Documentation'.DIRECTORY_SEPARATOR.'Build'.DIRECTORY_SEPARATOR.'hrconvert2-release-fetch.sh').' yq '.escapeshellarg('https://github.com/mikefarah/yq/releases/download/v{version}/yq_linux_amd64'),
+        'BuildCommand' => 'bash '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Documentation'.DIRECTORY_SEPARATOR.'Build'.DIRECTORY_SEPARATOR.'engine-release-fetch.sh').' yq '.escapeshellarg('https://github.com/mikefarah/yq/releases/download/v{version}/yq_linux_amd64'),
         'Source' => 'https://github.com/mikefarah/yq', 'License' => 'MIT')),
       'arm64' => array('Fallback' => array('Method' => 'release', 'Version' => '4.50.1', 'Sha256' => 'cf0a663d8e4e00bb61507c5237b95b45a6aaa1fbedac77f4dc8abdadd5e2b745',
-        'BuildCommand' => 'bash '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Documentation'.DIRECTORY_SEPARATOR.'Build'.DIRECTORY_SEPARATOR.'hrconvert2-release-fetch.sh').' yq '.escapeshellarg('https://github.com/mikefarah/yq/releases/download/v{version}/yq_linux_arm64'),
+        'BuildCommand' => 'bash '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Documentation'.DIRECTORY_SEPARATOR.'Build'.DIRECTORY_SEPARATOR.'engine-release-fetch.sh').' yq '.escapeshellarg('https://github.com/mikefarah/yq/releases/download/v{version}/yq_linux_arm64'),
         'Source' => 'https://github.com/mikefarah/yq', 'License' => 'MIT')),
       'arm' => array('Fallback' => array('Method' => 'release', 'Version' => '4.50.1', 'Sha256' => 'b701dbf07d631cdc219880e89981d185b11c0f50fbe94f08e1cadd854fbcd7fe',
-        'BuildCommand' => 'bash '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Documentation'.DIRECTORY_SEPARATOR.'Build'.DIRECTORY_SEPARATOR.'hrconvert2-release-fetch.sh').' yq '.escapeshellarg('https://github.com/mikefarah/yq/releases/download/v{version}/yq_linux_arm'),
+        'BuildCommand' => 'bash '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Documentation'.DIRECTORY_SEPARATOR.'Build'.DIRECTORY_SEPARATOR.'engine-release-fetch.sh').' yq '.escapeshellarg('https://github.com/mikefarah/yq/releases/download/v{version}/yq_linux_arm'),
         'Source' => 'https://github.com/mikefarah/yq', 'License' => 'MIT'))),
     'Required' => FALSE, 'Subsystem' => 'Structured Data', 'Requires' => array('Bubblewrap'),
     'License' => 'MIT', 'Source' => 'https://github.com/mikefarah/yq', 'Purpose' => 'Writes the XML the Data pipeline makes, which Dasel cannot.'),
@@ -685,10 +684,10 @@ $DependsManifest = array(
     'Architectures' => array('x86_64', 'arm64'),
     'ArchitectureOverrides' => array(
       'x86_64' => array('Fallback' => array('Method' => 'release', 'Version' => '3.10.1', 'Sha256' => '72948bf5784f560d5ad1876709daca27e0667f262da727bb33f77b58e52df2f5',
-        'BuildCommand' => 'bash '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Documentation'.DIRECTORY_SEPARATOR.'Build'.DIRECTORY_SEPARATOR.'hrconvert2-release-fetch.sh').' pandoc '.escapeshellarg('https://github.com/jgm/pandoc/releases/download/{version}/pandoc-{version}-linux-amd64.tar.gz').' '.escapeshellarg('pandoc-{version}/bin/pandoc'),
+        'BuildCommand' => 'bash '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Documentation'.DIRECTORY_SEPARATOR.'Build'.DIRECTORY_SEPARATOR.'engine-release-fetch.sh').' pandoc '.escapeshellarg('https://github.com/jgm/pandoc/releases/download/{version}/pandoc-{version}-linux-amd64.tar.gz').' '.escapeshellarg('pandoc-{version}/bin/pandoc'),
         'Source' => 'https://github.com/jgm/pandoc', 'License' => 'GPL-2.0')),
       'arm64' => array('Fallback' => array('Method' => 'release', 'Version' => '3.10.1', 'Sha256' => 'cd3963da375793a4804c65ae538b4f7b9c23f87cac7f6c74a1cf5e2fff7e8d59',
-        'BuildCommand' => 'bash '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Documentation'.DIRECTORY_SEPARATOR.'Build'.DIRECTORY_SEPARATOR.'hrconvert2-release-fetch.sh').' pandoc '.escapeshellarg('https://github.com/jgm/pandoc/releases/download/{version}/pandoc-{version}-linux-arm64.tar.gz').' '.escapeshellarg('pandoc-{version}/bin/pandoc'),
+        'BuildCommand' => 'bash '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Documentation'.DIRECTORY_SEPARATOR.'Build'.DIRECTORY_SEPARATOR.'engine-release-fetch.sh').' pandoc '.escapeshellarg('https://github.com/jgm/pandoc/releases/download/{version}/pandoc-{version}-linux-arm64.tar.gz').' '.escapeshellarg('pandoc-{version}/bin/pandoc'),
         'Source' => 'https://github.com/jgm/pandoc', 'License' => 'GPL-2.0'))),
     'Required' => FALSE, 'Subsystem' => 'Markup', 'Requires' => array('Bubblewrap'),
     'License' => 'GPL-2.0', 'Source' => 'https://pandoc.org', 'Purpose' => 'Converts between markup & document formats.'),
@@ -737,12 +736,9 @@ $DependsManifest = array(
     'MinimumVersion' => '2.0', 'VersionCommand' => 'php '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'Pipelines'.DIRECTORY_SEPARATOR.'ScanCore'.DIRECTORY_SEPARATOR.'ScanCore'.DIRECTORY_SEPARATOR.'ScanCore.php').' -version', 'VersionPattern' => '/ScanCore v([0-9]+\\.[0-9]+)/',
     'Required' => FALSE, 'Subsystem' => 'Virus Scanning', 'Requires' => array('PHP'),
     'License' => 'GPL-3.0', 'Source' => 'Bundled at Resources/Pipelines/ScanCore/ScanCore', 'Purpose' => 'Scans every uploaded file. Written & distributed by this project.'),
-  // / ScanCore reads compressed container members & png chunks with zlib, from v1.9, & reports them as incomplete without it.
-  // / It is declared from v4.3.8, because ScanCore v2.0.0 names it among what it needs. It scans without it.
-  array('Name' => 'PHP Zlib', 'Binary' => '', 'Type' => 'php-extension', 'Package' => 'zlib',
-    'MinimumVersion' => '', 'VersionCommand' => 'php -r "exit(extension_loaded(\'zlib\') ? 0 : 1);"', 'VersionPattern' => '',
-    'Required' => FALSE, 'Subsystem' => 'Virus Scanning', 'Requires' => array('PHP'),
-    'License' => 'PHP-3.01', 'Source' => 'https://www.php.net/manual/en/book.zlib.php', 'Purpose' => 'Lets ScanCore read compressed container members & png chunks, which it reports as incomplete without it.'),
+  // / ScanCore reads compressed container members & png chunks with zlib, from its v1.9, & reports them as incomplete without it. PHP Zlib
+  // / was declared here from v4.3.8, because ScanCore v2.0.0 names it among what it needs, & is the Engine's from v4.5.0, whose
+  // / Encryption Core compresses with it. A name is declared once.
   array('Name' => 'ClamAV', 'Binary' => 'clamscan', 'Type' => 'apt', 'Package' => 'clamav clamav-daemon',
     'MinimumVersion' => '0.103', 'VersionCommand' => 'clamscan --version', 'VersionPattern' => '/ClamAV (\d+\.\d+)/',
     'Required' => FALSE, 'Subsystem' => 'Virus Scanning', 'Requires' => array(),

@@ -21,8 +21,7 @@
 // / Be careful to preserve all syntax & formatting.
 // /
 // / Hardware requirements ...
-// / This application requires at least a Raspberry Pi Model B+ or greater.
-// / This application will run on just about any x86 or x64 computer.
+// / See the application's README, where its requirements are kept & checked.
 // /
 // / Dependency requirements ...
 // / The authoritative list of dependencies is Resources/Engine/depends.php & Resources/Contract/depends.php, the Engine's half & the application's, & nothing else.
@@ -51,7 +50,7 @@ $ConfigVersion = 'v4.2.8';
 // / ---Security Informations---
 // /
 // /  --Server URL--
-// /   Externally or internally accesible domain or IP.
+// /   Externally or internally accessible domain or IP.
 // /   Do not include a trailing slash.
 // /   Default is localhost.
 $URL = 'localhost';
@@ -79,7 +78,7 @@ $EnableMemoryProtection = TRUE;
 // /   If set to FALSE, nothing is deleted.
 // /   A build environment could be used by an adversary to obtain configuration information about the application or server.
 // /   This will NOT remove any documentation, logs, or required configuration files.
-// /   If you want to keep the 'Build' folder, consider moving it out of the hosted '/var/www/html' directory.
+// /   If you want to keep the 'Build' folder, move it out of the installation before setting this to TRUE.
 // /   It is recommended to eventually set this to TRUE.
 // /   Valid options are TRUE or FALSE.
 // /   Default is FALSE.
@@ -91,7 +90,7 @@ $DeleteBuildEnvironment = FALSE;
 // /   If set to FALSE, the 'README.md' & 'Documentation/CHANGELOG.txt' files will NOT be deleted.
 // /   These files could be used by an adversary to obtain configuration information about the application or server.
 // /   This will NOT remove any other documentation, logs, or required configuration files.
-// /   If you want to keep these files, consider moving them out of the hosted '/var/www/html' directory.
+// /   If you want to keep these files, move them out of the installation before setting this to TRUE.
 // /   It is recommended to eventually set this to TRUE.
 // /   Valid options are TRUE or FALSE.
 // /   Default is FALSE.
@@ -137,8 +136,8 @@ $RequireSandbox = TRUE;
 // /   This is the container equivalent of --Require Sandbox-- & exists because a container
 // /   cannot build a sandbox at all unless it was started with the correct options.
 // /   Outside a container this setting is not read. --Require Sandbox-- decides there.
-// /   Bubblewrap builds its sandbox from unprivileged user namespaces, & the default
-// /   container seccomp & AppArmor profiles both block the syscalls that requires.
+// /   Bubblewrap builds its sandbox from unprivileged user namespaces, & Docker's default
+// /   seccomp & AppArmor profiles both block what that requires.
 // /   A container started normally therefore has NO working sandbox, & requiring one would
 // /   mean refusing every conversion that depends on one.
 // /   If set to FALSE, a container without a working sandbox runs conversions unprotected,
@@ -151,11 +150,14 @@ $RequireSandbox = TRUE;
 // /   To give a container a working sandbox, start it with the following options.
 // /     --security-opt seccomp=unconfined
 // /     --security-opt apparmor=unconfined
-// /   Some hardened hosts block unprivileged user namespaces at the kernel level, & no
-// /   container option overrides that. Those hosts need a host side change instead.
+// /   No capability is needed, & --cap-add SYS_ADMIN does not build one.
+// /   Some hosts, Ubuntu's from 23.10 among them, refuse a user namespace to any program no
+// /   AppArmor profile grants one, whatever the container is given. Such a host needs a
+// /   profile of its own, named in the place of unconfined.
+// /   Documentation/ABOUT_NETWORK_ISOLATION.txt gives one, says what each option takes away
+// /   & what a tool can see from inside a sandbox built in a container.
 // /   Run -v inside the container to see whether a sandbox works.
-// /   The container is detected automatically & only when two independent signals agree,
-// /   because a false positive would relax this control on a bare metal server.
+// /   The container is detected automatically, by any one signal only a container leaves.
 // /   Valid options are TRUE or FALSE.
 // /   Default is FALSE.
 $RequireSandboxOnDocker = FALSE;
@@ -164,7 +166,7 @@ $RequireSandboxOnDocker = FALSE;
 // /   Each pipeline's folder holds a DEPENDENCY_APPROVALS.txt, a record of the dependencies it runs that says, for each one,
 // /   who audited it, when, & when that approval expires. See Documentation/ABOUT_DEPENDENCIES.txt.
 // /   An approval is current where its status is ADOPTED or OWNED & it has not expired. It holds through the day it
-// /   expires on, & an ADOPTED one expires on 1 January of the year after it was given.
+// /   expires on, in UTC, & an ADOPTED one expires on a 1 January, as ABOUT_DEPENDENCIES.txt says.
 // /   If set to TRUE, a pipeline whose record holds an approval that is not current, or that cannot be read, is offered
 // /   nowhere, & a request for it is refused with a warning.
 // /   A virus scanner is a pipeline too. With --Virus Scanning-- TRUE, an upload or a conversion its scanner cannot scan is
@@ -190,7 +192,7 @@ $RequireCurrentDependencyApprovals = FALSE;
 $ThrowSandboxWarning = TRUE;
 // /  --Stream Duration Timeout--
 // /   Set the maximum amount of time in minutes that FFMPEG will stream a file from a streaming provider for a user.
-// /   This setting must be lower than the PHP execution timer set in php.ini.
+// /   This setting must be lower than the PHP execution timer. -fp writes one two minutes longer, so run -fp once this is changed.
 // /   This setting must be lower than the --File Deletion Age Threshold-- located in the ---General Information--- section of this config.php file.
 // /   This setting is costly because it requires FFMPEG & the application to both maintain dedicated threads for the duration of the users stream.
 // /   On popular public facing servers, setting this too high can result in the server becoming overwhelmed by on-going streams.
@@ -210,7 +212,7 @@ $StreamConnectionTimeout = 10;
 // /   If set to FALSE, the application will not utilize HTTP.
 // /   Requires FFMPEG v6.1 or later. Note that FFMPEG v2.0 through v6.0 carry a severe vulnerability related to downloading stream files.
 // /   If you have FFMPEG v6.0 or earlier installed, disable Stream Conversions & remove m3u8 from the list of supported file formats.
-// /   Check FFMPEG version by opening a terminal on the server and running 'ffmpeg -v'
+// /   Check FFMPEG version by opening a terminal on the server and running 'ffmpeg -version'
 // /   Valid options are TRUE or FALSE.
 // /   Default is FALSE.
 $AllowStreamOverHTTP = FALSE;
@@ -537,25 +539,26 @@ $EmailNoticeSubject = '';
 $EmailNoticeBody = '';
 // /  --Virus Scanning--
 // /   Scan for viruses before performing file operations.
-// /   Requires ClamAV to be installed on the server.
-// /   Set to TRUE to enable virus scanning with ClamAV during file operations.
+// /   The scanner is the one --Default Virus Scanner-- names. ScanCore comes with HRConvert2 & is the default. ClamAV has to be installed.
+// /   Set to TRUE to enable virus scanning during file operations.
 // /   Set to FALSE to disable virus scanning during file operations.
 // /   The --User Virus Scanning-- config entry has a major impact on how regular virus scans are performed.
 // /   If set to TRUE & --User Virus Scanning-- is set to TRUE infected files detected during virus scans will not be removed automatically.
-// /   If set to TRUE & --User Virus Scanning-- is set to FALSE any infected file will immediately be deleted upon detection.
+// /   If set to TRUE & --User Virus Scanning-- is set to FALSE a file found infected as it arrives, or as it is converted, is deleted at once.
+// /   Any other operation that finds one refuses it & leaves it where it is.
 // /   If set to TRUE & --User Virus Scanning-- is set to TRUE incoming file uploads will not be scanned for viruses.
 // /   If set to TRUE & --User Virus Scanning-- is set to FALSE incoming file uploads will be scanned for viruses.
 // /   Valid options are TRUE or FALSE.
-// /   Defalt is FALSE.
+// /   Default is FALSE.
 $VirusScan = FALSE;
 // /  --User Virus Scanning--
 // /   Provide users with options to scan their uploaded files for viruses.
-// /   Requires ClamAV to be installed on the server.
+// /   A user is offered each scanner this server has. ScanCore comes with HRConvert2, & ClamAV has to be installed.
 // /   Set to TRUE to allow users to upload potentially infected files.
 // /   Set to FALSE to disallow users uploading potentially infected files.
 // /   This config entry has a major impact on how regular virus scans are performed.
 // /   If set to TRUE & --Virus Scanning-- is set to TRUE infected files detected during virus scans will not be removed automatically.
-// /   If set to FALSE & --Virus Scanning-- is set to TRUE any infected file will immediately be deleted upon detection.
+// /   If set to FALSE & --Virus Scanning-- is set to TRUE a file found infected as it arrives, or as it is converted, is deleted at once.
 // /   If set to TRUE & --Virus Scanning-- is set to TRUE incoming file uploads will not be scanned for viruses.
 // /   If set to FALSE & --Virus Scanning-- is set to TRUE incoming file uploads will be scanned for viruses.
 // /   Valid options are TRUE or FALSE.
@@ -600,13 +603,13 @@ $ScanCoreVerbose = TRUE;
 // /   During inspection, HRConvert2 may discover that a stream file will request FFMPEG to download additional stream files from remote hosts.
 // /   The first inspection is performed on the file that was uploaded by the user. This inspection cannot be disabled. 
 // /   Subsequent inspections are performed on the stream that FFMPEG would be asked to download, if the operation were allowed to proceed.
-// /   The maximum possible cost for inspecting each stream conversion is one remote onnection * ($StreamInspectionLayers * $StreamInspectionFilesPerLayer).
+// /   The maximum possible cost for inspecting each stream conversion is one remote connection * ($StreamInspectionLayers * $StreamInspectionFilesPerLayer).
 // /   This setting tells HRConvert2 how many nested layers of stream files it is allowed to inspect before making a decision based on cost.
 // /   This setting determines how much effort HRConvert2 is willing to spend before an inspection is considered complete.
 // /   Set to 0 to not perform any inspection on remote stream files. Local stream files uploaded by the user will still be inspected.
 // /   Valid options are integers 0 and larger.
 // /   Default is 3.
-// /   Maximum reccomended value is 10.
+// /   Maximum recommended value is 10.
 $StreamInspectionLayers = 3;
 // /  --Stream Inspection Files Per Layer--
 // /   Stream operations are especially sensitive as they require allowing dependencies to connect to remote hosts from user-supplied URLs.
@@ -614,13 +617,13 @@ $StreamInspectionLayers = 3;
 // /   During inspection, HRConvert2 may discover that a stream file will request FFMPEG to download additional stream files from remote hosts.
 // /   The first inspection is performed on the file that was uploaded by the user. This inspection cannot be disabled. 
 // /   Subsequent inspections are performed on the stream that FFMPEG would be asked to download, if the operation were allowed to proceed.
-// /   The maximum possible cost for inspecting each stream conversion is one remote onnection * ($StreamInspectionLayers * $StreamInspectionFilesPerLayer).
+// /   The maximum possible cost for inspecting each stream conversion is one remote connection * ($StreamInspectionLayers * $StreamInspectionFilesPerLayer).
 // /   This setting tells HRConvert2 how many files per layer of stream files it is allowed to inspect before making a decision based on cost.
 // /   This setting determines how much effort HRConvert2 is willing to spend before an inspection is considered complete.
 // /   Set to 0 to not perform any inspection on remote stream files. Local stream files uploaded by the user will still be inspected.
 // /   Valid options are integers 0 and larger.
 // /   Default is 7.
-// /   Maximum reccomended value is 15.
+// /   Maximum recommended value is 15.
 $StreamInspectionFilesPerLayer = 7;
 // /  --Default Stream Inspection Forfeit Action--
 // /   Stream operations are especially sensitive as they require allowing dependencies to connect to remote hosts from user-supplied URLs.
@@ -628,8 +631,8 @@ $StreamInspectionFilesPerLayer = 7;
 // /   During inspection, HRConvert2 may discover that a stream file will request FFMPEG to download additional stream files from remote hosts.
 // /   The first inspection is performed on the file that was uploaded by the user. This inspection cannot be disabled. 
 // /   Subsequent inspections are performed on the stream that FFMPEG would be asked to download, if the operation were allowed to proceed.
-// /   The maximum possible cost for inspecting each stream conversion is one remote onnection * ($StreamInspectionLayers * $StreamInspectionFilesPerLayer).
-// /   This setting tells HRConvert2 what to do in the event that it has reached the end of it's inspection budget with no adverse findings.
+// /   The maximum possible cost for inspecting each stream conversion is one remote connection * ($StreamInspectionLayers * $StreamInspectionFilesPerLayer).
+// /   This setting tells HRConvert2 what to do in the event that it has reached the end of its inspection budget with no adverse findings.
 // /   If set to 'ALLOW', HRConvert2 will allow FFMPEG to process the file only when the inspection has exhausted the budget with no findings.
 // /   If set to 'DENY', HRConvert2 will not allow FFMPEG to process the file unless it can afford to inspect & approve every required stream file.
 // /   Valid options are 'DENY' or 'ALLOW'.
@@ -666,11 +669,11 @@ $AllowSCADIncludeResolution = TRUE;
 $URLDownloadsPerSession = 10;
 // /  --Allow User URL Download--
 // /   Whether a user may type a URL & have this server fetch it into their session.
-// /   THIS SERVER HAS NO AUTHENTICATION. Anyone who can reach the page can use this, & a
-// /   server that fetches any address a stranger names is an open proxy. It can be used to
-// /   scan, to launder traffic, or to make this host's address appear in somebody else's
-// /   logs. That is why it is FALSE by default & why an appliance on a public network
-// /   should probably leave it that way.
+// /   Anyone who can reach the page can use this, unless --Allow Anonymous Visitors-- is
+// /   FALSE & every visitor has to sign in. A server that fetches any address a stranger
+// /   names is an open proxy. It can be used to scan, to launder traffic, or to make this
+// /   host's address appear in somebody else's logs. That is why it is FALSE by default &
+// /   why a server on a public network should probably leave it that way.
 // /   What it is NOT is an SSRF hole. Every fetch goes through the same address filter a URL
 // /   inside a playlist receives, so a private, reserved or loopback address is refused, the
 // /   address is pinned with curl --resolve, no redirect is followed, & the fetch runs in a
@@ -837,6 +840,8 @@ $StorageCleanupInterval = 300;
 // /  --Application Name String--
 // /   The default name to display for this application.
 // /   You can change this to make it fit with other services your organization provides.
+// /   The installation's secret is kept under this name. Stop the listener before changing it, run -v as root once after, &
+// /   start the listener again. Every page is refused until root has run a command, & every session ends.
 // /   Default is the application's own name.
 $ApplicationName = 'HRConvert2';
 // /  --Application Title String--
@@ -855,7 +860,7 @@ $EnableAutoUpdates = FALSE;
 // /  --Automatic Update Target Version--
 // /   Which release an update installs when no version is supplied on the command line.
 // /   If set to 'latest', the newest tagged release is installed.
-// /   If set to 'edge', the current state of the master branch is installed.
+// /   If set to 'edge', the current state of the default branch is installed, whatever its name.
 // /   If set to a version such as 'v3.6.8', exactly that tag is installed.
 // /   An update to a tag that does not exist fails rather than installing something else.
 // /   A version supplied on the command line always overrides this setting.
@@ -981,7 +986,7 @@ $WarnOnCapabilityMismatch = TRUE;
 // /   Set this to the number of attempts to make during file operations.
 // /   The application will attempt significant file operations this many times, with a pause in between.
 // /   If a significant file operation fails, the application will retry the operation this many times.
-// /   A pipeline runs its converter up to this many times, until the converter produces something.
+// /   A pipeline whose converter was stopped from outside, as by a memory ceiling, runs it again, up to this many times in all.
 // /   Valid options are integers smaller than 10.
 // /   Default is 5.
 $RetryCount = 5;
@@ -989,16 +994,15 @@ $RetryCount = 5;
 // /   The list of GUIs that are supported by this application.
 // /   Before adding a supported GUI be sure to add the matching folder full of GUI files to /UI.
 // /   Errors will occur if you add an element to this array without also adding a matching GUI folder.
-// /   Default is 'Default', 'Wide'.
-// / Wide was removed at v3.9.1. It was Original with one number changed, & that number is
-// /   now --GUI Maximum Width-- above. Set that to 2000 for the layout Wide used to give.
+// /   Default is 'Default', 'Original'.
+// /   Wide was removed at v3.9.1. It was Original with one number changed, & that number is
+// /   now --GUI Maximum Width-- below. Set that to 2000 for the layout Wide used to give.
 $SupportedGuis = array('Default', 'Original');
 // /  --Default GUI--
 // /   The default GUI to use.
 // /   See README.md for the latest GUI support information.
-// /   If the specified GUI is not available 'en' will be used instead.
-// /   ISO 639-1 reference is available here at https://www.andiamo.co.uk/resources/iso-GUI-codes/
-// /   Valid options are text strings that correspond GUI codes found in the list of --Supported GUIs--.
+// /   If the specified GUI is not available 'Default' will be used instead.
+// /   Valid options are the names in the list of --Supported GUIs--. Each is the name of a folder in /UI.
 // /   Default is Default.
 $DefaultGui = 'Default';
 // /  --Allow User Selectable GUI--
@@ -1006,18 +1010,14 @@ $DefaultGui = 'Default';
 // /   Enable or disable dynamic GUI selection via the $_GET['gui'] variable.
 // /   If set to TRUE a user will be able to select different GUIs via $_GET['gui'].
 // /   If set to FALSE the $DefaultGui will always be used.
-// /   To submit a $_GET request append ?gui=<CODE> to the URL & repalce <CODE> with name of the desired GUI.
+// /   To submit a $_GET request append ?gui=<CODE> to the URL & replace <CODE> with name of the desired GUI.
 // /   If a user attempts a GUI that is not available --Default GUI-- will be used instead.
 // /   Valid options are TRUE or FALSE.
 // /   Default is TRUE.
 $AllowUserSelectableGui = TRUE;
 // /  --Supported Languages--
 // /   The list of languages that are supported by this application.
-// /   Before adding a supported language be sure to add the matching folder full of GUI files to /Languages.
-// /   Errors will occur if you add an element to this array without also adding a matching Language folder.
 // /   Default is 'en', 'fr', 'es', 'zh', 'hi', 'ar', 'ru', 'uk', 'bn', 'de', 'ko', 'it', 'pt', 'vi', 'tr', 'ja', 'id', 'pl', 'nl', 'sw', 'my', 'ur', 'fa', 'he', 'aii', 'arc'.
-// /  --Supported Languages--
-// /   The list of languages that are supported by this application.
 // /   The key is the ISO 639-1 code & is the name of the folder inside /Languages.
 // /   The value is the endonym, which is the name of the language in that language itself.
 // /   The endonym is used for alt text & for the title of each flag button in the UI.
@@ -1048,7 +1048,7 @@ $DefaultLanguage = 'en';
 // /   Enable or disable dynamic language selection via the $_GET['language'] variable.
 // /   If set to TRUE a user will be able to select different languages via $_GET['language'].
 // /   If set to FALSE the $DefaultLanguage will always be used.
-// /   To submit a $_GET request append ?language=<CODE> to the URL & repalce <CODE> with a 2 digit ISO 639-1 language code.
+// /   To submit a $_GET request append ?language=<CODE> to the URL & replace <CODE> with a 2 digit ISO 639-1 language code.
 // /   If a user attempts a language that is not available --Default Language-- will be used instead.
 // /   Valid options are TRUE or FALSE.
 // /   Default is TRUE.
@@ -1076,14 +1076,14 @@ $AllowUserIdentify = TRUE;
 // /   The list of supported conversion types.
 // /   Only conversion types contained in this list will be processed.
 // /   If a conversion type is disabled, options for processing that conversion will not be displayed by the UI.
-// /   Data, LaTeX, Trace, Email & Markup were added in v4.2.5, & Graph in v4.2.6. A config.php from an earlier release lacks them until they are added here by hand.
+// /   Data, LaTeX, Trace, Email & Markup were added in v4.2.5, & Graph in v4.2.6. A config.php kept by hand from an earlier release lacks them until they are added here.
 // /   Default is 'Document', 'Image', 'Model', 'Scad', 'Drawing', 'SVG', 'Video', 'Subtitle', 'Audio', 'Archive', 'Stream', 'OCR', 'Ebook', 'Data', 'LaTeX', 'Trace', 'Email', 'Markup', 'Graph'.
 $SupportedConversionTypes = array('Document', 'Image', 'Model', 'Scad', 'Drawing', 'SVG', 'Video', 'Subtitle', 'Audio', 'Archive', 'Stream', 'OCR', 'Ebook', 'Data', 'LaTeX', 'Trace', 'Email', 'Markup', 'Graph');
 // /  --Allow Creation Of Bootable ISO Images--
 // /   Allow or disallow users to create bootable ISO images for multiple target systems.
 // /   The list of supported bootable image formats is contained in the --Supported Bootable ISO Output Formats-- config.php section.
 // /   Creating bootable .iso images is only possible through the Archive conversion process.
-// /   This setting requires that Archive conversions be a member of --Supported Conversion Types-- in config.php.
+// /   This setting requires that Archive conversions be a member of --Allowed Conversion Types-- in config.php.
 // /   This setting requires that the iso format is a member of --Supported Archive Formats-- in config.php.
 // /   If this is set to TRUE, users will be allowed to create bootable .iso files that match the list of supported formats.
 // /   If this is set to FALSE, users will be NOT allowed to create bootable .iso files of any kind.
@@ -1098,23 +1098,23 @@ $AllowBootableIsoImage = TRUE;
 $Font = 'Arial';
 // /  --Allow User Selectable Colors--
 // /   Provide users with the option to adjust which colors are displayed via appending a parameter to the URL.
-// /   Enable or disable dynamic GUI selection via the $_GET['color'] variable.
-// /   If set to TRUE a user will be able to select different colors via $_GET['gui'].
+// /   Enable or disable dynamic color selection via the $_GET['color'] variable.
+// /   If set to TRUE a user will be able to select different colors via $_GET['color'].
 // /   If set to FALSE the --Button Color-- will always be used.
-// /   To submit a $_GET request append ?color=<CODE> to the URL & repalce <CODE> with name of the desired color.
+// /   To submit a $_GET request append ?color=<CODE> to the URL & replace <CODE> with name of the desired color.
 // /   If a user attempts a color that is not available --Button Color-- will be used instead.
 // /   Valid options are TRUE or FALSE.
 // /   Default is TRUE.
 $AllowUserSelectableColor = TRUE;
 // /  --Supported Colors--
 // /   The list of colors that are supported by this application.
-// /   Before adding a supported color be sure to add the matching $ButtonStyle code to styleCore.php for each insalled GUI.
+// /   Before adding a supported color be sure to add the matching $ButtonStyle code to styleCore.php for each installed GUI.
 // /   Errors will occur if you add an element to this array without also adding code to each GUI to support the added color.
 // /   Default is 'red', 'green', 'blue', 'grey', 'orange', 'purple', 'dark'.
 $SupportedColors = array('red', 'green', 'blue', 'grey', 'orange', 'purple', 'dark');
 // /  --Button Color--
 // /   Set the default color scheme to use for buttons.
-// /   Valid options are 'RED', 'GREEN', 'BLUE' or 'GREY'.
+// /   Valid options are 'RED', 'GREEN', 'BLUE', 'GREY', 'ORANGE', 'PURPLE' or 'DARK'.
 // /   Default is BLUE.
 $ButtonStyle = 'BLUE';
 // /  --Spinner Style--
@@ -1125,7 +1125,7 @@ $SpinnerStyle = 6;
 // /  --Spinner Color--
 // /   Set the default color to use for the loading spinner.
 // /   If you would like the spinner to automatically match the rest of the color scheme, set this to $ButtonStyle.
-// /   Valid options are  'RED', 'GREEN', 'BLUE', 'GREY' or '$ButtonStyle'.
+// /   Valid options are 'RED', 'GREEN', 'BLUE', 'GREY', 'ORANGE', 'PURPLE', 'DARK' or $ButtonStyle.
 // /   Default is $ButtonStyle.
 $SpinnerColor = $ButtonStyle;
 // /  --Show Full GUI--
@@ -1143,11 +1143,11 @@ $ShowGUI = TRUE;
 // /   Default is TRUE.
 $ShowFinePrint = TRUE;
 // /  --Terms of Service URL--
-// /   Set the URL to use for the Terms of Service link at te bottom of the GUI.
+// /   Set the URL to use for the Terms of Service link at the bottom of the GUI.
 // /   Only takes effect if --Show Fine Print-- is set to TRUE.
 $TOSURL = 'https://www.honestrepair.net/index.php/terms-of-service/';
 // /  --Privacy Policy URL--
-// /   Set the URL to use for the Privacy Policy link at te bottom of the GUI.
+// /   Set the URL to use for the Privacy Policy link at the bottom of the GUI.
 // /   Only takes effect if --Show Fine Print-- is set to TRUE.
 $PPURL = 'https://www.honestrepair.net/index.php/privacy-policy/';
 // /  --Logo URL--
@@ -1199,6 +1199,7 @@ $GuiMaxWidth = 1400;
 // /   Where no scope can be made, a conversion is given a lower scheduling priority instead, &
 // /   each of its processes a data limit of its memory figure, through prlimit, which needs no
 // /   permission. A process that reaches it is refused the memory & the conversion fails.
+// /   A sandbox's scratch folders, which are memory as well, are held to the same figure.
 // /   Valid options are TRUE or FALSE.
 // /   Default is TRUE.
 $EnablePerConversionLimits = TRUE;
@@ -1213,8 +1214,11 @@ $EnablePerConversionLimits = TRUE;
 // /   Scan's memory is the one figure that is never scaled. Only its processor share is.
 // /   A type that is not listed falls back to --Default Per Conversion Resources--.
 // /   An entry that cannot be read is reported & falls back to the default.
-// /   Valid keys are Document, Spreadsheet, Presentation, Image, Video, Audio, Archive,
-// /   Model, Scad, Drawing, SVG, Subtitle, Stream, OCR, Ebook & Scan.
+// /   Valid keys are the types the sandbox profiles name: Document, Image, Video, Archive, Model, Scad,
+// /   Drawing, SVG, OCR, Ebook, Scan, LaTeX, Markup, Graph, Trace, Data & Email.
+// /   Document covers Spreadsheet & Presentation, which LibreOffice converts under the same profile, &
+// /   Video covers Audio, Subtitle & Stream, which FFMPEG converts under the same one. An entry of theirs is
+// /   read by nothing, so a config.php that names one may lose it or keep it.
 // /   Scan covers BOTH virus scanners, ClamAV & ScanCore.
 // /   Be generous with Scan & treat its memory figure as a floor rather than a target.
 // /   A ClamAV signature database is well over a gigabyte once it is loaded, so a ceiling
@@ -1222,22 +1226,17 @@ $EnablePerConversionLimits = TRUE;
 // /   scan is then reported as a failed scan rather than as a memory problem.
 // /   If scans begin failing on a server where they used to work, raise this first.
 $MaximumPerConversionResources = array(
-  'Document'     => '50,512',
-  'Spreadsheet'  => '50,512',
-  'Presentation' => '50,768',
-  'Image'        => '75,1024',
-  'Video'        => '90,2048',
-  'Audio'        => '50,512',
-  'Archive'      => '50,512',
-  'Model'        => '75,2048',
-  'Scad'         => '75,1024',
-  'Drawing'      => '50,512',
-  'SVG'          => '50,512',
-  'Subtitle'     => '25,256',
-  'Stream'       => '90,2048',
-  'OCR'          => '75,1024',
-  'Ebook'        => '50,768',
-  'Scan'         => '50,2048');
+  'Document' => '50,512',
+  'Image'    => '75,1024',
+  'Video'    => '90,2048',
+  'Archive'  => '50,512',
+  'Model'    => '75,2048',
+  'Scad'     => '75,1024',
+  'Drawing'  => '50,512',
+  'SVG'      => '50,512',
+  'OCR'      => '75,1024',
+  'Ebook'    => '50,768',
+  'Scan'     => '50,2048');
 // /  --Default Per Conversion Resources--
 // /   The ceiling used for any conversion type not named above.
 // /   Same 'processor,memory' format.
@@ -1528,10 +1527,10 @@ $UserSVGOutputArray = array('png', 'pdf', 'ps', 'eps', 'emf', 'wmf', 'svg', 'svg
 // /  --Supported Model Formats--
 // /   This array was offered as both the input list & the output list, which the audio,
 // /   video & vector converters each split in two. The two below carry those directions.
-// /   All three are required. A config missing any of them is refused at startup & no
-// /   command adds a missing setting, so take the shipped file or add them by hand.
-// /   This one remains because other code reads the combined list.
-$UserModelArray = array('stl', 'ply', 'off', '3ds', 'fbx', 'dae', 'gltf', 'glb', 'obj');
+// /   All three are required. A config missing any of them is refused at startup, & root's
+// /   --config --repair adds what is missing.
+// /   This one decides only what may be uploaded.
+$UserModelArray = array('stl', 'ply', 'off', 'fbx', 'gltf', 'glb', 'obj', 'x3d', 'wrl', '3ds', 'dxf');
 // /  --Supported Model Input Formats--
 // /   What a user may upload for a model conversion.
 // /   Every entry must be a format the Model pipeline declares as an input, or the upload is
@@ -1540,15 +1539,27 @@ $UserModelArray = array('stl', 'ply', 'off', '3ds', 'fbx', 'dae', 'gltf', 'glb',
 // /   HRConvert2's own Assimp no importer. An older config.php keeps them here, & the three should go.
 // /   x3d & ctm are written & not read, from v4.3.7, & an older config.php keeps them here & in
 // /   --Supported Model Formats-- too. Both should go.
-$UserModelInputArray = array('stl', 'ply', 'off', '3ds', 'fbx', 'dae', 'gltf', 'glb', 'obj');
+// /   3ds & dae were read by nothing from v4.4.6, when trimesh took MeshLab's place, & an older
+// /   config.php keeps them here & in --Supported Model Formats--. dae should go from both,
+// /   because the pipeline refuses it with error 9005.
+// /   x3d, wrl, 3ds & dxf are read by Blender, through the ModelBlender pipeline, from v4.4.8,
+// /   where the 3D Scenes subsystem is installed. An update by -u brings them from v4.5.0, & a
+// /   config.php kept by hand gains them only by hand, here & in --Supported Model Formats--.
+// /   blend is written & never read, so it is in neither.
+// /   A format taken out of this list is neither converted nor drawn by the Preview operation, so
+// /   a reader can be turned off here.
+$UserModelInputArray = array('stl', 'ply', 'off', 'fbx', 'gltf', 'glb', 'obj', 'x3d', 'wrl', '3ds', 'dxf');
 // /  --Supported Model Output Formats--
 // /   What a user may ask for. This list is longer than the input list & that is the whole
 // /   reason the two are separate.
-// /   wrl is written by MeshLab & read by it poorly, so it is an output & never an input.
-// /   u3d is deliberately absent. MeshLab writes it only through a separate converter
-// /   PyMeshLab does not carry, & a format that works most of the time is worse than one that
-// /   was never offered.
-$UserModelOutputArray = array('stl', 'ply', 'off', '3ds', 'fbx', 'dae', 'gltf', 'glb', 'obj', '3mf', 'x3d', 'dxf', 'x', 'ctm', 'wrl', 'assbin', 'json');
+// /   dxf, wrl & ctm were written by MeshLab until v4.4.6. wrl & ctm are written by nothing now. An
+// /   older config.php keeps them here, & the two should go, as the pipeline refuses each with
+// /   error 9004. u3d was never offered, because MeshLab wrote it only through a separate
+// /   converter, & a format that works most of the time is worse than one never offered.
+// /   blend & dxf are written by Blender, through the ModelBlender pipeline, from v4.4.8, where the
+// /   3D Scenes subsystem is installed. An update by -u brings blend from v4.5.0, & a config.php
+// /   kept by hand gains it only by hand, & keeps dxf.
+$UserModelOutputArray = array('stl', 'ply', 'off', '3ds', 'fbx', 'dae', 'gltf', 'glb', 'obj', '3mf', 'x3d', 'x', 'assbin', 'json', 'blend', 'dxf');
 // /  --Supported SCAD Input Formats--
 // /   What a user may upload. Every entry is a format the Scad pipeline declares
 // /   as an input, so nothing here is offered & then refused.
@@ -1566,7 +1577,8 @@ $UserSubtitleInputArray = array('sub', 'sbv', 'srt', 'sup', 'webvtt', 'wtv', 'om
 // /  --Supported Subtitle Output Formats--.
 // /   ttml is written, from v4.2.8. FFMPEG reads MicroDVD, JACOsub & MPL2 & writes none of them.
 $UserSubtitleOutputArray = array('vtt', 'ssa', 'ass', 'srt', 'ttml');
-// /  --Supported OCR Formats--.
+// /  --Supported OCR Formats--
+// /   What OCR may read. It writes a pdf, or a format --Supported Document Output Formats-- lists.
 $UserPDFWorkArr = array('pdf', 'jpg', 'jpeg', 'png', 'bmp', 'webp', 'gif');
 // /  --Supported Ebook Input Formats--
 // /   The e-book formats a user may convert FROM.

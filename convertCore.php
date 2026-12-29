@@ -12,13 +12,12 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.9.
+// / v4.5.0.
 // / HRConvert2 Convert Core.
 // / This file contains the core logic of the application.
 // /
 // / Hardware Requirements ...
-// / This application requires at least a Raspberry Pi Model B+ or greater.
-// / This application will run on just about any x86 or x64 computer.
+// / See the application's README, where its requirements are kept & checked.
 // /
 // / Dependency Requirements ...
 // / The authoritative list of dependencies is Resources/Engine/depends.php & Resources/Contract/depends.php, the Engine's half & the application's, & nothing else.
@@ -45,7 +44,7 @@ function verifyInstallation() {
   // / Define what version of HRConvert2 this core file represents.
   // / Note that this number does not have to match the version numbers of individual components listed below.
   // / The version of the core is typically several versions ahead of individual component versions. This is normal.
-  $HRConvertVersion = 'v4.4.9';
+  $HRConvertVersion = 'v4.5.0';
   $HRConvertVersion = ltrim($HRConvertVersion, 'vV');
   // / Handed to the Engine here, where it is defined, so there is only ever one copy.
   $EngineApplicationVersion = $HRConvertVersion;
@@ -59,13 +58,13 @@ function verifyInstallation() {
   // / Note that this check looks for the component version to be identical to what is listed below.
   // / A GUI version that does not exactly match the version listed below is not considered acceptable.
   // / This is because Guis are not always guaranteed to be forward or reverse compatible.
-  $RequiredGuiVersion = 'v4.4.9';
+  $RequiredGuiVersion = 'v4.5.0';
   $RequiredGuiVersion = ltrim($RequiredGuiVersion, 'vV');
   // / Define the Language Pack version that this convertCore.php can accept.
   // / Note that this check looks for the component version to be identical to what is listed below.
   // / A Language Pack version that does not exactly match the version listed below is not considered acceptable.
   // / This is because Language Packs are not always guaranteed to be forward or reverse compatible.
-  $RequiredLanguageVersion = 'v4.4.9';
+  $RequiredLanguageVersion = 'v4.5.0';
   $RequiredLanguageVersion = ltrim($RequiredLanguageVersion, 'vV');
   // / No Core Manager version is pinned here. Every manager role is a subcomponent of the
   // / Engine & getAcceptedManagers() inside the Engine pins each one exactly.
@@ -73,23 +72,23 @@ function verifyInstallation() {
   // / This is an exact match. A component built for another core may not be called safely.
   // / Raise this when the Setup Core itself changes.
   // / The configuration model is the Engine's engineConfigModel() & applicationConfigModel() in this file, & their defaults are the two templates, so a new setting raises nothing here.
-  $RequiredSetupCoreVersion = 'v5.1.2ur';
+  $RequiredSetupCoreVersion = 'v5.1.8';
   $RequiredSetupCoreVersion = ltrim($RequiredSetupCoreVersion, 'vV');
   // / The Dependency Core component version this core requires.
   // / This is an EXACT match. A component built for another core may not be called safely.
-  $RequiredDependencyCoreVersion = 'v5.1.0';
+  $RequiredDependencyCoreVersion = 'v5.1.8';
   $RequiredDependencyCoreVersion = ltrim($RequiredDependencyCoreVersion, 'vV');
   // / The dependency manifest version this core requires.
   // / Raise this whenever a dependency is added, removed, or its minimum version moves.
   // / A manifest from another release may name a package that no longer exists.
-  $RequiredDependsVersion = 'v4.4.9';
+  $RequiredDependsVersion = 'v4.5.0';
   $RequiredDependsVersion = ltrim($RequiredDependsVersion, 'vV');
   // / The Pipeline Core component version this core requires.
   // / This is an exact match, because a component built for another core may declare an entry point whose arguments have moved, or capabilities this core cannot honour.
   // / Raise this when the Pipeline Core itself changes & for nothing else.
   // / It is an Engine core, at Resources/Engine/Cores/pipelineCore.php.
   // / The pipelines this application accepts are listed in its contract, in app-engine-config.php, so adding a pipeline or moving one to a new version raises nothing here.
-  $RequiredPipelineCoreVersion = 'v5.1.0ur';
+  $RequiredPipelineCoreVersion = 'v5.1.8';
   $RequiredPipelineCoreVersion = ltrim($RequiredPipelineCoreVersion, 'vV');
   // / The Gate Core component version this core requires, from v4.3.9.
   // / This is an exact match, for the reason every Engine core's is. The Engine loads it after the Pipeline Core, & it runs the gate
@@ -100,12 +99,12 @@ function verifyInstallation() {
   // / The Workflow Core component version this core requires.
   // / This is an exact match, because a component built for another core may call an operation with arguments that have moved.
   // / Raise this when the Workflow Core itself changes & for nothing else. It is an Engine core, at Resources/Engine/Cores/workflowCore.php.
-  $RequiredWorkflowCoreVersion = 'v4.3.1ur';
+  $RequiredWorkflowCoreVersion = 'v5.2.1';
   $RequiredWorkflowCoreVersion = ltrim($RequiredWorkflowCoreVersion, 'vV');
   // / The Authentication Core & Email Core component versions this core requires.
   // / Each is an exact match, for the reason every Engine core's is. The Engine loads them where accounts are on.
   // / They are Engine cores, at Resources/Engine/Cores/authenticationCore.php & Resources/Engine/Cores/emailCore.php.
-  $RequiredAuthenticationCoreVersion = 'v5.1.1ur';
+  $RequiredAuthenticationCoreVersion = 'v5.1.8';
   $RequiredAuthenticationCoreVersion = ltrim($RequiredAuthenticationCoreVersion, 'vV');
   $RequiredEmailCoreVersion = 'v5.0.0';
   $RequiredEmailCoreVersion = ltrim($RequiredEmailCoreVersion, 'vV');
@@ -121,7 +120,7 @@ function verifyInstallation() {
   // / An administrator who edits the Engine by hand loses the edit at the next update. That
   // / is the same bargain every bundled component makes.
   // / --build cannot write this pin, because it runs inside the Engine. Move it by hand.
-  $RequiredEngineVersion = 'v5.1.2ur';
+  $RequiredEngineVersion = 'v5.2.1';
   $RequiredEngineVersion = ltrim($RequiredEngineVersion, 'vV');
   // / The bootstrap script version this core expects, as an exact match.
   // / The Engine compares the script against this, & -fp disables it as root when it differs.
@@ -145,7 +144,7 @@ function verifyInstallation() {
 // / A function to verify that all required POST & GET inputs are properly sanitized.
 function verifyInputs() {
   // / Set variables.
-  global $ShowGUI, $EnableMemoryProtection, $NoGui, $ShowFiles, $FileListOnly, $StreamBaseURL, $UserURLDownload, $LogoURL, $ResolvedLogoURL, $SupportedLanguages, $SupportedColors, $SupportedGuis;
+  global $ShowGUI, $EnableMemoryProtection, $NoGui, $ShowFiles, $FileListOnly, $StreamBaseURL, $UserURLDownload, $LogoURL, $ResolvedLogoURL, $LogoKeepsSession, $SupportedLanguages, $SupportedColors, $SupportedGuis;
   $InputsAreVerified = TRUE;
   $GUI = $Color = $Language = $Token1 = $Token2 = $Height = $Width = $Rotate = $Bitrate = $Method = $Download = $UserFilename = $UserExtension = $Archive = $UserScanType = $IdentifyReport = $IdentifyFilename = $Sort = $WorkflowName = $WorkflowDocument = $WorkflowCheck = $WorkflowExport = $WorkflowPreview = $WorkflowPreviewDocument = $WorkflowStage = $WorkflowStageDescriptions = $RenamePattern = $ConversionFamily = $var = $rawInput = '';
   $variableIsSanitized = $ConvertSelected = $PDFWorkSelected = $FilesToArchive = $FilesToScan = $FilesToDelete = $FilesToIdentify = $FilesToExtract = $FilesToRename = $FilesToStrip = $FilesToMerge = $FilesToSplit = $FilesToPreview = $WorkflowFiles = $logoParts = $logoQuery = array();
@@ -199,8 +198,8 @@ function verifyInputs() {
   if (isset($_POST['conversionFamily'])) list ($ConversionFamily, $variableIsSanitized[$key++]) = sanitize($_POST['conversionFamily'], TRUE);
   // / The logo destination is computed here, where the session values already are.
   // /
-  // / 'preserve-session' is not an address & is never emitted as one. It means build a link
-  // / back to this page carrying what a user has already chosen, so clicking the logo
+  // / 'preserve-session' is not an address & is never emitted as one. It means build the address
+  // / of the upload page carrying what a user has already chosen, so clicking the logo
   // / returns them to a clean page rather than out of the application. This server has no
   // / navigation, so a logo that leaves takes the session with it & the files with that.
   // /
@@ -209,17 +208,26 @@ function verifyInputs() {
   // / installation supports before it is put in a URL. A value that is not in the list is
   // / left out rather than corrected, because a link is not the place to argue with input.
   // /
-  // / The session tokens are deliberately NOT carried. A session belongs to the browser
+  // / The session tokens are deliberately NOT in the address. A session belongs to the browser
   // / that holds it & putting one in a link makes it something that can be copied out of a
   // / history, a referrer header or somebody's shoulder.
+  // / $LogoKeepsSession says that the logo comes back to this application, from v4.5.0, so an interface posts the tokens to the address, as
+  // / its other buttons do. Until then the logo was a link, which carried no tokens, so pressing it began a new session & the files the user
+  // / had uploaded were left behind. A configured address is another site's & is never sent them.
   // /
   // / A configured address is used as written & is required to be http or https. Anything
   // / else falls back to preserving the session, because a logo pointing at javascript: or
   // / data: is a way to run something in a visitor's browser.
+  // / A language that is not text is no language, from v4.5.0, so the default is used & the log says so, as for one that is not installed. An
+  // / interface & a color are looked for by value, where a list is found nowhere, & a language by its key, where a list halted the page.
+  if (!is_string($Language)) {
+    $Language = '';
+    warningEntry('A request carried a language as something other than text, & it was refused.'); }
   $ResolvedLogoURL = 'convertCore.php';
+  $LogoKeepsSession = TRUE;
   if (isset($LogoURL) && strtolower(trim((string)$LogoURL)) !== 'preserve-session') {
     $logoParts = @parse_url(trim((string)$LogoURL));
-    if (is_array($logoParts) && isset($logoParts['scheme']) && in_array(strtolower($logoParts['scheme']), array('http', 'https'), TRUE)) $ResolvedLogoURL = trim((string)$LogoURL);
+    if (is_array($logoParts) && isset($logoParts['scheme']) && in_array(strtolower($logoParts['scheme']), array('http', 'https'), TRUE)) list ($ResolvedLogoURL, $LogoKeepsSession) = array(trim((string)$LogoURL), FALSE);
     else warningEntry('The configured Logo URL is not an http or https address & was refused. The logo will return to this page instead.'); }
   else {
     $logoQuery = array();
@@ -358,11 +366,12 @@ function verifyGui() {
       $GuiToUse = $defaultGui;
       if (in_array($DefaultGui, $SupportedGuis)) $GuiToUse = $DefaultGui; } }
   // / Build the list of candidate GUIs to try, in order of preference.
-  // / The default is appended so a broken or version incompatible GUI has somewhere to fall
-  // / back to. A user cannot choose their way out of a broken GUI, so the fallback is silent
-  // / to them & noisy in the log.
+  // / The administrator's default & then the one this application falls back to are appended, so a broken or version incompatible GUI has
+  // / somewhere to fall back to. The administrator's is tried first, from v4.5.0, as verifyLanguage() tries a language.
+  // / A user cannot choose their way out of a broken GUI, so the fallback is silent to them & noisy in the log.
   $candidateGuis = array($GuiToUse);
-  if ($GuiToUse !== $defaultGui) array_push($candidateGuis, $defaultGui);
+  if (isset($DefaultGui) && in_array($DefaultGui, $SupportedGuis) && !in_array($DefaultGui, $candidateGuis)) array_push($candidateGuis, $DefaultGui);
+  if (!in_array($defaultGui, $candidateGuis)) array_push($candidateGuis, $defaultGui);
   foreach ($candidateGuis as $candidateGui) {
     // / Set the variables to a URL safe relative path to required UI files.
     $GuiToUse = $candidateGui;
@@ -522,26 +531,21 @@ function verifyLanguage() {
 // / The stream output list is the audio & video output lists, so it is made from them once each has been through that.
 function verifyGlobals() {
   // / Set variables.
-  global $InstLoc, $DirSep, $RetryCount, $StopCounter, $SleepTimer, $ConvertGuiCounter1, $File, $FCPlural, $FCPlural1, $FCPlural2, $FCPlural3, $GreenButtonCode, $BlueButtonCode, $RedButtonCode, $PurpleButtonCode, $OrangeButtonCode, $DarkButtonCode, $DefaultButtonCode, $HeaderDisplayed, $UIDisplayed, $FooterDisplayed, $LanguageStringsLoaded, $GUIDisplayed, $GUIDirection, $GUIAlignment, $Alert, $Alert1, $Alert2, $Alert3, $DefaultApps, $DangerousFiles, $ResourcesDir, $BootloadersDir, $ConsolidatedLogFileName, $SupportedConversionTypes, $Allowed, $SupportedFormatCount, $ArchiveArray, $DearchiveArray, $DocumentInputArray, $DocumentOutputArray, $SpreadsheetInputArray, $SpreadsheetOutputArray, $PresentationInputArray, $PresentationOutputArray, $XPSInputArray, $XPSOutputArray, $MediaInputArray, $MediaOutputArray, $VideoInputArray, $VideoOutputArray, $StreamArray, $SVGInputArray, $SVGOutputArray, $ModelArray, $SubtitleInputArray, $SubtitleOutputArray, $PDFWorkArr, $StreamOutputArray, $SCADInputArray, $SCADOutputArray, $EbookInputArray, $EbookOutputArray, $BootableIsoArray, $ImageInputArray, $ImageOutputArray, $DrawingInputArray, $DrawingOutputArray, $ModelInputArray, $ModelOutputArray,
+  global $InstLoc, $DirSep, $SleepTimer, $ConvertGuiCounter1, $File, $FCPlural1, $FCPlural2, $GreenButtonCode, $BlueButtonCode, $RedButtonCode, $PurpleButtonCode, $OrangeButtonCode, $DarkButtonCode, $DefaultButtonCode, $HeaderDisplayed, $UIDisplayed, $FooterDisplayed, $LanguageStringsLoaded, $GUIDisplayed, $GUIDirection, $GUIAlignment, $Alert3, $DangerousFiles, $ResourcesDir, $BootloadersDir, $ConsolidatedLogFileName, $SupportedConversionTypes, $Allowed, $SupportedFormatCount, $ArchiveArray, $DearchiveArray, $DocumentInputArray, $DocumentOutputArray, $SpreadsheetInputArray, $SpreadsheetOutputArray, $PresentationInputArray, $PresentationOutputArray, $XPSInputArray, $XPSOutputArray, $MediaInputArray, $MediaOutputArray, $VideoInputArray, $VideoOutputArray, $StreamArray, $SVGInputArray, $SVGOutputArray, $ModelArray, $SubtitleInputArray, $SubtitleOutputArray, $PDFWorkArr, $StreamOutputArray, $SCADInputArray, $SCADOutputArray, $EbookInputArray, $EbookOutputArray, $BootableIsoArray, $ImageInputArray, $ImageOutputArray, $DrawingInputArray, $DrawingOutputArray, $ModelInputArray, $ModelOutputArray,
     $DataInputArray, $DataOutputArray, $LaTeXInputArray, $LaTeXOutputArray, $TraceInputArray, $TraceOutputArray, $EmailInputArray, $EmailOutputArray, $MarkupInputArray, $MarkupOutputArray, $GraphInputArray, $GraphOutputArray,
     $UserArchiveArray, $UserDearchiveArray, $UserDocumentInputArray, $UserDocumentOutputArray, $UserSpreadsheetInputArray, $UserSpreadsheetOutputArray, $UserXPSInputArray, $UserXPSOutputArray, $UserPresentationInputArray, $UserPresentationOutputArray, $UserImageInputArray, $UserImageOutputArray, $UserMediaInputArray, $UserMediaOutputArray, $UserVideoInputArray, $UserVideoOutputArray, $UserStreamArray, $UserDrawingInputArray, $UserDrawingOutputArray, $UserSVGInputArray, $UserSVGOutputArray, $UserModelArray, $UserModelInputArray, $UserModelOutputArray, $UserSCADInputArray, $UserSCADOutputArray, $UserSubtitleInputArray, $UserSubtitleOutputArray, $UserPDFWorkArr, $UserEbookInputArray, $UserEbookOutputArray, $UserBootableIsoArray, $AllowBootableIsoImage,
     $UserDataInputArray, $UserDataOutputArray, $UserLaTeXInputArray, $UserLaTeXOutputArray, $UserTraceInputArray, $UserTraceOutputArray, $UserEmailInputArray, $UserEmailOutputArray, $UserMarkupInputArray, $UserMarkupOutputArray, $UserGraphInputArray, $UserGraphOutputArray, $EnableMemoryProtection;
   $GlobalsAreVerified = FALSE;
-  // / Pipeline related variables. A pipeline that retries reads how many attempts remain, & how long to wait between them.
+  // / Pipeline related variables. A pipeline that retries reads how long to wait between attempts, & the Pipeline Core counts them.
   $SleepTimer = 0;
-  $StopCounter = $RetryCount;
   // / UI Related variables.
   $ConvertGuiCounter1 = 0;
-  $File = $FCPlural = $FCPlural1 = $FCPlural2 = $FCPlural3 = $GreenButtonCode = $BlueButtonCode = $RedButtonCode = $PurpleButtonCode = $OrangeButtonCode = $DarkButtonCode = $DefaultButtonCode = '';
+  $File = $FCPlural1 = $FCPlural2 = $GreenButtonCode = $BlueButtonCode = $RedButtonCode = $PurpleButtonCode = $OrangeButtonCode = $DarkButtonCode = $DefaultButtonCode = '';
   $HeaderDisplayed = $UIDisplayed = $FooterDisplayed = $LanguageStringsLoaded = $GUIDisplayed = FALSE;
   $GUIDirection = 'ltr';
   $GUIAlignment = 'left';
-  $Alert = 'Cannot convert this file! Try changing the name.';
-  $Alert1 = 'Cannot perform a virus scan on this file!';
-  $Alert2 = 'File Link Copied to Clipboard!';
   $Alert3 = 'Operation Failed!';
   // / Security related variables.
-  $DefaultApps = array('.', '..');
   // / A calibre recipe is a program calibre runs, & an OPF names by path the files it packs, so neither is handled, from v4.2.7.
   $DangerousFiles = array(NULL, '.js', '.php', '.html', '.css', '.phar', '.recipe', '.opf', '..', 'index.php', 'index.html', '--');
   // / Directory related variables.
@@ -649,71 +653,6 @@ function verifyGlobals() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to ask ImageMagick where its configuration actually lives.
-// / Accepts no arguments.
-// / Returns the absolute configuration directory, or an empty string when none is found.
-// / A distribution package puts policy.xml in /etc/ImageMagick-7, & a build from source puts it under its prefix, usually /usr/local/etc/ImageMagick-7.
-// / ImageMagick reports its own configuration path, so it is asked rather than guessed.
-// / Nothing is written there, & it is asked so the policy an earlier release wrote there is found & put back.
-function resolveImageMagickConfigDir() {
-  // / Set variables.
-  global $Verbose, $EnableMemoryProtection;
-  static $cachedDirectory = NULL;
-  $ConfigDirectory = '';
-  $magickBinary = $outputLine = '';
-  $commandOutput = $pathMatches = $candidateDirectories = array();
-  $commandExitCode = 1;
-  $candidateDirectory = '';
-  if ($cachedDirectory !== NULL) $ConfigDirectory = $cachedDirectory;
-  else {
-    $magickBinary = locateDependency('magick');
-    if ($magickBinary === '') $magickBinary = locateDependency('convert');
-    // / -list configure prints CONFIGURE_PATH, which is where this build reads policy.xml.
-    if ($magickBinary !== '') {
-      exec(escapeshellarg($magickBinary).' -list configure 2>&1', $commandOutput, $commandExitCode);
-      if ($commandExitCode === 0) {
-        foreach ($commandOutput as $outputLine) {
-          if ($ConfigDirectory === '' && preg_match('/^CONFIGURE_PATH\s+(\S.*?)\s*$/', (string)$outputLine, $pathMatches)) $ConfigDirectory = rtrim(trim($pathMatches[1]), DIRECTORY_SEPARATOR); } } }
-    // / A build that will not say is looked for in the usual places, newest first.
-    if ($ConfigDirectory === '') {
-      $candidateDirectories = array('/usr/local/etc/ImageMagick-7', '/etc/ImageMagick-7', '/usr/local/etc/ImageMagick-6', '/etc/ImageMagick-6');
-      foreach ($candidateDirectories as $candidateDirectory) {
-        if ($ConfigDirectory === '' && is_dir($candidateDirectory)) $ConfigDirectory = $candidateDirectory; }
-      if ($ConfigDirectory !== '') warningEntry('ImageMagick would not report its configuration path, so '.$ConfigDirectory.' was located by search. Confirm it is the directory this build actually reads.'); }
-    if ($Verbose) logEntry('ImageMagick configuration path: '.($ConfigDirectory === '' ? 'NOT FOUND' : $ConfigDirectory).'.');
-    $cachedDirectory = $ConfigDirectory; }
-  // / The static is never purged. The answer is kept for the life of the process, because ImageMagick is asked by
-  // / running it, & purging a static empties it. It holds a path & nothing secret.
-  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $magickBinary, $outputLine, $commandOutput, $pathMatches, $candidateDirectories, $commandExitCode, $candidateDirectory);
-  return $ConfigDirectory; }
-// / -----------------------------------------------------------------------------------
-
-// / -----------------------------------------------------------------------------------
-// / A function to cover the policy.xml the installed ImageMagick reads, inside one sandbox profile.
-// / Accepts the sandbox profile a conversion is about to run under.
-// / Returns TRUE when that profile now covers the file, & FALSE when ImageMagick named no folder.
-// / The profiles name where a package or a build from source keeps the policy. A build with another
-// / prefix keeps it somewhere else, so ImageMagick is asked, as it is everywhere else, & the answer
-// / joins the profile's Overlays. It is asked as a conversion that needs the answer is about to run,
-// / because asking as every request starts would run ImageMagick for requests that convert nothing.
-function coverResolvedImageMagickPolicy($sandboxProfile) {
-  // / Set variables.
-  global $EngineSandboxProfiles, $DirSep, $EnableMemoryProtection;
-  $PolicyIsCovered = FALSE;
-  $configDirectory = $policyPath = '';
-  $configDirectory = resolveImageMagickConfigDir();
-  if ($configDirectory !== '' && is_array($EngineSandboxProfiles) && isset($EngineSandboxProfiles[$sandboxProfile]) && is_array($EngineSandboxProfiles[$sandboxProfile])) {
-    $policyPath = $configDirectory.$DirSep.'policy.xml';
-    if (!isset($EngineSandboxProfiles[$sandboxProfile]['Overlays']) or !is_array($EngineSandboxProfiles[$sandboxProfile]['Overlays'])) $EngineSandboxProfiles[$sandboxProfile]['Overlays'] = array();
-    if (!isset($EngineSandboxProfiles[$sandboxProfile]['Overlays'][$policyPath])) $EngineSandboxProfiles[$sandboxProfile]['Overlays'][$policyPath] = 'policy.xml';
-    $PolicyIsCovered = TRUE; }
-  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $configDirectory, $policyPath, $sandboxProfile);
-  return $PolicyIsCovered; }
-// / -----------------------------------------------------------------------------------
-
-// / -----------------------------------------------------------------------------------
 // / A function to check the ImageMagick policy each conversion carries, & to take back the one an
 // / earlier release wrote into the host.
 // / Accepts a boolean permitting a change.
@@ -738,7 +677,8 @@ function verifyImageMagickPolicy($mayRepair) {
   $statusRanks = array('none' => 0, 'retired' => 1, 'kept' => 2, 'outdated' => 3, 'refused' => 4);
   list ($answerIsKept, $PolicyIsValid, $PolicyStatus) = policyAnswerMemory('ImageMagick', $mayRepair, '', array());
   if (!$answerIsKept) {
-    $configDirectory = resolveImageMagickConfigDir();
+    // / The shared module that asks ImageMagick is the library's, from v4.5.0, & is loaded here because this is asked before any pipeline is.
+    if (function_exists('loadSharedModule') && loadSharedModule('imageMagickDecoders.php') && function_exists('resolveImageMagickConfigDir')) $configDirectory = resolveImageMagickConfigDir();
     $retireStatus = 'none';
     if ($configDirectory !== '') $policyPaths[] = $configDirectory.$DirSep.'policy.xml';
     $foundPaths = array_merge((array)glob('/etc/ImageMagick-*/policy.xml'), (array)glob('/usr/local/etc/ImageMagick-*/policy.xml'));
@@ -1013,41 +953,6 @@ function applicationHelpInfo() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to load the Files pipeline, which does the work on disk for an upload, a
-// / delete & a file listing.
-// / Accepts nothing. Returns a readiness boolean & the entry point name, in that order.
-// / The Pipeline Core is what loads a pipeline, & loadPipelineCore does not exist at all when
-// / the Pipeline Core is absent or mismatched. Calling it regardless was a fatal error on
-// / every page, because the page lists files, & an installation without the component must
-// / still be served. Every caller already reports a Files pipeline that is not ready.
-function loadFilesPipeline() {
-  // / Set variables.
-  $FilesPipelineIsReady = FALSE;
-  $FilesEntryPoint = '';
-  if (function_exists('loadPipelineCore')) list ($FilesPipelineIsReady, $FilesEntryPoint) = loadPipelineCore('Files');
-  return array($FilesPipelineIsReady, $FilesEntryPoint); }
-// / -----------------------------------------------------------------------------------
-
-// / -----------------------------------------------------------------------------------
-// / A function to decide whether an extension is one this application refuses to touch.
-// / Accepts an extension as getExtension() returns it. Returns TRUE when it is dangerous.
-// / getExtension() returns an extension with no leading dot & $DangerousFiles holds dotted
-// / extensions alongside bare filenames, so a test of one spelling never matched the other.
-// / $Allowed happens to exclude every dangerous format, which was the only reason that was
-// / not a hole. Both spellings are tested here, once, for every caller.
-// / An empty extension matches the NULL entry, so a file with no extension is dangerous.
-function extensionIsDangerous($extension) {
-  // / Set variables.
-  global $DangerousFiles, $EnableMemoryProtection;
-  $ExtensionIsDangerous = FALSE;
-  $lowercaseExtension = strtolower((string)$extension);
-  if (in_array($lowercaseExtension, $DangerousFiles) or in_array('.'.$lowercaseExtension, $DangerousFiles)) $ExtensionIsDangerous = TRUE;
-  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $extension, $lowercaseExtension);
-  return $ExtensionIsDangerous; }
-// / -----------------------------------------------------------------------------------
-
-// / -----------------------------------------------------------------------------------
 // / A function to take every format this application refuses to handle out of a format list config.php holds.
 // / Accepts the list & the name of the setting it came from, in that order. Returns the list in lowercase, without them.
 // / A list offering a refused format would hand a user a button whose request is refused, so it is never offered.
@@ -1067,40 +972,6 @@ function withoutRefusedFormats($formatList, $settingName) {
   // / $OfferedFormats is not purged, because it is the return value.
   purgeSensitiveMemory($EnableMemoryProtection, $refusedFormats, $formatName, $cleanFormat, $formatList, $settingName);
   return $OfferedFormats; }
-// / -----------------------------------------------------------------------------------
-
-// / -----------------------------------------------------------------------------------
-// / A function to list the files in a directory that this application is willing to show.
-// / Accepts the directory. Returns the names of the files, leaving out every dangerous one.
-function getFiles($pathToFiles) {
-  // / Set variables.
-  global $DangerousFiles, $Pipelines, $EnableMemoryProtection;
-  $Files = array();
-  $listedNames = array();
-  $directoryWasRead = FALSE;
-  $candidateName = $candidateExtension = '';
-  $candidateIsDangerous = FALSE;
-  $filesPipelineIsReady = FALSE;
-  $filesEntryPoint = '';
-  // / Listing is the component & filtering is the policy.
-  // / The Files pipeline reads the directory & returns plain names, & which names this application shows is $DangerousFiles, which an engine cannot guess.
-  // / The pipeline omits directories & the dot entries, so nothing here has to.
-  // / A pipeline's code is loaded on demand & is not loaded by enumeration.
-  // / Enumeration reads pipelineConfig.php, & the functions live in pipeline.php, which loadPipelineCore requires.
-  // / So function_exists is asked only after loading, because without that a page render finds no lister & the file list comes back empty.
-  // / loadPipelineCore requires once, so asking every time costs nothing.
-  list ($filesPipelineIsReady, $filesEntryPoint) = loadFilesPipeline();
-  if ($filesPipelineIsReady && function_exists('listFilesInDirectory')) list ($directoryWasRead, $listedNames) = listFilesInDirectory($pathToFiles);
-  else warningEntry('The Files pipeline could not be loaded, so no file list could be built.');
-  if ($directoryWasRead) foreach ($listedNames as $candidateName) {
-    $candidateExtension = getExtension($candidateName);
-    $candidateIsDangerous = FALSE;
-    if (extensionIsDangerous($candidateExtension)) $candidateIsDangerous = TRUE;
-    if (in_array(strtolower($candidateName), $DangerousFiles)) $candidateIsDangerous = TRUE;
-    if (!$candidateIsDangerous) array_push($Files, $candidateName); }
-  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $filesPipelineIsReady, $filesEntryPoint, $pathToFiles, $listedNames, $directoryWasRead, $candidateName, $candidateExtension, $candidateIsDangerous);
-  return $Files; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -1229,6 +1100,45 @@ function secondChoiceNoticeLine($fileName, $lacksWord) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to write the line that tells an interface why a file was not kept, not converted or not kept whole, from v4.5.0.
+// / Accepts the file's name, the kind of reason, & the most there may be of what it held too much of, which is 0 where no number belongs
+// / to the reason, in that order. Returns one line of markup.
+// / An upload's kinds are unsupported, infected & failed. A conversion's are infected, too-many & too-large. A fetch's is cut-short.
+// / An interface that does not know the line passes it by, as it passes by every line that holds a tag, & the name is escaped as
+// / secondChoiceNoticeLine() escapes one. A kind that is no word of lowercase letters & dashes is written as failed.
+function refusalNoticeLine($fileName, $refusalKind, $refusalLimit) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $NoticeLine = $cleanKind = $limitText = '';
+  $cleanKind = (preg_match('/^[a-z][a-z-]{0,23}$/D', (string)$refusalKind) === 1) ? (string)$refusalKind : 'failed';
+  $limitText = ((int)$refusalLimit > 0) ? (string)(int)$refusalLimit : '';
+  $NoticeLine = '<hrc2-notice data-kind="'.$cleanKind.'" data-file="'.str_replace('!', '&#33;', htmlspecialchars((string)$fileName, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')).'" data-limit="'.$limitText.'"></hrc2-notice>';
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $NoticeLine is not purged, because it is a return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $cleanKind, $limitText, $fileName, $refusalKind, $refusalLimit);
+  return $NoticeLine; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to write the lines that tell an interface which files of its request an operation left out, from v4.5.0.
+// / Accepts nothing. Returns a line of markup for each file the Engine's verifyFile() refused, or OCR left out for its format, since this was
+// / last asked, in the order they were.
+// / The core prints them once an operation has named what it made, & before it reports a failure, because reporting one ends the request.
+// / Each has the form secondChoiceNoticeLine() gives its own, with a kind of its own & no word for what a file may lack, so an interface
+// / that reads the one reads the other, & one that knows neither passes both by. The name is escaped as it is there.
+function leftOutNoticeLines() {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $NoticeLines = array();
+  $fileName = '';
+  foreach (takeFilesLeftOut() as $fileName) $NoticeLines[] = '<hrc2-notice data-kind="left-out" data-file="'.str_replace('!', '&#33;', htmlspecialchars((string)$fileName, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')).'" data-lacks=""></hrc2-notice>';
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $NoticeLines is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $fileName);
+  return $NoticeLines; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to name the conversion families & the extensions each reads & writes.
 // / Accepts nothing. Returns each family, keyed by name, as the list it reads, the list it writes & the kinds it is made of, if any, in that order.
 // / The order is significant & Stream must remain last.
@@ -1297,22 +1207,65 @@ function applicationFileTypes() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to say whether a verified pipeline may be offered to a user.
-// / Accepts the pipeline's folder name. Returns TRUE where the tools it cannot run without are installed, from v4.2.1.
-// / The Pipeline Core answers, from what the pipeline declares in $PipelineRequiredDependencies, & never runs a tool to answer.
-// / From v4.4.2 it answers through pipelineMayBeOffered(), so where --Require Current Dependency Approvals-- is TRUE a pipeline is
-// / offered only while its record approves everything it runs as well.
-// / A pipeline is offered wherever the Pipeline Core cannot be asked, as every pipeline was before v4.2.1, so a fault in finding out never hides one that works.
-function pipelineIsOffered($pipelineFolderName) {
+// / A function to ask the Pipeline Core for a list, from v4.5.0, when what it lists became the Engine's own to say.
+// / Accepts the name of the Pipeline Core's function & what that function accepts, in that order. Returns what it returns, & an empty list
+// / where the core that defines it is not loaded, because a page is drawn & a workflow is judged without it.
+function pipelineCoreList($functionName, ...$functionArguments) {
   // / Set variables.
   global $EnableMemoryProtection;
-  $PipelineIsOffered = TRUE;
-  $recordWasRead = FALSE;
-  $unmetRequirements = $lackingApprovals = array();
-  if (function_exists('pipelineMayBeOffered')) list ($PipelineIsOffered, $unmetRequirements, $lackingApprovals, $recordWasRead) = pipelineMayBeOffered($pipelineFolderName);
+  $PipelineCoreList = array();
+  if (function_exists((string)$functionName)) $PipelineCoreList = $functionName(...$functionArguments);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $unmetRequirements, $lackingApprovals, $recordWasRead, $pipelineFolderName);
-  return $PipelineIsOffered; }
+  purgeSensitiveMemory($EnableMemoryProtection, $functionName, $functionArguments);
+  return $PipelineCoreList; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether --Allowed Conversion Types-- in config.php lists every type an operation belongs to.
+// / Accepts the operation's name, as a workflow names it. Returns TRUE where it does, or where the operation belongs to no type.
+// / Archive & Extract belong to the Archive type, Preview to Model, & OCR to OCR & to Document, whose formats it writes.
+// / Whatever runs an operation, offers it to a workflow or draws it on a page asks this, so the three are held to one answer.
+function operationTypeIsAllowed($operationName) {
+  // / Set variables.
+  global $SupportedConversionTypes, $EnableMemoryProtection;
+  $TypeIsAllowed = TRUE;
+  $operationTypes = array();
+  $typeName = '';
+  $operationTypes = array('Archive' => array('Archive'), 'Extract' => array('Archive'), 'OCR' => array('OCR', 'Document'), 'Preview' => array('Model'));
+  foreach (($operationTypes[(string)$operationName] ?? array()) as $typeName) if (!in_array($typeName, (array)$SupportedConversionTypes, TRUE)) $TypeIsAllowed = FALSE;
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $operationTypes, $typeName, $operationName);
+  return $TypeIsAllowed; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether an operation that was asked for may be run, as operationTypeIsAllowed() answers.
+// / Accepts the operation's name. Returns TRUE where it may. Where it may not, the log says that it was asked for & why it was not run.
+// / Each function that runs an operation of a type asks this first, whether a button, a workflow or a caller of the API asked for it.
+function operationMayRun($operationName) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $OperationMayRun = operationTypeIsAllowed($operationName);
+  if (!$OperationMayRun) warningEntry($operationName.' was requested & --Allowed Conversion Types-- in config.php does not list its type, so nothing was done.');
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $operationName);
+  return $OperationMayRun; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether an operation may write the format it was asked for.
+// / Accepts the operation, the format, lowercase, the formats config.php lets it write & the setting that lists them, in that order.
+// / Returns TRUE where it may. Where it may not, the log says what was asked for & which setting does not list it.
+// / An interface & a workflow offer nothing else, so what this refuses is a request that neither of them made.
+function operationMayWrite($operationName, $outputFormat, $allowedFormats, $settingName) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $OperationMayWrite = ($outputFormat !== '' && in_array($outputFormat, (array)$allowedFormats, TRUE));
+  if ($outputFormat === '') warningEntry($operationName.' was requested & no format was named for what it makes, so nothing was done.');
+  else if (!$OperationMayWrite) warningEntry($operationName.' was asked for a file in '.$outputFormat.', which --'.$settingName.'-- in config.php does not list, so nothing was done.');
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $operationName, $outputFormat, $allowedFormats, $settingName);
+  return $OperationMayWrite; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -1369,7 +1322,7 @@ function offeredConversionTypes() {
       if (is_array($pipelineRecord) && (string)($pipelineRecord['Kind'] ?? '') === 'conversion' && pipelineIsOffered($folderName)) $offeredFamilies[(string)($pipelineRecord['Family'] ?? '')] = TRUE; }
     foreach ((array)$SupportedConversionTypes as $conversionType) {
       redeclare($typeFamily, ((string)$conversionType === 'XPS') ? 'Document' : (string)$conversionType);
-      if ($typeFamily === 'OCR') { if (operationPipelineIsOffered('OCR')) $OfferedTypes[] = (string)$conversionType; }
+      if ($typeFamily === 'OCR') { if (operationTypeIsAllowed('OCR') && operationPipelineIsOffered('OCR')) $OfferedTypes[] = (string)$conversionType; }
       else if (isset($offeredFamilies[$typeFamily])) $OfferedTypes[] = (string)$conversionType; } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $pipelineRecord, $offeredFamilies, $folderName, $conversionType, $typeFamily);
@@ -1377,9 +1330,57 @@ function offeredConversionTypes() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to say which of a file's operations an interface offers.
+// / Accepts nothing. Returns each operation, keyed by the name a workflow gives it, as TRUE or FALSE.
+// / Each is an operation pipeline's, & one whose pipeline is missing is not offered, as a workflow does not offer it.
+// / Nor is one whose tools are not installed, from v4.2.1, so Strip Metadata is not drawn where MAT2 is not installed.
+// / Nor is one that belongs to a type config.php does not allow, as operationTypeIsAllowed() says.
+// / A button that could only fail is not drawn, & -v names the pipeline that is missing & the tool it cannot run without.
+// / Rename is the Files pipeline's, & Merge & Split are the PDF pipeline's, each drawn only for a PDF.
+function offeredOperations() {
+  // / Set variables.
+  global $AllowUserVirusScan, $AllowUserIdentify, $EnableMemoryProtection;
+  $OfferedOperations = array();
+  $pdfIsOffered = FALSE;
+  $pdfIsOffered = operationPipelineIsOffered('PDF');
+  $OfferedOperations = array('Scan' => ($AllowUserVirusScan === TRUE && operationPipelineIsOffered('Scan') && count(offeredScanners()) > 0), 'Identify' => ($AllowUserIdentify === TRUE && operationPipelineIsOffered('Identify')),
+    'OCR' => (operationTypeIsAllowed('OCR') && operationPipelineIsOffered('OCR')), 'Archive' => (operationTypeIsAllowed('Archive') && count(archiveOperationFormats()) > 0),
+    'Extract' => (operationTypeIsAllowed('Extract') && count(extractOperationFormats()) > 0),
+    'Rename' => filesPipelineIsInstalled(), 'StripMetadata' => (count(pipelineCoreList('metadataOperationFormats')) > 0), 'Merge' => $pdfIsOffered, 'Split' => $pdfIsOffered,
+    'Preview' => (operationTypeIsAllowed('Preview') && count(pipelineCoreList('previewOperationFormats')) > 0));
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $pdfIsOffered);
+  return $OfferedOperations; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to leave out of a conversion family's list each format no pipeline of the family that may be offered declares, from v4.5.0.
+// / Accepts the family, the list to hold it to, which is Input or Output, & the formats config.php allows, in that order.
+// / Returns the formats allowed that such a pipeline reads, or writes.
+// / Two pipelines make the Model family, & one of them needs Blender, which a server may be without, as the Docker image is. config.php
+// / names the formats only Blender reads & writes, so such a server drew a menu for an x3d in which every choice failed.
+// / Where the Pipeline Core cannot be asked every format is returned, because a fault in finding out must never hide one that works.
+// / What may be uploaded & what a request is judged by are config.php's lists, as ever.
+function offeredFamilyFormats($conversionFamily, $formatList, $allowedFormats) {
+  // / Set variables.
+  global $PipelineCoreActive, $Pipelines, $EnableMemoryProtection;
+  $OfferedFormats = array_values((array)$allowedFormats);
+  $declaredFormats = $pipelineRecord = array();
+  $folderName = '';
+  if (!empty($PipelineCoreActive) && is_array($Pipelines)) {
+    foreach ($Pipelines as $folderName => $pipelineRecord) {
+      if (is_array($pipelineRecord) && (string)($pipelineRecord['Kind'] ?? '') === 'conversion' && (string)($pipelineRecord['Family'] ?? '') === (string)$conversionFamily && is_array($pipelineRecord[(string)$formatList] ?? NULL) && pipelineIsOffered($folderName)) redeclare($declaredFormats, array_merge($declaredFormats, $pipelineRecord[(string)$formatList])); }
+    $OfferedFormats = array_values(array_intersect($OfferedFormats, array_map('strtolower', array_map('strval', $declaredFormats)))); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $declaredFormats, $pipelineRecord, $folderName, $conversionFamily, $formatList, $allowedFormats);
+  return $OfferedFormats; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to name the conversion families a user may be offered, & what each reads & writes.
 // / Accepts nothing. Returns the families applicationConversionFamilies() names, less any offeredConversionTypes() leaves out.
 // / A workflow's Convert offers these, so a step cannot ask for a format no installed tool writes, & leaves out a file no installed tool reads.
+// / The Model family's lists are held to the pipelines that may be offered, from v4.5.0, as offeredFamilyFormats() says.
 function offeredConversionFamilies() {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -1387,6 +1388,7 @@ function offeredConversionFamilies() {
   $familyName = '';
   $offeredTypes = offeredConversionTypes();
   foreach (applicationConversionFamilies() as $familyName => $familyFormats) if (in_array($familyName, $offeredTypes, TRUE)) $OfferedFamilies[$familyName] = $familyFormats;
+  if (isset($OfferedFamilies['Model'])) $OfferedFamilies['Model'] = array(offeredFamilyFormats('Model', 'Input', $OfferedFamilies['Model'][0]), offeredFamilyFormats('Model', 'Output', $OfferedFamilies['Model'][1]));
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $offeredTypes, $familyFormats, $familyName);
   return $OfferedFamilies; }
@@ -1410,27 +1412,9 @@ function filesPipelineIsInstalled() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to list the formats the operation pipelines of one family read or write.
-// / Accepts the family, the list to read, which is Input or Output, & whether to leave out a pipeline that may not be offered, in that order.
-// / Returns every format those pipelines declare in that list, lowercased & each once.
-// / A workflow is checked against every format a family declares & runs only those it may be offered, from v4.2.1,
-// / so a step naming a format whose tool is not installed here is a workflow this server cannot run, & not a mistake in the workflow.
-function operationFamilyFormats($operationFamily, $formatList, $offeredOnly) {
-  // / Set variables.
-  global $PipelineCoreActive, $Pipelines, $EnableMemoryProtection;
-  $FamilyFormats = $pipelineRecord = array();
-  $folderName = '';
-  if (!empty($PipelineCoreActive) && is_array($Pipelines)) foreach ($Pipelines as $folderName => $pipelineRecord) {
-    if (is_array($pipelineRecord) && (string)($pipelineRecord['Kind'] ?? '') === 'operation' && (string)($pipelineRecord['Family'] ?? '') === (string)$operationFamily && is_array($pipelineRecord[(string)$formatList] ?? NULL) && ($offeredOnly !== TRUE or pipelineIsOffered($folderName))) redeclare($FamilyFormats, array_merge($FamilyFormats, $pipelineRecord[(string)$formatList])); }
-  $FamilyFormats = array_values(array_unique(array_map('strtolower', array_map('strval', $FamilyFormats))));
-  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $pipelineRecord, $folderName, $operationFamily, $formatList, $offeredOnly);
-  return $FamilyFormats; }
-// / -----------------------------------------------------------------------------------
-
-// / -----------------------------------------------------------------------------------
 // / A function to list the formats an archive of a selection of files may be made in.
-// / Accepts nothing. Returns the formats config.php offers that the installed Archiver pipeline says it can write, with zip first, & none where it may not be offered.
+// / Accepts nothing. Returns the formats config.php lists that the installed Archiver pipeline says it can write, & none where it may not be
+// / offered or the Archive type is not allowed. zip is the first of them wherever config.php lists it, because a menu begins with the first.
 // / config.php's list serves the Archive pipeline as well, which converts one archive into another & makes a bootable disk
 // / image from an archive holding a bootloader. The Archiver makes neither, so a bootable image is not offered for a selection.
 // / Until v4.1.6 it was, & every file of such a request failed with error 4004.
@@ -1438,11 +1422,24 @@ function archiveOperationFormats() {
   // / Set variables.
   global $ArchiveArray, $EnableMemoryProtection;
   $ArchiveFormats = $configuredFormats = array();
-  $configuredFormats = array_values(array_unique(array_map('strtolower', array_merge(array('zip'), (array)$ArchiveArray))));
-  $ArchiveFormats = array_values(array_intersect($configuredFormats, operationFamilyFormats('Archive', 'Output', TRUE)));
+  if (operationTypeIsAllowed('Archive')) $configuredFormats = array_values(array_unique(array_map('strtolower', (array)$ArchiveArray)));
+  if (in_array('zip', $configuredFormats, TRUE)) redeclare($configuredFormats, array_values(array_unique(array_merge(array('zip'), $configuredFormats))));
+  $ArchiveFormats = array_values(array_intersect($configuredFormats, pipelineCoreList('operationFamilyFormats', 'Archive', 'Output', TRUE)));
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $configuredFormats);
   return $ArchiveFormats; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to list the formats OCR may write.
+// / Accepts nothing. Returns pdf, which OCR writes whatever is listed, & each document format config.php lists as an output.
+// / An interface draws the same, & a workflow & a request are held to it.
+function ocrOperationFormats() {
+  // / Set variables.
+  global $DocumentOutputArray;
+  $OcrFormats = array();
+  $OcrFormats = array_values(array_unique(array_merge(array('pdf'), (array)$DocumentOutputArray)));
+  return $OcrFormats; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -1454,32 +1451,8 @@ function extractOperationFormats() {
   // / Set variables.
   global $DearchiveArray;
   $ExtractFormats = array();
-  $ExtractFormats = array_values(array_intersect(array_values(array_unique(array_map('strtolower', (array)$DearchiveArray))), operationFamilyFormats('Extract', 'Input', TRUE)));
+  $ExtractFormats = array_values(array_intersect(array_values(array_unique(array_map('strtolower', (array)$DearchiveArray))), pipelineCoreList('operationFamilyFormats', 'Extract', 'Input', TRUE)));
   return $ExtractFormats; }
-// / -----------------------------------------------------------------------------------
-
-// / -----------------------------------------------------------------------------------
-// / A function to list the formats metadata may be stripped from.
-// / Accepts nothing. Returns the formats the installed Metadata pipeline says it reads, & none without it or without the tools it cannot run without, MAT2 among them.
-function metadataOperationFormats() {
-  // / Set variables.
-  $MetadataFormats = array();
-  $MetadataFormats = operationFamilyFormats('Metadata', 'Input', TRUE);
-  return $MetadataFormats; }
-// / -----------------------------------------------------------------------------------
-
-// / -----------------------------------------------------------------------------------
-// / A function to list the formats a picture may be drawn of, from v4.4.8.
-// / Accepts nothing. Returns the formats the installed Preview pipeline says it reads that config.php's model input list names too, & none
-// / without it or without Blender.
-// / A format an administrator takes out of --Supported Model Input Formats-- is neither converted nor drawn, so a reader can be turned off
-// / in one place.
-function previewOperationFormats() {
-  // / Set variables.
-  global $ModelInputArray;
-  $PreviewFormats = array();
-  $PreviewFormats = array_values(array_intersect(operationFamilyFormats('Preview', 'Input', TRUE), array_values(array_unique(array_map('strtolower', (array)$ModelInputArray)))));
-  return $PreviewFormats; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -1510,7 +1483,7 @@ function previewOperationFormats() {
 // / See Documentation/ABOUT_WORKFLOWS.txt.
 function applicationOperations() {
   // / Set variables.
-  global $SupportedConversionTypes, $AllowUserIdentify, $AllowUserVirusScan, $DocumentOutputArray, $PDFWorkArr, $ArchiveArray, $EnableMemoryProtection;
+  global $AllowUserIdentify, $AllowUserVirusScan, $PDFWorkArr, $ArchiveArray, $EnableMemoryProtection;
   $OperationRegistry = array();
   $convertOutputs = $convertChoices = $archiveFormats = $archiveChoices = $extractFormats = $ocrFormats = $metadataFormats = $previewFormats = $familyFormats = $scanners = array();
   $familyName = '';
@@ -1520,21 +1493,21 @@ function applicationOperations() {
   redeclare($convertChoices, array_values(array_unique(array_map('strtolower', $convertChoices))));
   $scanners = offeredScanners();
   $archiveFormats = archiveOperationFormats();
-  $archiveChoices = array_values(array_intersect(array_values(array_unique(array_map('strtolower', array_merge(array('zip'), (array)$ArchiveArray)))), operationFamilyFormats('Archive', 'Output', FALSE)));
+  $archiveChoices = array_values(array_intersect(array_values(array_unique(array_map('strtolower', array_merge(array('zip'), (array)$ArchiveArray)))), pipelineCoreList('operationFamilyFormats', 'Archive', 'Output', FALSE)));
   $extractFormats = extractOperationFormats();
-  $metadataFormats = metadataOperationFormats();
-  $previewFormats = previewOperationFormats();
-  $ocrFormats = array_values(array_unique(array_merge(array('pdf'), (array)$DocumentOutputArray)));
+  $metadataFormats = pipelineCoreList('metadataOperationFormats');
+  $previewFormats = pipelineCoreList('previewOperationFormats');
+  $ocrFormats = ocrOperationFormats();
   $OperationRegistry = array(
     'Operations' => array(
       'Convert' => array('Invoke' => 'invokeConvertOperation', 'Budget' => 'conversion', 'Enabled' => (count($convertOutputs) > 0), 'Accepts' => 'convertOperationAccepts', 'Keeps' => 'convertOperationKeeps', 'Modes' => array('each'),
         'Options' => array('Extension' => array('Type' => 'choice', 'Required' => TRUE, 'Choices' => $convertChoices, 'Offered' => $convertOutputs, 'Groups' => convertOperationGroups()), 'Filename' => array('Type' => 'name', 'Default' => ''),
           'Height' => array('Type' => 'integer', 'Default' => 0, 'Minimum' => 0, 'Maximum' => 65535), 'Width' => array('Type' => 'integer', 'Default' => 0, 'Minimum' => 0, 'Maximum' => 65535),
           'Rotate' => array('Type' => 'integer', 'Default' => 0, 'Minimum' => -360, 'Maximum' => 360), 'Bitrate' => array('Type' => 'integer', 'Default' => 0, 'Minimum' => 0, 'Maximum' => 100000))),
-      'Archive' => array('Invoke' => 'invokeArchiveOperation', 'Budget' => 'archive', 'Enabled' => (in_array('Archive', (array)$SupportedConversionTypes, TRUE) && in_array('zip', $archiveFormats, TRUE)), 'Inputs' => array(), 'Modes' => array('together', 'each'),
+      'Archive' => array('Invoke' => 'invokeArchiveOperation', 'Budget' => 'archive', 'Enabled' => (operationTypeIsAllowed('Archive') && count($archiveFormats) > 0), 'Inputs' => array(), 'Modes' => array('together', 'each'),
         'Options' => array('Extension' => array('Type' => 'choice', 'Default' => 'zip', 'Choices' => $archiveChoices, 'Offered' => $archiveFormats), 'Filename' => array('Type' => 'name', 'Default' => 'Workflow_Files'))),
-      'Extract' => array('Invoke' => 'invokeExtractOperation', 'Budget' => 'extract', 'Enabled' => (in_array('Archive', (array)$SupportedConversionTypes, TRUE) && count($extractFormats) > 0), 'Inputs' => $extractFormats, 'Modes' => array('each'), 'Options' => array()),
-      'OCR' => array('Invoke' => 'invokeOcrOperation', 'Budget' => 'OCR', 'Enabled' => (in_array('OCR', (array)$SupportedConversionTypes, TRUE) && in_array('Document', (array)$SupportedConversionTypes, TRUE) && operationPipelineIsOffered('OCR')), 'Inputs' => (array)$PDFWorkArr, 'Modes' => array('each'),
+      'Extract' => array('Invoke' => 'invokeExtractOperation', 'Budget' => 'extract', 'Enabled' => (operationTypeIsAllowed('Extract') && count($extractFormats) > 0), 'Inputs' => $extractFormats, 'Modes' => array('each'), 'Options' => array()),
+      'OCR' => array('Invoke' => 'invokeOcrOperation', 'Budget' => 'OCR', 'Enabled' => (operationTypeIsAllowed('OCR') && operationPipelineIsOffered('OCR')), 'Inputs' => (array)$PDFWorkArr, 'Modes' => array('each'),
         'Options' => array('Extension' => array('Type' => 'choice', 'Default' => 'pdf', 'Choices' => $ocrFormats), 'Method' => array('Type' => 'choice', 'Default' => '0', 'Choices' => array('0', '1', '2')), 'Filename' => array('Type' => 'name', 'Default' => ''))),
       'Identify' => array('Invoke' => 'invokeIdentifyOperation', 'Budget' => 'Identify', 'Enabled' => ($AllowUserIdentify === TRUE && operationPipelineIsOffered('Identify')), 'Inputs' => array(), 'Modes' => array('together'),
         'Options' => array('Report' => array('Type' => 'boolean', 'Default' => TRUE), 'Filename' => array('Type' => 'name', 'Default' => 'User_Identify_Report'))),
@@ -1548,7 +1521,7 @@ function applicationOperations() {
       'Merge' => array('Invoke' => 'invokeMergeOperation', 'Budget' => 'merge', 'Enabled' => operationPipelineIsOffered('PDF'), 'Inputs' => array('pdf'), 'Modes' => array('together'),
         'Options' => array('Filename' => array('Type' => 'name', 'Default' => 'Merged'))),
       'Split' => array('Invoke' => 'invokeSplitOperation', 'Budget' => 'split', 'Enabled' => operationPipelineIsOffered('PDF'), 'Inputs' => array('pdf'), 'Modes' => array('each'), 'Options' => array()),
-      'Preview' => array('Invoke' => 'invokePreviewOperation', 'Budget' => 'preview', 'Enabled' => (count($previewFormats) > 0), 'Inputs' => $previewFormats, 'Modes' => array('each'),
+      'Preview' => array('Invoke' => 'invokePreviewOperation', 'Budget' => 'preview', 'Enabled' => (operationTypeIsAllowed('Preview') && count($previewFormats) > 0), 'Inputs' => $previewFormats, 'Modes' => array('each'),
         'Options' => array('Extension' => array('Type' => 'choice', 'Default' => 'jpg', 'Choices' => array('jpg', 'webp')), 'Renderer' => array('Type' => 'choice', 'Default' => 'workbench', 'Choices' => array('workbench', 'cycles')),
           'Filename' => array('Type' => 'name', 'Default' => '')))),
     'FileTypes' => applicationFileTypes(),
@@ -1622,14 +1595,14 @@ function convertOperationKeeps($fileExtension, $operationOptions) {
 // / The groups are drawn from the lists the families are, so every format Convert writes is in at least one of them.
 function convertOperationGroups() {
   // / Set variables.
-  global $DocumentOutputArray, $XPSOutputArray, $SpreadsheetOutputArray, $PresentationOutputArray, $ImageOutputArray, $MediaOutputArray, $VideoOutputArray, $ArchiveArray, $EbookOutputArray, $ModelOutputArray, $DrawingOutputArray, $SVGOutputArray, $SubtitleOutputArray, $SCADOutputArray, $StreamArray,
+  global $DocumentOutputArray, $XPSOutputArray, $SpreadsheetOutputArray, $PresentationOutputArray, $ImageOutputArray, $MediaOutputArray, $VideoOutputArray, $ArchiveArray, $EbookOutputArray, $ModelOutputArray, $DrawingOutputArray, $SVGOutputArray, $SubtitleOutputArray, $SCADOutputArray, $StreamOutputArray,
     $TraceOutputArray, $DataOutputArray, $LaTeXOutputArray, $EmailOutputArray, $MarkupOutputArray, $GraphOutputArray, $EnableMemoryProtection;
   $ConvertGroups = array();
   $groupName = '';
   $groupFormats = $groupLists = array();
   $groupLists = array('Document' => array_merge((array)$DocumentOutputArray, (array)$XPSOutputArray), 'Spreadsheet' => $SpreadsheetOutputArray, 'Presentation' => $PresentationOutputArray, 'Image' => $ImageOutputArray,
     'Audio' => $MediaOutputArray, 'Video' => $VideoOutputArray, 'Archive' => $ArchiveArray, 'Ebook' => $EbookOutputArray, 'Model' => $ModelOutputArray, 'Drawing' => $DrawingOutputArray,
-    'Vector' => array_merge((array)$SVGOutputArray, (array)$TraceOutputArray), 'Subtitle' => $SubtitleOutputArray, 'Scad' => $SCADOutputArray, 'Stream' => $StreamArray,
+    'Vector' => array_merge((array)$SVGOutputArray, (array)$TraceOutputArray), 'Subtitle' => $SubtitleOutputArray, 'Scad' => $SCADOutputArray, 'Stream' => $StreamOutputArray,
     'Data' => $DataOutputArray, 'LaTeX' => $LaTeXOutputArray, 'Email' => $EmailOutputArray, 'Markup' => $MarkupOutputArray, 'Graph' => $GraphOutputArray);
   foreach ($groupLists as $groupName => $groupFormats) if (is_array($groupFormats) && count($groupFormats) > 0) $ConvertGroups[$groupName] = array_values(array_unique(array_map('strtolower', array_map('strval', $groupFormats))));
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
@@ -1643,11 +1616,14 @@ function convertOperationGroups() {
 // / Returns whether any file converted, whether anything went wrong, the names it made & what it found, in that order.
 // / What it found is SecondChoice, from v4.4.9, where a pipeline made a file after the first choice failed on it: each such file's name, as
 // / File, & the word its pipeline gives for what it may lack, as Lacks, which may be empty. Where no file was made that way it finds nothing.
+// / It is Refused too, from v4.5.0, where a file was not converted for a reason a user can act on: each such file's name, as File, the kind of
+// / reason, as Kind, & the most there may be of what it held too much of, as Limit, which is 0 where no number belongs to the reason. Where one of
+// / them was infected it finds Halt as well, which is threat, so a workflow ends & says why.
 // / A size, a rotation or a bitrate of 0 is passed on as none, which is what a page sends when a user leaves one alone.
 // / Family is the conversion family a menu sends, from v4.2.8. A workflow names none, & its files are converted by the first family that can.
 function invokeConvertOperation($selectedFiles, $operationOptions) {
   // / Set variables.
-  global $SecondChoiceFiles, $EnableMemoryProtection;
+  global $SecondChoiceFiles, $ConversionRefusals, $EnableMemoryProtection;
   $OperationSucceeded = $OperationErrors = FALSE;
   $ProducedFiles = $OperationFindings = array();
   $optionValues = array();
@@ -1657,6 +1633,10 @@ function invokeConvertOperation($selectedFiles, $operationOptions) {
   list ($OperationSucceeded, $OperationErrors, $ProducedFiles) = convertFiles($selectedFiles, $optionValues['Filename'], $optionValues['Extension'], $optionValues['Height'], $optionValues['Width'], $optionValues['Rotate'], $optionValues['Bitrate'], $optionValues['Family']);
   // / A file a second choice made is told to the user, from v4.4.9, as convertFiles() recorded it.
   if (is_array($SecondChoiceFiles) && count($SecondChoiceFiles) > 0) $OperationFindings['SecondChoice'] = array_values($SecondChoiceFiles);
+  // / So is a file that was refused for a reason a user can act on, from v4.5.0. An infected one ends a workflow, as Scan's finding one does.
+  if (is_array($ConversionRefusals) && count($ConversionRefusals) > 0) {
+    $OperationFindings['Refused'] = array_values($ConversionRefusals);
+    if (in_array('infected', array_column($ConversionRefusals, 'Kind'), TRUE)) $OperationFindings['Halt'] = 'threat'; }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $optionValues, $numericName, $selectedFiles, $operationOptions);
   return array($OperationSucceeded, $OperationErrors, $ProducedFiles, $OperationFindings); }
@@ -1668,20 +1648,23 @@ function invokeConvertOperation($selectedFiles, $operationOptions) {
 // / Archiving a selection is the Archiver pipeline's, from v4.1.6, & this dispatches to it as the OCR & Identify adapters dispatch to theirs.
 // / Returns whether any file was archived, whether anything went wrong, the archives it made & what it found, which is nothing, in that order.
 // / A Filename puts every file into one archive of that name, & an empty one archives each file under its own name.
+// / An archive is made only in a format --Supported Archive Formats-- in config.php lists.
 function invokeArchiveOperation($selectedFiles, $operationOptions) {
   // / Set variables.
-  global $PipelineCoreActive, $EnableMemoryProtection;
+  global $PipelineCoreActive, $ArchiveArray, $EnableMemoryProtection;
   $OperationSucceeded = $OperationErrors = FALSE;
   $ProducedFiles = $OperationFindings = array();
   $operationOutput = array();
-  if (!$PipelineCoreActive or !function_exists('runOperationPipeline')) {
+  $outputFormat = strtolower((string)($operationOptions['Extension'] ?? 'zip'));
+  if (!operationMayRun('Archive') or !operationMayWrite('Archive', $outputFormat, $ArchiveArray, 'Supported Archive Formats')) $OperationErrors = TRUE;
+  else if (!$PipelineCoreActive or !function_exists('runOperationPipeline')) {
     $OperationErrors = TRUE;
     errorEntry('Archive was requested but no Archiver pipeline is installed!', 34006, FALSE); }
   else {
-    list ($OperationSucceeded, $OperationErrors, $operationOutput) = runOperationPipeline('Archive', $selectedFiles, (string)($operationOptions['Filename'] ?? ''), strtolower((string)($operationOptions['Extension'] ?? 'zip')), '');
+    list ($OperationSucceeded, $OperationErrors, $operationOutput) = runOperationPipeline('Archive', $selectedFiles, (string)($operationOptions['Filename'] ?? ''), $outputFormat, '');
     if (is_array($operationOutput)) $ProducedFiles = array_values(array_filter($operationOutput, 'is_string')); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $operationOutput, $selectedFiles, $operationOptions);
+  purgeSensitiveMemory($EnableMemoryProtection, $operationOutput, $outputFormat, $selectedFiles, $operationOptions);
   return array($OperationSucceeded, $OperationErrors, $ProducedFiles, $OperationFindings); }
 // / -----------------------------------------------------------------------------------
 
@@ -1697,7 +1680,8 @@ function invokeExtractOperation($selectedFiles, $operationOptions) {
   $OperationSucceeded = $OperationErrors = FALSE;
   $ProducedFiles = $OperationFindings = array();
   $operationOutput = array();
-  if (!$PipelineCoreActive or !function_exists('runOperationPipeline')) {
+  if (!operationMayRun('Extract')) $OperationErrors = TRUE;
+  else if (!$PipelineCoreActive or !function_exists('runOperationPipeline')) {
     $OperationErrors = TRUE;
     errorEntry('Extract was requested but no Extractor pipeline is installed!', 34006, FALSE); }
   else {
@@ -1713,20 +1697,33 @@ function invokeExtractOperation($selectedFiles, $operationOptions) {
 // / Accepts the files & the options, which are Extension, Method & Filename.
 // / Returns whether any file was read, whether anything went wrong, the names it made & what it found, which is nothing, in that order.
 // / OCR is an operation pipeline, & there is no built in fallback for it, so a missing OCR pipeline is reported rather than read as an OCR run that produced nothing.
+// / It reads only a file whose format --Supported OCR Formats-- in config.php lists, & writes only what ocrOperationFormats() lists. A file it
+// / does not read is left out, with a warning that names it, & the rest are read.
 function invokeOcrOperation($selectedFiles, $operationOptions) {
   // / Set variables.
-  global $PipelineCoreActive, $EnableMemoryProtection;
-  $OperationSucceeded = $OperationErrors = FALSE;
+  global $PipelineCoreActive, $PDFWorkArr, $FilesLeftOut, $EnableMemoryProtection;
+  $OperationSucceeded = $OperationErrors = $filesWereLeftOut = FALSE;
   $ProducedFiles = $OperationFindings = array();
-  $operationOutput = array();
-  if (!$PipelineCoreActive or !function_exists('runOperationPipeline')) {
+  $operationOutput = $readableFiles = array();
+  $selectedFile = '';
+  $outputFormat = strtolower((string)($operationOptions['Extension'] ?? 'pdf'));
+  if (!operationMayRun('OCR') or !operationMayWrite('OCR', $outputFormat, ocrOperationFormats(), 'Supported Document Output Formats')) $OperationErrors = TRUE;
+  else if (!$PipelineCoreActive or !function_exists('runOperationPipeline')) {
     $OperationErrors = TRUE;
     errorEntry('OCR was requested but no OCR pipeline is installed & this core has no built in OCR!', 34006, FALSE); }
   else {
-    list ($OperationSucceeded, $OperationErrors, $operationOutput) = runOperationPipeline('OCR', $selectedFiles, (string)($operationOptions['Filename'] ?? ''), strtolower((string)($operationOptions['Extension'] ?? 'pdf')), (string)($operationOptions['Method'] ?? '0'));
+    foreach ((array)$selectedFiles as $selectedFile) {
+      if (is_string($selectedFile) && in_array(getExtension($selectedFile), (array)$PDFWorkArr, TRUE)) $readableFiles[] = $selectedFile;
+      else {
+        $filesWereLeftOut = TRUE;
+        // / The answer names it, as it names a file verifyFile() refused.
+        if (is_string($selectedFile)) $FilesLeftOut[] = $selectedFile;
+        warningEntry('The file '.(is_string($selectedFile) ? $selectedFile : '').' was left out of OCR, because --Supported OCR Formats-- in config.php does not list its format.'); } }
+    if (count($readableFiles) > 0) list ($OperationSucceeded, $OperationErrors, $operationOutput) = runOperationPipeline('OCR', $readableFiles, (string)($operationOptions['Filename'] ?? ''), $outputFormat, (string)($operationOptions['Method'] ?? '0'));
+    if ($filesWereLeftOut) $OperationErrors = TRUE;
     if (is_array($operationOutput)) $ProducedFiles = array_values($operationOutput); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $operationOutput, $selectedFiles, $operationOptions);
+  purgeSensitiveMemory($EnableMemoryProtection, $operationOutput, $readableFiles, $selectedFile, $filesWereLeftOut, $outputFormat, $selectedFiles, $operationOptions);
   return array($OperationSucceeded, $OperationErrors, $ProducedFiles, $OperationFindings); }
 // / -----------------------------------------------------------------------------------
 
@@ -1871,7 +1868,8 @@ function invokePreviewOperation($selectedFiles, $operationOptions) {
   global $EnableMemoryProtection;
   $OperationSucceeded = $OperationErrors = FALSE;
   $ProducedFiles = $OperationFindings = array();
-  list ($OperationSucceeded, $OperationErrors, $ProducedFiles) = dispatchOperationPipeline('Preview', 'Preview', $selectedFiles, (string)($operationOptions['Filename'] ?? ''), (string)($operationOptions['Extension'] ?? 'jpg'), (string)($operationOptions['Renderer'] ?? 'workbench'));
+  if (!operationMayRun('Preview')) $OperationErrors = TRUE;
+  else list ($OperationSucceeded, $OperationErrors, $ProducedFiles) = dispatchOperationPipeline('Preview', 'Preview', $selectedFiles, (string)($operationOptions['Filename'] ?? ''), (string)($operationOptions['Extension'] ?? 'jpg'), (string)($operationOptions['Renderer'] ?? 'workbench'));
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $selectedFiles, $operationOptions);
   return array($OperationSucceeded, $OperationErrors, $ProducedFiles, $OperationFindings); }
@@ -2355,26 +2353,13 @@ function convert($type, $pathname, $newPathname, $extension, $height, $width, $r
   $inputExtension = getExtension($pathname);
   // / Check that the required conversion type is allowed.
   if (in_array($type, $SupportedConversionTypes)) {
-    // / Try the pipeline manager first, then fall back to the built in routing.
-    // / A subsystem that can fall back must fall back before it errors. The routing below
-    // / is the local fallback that configuration cannot overwrite, so a missing, unreadable
-    // / or version mismatched Pipeline Core costs an installation nothing but a warning.
-    // /
-    // / The question is whether a pipeline serves this conversion, not whether the manager
-    // / LOADED. Those are different questions & asking the wrong one is how a working
-    // / installation loses a conversion it has always been able to perform.
-    // / A manager that verified an Ebook pipeline is ACTIVE, & it has nothing whatsoever to
-    // / say about txt to rtf. Handing that conversion to it anyway produced a warning about
-    // / no Document pipeline claiming the pair, followed by error 21, on an installation
-    // / whose built in Document converter was sitting right there the entire time.
-    // /
-    // / So the family, the input extension & the output extension are ALL asked about
-    // / before dispatch. A family that is not served falls through to the routing below &
-    // / converts exactly as it did before this component existed.
+    // / Ask whether an installed pipeline serves this conversion, & hand it over where one does.
+    // / That is a different question from whether the Pipeline Core LOADED. One that verified an Ebook pipeline is active, & has nothing to say
+    // / about txt to rtf. So the family, the input extension & the output extension are ALL asked about before dispatch.
     if ($PipelineCoreActive && function_exists('familyHasPipeline')) $pipelineServesThisConversion = familyHasPipeline($type, $inputExtension, $extension);
     if ($pipelineServesThisConversion) list ($ConversionSuccess, $ConversionErrors, $newPathname, $extension, $UserFilename, $WorkerPID) = runConversion($type, $pathname, $newPathname, $extension, $height, $width, $rotate, $bitrate);
     // / Every conversion family has a pipeline, & this file converts nothing on its own.
-    // / There is no built in dispatcher to fall back to, so a family with no installed pipeline is reported here rather than failing silently.
+    // / There is nothing here to fall back to, so a family with no installed pipeline is reported here rather than failing silently.
     // / Restoring a converter to this file is not the fix for this error.
     // / Repair the pipeline folder, & run with -v to read the warnings above this line, which name the folder that was refused & the reason.
     // / A request for the format a file already has is refused for what it is, because no pipeline claims one.
@@ -2391,185 +2376,16 @@ function convert($type, $pathname, $newPathname, $extension, $height, $width, $r
       $WaitForStream = TRUE;
       $StreamPID = $WorkerPID;
       $StreamOutputPath = $newPathname; } }
+  // / A type config.php does not allow is refused, & the log says so, as operationMayRun() says it of an operation.
+  else {
+    $ConversionErrors = TRUE;
+    warningEntry($type.' was requested & --Allowed Conversion Types-- in config.php does not list its type, so nothing was done.'); }
   // / An entry point that returned nothing usable in the filename slot still has to hand the
   // / core a name, because an undefined value becomes a warning inside an AJAX response.
   if (!is_string($UserFilename) or $UserFilename === '') $UserFilename = basename($newPathname);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $pipelineServesThisConversion, $inputExtension, $WorkerPID, $type, $pathname, $height, $width, $rotate, $bitrate);
   return array($ConversionSuccess, $ConversionErrors, $newPathname, $extension, $UserFilename); }
-// / -----------------------------------------------------------------------------------
-
-// / -----------------------------------------------------------------------------------
-// / A function to find a name for an output that nothing in its folder already has.
-// / Accepts the folder, the name the output was asked for without its extension, & the extension.
-// / A taken name is given _1 before its extension, then _2, & so on.
-// / The suffix is an underscore & a number, because sanitize() turns a space & brackets into exactly that.
-// / Returns whether a free name was found, the free path & the free name, in that order.
-function findFreeOutputName($directory, $baseName, $extension) {
-  // / Set variables.
-  global $EnableMemoryProtection;
-  $NameWasFound = FALSE;
-  $FreePathname = $FreeName = $candidateName = $candidatePathname = '';
-  $suffixNumber = 0;
-  // / A session never holds this many copies of one name, so reaching the limit means something is wrong.
-  $suffixLimit = 1000;
-  for ($suffixNumber = 1; $suffixNumber <= $suffixLimit && !$NameWasFound; $suffixNumber++) {
-    // / Each candidate replaces the one before it through redeclare(), so a name that was taken is shredded rather than left behind.
-    // / sanitizeString() is what sanitize() runs on one string, & it returns the string alone, which redeclare() can take.
-    redeclare($candidateName, sanitizeString($baseName.'_'.$suffixNumber.'.'.$extension, TRUE));
-    redeclare($candidatePathname, sanitizeString($directory.$candidateName, FALSE));
-    clearstatcache(TRUE, $candidatePathname);
-    // / A link is a taken name even when it resolves nowhere, because writing to it would follow it.
-    if (!file_exists($candidatePathname) && !is_link($candidatePathname)) {
-      $NameWasFound = TRUE;
-      $FreeName = $candidateName;
-      $FreePathname = $candidatePathname; } }
-  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $directory, $baseName, $extension, $candidateName, $candidatePathname, $suffixNumber, $suffixLimit);
-  return array($NameWasFound, $FreePathname, $FreeName); }
-// / -----------------------------------------------------------------------------------
-
-// / -----------------------------------------------------------------------------------
-// / A function to put a file an operation made into the session, under the name given or the next free one.
-// / Accepts the file's path & the name to give it, in that order.
-// / Returns whether it was placed, the name it was placed under & whether its name or its format was refused, in that order.
-// / A name is held to what an upload's is. It is sanitized, & a name or a format this application refuses to show or to handle is refused here too.
-// / A name already taken is given _1 before its extension, then _2, & so on, by findFreeOutputName(), as an output is.
-// / Nothing in the session is ever written over. A name is taken by linking the file to it, which fails rather than replaces when the name was taken in the meantime.
-// / A file on another filesystem cannot be linked to, as where a signed in user's files are on another disk. The kernel's
-// / copyFileWithoutFollowing() copies it into the session first, from v4.4.9, under a name nothing could know, & the copy takes the name.
-// / A filesystem that cannot link falls back to a rename of that copy, once the name is found to be free.
-// / The Archive, Extractor, Metadata, PDF & Preview pipelines each place what they make through it, from a folder of their own beside the session's.
-// / A placed file is given the time it was placed, from v4.2.3, as an upload is. A file an archive held keeps the time the archive gave it,
-// / so a signed in user's lifetime, which counts from a file's time, would have removed a file extracted a moment before.
-// / It is given its time & its permissions where it was made, from v4.4.9, before it has a name in the session. Only a plain file is placed.
-function placeSessionFile($sourcePath, $fileName) {
-  // / Set variables.
-  global $Verbose, $ConvertDir, $Allowed, $DangerousFiles, $PermissionLevels, $EnableMemoryProtection;
-  $FileWasPlaced = $NameWasRefused = FALSE;
-  $PlacedName = '';
-  $cleanName = $fileExtension = $baseName = $candidateName = $candidatePath = $freePath = $heldPath = $copyNotice = '';
-  $nameIsSanitized = $nameWasFound = $fileWasCopied = FALSE;
-  $attemptNumber = 0;
-  list ($cleanName, $nameIsSanitized) = sanitize((string)$fileName, TRUE);
-  if ($nameIsSanitized && is_string($cleanName)) $fileExtension = getExtension($cleanName);
-  if (!$nameIsSanitized or !is_string($cleanName) or $cleanName === '' or $cleanName === '.' or $cleanName === '..' or strtolower($cleanName) === 'index.html' or in_array(strtolower($cleanName), (array)$DangerousFiles) or extensionIsDangerous($fileExtension) or !in_array($fileExtension, (array)$Allowed)) $NameWasRefused = TRUE;
-  else if (is_file((string)$sourcePath) && !is_link((string)$sourcePath)) {
-    $baseName = (string)pathinfo($cleanName, PATHINFO_FILENAME);
-    $candidateName = $cleanName;
-    @chmod((string)$sourcePath, $PermissionLevels);
-    @touch((string)$sourcePath);
-    // / What is given the name, which is the file itself until it is found that it has to be copied.
-    $heldPath = (string)$sourcePath;
-    for ($attemptNumber = 0; $attemptNumber < 5 && !$FileWasPlaced; $attemptNumber++) {
-      redeclare($candidatePath, $ConvertDir.$candidateName);
-      clearstatcache(TRUE, $candidatePath);
-      // / A name that is taken, or that a link holds, is passed over for the next free one.
-      if (file_exists($candidatePath) or is_link($candidatePath)) {
-        // / The name before it is shredded first, as redeclare() would, because a list() cannot pass through redeclare().
-        purgeSensitiveMemory($EnableMemoryProtection, $candidateName, $freePath);
-        list ($nameWasFound, $freePath, $candidateName) = findFreeOutputName($ConvertDir, $baseName, $fileExtension);
-        if (!$nameWasFound) break;
-        redeclare($candidatePath, $freePath); }
-      if (@link($heldPath, $candidatePath)) $FileWasPlaced = TRUE;
-      else {
-        clearstatcache(TRUE, $candidatePath);
-        // / A name that was taken in the meantime is passed over by the next attempt. Where it is still free, it is the file that cannot be linked.
-        if (file_exists($candidatePath) or is_link($candidatePath)) continue;
-        if ($fileWasCopied) $FileWasPlaced = @rename($heldPath, $candidatePath);
-        else {
-          redeclare($heldPath, $ConvertDir.'.placed-'.bin2hex(random_bytes(8)));
-          list ($fileWasCopied, $copyNotice) = copyFileWithoutFollowing((string)$sourcePath, $heldPath, $PermissionLevels);
-          // / A file that could not be copied once is not tried again.
-          if (!$fileWasCopied) {
-            if ($Verbose) logEntry('The file '.$candidateName.' was not placed in the session. '.$copyNotice);
-            break; } } } }
-    // / The copy has done its work, & the file is no longer needed once it is placed.
-    if ($fileWasCopied) @unlink($heldPath);
-    if ($FileWasPlaced) {
-      @unlink((string)$sourcePath);
-      $PlacedName = $candidateName; } }
-  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $cleanName, $fileExtension, $baseName, $candidateName, $candidatePath, $freePath, $heldPath, $copyNotice, $nameIsSanitized, $nameWasFound, $fileWasCopied, $attemptNumber, $sourcePath, $fileName);
-  return array($FileWasPlaced, $PlacedName, $NameWasRefused); }
-// / -----------------------------------------------------------------------------------
-
-// / -----------------------------------------------------------------------------------
-// / A function to verify files before performing operations on them.
-// / Accepts the file, the output name & extension the user asked for, & three switches.
-// / $clean removes a stale staged copy & gives an output whose name is taken the next free one.
-// / $copy stages the file in the temporary location & $skip tolerates a file that was not staged.
-// / A caller that adds to an output it already named passes $clean as FALSE, so the name stays.
-// / Returns a verification boolean, the staged path, the original path, the original
-// / extension, the output path & the output name, in that order.
-// / A file this refuses is skipped rather than halted on. Every caller reports a file that
-// / failed verification & moves on, so a bad name costs that file & nothing else.
-function verifyFile($file, $UserFilename, $UserExtension, $clean, $copy, $skip) {
-  // / Set variables.
-  global $ConvertDir, $ConvertTempDir, $Allowed, $Verbose, $EnableMemoryProtection;
-  $FileIsVerified = $Pathname = $OldPathname = $NewPathname = $variableIsSanitized = $freeNameWasFound = $fileWasCopied = FALSE;
-  $outputBaseName = $requestedName = $requestedPathname = $freePathname = $freeName = $copyNotice = '';
-  // / If the $UserFilename is blank then use the original filename instead.
-  $OldExtension = getExtension($file);
-  if ($UserFilename === '') $UserFilename = trim(str_replace('.'.$OldExtension, '', $file), '.');
-  // / Check to make sure all iteration specific required variables are properly sanitized.
-  list ($file, $variableIsSanitized) = sanitize($file, FALSE);
-  list ($Pathname, $variableIsSanitized) = sanitize($ConvertTempDir.$file, FALSE);
-  list ($OldPathname, $variableIsSanitized) = sanitize($ConvertDir.$file, FALSE);
-  // / Check if the selected file is safe to handle.
-  if (in_array(strtolower($UserExtension), $Allowed) or $UserExtension == '') if (in_array(strtolower($OldExtension), $Allowed) && !extensionIsDangerous($OldExtension) && $file !== '.' && $file !== '..' && $file !== 'index.html') $FileIsVerified = TRUE;
-  // / A file refused here is a request this application handled correctly, so it is a
-  // / warning rather than error 14000, which halted every request that carried one.
-  if (!$FileIsVerified) warningEntry('The file '.$file.' failed first stage validation & was refused.');
-  if ($FileIsVerified) {
-    if ($Verbose && file_exists($Pathname) && $clean) logEntry('Deleting stale file '.$Pathname.'.');
-    // / Remove the temp file if one already exists.
-    if (file_exists($Pathname) && $clean) @unlink($Pathname);
-    // / Check to make sure that the stale file was deleted if required or creating a new one will cause problems.
-    if (file_exists($Pathname) && $clean) errorEntry('Could not delete stale file '.$Pathname.'!', 14001, TRUE);
-    if ($Verbose && file_exists($OldPathname) && $copy) logEntry('Copying file '.$file.' to '.$Pathname.'.');
-    // / Copy the file to the working directory.
-    // / From v4.4.9 only a plain file with one name is copied, from the handle checked to be the file examined, by the kernel's
-    // / copyFileWithoutFollowing(). Anything else is refused with a warning, as a file that fails first stage validation is, &
-    // / the caller reports it under its own number.
-    if ($copy && (file_exists($OldPathname) or is_link($OldPathname))) {
-      list ($fileWasCopied, $copyNotice) = copyFileWithoutFollowing($OldPathname, $Pathname, 0666 & ~umask());
-      if (!$fileWasCopied) {
-        $FileIsVerified = FALSE;
-        warningEntry('The file '.$file.' could not be copied as a plain file & was refused. '.$copyNotice); } } }
-  if ($FileIsVerified) {
-    // / Check to make sure the temporary file was created.
-    if (!$skip) if (!file_exists($Pathname)) errorEntry('The file '.$Pathname.' failed second stage validation!', 14002, TRUE);
-    if (file_exists($Pathname)) if ($Verbose && $copy) logEntry('Copied file '.$file.'.');
-    // / If the $UserFilename & $UserExtension variables are valid we can prepare for a $NewPathname.
-    if ($UserFilename && $UserExtension) {
-      $outputBaseName = $UserFilename;
-      list ($requestedName, $variableIsSanitized) = sanitize($UserFilename.'.'.$UserExtension, TRUE);
-      // / Define the path the output asked for.
-      list ($requestedPathname, $variableIsSanitized) = sanitize($ConvertDir.$requestedName, FALSE);
-      // / Make sure the output is not a dangerous file.
-      if (extensionIsDangerous($UserExtension) or !in_array(strtolower($UserExtension), $Allowed)) errorEntry('The file '.$file.' failed third stage validation!', 14003, TRUE);
-      // / An output whose name is taken is given the next free one, so nothing a user already has is replaced.
-      // / A converter skips an output it finds, so a taken name would otherwise hand the user the old file unchanged.
-      // / The original holds its own name, so this also keeps an output from ever being the file it was made from.
-      clearstatcache(TRUE, $requestedPathname);
-      if ($clean && (file_exists($requestedPathname) or is_link($requestedPathname))) {
-        list ($freeNameWasFound, $freePathname, $freeName) = findFreeOutputName($ConvertDir, $outputBaseName, $UserExtension);
-        if ($freeNameWasFound && $Verbose) logEntry('The name '.$requestedName.' is taken, so the output will be '.$freeName.'.');
-        if (!$freeNameWasFound) {
-          $FileIsVerified = FALSE;
-          errorEntry('No free name was found for the output of '.$file.', so it was refused!', 14006, FALSE); } }
-      // / The name asked for & the free one are held under names of their own, so the output is named once.
-      $NewPathname = ($freeNameWasFound ? $freePathname : $requestedPathname);
-      $UserFilename = ($freeNameWasFound ? $freeName : $requestedName);
-      // / An output that IS the original is refused, because writing it would write over the only copy.
-      // / A caller adding to an output it already named keeps that name, so this is still checked.
-      if ($FileIsVerified && $NewPathname === $OldPathname) {
-        $FileIsVerified = FALSE;
-        errorEntry('The output for '.$file.' would replace the original, so it was refused!', 14005, FALSE); } } }
-  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $clean, $copy, $skip, $file, $variableIsSanitized, $outputBaseName, $requestedName, $requestedPathname, $freeNameWasFound, $freePathname, $freeName, $fileWasCopied, $copyNotice);
-  return array($FileIsVerified, $Pathname, $OldPathname, $OldExtension, $NewPathname, $UserFilename); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -2582,7 +2398,7 @@ function verifyFile($file, $UserFilename, $UserExtension, $clean, $copy, $skip) 
 // / declared here, so each pack's own default stood in for them, whatever config.php said.
 function buildGUI($guiType, $ShowGUI, $ButtonCode) {
   // / Set variables.
-  global $ApplicationName, $ApplicationTitle, $GuiFiles, $LanguageFiles, $LanguageStringsFile, $LanguageBaselineFile, $GuiHeaderFile, $GuiFooterFile, $GuiUI1File, $GuiUI2File, $CoreLoaded, $ConvertDir, $ConvertTempDir, $Token1, $Token2, $SesHash, $SesHash2, $SesHash3, $SesHash4, $Date, $Time, $TOSURL, $PPURL, $ShowFinePrint, $PDFWorkArr, $ArchiveArray, $DearchiveArray, $DocumentInputArray, $DocumentOutputArray, $SpreadsheetInputArray, $SpreadsheetOutputArray, $ImageInputArray, $ImageOutputArray, $ModelArray, $ModelInputArray, $ModelOutputArray, $DrawingInputArray, $DrawingOutputArray, $VideoInputArray, $VideoOutputArray, $SubtitleInputArray, $SubtitleOutputArray, $StreamArray, $MediaInputArray, $MediaOutputArray, $PresentationInputArray, $PresentationOutputArray, $XPSInputArray, $XPSOutputArray, $ConvertGuiCounter1, $ConsolidatedLogFileName, $Alert, $Alert1, $Alert2, $Alert3, $FCPlural, $FCPlural1, $FCPlural2, $FCPlural3, $File, $Files, $FileCount, $SpinnerStyle, $SpinnerColor, $PacmanLoc, $Allowed, $AllowUserVirusScan, $AllowUserShare, $SupportedConversionTypes, $FullURL, $LanguageDir, $FaviconPath, $DropzonePath, $DropzoneStylesheetPath, $StylesheetPath, $JsLibraryPath, $WorkflowsJsPath, $JqueryPath, $GUIDirection, $SupportedFormatCount, $GUIAlignment, $HeaderDisplayed, $UIDisplayed, $FooterDisplayed, $LanguageStringsLoaded, $GUIDisplayed, $GuiResourcesDir, $GuiImageDir, $GuiCSSDir, $GuiJSDir, $StreamOutputArray, $SCADInputArray, $SCADOutputArray, $AllowUserSelectableColor, $AllowUserSelectableGui, $AllowUserSelectableLanguage, $SupportedColors, $SupportedGuis, $SupportedLanguages, $ColorToUse, $GuiToUse, $LanguageToUse, $GuiDir, $SVGInputArray, $SVGOutputArray, $LanguageFlagFile, $LanguageVersion, $RequiredLanguageVersion, $DefaultLanguage, $BootableIsoArray, $AllowBootableIsoImage, $EbookInputArray, $EbookOutputArray, $DataInputArray, $DataOutputArray, $LaTeXInputArray, $LaTeXOutputArray, $TraceInputArray, $TraceOutputArray, $EmailInputArray, $EmailOutputArray, $MarkupInputArray, $MarkupOutputArray, $GraphInputArray, $GraphOutputArray, $EnableMemoryProtection, $NoGui, $ShowFiles, $FileListOnly, $Verbose, $AllowUserURLDownload, $GuiMaxWidth, $GuiWidth, $LogoURL, $ResolvedLogoURL, $AllowUserIdentify, $SortToUse, $FileDetails, $EnableWorkflows, $EnableWorkflowBuilder, $EnableWorkflowImportExport, $GuiEngineFile, $GuiTaskbarFile, $EngineAnswer, $EnginePageState;
+  global $ApplicationName, $ApplicationTitle, $GuiFiles, $LanguageFiles, $LanguageStringsFile, $LanguageBaselineFile, $GuiHeaderFile, $GuiFooterFile, $GuiUI1File, $GuiUI2File, $CoreLoaded, $ConvertDir, $ConvertTempDir, $Token1, $Token2, $SesHash, $SesHash2, $SesHash3, $SesHash4, $Date, $Time, $TOSURL, $PPURL, $ShowFinePrint, $PDFWorkArr, $ArchiveArray, $DearchiveArray, $DocumentInputArray, $DocumentOutputArray, $SpreadsheetInputArray, $SpreadsheetOutputArray, $ImageInputArray, $ImageOutputArray, $ModelArray, $ModelInputArray, $ModelOutputArray, $DrawingInputArray, $DrawingOutputArray, $VideoInputArray, $VideoOutputArray, $SubtitleInputArray, $SubtitleOutputArray, $StreamArray, $MediaInputArray, $MediaOutputArray, $PresentationInputArray, $PresentationOutputArray, $XPSInputArray, $XPSOutputArray, $ConvertGuiCounter1, $ConsolidatedLogFileName, $Alert3, $FCPlural1, $FCPlural2, $File, $Files, $FileCount, $SpinnerStyle, $SpinnerColor, $PacmanLoc, $Allowed, $AllowUserVirusScan, $AllowUserShare, $SupportedConversionTypes, $FullURL, $LanguageDir, $FaviconPath, $DropzonePath, $DropzoneStylesheetPath, $StylesheetPath, $JsLibraryPath, $WorkflowsJsPath, $JqueryPath, $GUIDirection, $SupportedFormatCount, $GUIAlignment, $HeaderDisplayed, $UIDisplayed, $FooterDisplayed, $LanguageStringsLoaded, $GUIDisplayed, $GuiResourcesDir, $GuiImageDir, $GuiCSSDir, $GuiJSDir, $StreamOutputArray, $SCADInputArray, $SCADOutputArray, $AllowUserSelectableColor, $AllowUserSelectableGui, $AllowUserSelectableLanguage, $SupportedColors, $SupportedGuis, $SupportedLanguages, $ColorToUse, $GuiToUse, $LanguageToUse, $GuiDir, $SVGInputArray, $SVGOutputArray, $LanguageFlagFile, $LanguageVersion, $RequiredLanguageVersion, $DefaultLanguage, $BootableIsoArray, $AllowBootableIsoImage, $EbookInputArray, $EbookOutputArray, $DataInputArray, $DataOutputArray, $LaTeXInputArray, $LaTeXOutputArray, $TraceInputArray, $TraceOutputArray, $EmailInputArray, $EmailOutputArray, $MarkupInputArray, $MarkupOutputArray, $GraphInputArray, $GraphOutputArray, $EnableMemoryProtection, $NoGui, $ShowFiles, $FileListOnly, $Verbose, $AllowUserURLDownload, $GuiMaxWidth, $GuiWidth, $LogoURL, $ResolvedLogoURL, $LogoKeepsSession, $AllowUserIdentify, $SortToUse, $FileDetails, $EnableWorkflows, $EnableWorkflowBuilder, $EnableWorkflowImportExport, $GuiEngineFile, $GuiTaskbarFile, $EngineAnswer, $EnginePageState;
   $GUIDisplayed = FALSE;
   $guiUIFile = $GuiUI1File;
   $Files = $FileDetails = $ArchiveOperationArray = $ExtractOperationArray = $MetadataOperationArray = $PreviewOperationArray = $OfferedOperations = $OfferedConversionTypes = $OfferedScanners = array();
@@ -2615,23 +2431,19 @@ function buildGUI($guiType, $ShowGUI, $ButtonCode) {
   // / The formats an archive may be extracted from, which an interface draws a file's Extract button for.
   $ExtractOperationArray = extractOperationFormats();
   // / The formats metadata may be stripped from, which an interface draws a file's Strip Metadata button for.
-  $MetadataOperationArray = metadataOperationFormats();
+  $MetadataOperationArray = pipelineCoreList('metadataOperationFormats');
   // / The models a picture may be drawn of, which an interface draws a file's Preview button for, from v4.4.8.
-  $PreviewOperationArray = previewOperationFormats();
+  $PreviewOperationArray = pipelineCoreList('previewOperationFormats');
   // / The conversion types an interface offers, which are --Supported Conversion Types-- less any this server cannot run, from v4.2.1.
   // / An interface draws a conversion from these, never from $SupportedConversionTypes, which still decides what may be uploaded.
   $OfferedConversionTypes = offeredConversionTypes();
+  // / The models an interface draws a menu for, & the formats that menu offers, are those an installed pipeline reads & writes, from v4.5.0.
+  $ModelInputArray = offeredFamilyFormats('Model', 'Input', $ModelInputArray);
+  $ModelOutputArray = offeredFamilyFormats('Model', 'Output', $ModelOutputArray);
   // / The scanners a file's Scan panel draws a button for, as clamav & scancore.
   $OfferedScanners = offeredScanners();
-  // / Which of a file's operations an interface offers. Each is an operation pipeline's, & one whose pipeline is missing is not offered, as a workflow does not offer it.
-  // / Nor is one whose tools are not installed, from v4.2.1, so Strip Metadata is not drawn where MAT2 is not installed.
-  // / A button that could only fail is not drawn, & -v names the pipeline that is missing & the tool it cannot run without.
-  // / Rename is the Files pipeline's, & Merge & Split are the PDF pipeline's, each drawn only for a PDF.
-  $OfferedOperations = array('Scan' => ($AllowUserVirusScan === TRUE && operationPipelineIsOffered('Scan') && count($OfferedScanners) > 0), 'Identify' => ($AllowUserIdentify === TRUE && operationPipelineIsOffered('Identify')),
-    'OCR' => (in_array('OCR', $OfferedConversionTypes, TRUE) && operationPipelineIsOffered('OCR')), 'Archive' => (count($ArchiveOperationArray) > 0),
-    'Extract' => (in_array('Archive', (array)$SupportedConversionTypes, TRUE) && count($ExtractOperationArray) > 0),
-    'Rename' => filesPipelineIsInstalled(), 'StripMetadata' => (count($MetadataOperationArray) > 0), 'Merge' => operationPipelineIsOffered('PDF'), 'Split' => operationPipelineIsOffered('PDF'),
-    'Preview' => (count($PreviewOperationArray) > 0));
+  // / Which of a file's operations an interface draws, as offeredOperations() says.
+  $OfferedOperations = offeredOperations();
   // / An interface that renders an empty list has either been handed the wrong directory
   // / or a directory with nothing in it, & those are different faults with different
   // / fixes. Saying which directory was read, & whether this was the framed request, is
@@ -2689,7 +2501,7 @@ function showGUI($ShowGUI, $ButtonCode) {
   // / Set variables.
   global $ShowFiles;
   $GUIDisplayed = FALSE;
-  // / $ShowFiles is read from the superglobal once, in verifyGlobals, & everything after
+  // / $ShowFiles is read from the superglobal once, in verifyInputs(), & everything after
   // / that reads the variable. Reading $_GET again here meant the same question was asked
   // / of two different places, which is how they end up disagreeing.
   // / Call the GUI from the selected language pack after files have been uploaded.
@@ -2697,6 +2509,33 @@ function showGUI($ShowGUI, $ButtonCode) {
   // / Call the GUI from the selected language pack before files have been uploaded.
   else $GUIDisplayed = buildGUI(1, $ShowGUI, $ButtonCode);
   return $GUIDisplayed; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether a request asks this application to do something, from v4.5.0.
+// / Accepts nothing. Returns whether it does, & whether what it asks for is done to a session's files, in that order.
+// / A request that asks for something is answered in a line or a few & draws no page, so every input the main logic acts on is listed here.
+// / Until v4.5.0 the list was a condition of its own that left the fetch out. Its answer carried a whole page, & the interface took the
+// / lines of that page for the names of files. hrconvert2-test-requests-cli.php holds the list to what the main logic reads.
+// / An upload is known by its files, because Dropzone sends the file & the two tokens & no upload field.
+// / The inputs marked FALSE ask about workflows or a workflow that is running, & name no file.
+function requestedOperations() {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $OperationIsRequested = $FilesAreActedOn = FALSE;
+  $operationInputs = array();
+  $inputName = '';
+  $inputNamesFiles = FALSE;
+  $operationInputs = array('upload' => TRUE, 'download' => TRUE, 'userURLDownload' => TRUE, 'convertSelected' => TRUE, 'pdfworkSelected' => TRUE, 'filesToArchive' => TRUE, 'filesToExtract' => TRUE, 'filesToRename' => TRUE, 'filesToStrip' => TRUE,
+    'filesToPreview' => TRUE, 'filesToMerge' => TRUE, 'filesToSplit' => TRUE, 'filesToIdentify' => TRUE, 'filesToScan' => TRUE, 'filesToDelete' => TRUE, 'workflowRun' => TRUE, 'workflowDocument' => TRUE, 'workflowPreview' => TRUE,
+    'workflowPreviewDocument' => TRUE, 'workflowStatus' => FALSE, 'workflowStop' => FALSE, 'workflowLibrary' => FALSE, 'workflowOperations' => FALSE, 'workflowCheck' => FALSE, 'workflowExport' => FALSE, 'workflowStage' => FALSE);
+  if (!empty($_FILES)) $OperationIsRequested = $FilesAreActedOn = TRUE;
+  foreach ($operationInputs as $inputName => $inputNamesFiles) if (isset($_POST[$inputName])) {
+    $OperationIsRequested = TRUE;
+    if ($inputNamesFiles) $FilesAreActedOn = TRUE; }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $operationInputs, $inputName, $inputNamesFiles);
+  return array($OperationIsRequested, $FilesAreActedOn); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -2720,66 +2559,82 @@ function measureUploadSize() {
 
 // / -----------------------------------------------------------------------------------
 // / A function to upload a selection of files.
+// / Accepts nothing. It reads $_FILES['file'], which holds one file or several.
+// / Returns whether any file was kept, whether any was not, & the line that answers each, in the order they were sent, in that order.
+// / A file that was kept is answered with the name it was kept under, & one that was not with the line refusalNoticeLine() writes.
+// / Each is placed by placeSessionFile(), from v4.5.0, as an extraction places what it takes out, so one whose name is taken is given the
+// / next free one. Until then it was written over the file that had the name, & an upload of several was answered for the last of them alone.
+// / Purple_Team NCR-0074.
 function uploadFiles() {
   // / Set variables.
-  global $VirusScan, $AllowUserVirusScan, $ConvertDir, $Verbose, $PermissionLevels, $Allowed, $OperationErrors, $Pipelines, $EnableMemoryProtection;
-  $UploadComplete = $UploadErrors = $virusFound = $variableIsSanitized = FALSE;
-  $file = $fileExtension = $placedName = $sourcePath = '';
+  global $VirusScan, $AllowUserVirusScan, $ConvertDir, $Verbose, $Allowed, $EnableMemoryProtection;
+  $UploadComplete = $UploadErrors = $virusFound = $scanComplete = $variableIsSanitized = $fileWasPlaced = $nameWasRefused = FALSE;
+  $UploadAnswers = $uploadedNames = array();
+  $file = $fileExtension = $placedName = $sourcePath = $refusalKind = '';
   $uploadIndex = 0;
-  $scanComplete = $fileWasPlaced = FALSE;
-  $filesPipelineIsReady = FALSE;
-  $filesEntryPoint = '';
-  // / What may be uploaded is this application's policy. Putting the bytes somewhere is not.
-  // / $Allowed & $DangerousFiles are HRConvert2's lists & stay here. The placement is the
-  // / Files pipeline, which sanitizes the destination name, resolves it & refuses anything
-  // / landing outside the directory it was permitted.
-  if (!is_array($_FILES['file']['name'])) $_FILES['file']['name'] = array($_FILES['file']['name']);
-  foreach ($_FILES['file']['name'] as $uploadIndex => $file) {
-    $UploadComplete = FALSE;
+  // / What may be uploaded is this application's policy, & $Allowed & $DangerousFiles are its lists. placeSessionFile() holds a name to them
+  // / again, & to the session's own folder, whatever is handed to it.
+  if (isset($_FILES['file']['name'])) $uploadedNames = is_array($_FILES['file']['name']) ? $_FILES['file']['name'] : array($_FILES['file']['name']);
+  foreach ($uploadedNames as $uploadIndex => $file) {
+    redeclare($refusalKind, 'failed');
+    redeclare($fileWasPlaced, FALSE);
     list ($file, $variableIsSanitized) = sanitize($file, TRUE);
     // / A name that is not UTF-8 is refused too, from v4.4.6. A browser never sends one, & a page cannot write one into its scripts,
     // / so one another client sent left the file list's tools without the session's files.
     if (!$variableIsSanitized or !is_string($file) or $file === '' or $file === '.' or $file === '..' or $file === 'index.html' or preg_match('//u', $file) !== 1) {
-      $OperationErrors = TRUE;
-      errorEntry('Could not sanitize the input file!', 6000, FALSE);
-      continue; }
-    if ($Verbose) logEntry('User selected to Upload file '.$file.'.');
-    $fileExtension = getExtension($file);
-    if (extensionIsDangerous($fileExtension) or !in_array(strtolower($fileExtension), $Allowed)) {
-      errorEntry('Unsupported file format, '.$fileExtension.'!', 6001, FALSE);
-      continue; }
-    // / The temporary name is indexed, so a multiple file upload hands copy() each file rather than an array.
-    $sourcePath = is_array($_FILES['file']['tmp_name']) ? (isset($_FILES['file']['tmp_name'][$uploadIndex]) ? $_FILES['file']['tmp_name'][$uploadIndex] : '') : $_FILES['file']['tmp_name'];
-    // / Loaded on demand. See the note in getFiles for why enumeration is not enough.
-    list ($filesPipelineIsReady, $filesEntryPoint) = loadFilesPipeline();
-    if ($filesPipelineIsReady && function_exists('placeFileInDirectory')) list ($fileWasPlaced, $placedName) = placeFileInDirectory($ConvertDir, $sourcePath, pathinfo($file, PATHINFO_BASENAME), $PermissionLevels);
+      redeclare($file, '');
+      errorEntry('Could not sanitize the input file!', 6000, FALSE); }
     else {
-      $fileWasPlaced = FALSE;
-      warningEntry('The Files pipeline is not available, so nothing was uploaded.'); }
-    if (!$fileWasPlaced) {
-      $UploadErrors = TRUE;
-      errorEntry('Could not upload file '.$file.'!', 6002, FALSE); }
-    else {
-      $UploadComplete = TRUE;
-      if ($Verbose) logEntry('Uploaded file '.$file.'.'); }
-    // / The scan runs on what LANDED rather than on what was offered, & only when something
-    // / did. Scanning a file that was refused reports on nothing.
+      if ($Verbose) logEntry('User selected to Upload file '.$file.'.');
+      redeclare($fileExtension, getExtension($file));
+      if (extensionIsDangerous($fileExtension) or !in_array(strtolower($fileExtension), $Allowed)) {
+        redeclare($refusalKind, 'unsupported');
+        errorEntry('Unsupported file format, '.$fileExtension.'!', 6001, FALSE); }
+      else {
+        // / The temporary name is indexed, so a multiple file upload hands over each file rather than an array.
+        redeclare($sourcePath, is_array($_FILES['file']['tmp_name']) ? (string)($_FILES['file']['tmp_name'][$uploadIndex] ?? '') : (string)$_FILES['file']['tmp_name']);
+        // / The name before it is shredded first, as redeclare() would, because a list() cannot pass through redeclare().
+        purgeSensitiveMemory($EnableMemoryProtection, $placedName, $nameWasRefused);
+        list ($fileWasPlaced, $placedName, $nameWasRefused) = placeSessionFile($sourcePath, $file);
+        if (!$fileWasPlaced) errorEntry('Could not upload file '.$file.'!', 6002, FALSE);
+        else if ($Verbose) logEntry('Uploaded file '.$file.($placedName === $file ? '' : ', which was given the free name '.$placedName).'.'); } }
+    // / The scan runs on what LANDED rather than on what was offered, & only when something did.
+    // / Scanning a file that was refused reports on nothing.
+    // / A file no scanner could judge is not kept, from v4.5.0, because it is answered as one that was not. An infected one is taken away by
+    // / virusScan(). Either way the files after it are still answered.
     if ($fileWasPlaced && !$AllowUserVirusScan && $VirusScan) {
       if ($Verbose) logEntry('Starting virus scan.');
       list ($scanComplete, $virusFound) = virusScan($ConvertDir.$placedName);
-      if (!$scanComplete) errorEntry('Could not perform a virus scan!', 6003, TRUE);
-      if ($virusFound) errorEntry('Virus detected!', 6004, TRUE);
-      if ($Verbose) logEntry('Virus scan complete.'); } }
+      if ($virusFound) {
+        redeclare($fileWasPlaced, FALSE);
+        redeclare($refusalKind, 'infected');
+        errorEntry('Virus detected!', 6004, FALSE); }
+      else if (!$scanComplete) {
+        redeclare($fileWasPlaced, FALSE);
+        @unlink($ConvertDir.$placedName);
+        errorEntry('Could not perform a virus scan!', 6003, FALSE); }
+      else if ($Verbose) logEntry('Virus scan complete.'); }
+    if ($fileWasPlaced) {
+      $UploadComplete = TRUE;
+      $UploadAnswers[] = $placedName; }
+    else {
+      $UploadErrors = TRUE;
+      $UploadAnswers[] = refusalNoticeLine($file, $refusalKind, 0); } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $filesPipelineIsReady, $filesEntryPoint, $file, $fileExtension, $placedName, $sourcePath, $uploadIndex, $variableIsSanitized, $scanComplete, $virusFound, $fileWasPlaced);
-  return array($UploadComplete, $UploadErrors); }
+  purgeSensitiveMemory($EnableMemoryProtection, $uploadedNames, $file, $fileExtension, $placedName, $sourcePath, $refusalKind, $uploadIndex, $variableIsSanitized, $scanComplete, $virusFound, $fileWasPlaced, $nameWasRefused);
+  return array($UploadComplete, $UploadErrors, $UploadAnswers); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
 // / A function to stage a selection of files for download.
+// / Accepts a name or a list of names. Returns whether every file it agreed to hand over was staged, whether anything went wrong & the
+// / address of each file that was staged, in that order.
+// / An address is relative to this application's own, from v4.5.0, as ABOUT_REST_API.txt has always said a download is answered with. The
+// / name in it is encoded, because a name may hold a character an address reads as its own.
 function downloadFiles($Download) {
   // / Set variables.
-  global $DangerousFiles, $Verbose, $ConsolidatedLogFileName, $Allowed, $EnableMemoryProtection;
+  global $DangerousFiles, $Verbose, $ConsolidatedLogFileName, $Allowed, $SesHash3, $EnableMemoryProtection;
+  $DownloadAddresses = array();
   $DownloadComplete = $DownloadErrors = $clean = $copy = $skip = $variableIsSanitized = FALSE;
   $fileIsVerified = FALSE;
   $file = $fileExtension = $pathname = $oldPathname = $oldExtension = $newPathname = $resolvedFilename = '';
@@ -2830,11 +2685,6 @@ function downloadFiles($Download) {
       $DownloadErrors = TRUE;
       errorEntry('Could not verify the input file.', 3001, FALSE);
       continue; }
-    // / Make sure that the file exists.
-    if (!file_exists($oldPathname) && !$skip) {
-      $DownloadErrors = TRUE;
-      errorEntry('File '.$file.' does not exist!', 3002, FALSE);
-      continue; }
     // / A staged file that is not where it was staged to is a failure of this operation.
     // / This logged error 3003 & then fell through to report the file as staged anyway.
     if (!file_exists($pathname)) {
@@ -2842,10 +2692,11 @@ function downloadFiles($Download) {
       errorEntry('Could not verify the input file.', 3003, FALSE);
       continue; }
     $filesStaged++;
+    $DownloadAddresses[] = 'DATA/'.$SesHash3.'/'.rawurlencode(basename((string)$pathname));
     // / Report the path that was actually staged, which is $pathname.
     // / This reported $newPathname & printed 'Verified file .' on every download.
-    // / verifyFile() initialises $NewPathname to FALSE & only fills it inside its own
-    // / if ($UserFilename && $UserExtension) branch, which builds the RENAMED destination an
+    // / verifyFile() initialises $NewPathname to FALSE & only fills it inside the branch it
+    // / takes for a $UserFilename & a $UserExtension, which builds the RENAMED destination an
     // / operation is about to write to. A download renames nothing, so this is the one caller
     // / that passes FALSE for both of those, the branch never runs, & FALSE concatenates into
     // / a log line as an empty string rather than as anything a reader would notice.
@@ -2853,14 +2704,15 @@ function downloadFiles($Download) {
     // / same line reads correctly for them & the fault looked like it belonged to the log
     // / rather than to this one call.
     if ($Verbose) logEntry('Verified file '.$pathname.'.'); }
-  // / The operation is complete when every file it agreed to act on was staged.
+  // / The operation is complete when any file it agreed to act on was staged, from v4.5.0, as a conversion is when any
+  // / file was converted. The answer names each that was not, as leftOutNoticeLines() writes it.
   // / An empty list is complete because there was nothing to stage, & reporting a fatal
   // / failure for asking to download nothing would be a worse answer than doing nothing.
-  $DownloadComplete = ($filesStaged === $filesAttempted);
+  $DownloadComplete = ($filesStaged > 0 or $filesAttempted === 0);
   if ($Verbose) logEntry('Download result: Attempted: '.$filesAttempted.', Staged: '.$filesStaged.', Errors: '.($DownloadErrors ? 'YES' : 'NO').'.');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $file, $fileExtension, $clean, $copy, $skip, $variableIsSanitized, $fileIsVerified, $pathname, $oldPathname, $oldExtension, $newPathname, $resolvedFilename, $filesAttempted, $filesStaged);
-  return array($DownloadComplete, $DownloadErrors); }
+  return array($DownloadComplete, $DownloadErrors, $DownloadAddresses); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -2930,7 +2782,8 @@ function deleteFiles($FilesToDelete) {
 // / A pattern holds text & the tokens {name}, {n} & {date}, which renameFiles() fills in for each file.
 // / sanitize() removes braces, so each token is held as a control character while sanitize() runs, & put back after.
 // / A pattern holding a control character of its own is refused before that, so a token can never be forged.
-// / A pattern is at most 64 characters, as a name a workflow's option gives is.
+// / A pattern is at most 64 characters, as a name a workflow's option gives is. They are counted as characters, from v4.5.0, & not as the
+// / bytes that write them, so a pattern in Japanese may be as long as one in English. One that is not UTF-8 is refused.
 function sanitizeNamePattern($rawPattern) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -2939,7 +2792,7 @@ function sanitizeNamePattern($rawPattern) {
   $heldPattern = '';
   $tokenNames = array('{name}', '{n}', '{date}');
   $tokenHolders = array(chr(1), chr(2), chr(3));
-  if (is_string($rawPattern) && strlen($rawPattern) <= 64 && preg_match('/[\x00-\x1F\x7F]/', $rawPattern) !== 1) {
+  if (is_string($rawPattern) && preg_match('/^.{0,64}$/suD', $rawPattern) === 1 && preg_match('/[\x00-\x1F\x7F]/', $rawPattern) !== 1) {
     list ($heldPattern, $PatternIsSanitized) = sanitize(str_replace($tokenNames, $tokenHolders, $rawPattern), TRUE);
     if ($PatternIsSanitized && is_string($heldPattern)) $NamePattern = str_replace($tokenHolders, $tokenNames, $heldPattern);
     else $PatternIsSanitized = FALSE; }
@@ -3115,7 +2968,7 @@ function conversionFamilyFor($conversionFamilies, $inputExtension, $outputExtens
 // / $ConversionFamily is the family a menu sent, from v4.2.8, & conversionFamilyFor() chooses the family each file is converted by.
 function convertFiles($ConvertSelected, $UserFilename, $UserExtension, $Height, $Width, $Rotate, $Bitrate, $ConversionFamily) {
   // / Set variables.
-  global $Verbose, $VirusScan, $WaitForStream, $ConversionFallback, $SecondChoiceFiles, $EnableMemoryProtection;
+  global $Verbose, $VirusScan, $AllowUserVirusScan, $WaitForStream, $ConversionFallback, $SecondChoiceFiles, $ConversionRefusal, $ConversionRefusals, $EnableMemoryProtection;
   $MainConversionSuccess = $MainConversionErrors = $virusFound = $skip = $isExtensionSupported = $fileIsVerified = $variableIsSanitized = $outputExists = $conversionSuccess = $conversionErrors = $fileConversionSuccess = $anyStreamStarted = $scanComplete = FALSE;
   $clean = $copy = TRUE;
   $pathname = $oldPathname = $oldExtension = $newPathname = $file = $convertedFilename = $extension = $verifiedFilename = '';
@@ -3125,6 +2978,9 @@ function convertFiles($ConvertSelected, $UserFilename, $UserExtension, $Height, 
   // / The files a second choice made in this request, from v4.4.9. A file is named where the Pipeline Core recorded that the pipeline that made
   // / it answered after another failed, so the user can be told. invokeConvertOperation() hands them on as what it found.
   $SecondChoiceFiles = array();
+  // / The files this request could not convert for a reason a user can act on, from v4.5.0, each with the kind of reason & the most there may
+  // / be where a number belongs to it. An infected file is one, & a pipeline names the rest in $ConversionRefusal as it fails.
+  $ConversionRefusals = array();
   // / Make sure the input files are formatted into an array.
   if (!is_array($ConvertSelected)) $ConvertSelected = array($ConvertSelected);
   // / Iterate through the array of input files.
@@ -3155,7 +3011,14 @@ function convertFiles($ConvertSelected, $UserFilename, $UserExtension, $Height, 
       if ($Verbose) logEntry('Starting virus scan.');
       list ($scanComplete, $virusFound) = virusScan($pathname);
       if (!$scanComplete) errorEntry('Could not perform a virus scan!', 5002, TRUE);
-      if ($virusFound) errorEntry('Virus detected!', 5003, TRUE);
+      // / The file the copy was made of leaves the session with it, from v4.5.0, by the rule virusScan() removes a copy by, & the user is told
+      // / which file it was. Until then the file stayed, & the answer named none. The files after it are still converted. NCR-0078.
+      if ($virusFound) {
+        $MainConversionErrors = TRUE;
+        if (!$AllowUserVirusScan && is_file($oldPathname) && !is_link($oldPathname)) @unlink($oldPathname);
+        $ConversionRefusals[] = array('File' => (string)$file, 'Kind' => 'infected', 'Limit' => 0);
+        errorEntry('Virus detected!', 5003, FALSE);
+        continue; }
       if ($Verbose) logEntry('Virus scan complete.'); }
     // / Choose the family & call its converter only where a family's lists hold both the input & the output.
     // / An interface offers every family that claims the input extension, which is why an rtf file shows a Document menu & an E-Book menu.
@@ -3164,7 +3027,7 @@ function convertFiles($ConvertSelected, $UserFilename, $UserExtension, $Height, 
     if ($arrKey !== '') {
       $isExtensionSupported = TRUE;
       // / What the Pipeline Core records of one conversion is emptied first, so a file it never dispatched is never taken for the one before it.
-      $ConversionFallback = array();
+      $ConversionFallback = $ConversionRefusal = array();
       list ($conversionSuccess, $conversionErrors, $newPathname, $extension, $convertedFilename) = convert($arrKey, $pathname, $newPathname, $UserExtension, $Height, $Width, $Rotate, $Bitrate);
       if ($conversionErrors) {
         $MainConversionErrors = TRUE;
@@ -3183,6 +3046,7 @@ function convertFiles($ConvertSelected, $UserFilename, $UserExtension, $Height, 
     // / Checking for an output file here would only report the same failure a second time.
     if (!$conversionSuccess) {
       $MainConversionErrors = TRUE;
+      if (is_array($ConversionRefusal) && isset($ConversionRefusal['Kind'])) $ConversionRefusals[] = array('File' => (string)$file, 'Kind' => (string)$ConversionRefusal['Kind'], 'Limit' => (int)($ConversionRefusal['Limit'] ?? 0));
       continue; }
     // / A backgrounded stream is judged by its launch, everything else by its output file.
     $outputExists = $WaitForStream ? TRUE : file_exists($newPathname);
@@ -3254,7 +3118,7 @@ function userVirusScan($FilesToScan, $type) {
 // / by hand, with the version each file declares.
 // / The name this application goes by until config.php names it. The kernel labels whatever it reports with it before config.php is read.
 $DefaultApplicationName = 'HRConvert2';
-$RequiredKernelVersion = 'v5.1.0ur';
+$RequiredKernelVersion = 'v5.2.1';
 $KernelFile = dirname(__FILE__).DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'Kernel'.DIRECTORY_SEPARATOR.'kernel.php';
 $KernelVersionMatch = array();
 if (!is_readable($KernelFile)) {
@@ -3296,7 +3160,12 @@ if (!$SessionIsVerified) quickDie('Could not verify session!', 7);
 
 // / The following code verifies the tokens supplied by the user, if any.
 // / If no tokens were supplied by the user, generate new ones.
+// / A pair that did not verify is answered with a new one too, so the pair that was sent is held to the pair that came back, from v4.5.0.
+// / $SessionWasSent says that this request goes on with the session its tokens name, & not with one that began a moment ago.
+$SentTokens = array(is_string($Token1) ? $Token1 : '', is_string($Token2) ? $Token2 : '');
 list ($TokensAreValid, $Token1, $Token2) = verifyTokens($Token1, $Token2);
+$SessionWasSent = ($TokensAreValid && hash_equals((string)$Token1, $SentTokens[0]) && hash_equals((string)$Token2, $SentTokens[1]));
+$SentTokens = array();
 
 // / The following code generates a series of unique session identifiers.
 list ($SesHashIsVerified, $SesHash, $SesHash2, $SesHash3, $SesHash4) = verifySesHash($Token1);
@@ -3341,13 +3210,27 @@ list ($CommandLineHandled, $UserType, $CommandLineStatus) = runCommandLine(basen
 // / Engine make the request's folders & sweep expired sessions. Nothing below runs unless it admits the request.
 if (!$CommandLineHandled && $UserType === 'web' && admitWebRequest(basename(__FILE__))) {
 
+  // / The following code reads what the request asks for. Everything below asks the two answers rather than the request.
+  list ($OperationIsRequested, $FilesAreActedOn) = requestedOperations();
+
+  // / The following code refuses a request for a session's files that did not send that session's tokens, from v4.5.0.
+  // / Such a request is served in a session that began a moment ago & that nobody holds the tokens of. Until v4.5.0 an upload was kept
+  // / there & answered as one that went well, & nobody could reach it. Purple_Team NCR-0078.
+  // / A signed in user's files are in that user's folder whatever tokens a page holds, so their request goes on.
+  if ($EngineAnswer === '' && $FilesAreActedOn && !$SessionWasSent && empty($EnginePageState['SignedIn'])) errorEntry('The tokens this request sent did not verify, so nothing was done! Load the page again, & send both of its tokens with every request.', 38, TRUE);
+
+  // / The following code refuses a request for an operation that signed nobody in, where every visitor must sign in, from v4.5.0.
+  // / The Engine's answer to it is the page a visitor signs in with, & a request for an operation is never answered with a page. Until v4.5.0
+  // / it was answered with nothing, so a script took an upload that was dropped for one that was kept. Purple_Team NCR-0078.
+  // / Where the accounts cannot be read nobody can sign in, & the Engine says so in the log.
+  if ($EngineAnswer === 'page' && $OperationIsRequested && empty($EnginePageState['SignedIn']) && empty($EnginePageState['AllowAnonymous'])) errorEntry('Every visitor must sign in here, & this request signed nobody in, so nothing was done! Sign in, & send the key it gives you with every request.', 40, TRUE);
+
   // / The following code displays the appropriate GUI for the session.
   // / Every file operation answers with a terse reply, & suppresses the interface here so its caller receives a short answer it can read.
   // / A caller can tell a failure from a success only by reading the body, & a whole page carries the script literal that recognises a core error.
-  // / A file operation returns a filename or an error, & never a page.
-  // / An upload is known by its files, because Dropzone sends the file & the two tokens & no upload field.
+  // / A file operation returns a filename or an error, & never a page. requestedOperations() lists what is one.
   // / A request the Engine wrote the whole answer to draws nothing here.
-  if ($EngineAnswer !== 'answered' && !isset($_POST['filesToArchive']) && !isset($_POST['filesToExtract']) && !isset($_POST['filesToRename']) && !isset($_POST['filesToStrip']) && !isset($_POST['filesToPreview']) && !isset($_POST['filesToMerge']) && !isset($_POST['filesToSplit']) && !isset($_POST['convertSelected']) && !isset($_POST['pdfworkSelected']) && !isset($_POST['download']) && !isset($_POST['upload']) && empty($_FILES) && !isset($_POST['filesToScan']) && !isset($_POST['filesToDelete']) && !isset($_POST['filesToIdentify']) && !isset($_POST['workflowLibrary']) && !isset($_POST['workflowRun']) && !isset($_POST['workflowDocument']) && !isset($_POST['workflowStatus']) && !isset($_POST['workflowStop']) && !isset($_POST['workflowOperations']) && !isset($_POST['workflowCheck']) && !isset($_POST['workflowExport']) && !isset($_POST['workflowPreview']) && !isset($_POST['workflowPreviewDocument']) && !isset($_POST['workflowStage'])) {
+  if ($EngineAnswer !== 'answered' && !$OperationIsRequested) {
 
     // / The following code sets the GUI for the session.
     list ($GuiIsSet, $GuiToUse, $GuiDir, $GuiFiles) = verifyGui();
@@ -3398,8 +3281,10 @@ if (!$CommandLineHandled && $UserType === 'web' && admitWebRequest(basename(__FI
       else list ($UploadIsPermitted, $UploadRefusal) = array(TRUE, '');
       if (!$UploadIsPermitted) {
         warningEntry('An upload was refused. '.$UploadRefusal);
-        list ($UploadComplete, $UploadErrors) = array(FALSE, TRUE); }
-      else list ($UploadComplete, $UploadErrors) = uploadFiles();
+        list ($UploadComplete, $UploadErrors, $UploadAnswers) = array(FALSE, TRUE, array()); }
+      else list ($UploadComplete, $UploadErrors, $UploadAnswers) = uploadFiles();
+      // / Each file is answered in a line of its own, from v4.5.0, whether it was kept or not. The core prints, & the operation returned.
+      foreach ($UploadAnswers as $UploadAnswer) print($UploadAnswer.$Lol);
       if (!$UploadComplete) errorEntry('Upload Failed!', 18, TRUE);
       if ($UploadErrors) logEntry('Upload finished with errors.');
       if ($Verbose) logEntry('Upload Complete.'); }
@@ -3407,7 +3292,10 @@ if (!$CommandLineHandled && $UserType === 'web' && admitWebRequest(basename(__FI
     // / The following code is performed when a user downloads a selection of files.
     if (isset($_POST['download'])) {
       logEntry('Initiating Downloader.');
-      list ($DownloadComplete, $DownloadErrors) = downloadFiles($Download);
+      list ($DownloadComplete, $DownloadErrors, $DownloadAddresses) = downloadFiles($Download);
+      // / The address of each file is printed one per line, from v4.5.0. An interface that knows the address already passes them by.
+      foreach ($DownloadAddresses as $DownloadAddress) print($DownloadAddress.$Lol);
+      foreach (leftOutNoticeLines() as $LeftOutLine) print($LeftOutLine.$Lol);
       if (!$DownloadComplete) errorEntry('Download Failed!', 19, TRUE);
       if ($DownloadErrors) logEntry('Download finished with errors.');
       if ($Verbose) logEntry('Download Complete.'); }
@@ -3431,6 +3319,7 @@ if (!$CommandLineHandled && $UserType === 'web' && admitWebRequest(basename(__FI
         list ($ArchiveComplete, $ArchiveErrors, $ArchivedFiles, $ArchiveFindings) = invokeArchiveOperation($FilesToArchive, array('Filename' => $UserFilename, 'Extension' => $UserExtension));
         // / The core prints, & the operation returned, as contract 6 says. The interface reads one line per file.
         foreach ($ArchivedFiles as $ArchivedFile) print($ArchivedFile.$Lol);
+        foreach (leftOutNoticeLines() as $LeftOutLine) print($LeftOutLine.$Lol);
         if (!$ArchiveComplete) errorEntry('Archive Failed!', 20, TRUE);
         if ($ArchiveErrors) logEntry('Archive finished with errors.');
         if ($Verbose) logEntry('Archive Complete.'); }
@@ -3447,6 +3336,7 @@ if (!$CommandLineHandled && $UserType === 'web' && admitWebRequest(basename(__FI
         list ($ExtractComplete, $ExtractErrors, $ExtractedFiles, $ExtractFindings) = invokeExtractOperation($FilesToExtract, array());
         // / The core prints, & the operation returned, as contract 6 says. The interface reads one line per file.
         foreach ($ExtractedFiles as $ExtractedFile) print($ExtractedFile.$Lol);
+        foreach (leftOutNoticeLines() as $LeftOutLine) print($LeftOutLine.$Lol);
         if (!$ExtractComplete) errorEntry('Extract Failed!', 32, TRUE);
         if ($ExtractErrors) logEntry('Extract finished with errors.');
         if ($Verbose) logEntry('Extract Complete.'); }
@@ -3474,6 +3364,7 @@ if (!$CommandLineHandled && $UserType === 'web' && admitWebRequest(basename(__FI
         list ($StripComplete, $StripErrors, $StrippedFiles, $StripFindings) = invokeStripMetadataOperation($FilesToStrip, array('Filename' => $UserFilename));
         // / The core prints, & the operation returned, as contract 6 says. The interface reads one line per file.
         foreach ($StrippedFiles as $StrippedFile) print($StrippedFile.$Lol);
+        foreach (leftOutNoticeLines() as $LeftOutLine) print($LeftOutLine.$Lol);
         if (!$StripComplete) errorEntry('Strip Metadata Failed!', 34, TRUE);
         if ($StripErrors) logEntry('Strip Metadata finished with errors.');
         if ($Verbose) logEntry('Strip Metadata Complete.'); }
@@ -3489,6 +3380,7 @@ if (!$CommandLineHandled && $UserType === 'web' && admitWebRequest(basename(__FI
         list ($PreviewComplete, $PreviewErrors, $PreviewedFiles, $PreviewFindings) = invokePreviewOperation($FilesToPreview, array('Filename' => $UserFilename, 'Extension' => $UserExtension, 'Renderer' => $Method));
         // / The core prints, & the operation returned, as contract 6 says. The interface reads one line per file.
         foreach ($PreviewedFiles as $PreviewedFile) print($PreviewedFile.$Lol);
+        foreach (leftOutNoticeLines() as $LeftOutLine) print($LeftOutLine.$Lol);
         if (!$PreviewComplete) errorEntry('Preview Failed!', 37, TRUE);
         if ($PreviewErrors) logEntry('Preview finished with errors.');
         if ($Verbose) logEntry('Preview Complete.'); }
@@ -3503,6 +3395,7 @@ if (!$CommandLineHandled && $UserType === 'web' && admitWebRequest(basename(__FI
         list ($MergeComplete, $MergeErrors, $MergedFiles, $MergeFindings) = invokeMergeOperation($FilesToMerge, array('Filename' => $UserFilename));
         // / The core prints, & the operation returned, as contract 6 says. The interface reads one line per file.
         foreach ($MergedFiles as $MergedFile) print($MergedFile.$Lol);
+        foreach (leftOutNoticeLines() as $LeftOutLine) print($LeftOutLine.$Lol);
         if (!$MergeComplete) errorEntry('Merge Failed!', 35, TRUE);
         if ($MergeErrors) logEntry('Merge finished with errors.');
         if ($Verbose) logEntry('Merge Complete.'); }
@@ -3517,6 +3410,7 @@ if (!$CommandLineHandled && $UserType === 'web' && admitWebRequest(basename(__FI
         list ($SplitComplete, $SplitErrors, $SplitFiles, $SplitFindings) = invokeSplitOperation($FilesToSplit, array());
         // / The core prints, & the operation returned, as contract 6 says. The interface reads one line per file.
         foreach ($SplitFiles as $SplitFile) print($SplitFile.$Lol);
+        foreach (leftOutNoticeLines() as $LeftOutLine) print($LeftOutLine.$Lol);
         if (!$SplitComplete) errorEntry('Split Failed!', 36, TRUE);
         if ($SplitErrors) logEntry('Split finished with errors.');
         if ($Verbose) logEntry('Split Complete.'); }
@@ -3533,6 +3427,9 @@ if (!$CommandLineHandled && $UserType === 'web' && admitWebRequest(basename(__FI
         // / A file a second choice made is named again in a line of markup, from v4.4.9, so the interface can tell the user. An interface that
         // / does not know the line passes it by, as it does every line that holds a tag.
         if (isset($ConversionFindings['SecondChoice']) && is_array($ConversionFindings['SecondChoice'])) foreach ($ConversionFindings['SecondChoice'] as $SecondChoiceFile) print(secondChoiceNoticeLine($SecondChoiceFile['File'] ?? '', $SecondChoiceFile['Lacks'] ?? '').$Lol);
+        // / A file refused for a reason a user can act on is named the same way, from v4.5.0, before a failure halts the request.
+        if (isset($ConversionFindings['Refused']) && is_array($ConversionFindings['Refused'])) foreach ($ConversionFindings['Refused'] as $RefusedFile) print(refusalNoticeLine($RefusedFile['File'] ?? '', $RefusedFile['Kind'] ?? '', $RefusedFile['Limit'] ?? 0).$Lol);
+        foreach (leftOutNoticeLines() as $LeftOutLine) print($LeftOutLine.$Lol);
         if (!$ConversionComplete) errorEntry('Conversion Failed!', 21, TRUE);
         if ($ConversionErrors) logEntry('Conversion finished with errors.');
         if ($Verbose) logEntry('Conversion Complete.'); }
@@ -3554,6 +3451,7 @@ if (!$CommandLineHandled && $UserType === 'web' && admitWebRequest(basename(__FI
         // / The interface reads this reply one line per produced file, exactly as it reads the reply from a conversion.
         // / A pipeline never prints these itself, because its output shares a stream with any PHP warning.
         foreach ($OcrOutputFilenames as $OcrOutputFilename) print($OcrOutputFilename.$Lol);
+        foreach (leftOutNoticeLines() as $LeftOutLine) print($LeftOutLine.$Lol);
         if (!$ConversionComplete) errorEntry('OCR Operation Failed!', 22, TRUE);
         if ($ConversionErrors) logEntry('OCR Operation finished with errors.');
         if ($Verbose) logEntry('OCR Operation Complete.'); }
@@ -3581,14 +3479,16 @@ if (!$CommandLineHandled && $UserType === 'web' && admitWebRequest(basename(__FI
     // / The following code is performed when a user asks the server to fetch a URL.
     // / A URL the operator typed is fetched into their session, & only when an
     // / administrator has turned it on.
-    // / This server has no authentication, so an open fetcher is an open proxy & is off by
-    // / default. See --Allow User URL Download-- in config.php.
+    // / A fetch any visitor may ask for is an open proxy, so it is off by default. See --Allow User URL Download-- in config.php.
     // / It takes an operation budget like every other unit of work, because a fetch costs
     // / time & bandwidth & a queue of them is a queue.
-    if (isset($_POST['userURLDownload']) && trim($UserURLDownload) !== '') {
+    // / It is answered in one line, from v4.5.0, as every operation is. What was fetched is named as a file an operation made is, & an
+    // / interface draws its file list again. What was not is answered with error 39 & the reason.
+    if (isset($_POST['userURLDownload'])) {
+      $URLFetchReason = '';
       if (!$AllowUserURLDownload) {
         warningEntry('A URL download was requested & the feature is disabled.');
-        print('Downloading from a URL is disabled on this server.'.$Lol); }
+        $URLFetchReason = 'Downloading from a URL is disabled on this server.'; }
       // / One visitor may fetch a limited number of files per session.
       // / A fetch costs bandwidth & disk whether or not anything is ever converted, so
       // / without a count one visitor can queue as many as they can type.
@@ -3598,7 +3498,7 @@ if (!$CommandLineHandled && $UserType === 'web' && admitWebRequest(basename(__FI
       // / A session ending takes the tally with it, which is the reset.
       else if ((int)$URLDownloadsPerSession > 0 && countSessionURLDownloads($ConvertDir) >= (int)$URLDownloadsPerSession) {
         warningEntry('A session reached its URL download limit of '.(int)$URLDownloadsPerSession.'.');
-        print('This session has fetched '.(int)$URLDownloadsPerSession.' file(s), which is the limit.'.$Lol); }
+        $URLFetchReason = 'This session has fetched '.(int)$URLDownloadsPerSession.' file(s), which is the limit.'; }
       else if (!takeOperationBudget('user url download')) print($Alert3.$Lol);
       else {
         logEntry('Initiating a user requested download.');
@@ -3609,12 +3509,22 @@ if (!$CommandLineHandled && $UserType === 'web' && admitWebRequest(basename(__FI
         if ($URLFetchSucceeded) countSessionURLDownloads($ConvertDir, TRUE);
         if ($URLFetchSucceeded) logEntry('A user requested download completed. '.$URLFetchReason);
         else warningEntry('A user requested download did not complete. '.$URLFetchReason);
-        print($URLFetchReason.$Lol);
-        giveBackOperationBudget('user url download'); } }
+        // / A file that filled the ceiling an administrator set was cut there, as the Engine's own fetch judges it, so the user is told.
+        if ($URLFetchSucceeded) {
+          print(basename((string)$URLFetchedPath).$Lol);
+          if ((int)$URLDownloadMaximumBytes > 0 && (int)@filesize((string)$URLFetchedPath) >= (int)$URLDownloadMaximumBytes) print(refusalNoticeLine(basename((string)$URLFetchedPath), 'cut-short', (int)$URLDownloadMaximumBytes).$Lol);
+          $URLFetchReason = ''; }
+        giveBackOperationBudget('user url download'); }
+      if ($URLFetchReason !== '') errorEntry('Fetch Failed! '.$URLFetchReason, 39, TRUE); }
 
     // / The following code is performed when a user performs a virus scan on a selection of files.
-    if (isset($_POST['filesToScan']) && $AllowUserVirusScan) {
-      if (!takeOperationBudget('user virus scan')) print($Alert3.$Lol);
+    // / A request when the feature is off is refused in words, from v4.5.0, as identifying a file is. Until then its answer was empty, as one
+    // / that ran is.
+    if (isset($_POST['filesToScan'])) {
+      if (!$AllowUserVirusScan) {
+        warningEntry('A virus scan was requested & the feature is disabled.');
+        print('Scanning files is disabled on this server.'.$Lol); }
+      else if (!takeOperationBudget('user virus scan')) print($Alert3.$Lol);
       else {
         logEntry('Initiating User Virus Scanner.');
         list ($ScanComplete, $ScanErrors, $UserVirusFound, $UserScanReportPath, $UserScanReportName, $UserSuspiciousFiles, $UserIncompleteFiles) = userVirusScan($FilesToScan, $UserScanType);

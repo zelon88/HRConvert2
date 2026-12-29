@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.0.0.
+// / v5.1.7.
 // / The Page Core, one of the Engine's cores, from v5.0.0.
 // / It builds a page for a browser from the components of an interface, & holds no markup of its own.
 // / An interface is a folder of components in the application's interface folder, which an administrator may add, choose or remove.
@@ -21,6 +21,8 @@
 // / compared with $RequiredLanguageVersion & a mismatch is a warning, because a pack is loaded over a baseline pack string by string.
 // / Where $Verbose is TRUE every page it builds is logged with the version, the interface & the fingerprint of every file it was
 // / built from, so an error in a page can be traced to one component by elimination.
+// / From v5.1.7 the pages of a signed in user are drawn with the interface, the language & the color their account keeps,
+// / where each is offered, in place of any the request asks for, so a choice they saved follows them to every page, tab & device.
 // / The application pins it exactly via $RequiredPageCoreVersion, & loads it with the Engine's loadPageCore() when it serves a page.
 // / Error block 51000 through 51019 is reserved for the Page Core.
 // / See Documentation/ABOUT_PAGES.txt.
@@ -40,7 +42,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A c
 
 // / -----------------------------------------------------------------------------------
 // / The version of this component. Read by the application without executing this file.
-$PageCoreVersion = 'v5.0.0';
+$PageCoreVersion = 'v5.1.7';
 // / -----------------------------------------------------------------------------------
 
 
@@ -424,9 +426,27 @@ function choosePageLanguage($pageSettings, $interfaceRecord, $requestedLanguage)
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to list the colors a page drawn with an interface may be drawn in, from v5.1.7.
+// / Accepts the settings & the interface. Returns the colors, in the order the interface offers them.
+// / A color is offered where the interface offers it & the administrator's list names it, or names none. Where the list names
+// / none the interface offers, every color the interface offers is, so a page is always drawn in a color of its interface's.
+// / choosePageColor() did this itself until v5.1.7, & preparePages() asks it as well from then, to judge a color a user saved.
+function pageColorsOffered($pageSettings, $interfaceRecord) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $OfferedColors = array();
+  $offeredColor = '';
+  foreach ((array)($interfaceRecord['Colors'] ?? array()) as $offeredColor) if (count($pageSettings['SupportedColors']) === 0 or in_array($offeredColor, $pageSettings['SupportedColors'], TRUE)) $OfferedColors[] = $offeredColor;
+  if (count($OfferedColors) === 0) $OfferedColors = (array)($interfaceRecord['Colors'] ?? array());
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $offeredColor, $pageSettings, $interfaceRecord);
+  return $OfferedColors; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to choose the color a page is drawn in.
 // / Accepts the settings, the interface chosen & the color the request asked for. Returns the color.
-// / A color is offered where the interface offers it & the administrator's list names it, or names none.
+// / A color is offered where pageColorsOffered() lists it.
 // / The ladder is the request's choice where users may choose & it is offered, then the administrator's default, then the
 // / first the interface offers. A default the interface does not offer is a warning, because the administrator chose it.
 function choosePageColor($pageSettings, $interfaceRecord, $requestedColor) {
@@ -434,17 +454,35 @@ function choosePageColor($pageSettings, $interfaceRecord, $requestedColor) {
   global $EnableMemoryProtection;
   $ColorToUse = '';
   $offeredColors = array();
-  $offeredColor = '';
-  foreach ((array)($interfaceRecord['Colors'] ?? array()) as $offeredColor) if (count($pageSettings['SupportedColors']) === 0 or in_array($offeredColor, $pageSettings['SupportedColors'], TRUE)) $offeredColors[] = $offeredColor;
-  if (count($offeredColors) === 0) $offeredColors = (array)($interfaceRecord['Colors'] ?? array());
+  $offeredColors = pageColorsOffered($pageSettings, $interfaceRecord);
   if ($pageSettings['AllowColorChoice'] && colorNameIsUsable($requestedColor) && in_array($requestedColor, $offeredColors, TRUE)) $ColorToUse = (string)$requestedColor;
   else if ($pageSettings['DefaultColor'] !== '' && in_array($pageSettings['DefaultColor'], $offeredColors, TRUE)) $ColorToUse = $pageSettings['DefaultColor'];
   else {
     $ColorToUse = isset($offeredColors[0]) ? (string)$offeredColors[0] : '';
     if ($pageSettings['DefaultColor'] !== '') warningEntry('The default color '.$pageSettings['DefaultColor'].' is not one the interface '.printableText((string)($interfaceRecord['Name'] ?? ''), TRUE).' offers, so '.$ColorToUse.' is used.'); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $offeredColors, $offeredColor, $pageSettings, $interfaceRecord, $requestedColor);
+  purgeSensitiveMemory($EnableMemoryProtection, $offeredColors, $pageSettings, $interfaceRecord, $requestedColor);
   return $ColorToUse; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to read the interface, the language & the color the signed in user's account keeps for their pages, from v5.1.7.
+// / Accepts nothing. Returns them, keyed Interface, Language & Color, each an empty string where none is kept, or where what is kept
+// / is not of the shape a name of an interface, a code of a language or a color takes, as this core holds every request's to.
+// / They are the Authentication Core's, which names them as Appearance in $SignedInAccount. A request that signs nobody in keeps none,
+// / & neither does one the Authentication Core did not judge, as on the command line.
+function savedPageChoices() {
+  // / Set variables.
+  global $SignedInAccount, $EnableMemoryProtection;
+  $SavedChoices = array('Interface' => '', 'Language' => '', 'Color' => '');
+  $keptAppearance = array();
+  if (isset($SignedInAccount) && is_array($SignedInAccount) && isset($SignedInAccount['Appearance']) && is_array($SignedInAccount['Appearance'])) $keptAppearance = $SignedInAccount['Appearance'];
+  if (interfaceNameIsUsable($keptAppearance['Interface'] ?? '')) $SavedChoices['Interface'] = (string)$keptAppearance['Interface'];
+  if (languageCodeIsUsable($keptAppearance['Language'] ?? '')) $SavedChoices['Language'] = (string)$keptAppearance['Language'];
+  if (colorNameIsUsable($keptAppearance['Color'] ?? '')) $SavedChoices['Color'] = (string)$keptAppearance['Color'];
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $keptAppearance);
+  return $SavedChoices; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -453,26 +491,39 @@ function choosePageColor($pageSettings, $interfaceRecord, $requestedColor) {
 // / Returns whether a page can be drawn, & the interface, the language & the color chosen, in that order.
 // / What was chosen is kept in $PageSelection, which buildEnginePage() draws from, so a request decides once.
 // / $InterfaceToUse, $LanguageToUse & $ColorToUse name the choices, so a page can carry them to the next.
+// / From v5.1.7 each choice the signed in user's account keeps, as savedPageChoices() reads it, is asked for in place of the
+// / request's where it is offered: an interface the administrator's list names, a language it names & a color pageColorsOffered() lists
+// / for the interface chosen. One that is not is passed over without a word, as a request's is, & the request's is asked for instead,
+// / so a page a user carries choices on is drawn as before until they save one. A saved choice stands on the request's rung of each
+// / ladder, so it is used only where users may choose, as the request's is, & one that is offered & cannot be used falls back to the
+// / administrator's default.
 function preparePages($requestedInterface, $requestedLanguage, $requestedColor) {
   // / Set variables.
   global $PageSelection, $InterfaceToUse, $LanguageToUse, $ColorToUse, $EnableMemoryProtection;
   $PagesAreReady = FALSE;
-  $pageSettings = $interfaceRecord = $languageRecord = array();
+  $pageSettings = $interfaceRecord = $languageRecord = $savedChoices = array();
   $interfaceIsSet = $languageIsSet = $languageIsJudged = $settingsAreWhole = FALSE;
+  $interfaceAsked = $languageAsked = $colorAsked = '';
   $InterfaceToUse = $LanguageToUse = $ColorToUse = '';
   $PageSelection = array('Ready' => FALSE);
+  $savedChoices = savedPageChoices();
   list ($pageSettings, $settingsAreWhole) = pageCoreSettings();
   if (!$settingsAreWhole) warningEntry('The Page Core could not read its settings whole, so no page can be drawn.');
-  else list ($interfaceIsSet, $interfaceRecord) = choosePageInterface($pageSettings, $requestedInterface);
-  if ($interfaceIsSet) list ($languageIsSet, $languageRecord, $languageIsJudged) = choosePageLanguage($pageSettings, $interfaceRecord, $requestedLanguage);
+  else {
+    $interfaceAsked = ($savedChoices['Interface'] !== '' && in_array($savedChoices['Interface'], $pageSettings['SupportedInterfaces'], TRUE)) ? $savedChoices['Interface'] : $requestedInterface;
+    list ($interfaceIsSet, $interfaceRecord) = choosePageInterface($pageSettings, $interfaceAsked); }
+  if ($interfaceIsSet) {
+    $languageAsked = ($savedChoices['Language'] !== '' && isset($pageSettings['SupportedLanguages'][$savedChoices['Language']])) ? $savedChoices['Language'] : $requestedLanguage;
+    list ($languageIsSet, $languageRecord, $languageIsJudged) = choosePageLanguage($pageSettings, $interfaceRecord, $languageAsked); }
   if ($interfaceIsSet && $languageIsSet && $languageIsJudged) {
     $InterfaceToUse = $interfaceRecord['Name'];
     $LanguageToUse = $languageRecord['Code'];
-    $ColorToUse = choosePageColor($pageSettings, $interfaceRecord, $requestedColor);
+    $colorAsked = ($savedChoices['Color'] !== '' && in_array($savedChoices['Color'], pageColorsOffered($pageSettings, $interfaceRecord), TRUE)) ? $savedChoices['Color'] : $requestedColor;
+    $ColorToUse = choosePageColor($pageSettings, $interfaceRecord, $colorAsked);
     $PageSelection = array('Ready' => TRUE, 'Settings' => $pageSettings, 'Interface' => $interfaceRecord, 'Language' => $languageRecord, 'Color' => $ColorToUse);
     $PagesAreReady = TRUE; }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $pageSettings, $interfaceRecord, $languageRecord, $interfaceIsSet, $languageIsSet, $languageIsJudged, $settingsAreWhole, $requestedInterface, $requestedLanguage, $requestedColor);
+  purgeSensitiveMemory($EnableMemoryProtection, $pageSettings, $interfaceRecord, $languageRecord, $savedChoices, $interfaceIsSet, $languageIsSet, $languageIsJudged, $settingsAreWhole, $interfaceAsked, $languageAsked, $colorAsked, $requestedInterface, $requestedLanguage, $requestedColor);
   return array($PagesAreReady, $InterfaceToUse, $LanguageToUse, $ColorToUse); }
 // / -----------------------------------------------------------------------------------
 

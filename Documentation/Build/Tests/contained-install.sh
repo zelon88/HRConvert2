@@ -14,6 +14,15 @@
 #     In here root can therefore write below /proc/sys, which it cannot in contained.sh. Nothing in the tests does.
 # Everything else this machine has mounted is bound read only, exactly as in contained.sh, & there is no network.
 #
+# From v5.1.8 HRP_OUT may name a folder of this machine, which is then writable at /mnt/out inside, for a command that leaves something
+# to look at once the sandbox is gone, as a browser check leaves its pictures:
+#
+#   sudo HRP_OUT=/path/to/an/empty/folder bash Documentation/Build/Tests/contained-install.sh COMMAND [ARGUMENT ...]
+#
+# It must be there already, & must not be a link, / or a folder of the system. It is the one thing here a command can change, so hand it
+# a new, empty folder of its own. Where HRP_OUT is not set or is empty nothing is bound, as before. Until v5.1.8 HRCloud3 kept a copy of
+# this script for it.
+#
 # This script makes nothing on this machine. /DATA & /var/www/html must already be there to be mounted over, & it says
 # so & runs nothing where one is not. It removes nothing. It holds no rm, rmdir, unlink or mv.
 # The first step inside copies each PHP configuration folder with cp, into memory.
@@ -37,6 +46,22 @@ if ! command -v bwrap >/dev/null 2>&1; then
   exit 69
 fi
 
+# The folder the command may write, where one is named, which must be one of its own & never the system's.
+OUT="${HRP_OUT:-}"
+if [ -n "$OUT" ]; then
+  if [ ! -d "$OUT" ] || [ -L "$OUT" ]; then
+    echo "contained-install.sh: HRP_OUT names $OUT, which is not a folder, or is a link, & nothing was run." >&2
+    exit 66
+  fi
+  OUT="$(cd "$OUT" && pwd -P)"
+  case "$OUT" in
+    /|/bin|/bin/*|/boot|/boot/*|/dev|/dev/*|/etc|/etc/*|/lib|/lib/*|/lib32|/lib32/*|/lib64|/lib64/*|/proc|/proc/*|/run|/run/*|/sbin|/sbin/*|/sys|/sys/*|/usr|/usr/*|/var|/var/lib|/var/lib/*|/var/www|/var/www/*|/DATA|/DATA/*|/mnt|/mnt/*|/tmp|/root|/home)
+      echo "contained-install.sh: HRP_OUT names $OUT, which is the system's or is laid over inside, & nothing was run. Name a new, empty folder of its own." >&2
+      exit 66
+      ;;
+  esac
+fi
+
 for needed in /DATA /var/www/html; do
   if [ ! -d "$needed" ] || [ -L "$needed" ]; then
     echo "contained-install.sh: $needed is not a folder on this machine, so there is nothing to mount over, & nothing was run." >&2
@@ -47,6 +72,7 @@ done
 
 EXTRA=()
 if [ -d /var/lib/clamav ] && [ ! -L /var/lib/clamav ]; then EXTRA+=(--tmpfs /var/lib/clamav); fi
+if [ -n "$OUT" ]; then EXTRA+=(--dir /mnt/out --bind "$OUT" /mnt/out --setenv HRP_OUT /mnt/out); fi
 
 # The first step inside. It is handed the command & its arguments, & becomes the command once it has done three things.
 INSIDE='mount -t proc proc /proc || { echo "contained-install.sh: /proc could not be mounted inside, & nothing was run." >&2; exit 70; }

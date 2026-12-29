@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.0.1.
+// / v5.1.8.
 // / This file declares the ScanCore scanner pipeline.
 // /
 // / A scanner declares no input or output formats & that is not an omission.
@@ -31,7 +31,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / -----------------------------------------------------------------------------------
 // / The version of this pipeline folder. Read without executing this file, then matched
 // / exactly against the pin in the application's contract.
-$PipelineVersion = 'v5.0.1';
+$PipelineVersion = 'v5.1.8';
 
 // / A scanner inspects a file & reports on it. It changes nothing.
 $PipelineKind = 'scanner';

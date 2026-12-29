@@ -14,8 +14,7 @@ v3.7.0.
 This plain text file describes how HRConvert2 creates bootable ISO filesystem images & handles architecture targets.
 
 HARDWARE REQUIREMENTS ...
-This application requires at least a Raspberry Pi Model B+ or greater.
-This application will run on just about any x86 or x64 computer.
+See the application's README, where its requirements are kept & checked.
 
 DEPENDENCY REQUIREMENTS ...
 The authoritative list of dependencies is Resources/Contract/depends.php & nothing else. Run  php convertCore.php -v  to see what this installation has.
@@ -48,7 +47,7 @@ An image boots where a computer starts the loader in it. What happens after that
                             It boots by UEFI too where the archive brings a UEFI loader. Its UEFI half is that loader, or it is blank.
   .iso_GPT-Boot-x86         Each boots by UEFI, on a computer of the kind it is named for, from a loader the archive brings.
   .iso_GPT-Boot-x86-64      HRConvert2 has no UEFI loader to put in one, so from v4.4.9 an archive that brings none is refused, & 13110 says so.
-  .iso_GPT-Boot-ARM32       From v3.7.3 until then each was given a loader that is an empty file, & none of the four booted. Purple_Team NCR-0062.
+  .iso_GPT-Boot-ARM32       Until then each was given a loader that is an empty file, & none of the four booted. Purple_Team NCR-0062.
   .iso_GPT-Boot-ARM64
 
 WHAT AN ARCHIVE BRINGS TO BOOT BY BIOS.

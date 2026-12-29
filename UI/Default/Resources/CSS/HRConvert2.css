@@ -1082,6 +1082,40 @@ input.hrc2-wf-row-control[type='number'] {
   border-radius: 6px; }
 .hrc2-signin-message[hidden] {
   display: none; }
+/* / The logo is a button, from v4.5.0, so it can carry the session, & looks as the picture alone did. A key that reaches it draws the
+   / browser's own outline around it. */
+.hrc2-logo {
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer; }
+/* / The box that fetches a file from an address, from v4.5.0. The address takes the room its button leaves, & what was fetched is listed
+   / beneath. A long name breaks rather than widening the page. */
+.hrc2-fetch {
+  margin: 0 25px 25px 25px;
+  text-align: center; }
+.hrc2-fetch-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px; }
+.hrc2-fetch-row input {
+  flex: 1 1 220px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 16px;
+  color: var(--hrc2-ink);
+  background-color: var(--hrc2-surface);
+  border: 1px solid var(--hrc2-edge);
+  border-radius: 6px; }
+.hrc2-fetch-status p {
+  margin: 8px 0 0 0;
+  overflow-wrap: anywhere; }
 /* / A page's subheadings are h2, beneath the banner's h1, so no heading level is skipped, from v4.4.4.
    / Each keeps the size & spacing an h3 has, which is how they were drawn until then. */
 h2.hrc2-subheading {

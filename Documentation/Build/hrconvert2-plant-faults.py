@@ -11,7 +11,7 @@
 # / on a server for users of any web browser without authentication.
 # /
 # / File Information ...
-# / v4.4.9.
+# / v4.5.0.
 # / This file plants the faults Documentation/Build/hrconvert2-faults.txt declares, one at a time, & says whether the tool each
 # / names caught it & passed again once it was taken out. It is how a tool of HRConvert2's is seen to fail, which SOP-007 asks of
 # / a calibration. It was the HRConvert2 chat's own fault planter until v4.4.4, when Purple_Team NCR-0010 asked for it here, with
@@ -29,8 +29,8 @@
 # / The copy was made in /tmp until v4.4.9, where the Engine's contained runner, which gives each suite a /tmp of its own, could
 # / not see it, so no fault of an Engine suite could be planted.
 # / A fault planted in an installation is planted in the file named, & that file is written back byte for byte afterwards, &
-# / checked. A fault whose Where names an installation that was not given, or whose Needs names a program this machine has not,
-# / is SKIPPED & said so, & counts as neither caught nor missed.
+# / checked. A fault whose Where names an installation that was not given, whose Needs names a program this machine has not, or
+# / whose Wants names a setting the installation's config.php has otherwise, is SKIPPED & said so, & counts as neither caught nor missed.
 # / A fault's Run is run from the root of the tree a fault was planted in, or from the root of the tree this file is in for a fault
 # / planted in an installation, because the tools it names are in the tree's Documentation/Build.
 # / {version} in a fault's Run is the version the convertCore.php of the tree this file is in declares, from v4.4.8, so the faults
@@ -44,15 +44,14 @@
 # / when it could not start. The last line is the count.
 # /
 # / Hardware Requirements ...
-# / This application requires at least a Raspberry Pi Model B+ or greater.
-# / This application will run on just about any x86 or x64 computer.
+# / See the application's README, where its requirements are kept & checked.
 # /
 # / Dependency Requirements ...
 # / This file requires Python 3.9 or later, root, & whatever each fault's tool requires, which its Needs line names.
 # /
 # / <3 Open-Source
 # / -----------------------------------------------------------------------------------
-import hashlib, os, re, shlex, shutil, signal, subprocess, sys, tempfile, time
+import hashlib, json, os, re, shlex, shutil, signal, subprocess, sys, tempfile, time
 
 # / -----------------------------------------------------------------------------------
 # / Prints how this file is used, which is its header from Usage to its hardware requirements, so the two never differ.
@@ -108,13 +107,13 @@ def read_faults(path):
   for line in open(path, encoding='utf-8').read().splitlines():
     if line.startswith('#') or line.strip() == '': continue
     if line.startswith('FAULT '):
-      current = {'Name': line[6:].strip(), 'Where': 'tree', 'Needs': '', 'Replace': '', 'Timeout': '600'}
+      current = {'Name': line[6:].strip(), 'Where': 'tree', 'Needs': '', 'Wants': '', 'Replace': '', 'Timeout': '600'}
       faults.append(current)
       continue
     # / A field is its name, a colon & one space before its value. An empty value, as Replace often is, may have no space.
     field, separator, value = line.partition(':')
     if value.startswith(' '): value = value[1:]
-    if current is None or separator == '' or field not in ('Tool', 'Measures', 'Where', 'Needs', 'File', 'Find', 'Replace', 'Run', 'Expect', 'Timeout'):
+    if current is None or separator == '' or field not in ('Tool', 'Measures', 'Where', 'Needs', 'Wants', 'File', 'Find', 'Replace', 'Run', 'Expect', 'Timeout'):
       print('The faults file holds a line this cannot read: ' + line[:120])
       sys.exit(2)
     current[field] = value.replace('\\n', '\n') if field in ('Find', 'Replace') else value
@@ -129,6 +128,19 @@ def read_faults(path):
         sys.exit(2)
       fault['Run'] = fault['Run'].replace('{version}', version)
   return faults
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Says what of a fault's Wants the installation does not have, from v4.5.0. Wants names settings of its config.php & whether each is on, as
+# / AllowUserVirusScan=TRUE, with a space between two. An installation set otherwise never asks what the fault breaks, so it would be missed.
+def settings_lacking(wants):
+  program = '$CoreLoaded = TRUE; include $argv[1]; $held = array(); foreach (array_slice($argv, 2) as $name) $held[$name] = $$name ?? NULL; print(json_encode($held));'
+  wanted = dict(want.split('=', 1) for want in wants.split() if '=' in want)
+  if wanted == {} or PLACES['installed'] == '': return []
+  done = subprocess.run(['php', '-r', program, '--', os.path.join(PLACES['installed'], 'Resources', 'config.php')] + list(wanted), capture_output=True, text=True, timeout=120)
+  try: held = json.loads(done.stdout)
+  except ValueError: held = {}
+  return [name + '=' + state for name, state in wanted.items() if held.get(name) is not (state == 'TRUE')]
 # / -----------------------------------------------------------------------------------
 
 # / -----------------------------------------------------------------------------------
@@ -187,7 +199,7 @@ CAUGHT = PROBLEMS = SKIPPED = 0
 for fault in FAULTS:
   place = PLACES[fault['Where']]
   label = fault['Name'] + ' ' + fault['Tool'] + ': ' + fault.get('Measures', '')
-  missing_needs = [need for need in fault['Needs'].split() if shutil.which(need) is None]
+  missing_needs = [need for need in fault['Needs'].split() if shutil.which(need) is None] + settings_lacking(fault['Wants'])
   if place == '' or missing_needs != []:
     SKIPPED += 1
     print('SKIPPED  ' + label + '  [' + ('needs ' + ' '.join(missing_needs) if missing_needs else 'needs --' + fault['Where'] + '=FOLDER') + ']', flush=True)

@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.9.
+// / v5.2.1.
 // / The Scad pipeline's converter. pipelineCore.php loads it only to dispatch a Scad conversion.
 // / Error block 27000 through 27009 belongs to this pipeline.
 // / It holds what OpenSCAD source means.
@@ -20,12 +20,12 @@
 // /   resolveSCADInclude      resolves an include against what the same user uploaded
 // /   rectifySCAD             rewrites the source using what the Sanitizer found
 // /   sanitizeAllSCADUploads  applies that to every file in the session
-// / ScadTemp is the folder one conversion works in, from v4.4.9. convertSCAD() has it made & taken away, & the others find it by that global.
+// / ScadTemp is the folder one conversion works in, from v5.1.7. convertSCAD() has it made & taken away, & the others find it by that global.
 // / verifyOpenScadPolicy() is the core's, so -fp & the environment check reach it without this pipeline.
 // / It writes nothing, & reports a profile confining OpenSCAD, because that profile governs a render.
 // / It removes the override an earlier release added to such a profile.
 // / OpenSCAD comes from verifiedToolPath().
-// / convertSCAD() builds its own sandbox with the Engine's verifySandboxLauncher() & limitCommand(), &, from v4.4.9, with
+// / convertSCAD() builds its own sandbox with the Engine's verifySandboxLauncher() & limitCommand(), &, from v5.1.7, with
 // / sandboxScratchFlags() & sandboxSealFlags(), so what a render writes in it is held as sandboxCommand() holds every other tool, & with
 // / sandboxIdentityFlags(), so a render sees no more of the host's accounts than every other tool does. Purple_Team NCR-0063.
 // / See Documentation/ABOUT_PIPELINE_COMPONENTS.txt for the contracts this file obeys.
@@ -323,7 +323,7 @@ function rectifySCAD($scadContents, $sessionFiles, $resolveIncludes) {
 // / Nothing follows a reference from one file to another, so no cycle detection or depth budget is needed.
 // / Every file OpenSCAD can reach has been filtered, because the whole upload set has.
 // / Every sanitized copy is written to ScadTemp, & the user's originals are never modified.
-// / A source is read only where it is a plain file, & a copy is made new, from v4.4.9, by the kernel's helpers.
+// / A source is read only where it is a plain file, & a copy is made new, from v5.1.7, by the kernel's helpers.
 function sanitizeAllSCADUploads() {
   // / Set variables.
   global $Verbose, $ConvertDir, $ScadTemp, $DirSep, $AllowSCADIncludeResolution, $EnableMemoryProtection;
@@ -374,7 +374,7 @@ function sanitizeAllSCADUploads() {
 
 // / -----------------------------------------------------------------------------------
 // / A function to convert OpenSCAD source files into a supported export format.
-// / Every uploaded source is sanitized into ScadTemp first, so a resolved include is never unfiltered. From v4.4.9 it is a folder of the
+// / Every uploaded source is sanitized into ScadTemp first, so a resolved include is never unfiltered. From v5.1.7 it is a folder of the
 // / conversion's own, which makeSessionWorkFolder() makes beside the session's & removeWorkFolder() takes away. Until then it was one folder of
 // / that name in the session's, which every render of the session shared.
 // / The user's .scad is never modified, & sanitized copies are not retained.
@@ -395,7 +395,7 @@ function convertSCAD($pathname, $newPathname, $extension) {
   $ConversionSuccess = $ConversionErrors = FALSE;
   $allSanitized = $readyToRender = $folderWasMade = $modelWasPlaced = $launcherMakesUserNamespace = FALSE;
   $scadBinary = $bwrapBinary = FALSE;
-  $sandboxLauncher = $scratchMode = $identityFlags = '';
+  $sandboxLauncher = $scratchMode = $identityFlags = $procFlags = '';
   $scratchFlags = ' --tmpfs';
   $filesSanitized = $referencesFound = $referencesResolved = $referencesRemoved = 0;
   $openscadExitCode = $missingIncludes = $timeoutSeconds = 0;
@@ -405,7 +405,7 @@ function convertSCAD($pathname, $newPathname, $extension) {
   // / A server that cannot isolate a render must refuse to render at all.
   // / The launcher built the proving sandbox, so it builds this one.
   // / On a kernel restricting unprivileged namespaces it is the application's bubblewrap, with its AppArmor profile.
-  list ($bwrapBinary, $sandboxLauncher, , $launcherMakesUserNamespace, $scratchMode) = verifySandboxLauncher();
+  list ($bwrapBinary, $sandboxLauncher, , $launcherMakesUserNamespace, $scratchMode, $procFlags) = verifySandboxLauncher();
   if ($bwrapBinary === FALSE) {
     $ConversionErrors = TRUE;
     errorEntry('Bubblewrap is missing or non functional, so OpenSCAD renders cannot be isolated!', 27007, FALSE); }
@@ -439,12 +439,12 @@ function convertSCAD($pathname, $newPathname, $extension) {
     // / --new-session prevents the render from injecting into the controlling terminal.
     // / /work is the only writable path, & the only path from the data location that exists.
     // / --chdir /work makes a resolved include work, because rectifySCAD() rewrites one to a bare filename.
-    // / Its scratch folders hold no more than the memory a render is allowed, & its own root & /dev are read only, from v4.4.9.
+    // / Its scratch folders hold no more than the memory a render is allowed, & its own root & /dev are read only, from v5.1.7.
     // / sandboxScratchFlags() & sandboxSealFlags() say how, & the first answers with the launcher that does it.
     // / The render is wrapped in its time limit & its resource ceiling below. The time limit is a wall clock limit, because OpenSCAD will
-    // / not stop on its own, & is the Engine's for Scad from v4.3.5, which --Maximum Per Conversion Runtime-- sets.
+    // / not stop on its own, & is the Engine's for Scad from v5.1.7, which --Maximum Per Conversion Runtime-- sets.
     list ($sandboxLauncher, $scratchFlags) = sandboxScratchFlags($sandboxLauncher, 'openscad', $scratchMode);
-    // / What a render sees of the host's identity is sandboxIdentityFlags()'s to say, from v4.4.9, as it is for every other tool.
+    // / What a render sees of the host's identity is sandboxIdentityFlags()'s to say, from v5.1.7, as it is for every other tool.
     list (, $identityFlags) = sandboxIdentityFlags($launcherMakesUserNamespace);
     $openscadCommand = $sandboxLauncher
       .' --unshare-all'
@@ -456,12 +456,13 @@ function convertSCAD($pathname, $newPathname, $extension) {
       .' --ro-bind-try /bin /bin'
       .' --ro-bind-try /etc/fonts /etc/fonts'
       .' --ro-bind-try /etc/ld.so.cache /etc/ld.so.cache'
-      .' --proc /proc'
+      // / A render's /proc is its own, or the one here where it may mount none, from v5.2.1, as the launcher found.
+      .$procFlags
       .' --dev /dev'
       .$scratchFlags.' /tmp'
       .$scratchFlags.' /run'
       // / A dependency resolves the running user with getpwuid() during startup, so a sandbox shows a passwd & a group. Both are the
-      // / Engine's own where the launcher allows it, & so are the machine-id & the host name. Until v4.4.9 this one showed the host's.
+      // / Engine's own where the launcher allows it, & so are the machine-id & the host name. Until v5.1.7 this one showed the host's.
       .$identityFlags
       .' --ro-bind-try /etc/localtime /etc/localtime'
       // / --dev builds a minimal device tree with no /dev/shm, which several dependencies
@@ -500,9 +501,9 @@ function convertSCAD($pathname, $newPathname, $extension) {
     if ($missingIncludes > 0) warningEntry('The OpenSCAD render could not open '.$missingIncludes.' include file(s). The model may be incomplete.');
     // / Move the rendered model out of the sandbox directory to where the core expects it.
     // / This happens BEFORE the cleanup, or the cleanup would delete the model.
-    // / A render the time limit stopped or a signal ended is not moved, from v4.3.5, because what it left is not the whole model. The
+    // / A render the time limit stopped or a signal ended is not moved, from v5.1.7, because what it left is not the whole model. The
     // / cleanup below removes it with the sources.
-    // / The kernel's copyFileWithoutFollowing() copies it out, from v4.4.9, on one filesystem & on two, & only where it is a plain file.
+    // / The kernel's copyFileWithoutFollowing() copies it out, from v5.1.7, on one filesystem & on two, & only where it is a plain file.
     if (!pipelineCommandWasInterrupted($openscadExitCode) && file_exists($sandboxOutputPath)) {
       list ($modelWasPlaced, $placeNotice) = copyFileWithoutFollowing($sandboxOutputPath, $newPathname, 0666 & ~umask());
       if (!$modelWasPlaced) {
@@ -515,7 +516,7 @@ function convertSCAD($pathname, $newPathname, $extension) {
   if (file_exists($newPathname)) $ConversionSuccess = TRUE;
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $openscadOutput may hold quoted source lines & is cleared like everything else.
-  purgeSensitiveMemory($EnableMemoryProtection, $sanitizedPath, $openscadCommand, $openscadOutput, $openscadExitCode, $missingIncludes, $timeoutSeconds, $readyToRender, $folderWasMade, $modelWasPlaced, $placeNotice, $scadBinary, $bwrapBinary, $launcherMakesUserNamespace, $identityFlags, $sandboxLauncher, $scratchMode, $scratchFlags, $allSanitized, $filesSanitized, $referencesFound, $referencesResolved, $referencesRemoved, $sandboxOutputName, $sandboxOutputPath, $pathname);
+  purgeSensitiveMemory($EnableMemoryProtection, $sanitizedPath, $openscadCommand, $openscadOutput, $openscadExitCode, $missingIncludes, $timeoutSeconds, $readyToRender, $folderWasMade, $modelWasPlaced, $placeNotice, $scadBinary, $bwrapBinary, $launcherMakesUserNamespace, $identityFlags, $procFlags, $sandboxLauncher, $scratchMode, $scratchFlags, $allSanitized, $filesSanitized, $referencesFound, $referencesResolved, $referencesRemoved, $sandboxOutputName, $sandboxOutputPath, $pathname);
   return array($ConversionSuccess, $ConversionErrors, $newPathname, $extension, $OutputFilename, $WorkerPID); }
 // / -----------------------------------------------------------------------------------
 

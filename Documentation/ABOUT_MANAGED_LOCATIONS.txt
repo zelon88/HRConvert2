@@ -158,7 +158,7 @@ Accounts & Users are web folders too, from v4.2.0, & -fp makes both whether or n
 turned on, so turning them on later needs nothing else. Neither is a session area, so no sweep of
 sessions reaches them. Only the web server account works in either. Root's --account command is
 handed to that account, so root never reads or writes an account. See ABOUT_AUTHENTICATION.txt.
-Users holds a folder for each user &, from v4.4.9, beside it what the Engine keeps about that user's
+Users holds a folder for each user &, from v5.1.7, beside it what the Engine keeps about that user's
 workflow, in .workflow- & the name of their folder. See ABOUT_WORKFLOWS.txt.
 Staged is a web folder too, from v4.2.2, made where the application offers accounts & an installed
 library. The web server account writes it & clears it. Root only reads it, for --workflow
@@ -464,14 +464,14 @@ walked with find instead, one name at a time & from the top down, as --About The
                                it must be root's, so nothing can swap the folder underneath.
   writeFileWithoutFollowing    Writes a new file that did not exist a moment before, with its
                                mode set as it is created, & renames it over the name.
-  createFileWithoutFollowing   Makes a file only where nothing has its name, from v4.4.9, whole
+  createFileWithoutFollowing   Makes a file only where nothing has its name, from v5.1.7, whole
                                before it has it, & checks that what has the name is the file it made.
   openFileWithoutFollowing     Opens a plain file with one name for appending, & checks that
                                the handle is the file that was examined. One that is not there
                                is made by the function above.
   readFileWithoutFollowing     Reads a plain file with one name, up to a limit, without waiting
                                on a FIFO, & checks that the handle is the file that was examined.
-  copyFileWithoutFollowing     Copies a plain file with one name, from v5.1.0ur, without waiting on
+  copyFileWithoutFollowing     Copies a plain file with one name, from v5.1.7, without waiting on
                                a FIFO, from a handle checked to be the file that was examined,
                                into a new file renamed over the name. The application copies
                                a session's files out of the session with it too.

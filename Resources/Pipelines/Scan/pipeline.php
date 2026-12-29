@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.9.
+// / v5.1.8ur.
 // / The Scan pipeline. pipelineCore.php loads it only to dispatch a Scan operation.
 // / Error blocks 16000 through 16003, 17000 & 17001, 19000 & 19001, & 20000 & 20001 belong to this pipeline.
 // / Scan is an operation pipeline. It takes the files a user asked to have scanned & changes none of them.
@@ -24,7 +24,7 @@
 // / Until v4.1.6 this was userVirusScan() & its helpers in convertCore.php, & every error number they raised came with them.
 // / Each scanner keeps a log in the session's folder, & the report joins them in the session's temporary folder.
 // / Their paths are worked out here from the session's folders, & each helper is handed the path it writes.
-// / verifyFile() is the core's.
+// / verifyFile() is the Engine's.
 // / See Documentation/ABOUT_PIPELINE_COMPONENTS.txt for the contracts this file obeys.
 // /
 // / <3 Open-Source
@@ -38,7 +38,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 
 
 // / -----------------------------------------------------------------------------------
-// / A function to add text to a log or a report of a scan, from v4.4.9.
+// / A function to add text to a log or a report of a scan, from v5.1.7.
 // / Accepts the path & the text, in that order. Returns TRUE when all of it was written.
 // / It is opened as the kernel's openFileWithoutFollowing() opens a file, so a new one is made new & only a plain file is added to.
 function addToScanLog($logPath, $logText) {
@@ -58,7 +58,7 @@ function addToScanLog($logPath, $logText) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to begin a log or a report of a scan, from v4.4.9, in the place of any that has its name.
+// / A function to begin a log or a report of a scan, from v5.1.7, in the place of any that has its name.
 // / Accepts the path & the text it begins with, in that order.
 // / Returns whether whatever had the name is gone & whether the file was begun, in that order. The caller raises its own error for either.
 // / Whatever has the name is removed as a name, & the new file is made new.
@@ -78,7 +78,7 @@ function beginScanLog($logPath, $firstText) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to read a scanner's log for the report, from v4.4.9. Accepts its path. Returns what it holds, or nothing where it is not a
+// / A function to read a scanner's log for the report, from v5.1.7. Accepts its path. Returns what it holds, or nothing where it is not a
 // / plain file.
 function readScanLog($logPath) {
   // / Set variables.
@@ -150,6 +150,7 @@ function userVirusLogEntry($Entry, $logPath) {
 // / ScanCore names what it matched & what a file may contain, executable code or a file or URL handler, & each line names the file as the user does.
 // / Until v4.2.3 everything a scanner said was counted for the administrator's log & discarded, so a suspicious file read as clean.
 // / Each file is judged on its own.
+// / A file the scanner gave no verdict is reported as one that was not scanned, with the reason, from HRConvert2 v4.5.0, & never as clean.
 function userScanWithScanner($FilesToScan, $scannerName, $scannerLabel, $logPath) {
   // / Set variables.
   global $Verbose, $ConvertDir, $EnableMemoryProtection;
@@ -186,7 +187,8 @@ function userScanWithScanner($FilesToScan, $scannerName, $scannerLabel, $logPath
     list ($scanCompleted, $threatWasFound, $scanFindings, $scannerUsed, $scanVerdicts) = runVirusScan(array($ConvertDir.$file), $scannerName);
     if ($Verbose) logEntry($scannerLabel.' reported '.count($scanFindings).' finding(s) for '.$file.'.');
     // / A detection is a detection whatever a verdict says, so the verdict is read only where nothing was found.
-    redeclare($fileVerdict, $threatWasFound ? 'infected' : (string)($scanVerdicts[$ConvertDir.$file]['Verdict'] ?? 'clean'));
+    // / A file the scanner gave no verdict has none here, from HRConvert2 v4.5.0, & is reported below as one that was not scanned.
+    redeclare($fileVerdict, $threatWasFound ? 'infected' : (string)($scanVerdicts[$ConvertDir.$file]['Verdict'] ?? ''));
     redeclare($scannerLines, (isset($scanVerdicts[$ConvertDir.$file]['Lines']) && is_array($scanVerdicts[$ConvertDir.$file]['Lines'])) ? $scanVerdicts[$ConvertDir.$file]['Lines'] : array());
     // / A scan that did not finish is not a clean result & is never reported as one.
     if (!$scanCompleted) {
@@ -209,10 +211,19 @@ function userScanWithScanner($FilesToScan, $scannerName, $scannerLabel, $logPath
       $IncompleteFiles[] = $file;
       warningEntry($scannerLabel.' could not inspect all of '.$file.'.');
       userVirusLogEntry($file.' was not scanned in full. A file not scanned in full is not known to be clean.', $logPath); }
-    else {
+    else if ($fileVerdict === 'clean') {
       $OperationSuccessful = TRUE;
       $txt = 'No infection detected in '.$file.'.';
       if ($Verbose) logEntry($txt);
+      userVirusLogEntry($txt, $logPath); }
+    // / Only a file its scanner called clean is reported so, from HRConvert2 v4.5.0. A scanner passes over a file that is not there & gives
+    // / it no verdict, & until then that was read as clean, so a user was told that a file their session no longer held was not infected.
+    // / Purple_Team NCR-0075.
+    else {
+      $OperationErrors = TRUE;
+      clearstatcache(TRUE, $ConvertDir.$file);
+      redeclare($txt, $file.' was not scanned, because '.(file_exists($ConvertDir.$file) ? $scannerLabel.' gave no verdict on it.' : 'it is no longer in this session.'));
+      warningEntry('A user asked for a scan of a file & no verdict was reached. '.$txt);
       userVirusLogEntry($txt, $logPath); }
     if ($scanCompleted) foreach ($scannerLines as $scannerLine) userVirusLogEntry($scannerLine, $logPath); }
   // / A scan that gave no file a verdict does not get to end with the word Complete.

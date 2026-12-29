@@ -62,13 +62,14 @@ Nothing about a vulnerability is made public before it is patched.
 ## 🧱 The Security Model
 
 > [!NOTE]
-> **The sandbox is the security boundary.** Every dependency that parses an uploaded file is assumed to be exploitable, so it runs inside bubblewrap with no network. Sanitizers, filters and lint checks are convenience layers and are never relied on as a boundary.
+> **The sandbox is the security boundary.** Every dependency that parses an uploaded file is assumed to be exploitable. HRConvert2 runs its file converters inside a bubblewrap sandbox. A server that cannot build the sandbox refuses those conversions by default. In Docker, start the container with the two options [INSTALLATION_INSTRUCTIONS.txt](INSTALLATION_INSTRUCTIONS.txt) gives so it can build the sandbox. That guide says what they take away from Docker's own protection. Without them, most converters are refused and the rest run unprotected, with a warning.
+>
+> Sanitizers, filters and lint checks are convenience layers and are never relied on as a boundary.
 
 A way past a convenience layer is still a vulnerability, and is still credited, even when the sandbox contains it.
 
 | Read more | About |
 | :--- | :--- |
-| [ABOUT_NETWORK_ISOLATION.txt](ABOUT_NETWORK_ISOLATION.txt) | How a conversion is kept off the network. |
 | [ABOUT_SCAD_SANITIZATION.txt](ABOUT_SCAD_SANITIZATION.txt) | How an uploaded OpenSCAD source is rewritten before it renders. |
 | [ABOUT_DATA_DIRECTORY_PROTECTION.txt](ABOUT_DATA_DIRECTORY_PROTECTION.txt) | How converted files are kept from being browsed. |
 | [ABOUT_MANAGED_LOCATIONS.txt](ABOUT_MANAGED_LOCATIONS.txt) | How root is kept from trusting anything the web server account can change. |

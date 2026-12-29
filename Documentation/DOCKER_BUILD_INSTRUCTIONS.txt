@@ -21,7 +21,8 @@ linux/amd64 & linux/arm64.
 DEPENDENCY REQUIREMENTS ...
 The authoritative list of dependencies is Resources/Engine/depends.php & Resources/Contract/depends.php, the Engine's half & the application's, & nothing else. Run  php convertCore.php -v  to see what this installation has.
 The image is Debian 12's, whose Blender 3.4.1 is older than HRConvert2 accepts from v4.4.8, so the image installs none of
-3D Scenes, & the repository's config.php, which the image takes, names no format only Blender reads.
+3D Scenes. The repository's config.php, which the image takes, names the formats only Blender reads & writes, from v4.5.0, &
+a page offers none of them in the image, because it offers only what a pipeline that can run there declares.
 
 <3 Open-Source
 -----------------------------------------------------------------------------------
@@ -75,7 +76,9 @@ Publishing the official image is automatic. Pushing a version tag is the entire 
   3b. Run  'git push origin v#.#.#'
 4. The workflow at .github/workflows/docker-build.yml takes over from there. It will;
   4a. Build linux/amd64 on ubuntu-latest and linux/arm64 on ubuntu-24.04-arm, each natively.
-  4b. Start each image and confirm it serves a page before calling it good.
+  4b. Start each image, confirm it serves a page & judge what -v says of it before calling it
+      good. From v4.5.0 an image that lacks a tool it is meant to have fails. What each
+      architecture's image may lack is named in the workflow, as mayLack.
   4c. Push each image by its digest, then publish both under v#.#.#, #.#, # and latest.
 5. Watch the run in the Actions tab of the repository.
   5a. A cold build takes a long time, because FFMPEG & ImageMagick are built from source.
@@ -147,12 +150,18 @@ or when you need an image the workflow will not produce.
 
 
 -----STEP 3 - TEST THE IMAGE-----
-1. Run  'docker run -d --name hrc2test -p 8080:80 -p 8443:443 --cap-add SYS_ADMIN hrconvert2:test'
+1. Run;
+      docker run -d --name hrc2test -p 8080:80 -p 8443:443 --security-opt seccomp=unconfined --security-opt apparmor=unconfined hrconvert2:test
+   On an Ubuntu host, 24.04 or later, load the profile STEP 1 of INSTALLATION_INSTRUCTIONS.txt
+   gives first, & name it in place of  apparmor=unconfined .
 2. Open a browser and navigate to 'http://localhost:8080' to test the converter.
 3. Run  'docker exec hrc2test php /var/www/html/HRProprietary/HRConvert2/convertCore.php -v'
   3a. This reports every component version and every dependency, and is faster than
       testing each conversion type by hand.
-  3b. Every dependency should report OK. Anything reporting FAILED is missing from the image.
+  3b. Every dependency should report OK but Blender, which Debian 12's image does not carry, &
+      Rar, which is never installed. Anything else reporting FAILED is missing from the image.
+  3c. From v4.5.0 a tool judges the report, as the workflow has it do. From the checkout, run;
+      docker exec hrc2test php /var/www/html/HRProprietary/HRConvert2/convertCore.php -v 2>&1 | python3 -I -B Documentation/Build/hrconvert2-image-check.py --may-lack=Blender,Rar
 4. Run  'docker logs hrc2test'  to see anything the container printed on startup.
   4a. The entrypoint prefixes every line it writes with [entrypoint], so its own progress is
       distinguishable from the output of the core & of the web server.
@@ -165,25 +174,37 @@ NOTE ON DIAGNOSING A FAILED SMOKE TEST.
   The workflow polls for sixty seconds, detects an exited container immediately rather than
   waiting out a fixed sleep, & always prints the container state, the logs, the -v report &
   the tail of the HRConvert2 log before it fails.
+  From v4.5.0 it fails as well where the -v report names a failure the image may not have, or
+  does not end with its version line. Its last lines name each. Until then an image without
+  FFMPEG, & one whose every command refused, were both published as edge. Purple_Team NCR-0071.
   A container that is still running & never answered is one whose entrypoint has not handed
   the foreground to the web server yet. Its logs show how far it got, which is usually -fp.
   The -v report ends with -v's own exit code, & error 28008 there means root may not run the
   installation. The -fp lines in the logs say why. Until v4.0.6 the workflow followed any -v
   that failed with a line saying the container was not running, whatever its state.
 
-NOTE ON THE SYS_ADMIN CAPABILITY.
+NOTE ON THE OPTIONS THE SANDBOX NEEDS.
   HRConvert2 runs its file converters inside a bubblewrap sandbox, & a container cannot
-  create the namespace that needs without  '--cap-add SYS_ADMIN'. A container started
-  without it refuses documents, e-books, SVG, drawings, models, audio, video, subtitles &
+  build one without  '--security-opt seccomp=unconfined'  &  '--security-opt apparmor=unconfined'.
+  Each was tried in a fresh container, as root & as www-data, on Docker 29.9.3 with no AppArmor &
+  on Ubuntu 24.04 with its own Docker 29.1.3. With the first left out the sandbox is refused on
+  both, & with the second on Ubuntu. With both it is built, on Ubuntu once the host has the profile
+  STEP 1 of INSTALLATION_INSTRUCTIONS.txt gives. DEVELOPMENT_NOTES.txt says what refuses it each time.
+  They take Docker's filter on system calls & its AppArmor profile off the container, & leave its
+  cover over /proc & /sys. Do not add  '--security-opt systempaths=unconfined',  which takes that off
+  as well & is not needed.
+  A container started without them refuses documents, e-books, SVG, drawings, models, audio, video, subtitles &
   streams, from v4.2.7, because each of their tools reads a file an upload names, & images,
   OCR, traces & Strip Metadata, from v4.3.1, because ImageMagick, Tesseract & mat2 are never
   run without a sandbox either. It runs every other conversion unprotected & logs a warning,
   or refuses it too where --Require Sandbox On Docker-- is TRUE in config.php.
-  No process that converts or serves a user's file holds the capability, or any other.
-  '--security-opt seccomp=unconfined'  works instead on some hosts, as the Dockerfile says.
-  The workflow tests with the capability, & the README & INSTALLATION_INSTRUCTIONS.txt ask for it.
-  Until v4.0.0 this step used the seccomp option & said only OpenSCAD needed it, which was
-  true before every dependency was sandboxed.
+  The options give the container no capability, & no process that converts or serves a user's
+  file holds one.
+  The README & INSTALLATION_INSTRUCTIONS.txt ask for the two. GitHub's own machines are Ubuntu's, so
+  the workflow loads that profile on each before it starts the image, as an administrator does, & an
+  image whose sandbox does not work there is not published.
+  Until v4.5.0 this step, & every other document, asked for  '--cap-add SYS_ADMIN',  with
+  which no container builds the sandbox. Purple_Team NCR-0018.
   This belongs in the Docker Hub description so operators know to add it.
 -----------------------------------------------------------------------------------
 

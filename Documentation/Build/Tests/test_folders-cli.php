@@ -92,7 +92,7 @@ liftFunctionsInto('se', $engineFile, array('establishEngineSession', 'verifyRequ
 liftFunctionsInto('ta', $engineFile, array('countSessionURLDownloads'), array());
 standInFor('sb', array('locateDependency', 'privateBwrapPath', 'sandboxCopyIsJudgedHere', 'namespaceRestriction', 'sandboxBinaryIsNeeded', 'sandboxBinaryIsSafe', 'runAsAccount', 'sandboxIdentityFlags', 'sandboxAccountFlags', 'sandboxOverlayFlags',
   'sandboxIsRequired', 'sandboxRequiredProfiles', 'sandboxWasBuilt', 'verifySystemdRun', 'resolveConversionRuntime'));
-liftFunctionsInto('sb', $engineFile, functionsHeld($engineFile, array('conversionTypeForProfile', 'parseConversionLimit', 'resolveConversionLimit', 'sandboxProfileAsks', 'sandboxMountLauncher', 'sandboxScratchFlags', 'sandboxSealFlags',
+liftFunctionsInto('sb', $engineFile, functionsHeld($engineFile, array('sandboxProcFlags', 'describeContainerSandbox', 'conversionTypeForProfile', 'parseConversionLimit', 'resolveConversionLimit', 'sandboxProfileAsks', 'sandboxMountLauncher', 'sandboxScratchFlags', 'sandboxSealFlags',
   'sandboxProfileFlags', 'limitCommand', 'verifySandboxLauncher', 'sandboxCommand')), array('exec'));
 // PHP looks for a class in the namespace of what names it & nowhere else, so the two the sweep walks a folder with are given names there.
 eval('namespace wf; class RecursiveDirectoryIterator extends \\RecursiveDirectoryIterator {} class RecursiveIteratorIterator extends \\RecursiveIteratorIterator {}');
@@ -250,7 +250,7 @@ function madeFolders($sessionIsMoved, $beforeAsked) {
   $SesHash = 'aaaaaaaaaaaaaaaaaa';
   $SesHash2 = 'bbbbbbbbbbbbbbbbbb';
   $URL = 'localhost';
-  $EngineSessionFolders = array('ScadTemp');
+  $EngineSessionFolders = array('ScadTemp', 'OwnTemp');
   $movedFolder = $dataFolder.'/Users/somebody/';
   if ($sessionIsMoved) makeFolder($dataFolder.'/Users', 0755);
   setHooks(array(
@@ -270,8 +270,8 @@ function madeFolders($sessionIsMoved, $beforeAsked) {
   return array($folderIsReady, $raised, rtrim($ConvertDir, '/'), $dataFolder); }
 
 list ($folderIsReady, $raised, $sessionFolder) = madeFolders(FALSE, NULL);
-check('2.1 a session begins with each of its own folders made, & nothing said of a link', $folderIsReady === TRUE && whatIsAt($sessionFolder.'/StreamTemp') === 'a folder of 0' && whatIsAt($sessionFolder.'/ScadTemp') === 'a folder of 0' && logCount('A link was found') === 0, $raised.' '.implode(' | ', $TestLog));
-foreach (array('StreamTemp', 'ScadTemp') as $folderName) {
+check('2.1 a session begins with each folder its application names made, no other beside them or beside it, & nothing said of a link', $folderIsReady === TRUE && whatIsAt($sessionFolder) === 'a folder of 2' && whatIsAt(dirname($sessionFolder)) === 'a folder of 1' && whatIsAt($sessionFolder.'/OwnTemp') === 'a folder of 0' && whatIsAt($sessionFolder.'/ScadTemp') === 'a folder of 0' && logCount('A link was found') === 0, $raised.' '.implode(' | ', $TestLog));
+foreach (array('OwnTemp', 'ScadTemp') as $folderName) {
   foreach (array('a folder', 'a file', 'nothing') as $leadsTo) {
     $elsewhere = makeFolder(scratchPath('other-'.$folderName.'-'.str_replace(' ', '-', $leadsTo)), 0755);
     $keptPath = writeScratchFile($elsewhere.'/kept.txt', 'kept', 0600);
@@ -288,7 +288,7 @@ list ($folderIsReady, $raised, $sessionFolder, $dataFolder) = madeFolders(TRUE, 
   makeFolder($dataFolder.'/Disk/somebody', 0755);
   makeFolder($dataFolder.'/Disk/logs', 0755);
   if (!symlink($dataFolder.'/Disk/somebody', mustBeScratch($dataFolder.'/Users/somebody')) or !symlink($dataFolder.'/Disk/logs', mustBeScratch($dataFolder.'/Logs'))) testStop('A link could not be made.'); });
-check('2.5 the folder a user\'s files are kept in & the logs\' may be where an administrator put them, through a link, & are used there', $folderIsReady === TRUE && is_link($dataFolder.'/Users/somebody') && is_link($dataFolder.'/Logs') && whatIsAt($dataFolder.'/Disk/somebody/StreamTemp') === 'a folder of 0' && logCount('A link was found') === 0,
+check('2.5 the folder a user\'s files are kept in & the logs\' may be where an administrator put them, through a link, & are used there', $folderIsReady === TRUE && is_link($dataFolder.'/Users/somebody') && is_link($dataFolder.'/Logs') && whatIsAt($dataFolder.'/Disk/somebody/OwnTemp') === 'a folder of 0' && logCount('A link was found') === 0,
   $raised.' '.whatIsAt($dataFolder.'/Users/somebody').' '.implode(' | ', $TestLog));
 
 

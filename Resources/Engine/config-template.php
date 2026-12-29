@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.1.2ur.
+// / v5.2.1ur.
 // / THIS IS THE ENGINE'S HALF OF THE CONFIGURATION TEMPLATE, & everything below the marker is a
 // / real config.php fragment at the Engine's default values. Not a description of one.
 // / Every setting the kernel or the Engine reads is here, with its documentation, & nowhere else.
@@ -46,7 +46,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, The
 // / ---Security Informations---
 // /
 // /  --Server URL--
-// /   Externally or internally accesible domain or IP.
+// /   Externally or internally accessible domain or IP.
 // /   Do not include a trailing slash.
 // /   Default is localhost.
 $URL = 'localhost';
@@ -74,7 +74,7 @@ $EnableMemoryProtection = TRUE;
 // /   If set to FALSE, nothing is deleted.
 // /   A build environment could be used by an adversary to obtain configuration information about the application or server.
 // /   This will NOT remove any documentation, logs, or required configuration files.
-// /   If you want to keep the 'Build' folder, consider moving it out of the hosted '/var/www/html' directory.
+// /   If you want to keep the 'Build' folder, move it out of the installation before setting this to TRUE.
 // /   It is recommended to eventually set this to TRUE.
 // /   Valid options are TRUE or FALSE.
 // /   Default is FALSE.
@@ -86,7 +86,7 @@ $DeleteBuildEnvironment = FALSE;
 // /   If set to FALSE, the 'README.md' & 'Documentation/CHANGELOG.txt' files will NOT be deleted.
 // /   These files could be used by an adversary to obtain configuration information about the application or server.
 // /   This will NOT remove any other documentation, logs, or required configuration files.
-// /   If you want to keep these files, consider moving them out of the hosted '/var/www/html' directory.
+// /   If you want to keep these files, move them out of the installation before setting this to TRUE.
 // /   It is recommended to eventually set this to TRUE.
 // /   Valid options are TRUE or FALSE.
 // /   Default is FALSE.
@@ -132,8 +132,8 @@ $RequireSandbox = TRUE;
 // /   This is the container equivalent of --Require Sandbox-- & exists because a container
 // /   cannot build a sandbox at all unless it was started with the correct options.
 // /   Outside a container this setting is not read. --Require Sandbox-- decides there.
-// /   Bubblewrap builds its sandbox from unprivileged user namespaces, & the default
-// /   container seccomp & AppArmor profiles both block the syscalls that requires.
+// /   Bubblewrap builds its sandbox from unprivileged user namespaces, & Docker's default
+// /   seccomp & AppArmor profiles both block what that requires.
 // /   A container started normally therefore has NO working sandbox, & requiring one would
 // /   mean refusing every conversion that depends on one.
 // /   If set to FALSE, a container without a working sandbox runs conversions unprotected,
@@ -146,11 +146,14 @@ $RequireSandbox = TRUE;
 // /   To give a container a working sandbox, start it with the following options.
 // /     --security-opt seccomp=unconfined
 // /     --security-opt apparmor=unconfined
-// /   Some hardened hosts block unprivileged user namespaces at the kernel level, & no
-// /   container option overrides that. Those hosts need a host side change instead.
+// /   No capability is needed, & --cap-add SYS_ADMIN does not build one.
+// /   Some hosts, Ubuntu's from 23.10 among them, refuse a user namespace to any program no
+// /   AppArmor profile grants one, whatever the container is given. Such a host needs a
+// /   profile of its own, named in the place of unconfined.
+// /   Documentation/ABOUT_NETWORK_ISOLATION.txt gives one, says what each option takes away
+// /   & what a tool can see from inside a sandbox built in a container.
 // /   Run -v inside the container to see whether a sandbox works.
-// /   The container is detected automatically & only when two independent signals agree,
-// /   because a false positive would relax this control on a bare metal server.
+// /   The container is detected automatically, by any one signal only a container leaves.
 // /   Valid options are TRUE or FALSE.
 // /   Default is FALSE.
 $RequireSandboxOnDocker = FALSE;
@@ -159,7 +162,7 @@ $RequireSandboxOnDocker = FALSE;
 // /   Each pipeline's folder holds a DEPENDENCY_APPROVALS.txt, a record of the dependencies it runs that says, for each one,
 // /   who audited it, when, & when that approval expires. See Documentation/ABOUT_DEPENDENCIES.txt.
 // /   An approval is current where its status is ADOPTED or OWNED & it has not expired. It holds through the day it
-// /   expires on, & an ADOPTED one expires on 1 January of the year after it was given.
+// /   expires on, in UTC, & an ADOPTED one expires on a 1 January, as ABOUT_DEPENDENCIES.txt says.
 // /   If set to TRUE, a pipeline whose record holds an approval that is not current, or that cannot be read, is offered
 // /   nowhere, & a request for it is refused with a warning.
 // /   A virus scanner is a pipeline too. With --Virus Scanning-- TRUE, an upload or a conversion its scanner cannot scan is
@@ -185,7 +188,7 @@ $RequireCurrentDependencyApprovals = FALSE;
 $ThrowSandboxWarning = TRUE;
 // /  --Stream Duration Timeout--
 // /   Set the maximum amount of time in minutes that FFMPEG will stream a file from a streaming provider for a user.
-// /   This setting must be lower than the PHP execution timer set in php.ini.
+// /   This setting must be lower than the PHP execution timer. -fp writes one two minutes longer, so run -fp once this is changed.
 // /   This setting must be lower than the --File Deletion Age Threshold-- located in the ---General Information--- section of this config.php file.
 // /   This setting is costly because it requires FFMPEG & the application to both maintain dedicated threads for the duration of the users stream.
 // /   On popular public facing servers, setting this too high can result in the server becoming overwhelmed by on-going streams.
@@ -205,7 +208,7 @@ $StreamConnectionTimeout = 10;
 // /   If set to FALSE, the application will not utilize HTTP.
 // /   Requires FFMPEG v6.1 or later. Note that FFMPEG v2.0 through v6.0 carry a severe vulnerability related to downloading stream files.
 // /   If you have FFMPEG v6.0 or earlier installed, disable Stream Conversions & remove m3u8 from the list of supported file formats.
-// /   Check FFMPEG version by opening a terminal on the server and running 'ffmpeg -v'
+// /   Check FFMPEG version by opening a terminal on the server and running 'ffmpeg -version'
 // /   Valid options are TRUE or FALSE.
 // /   Default is FALSE.
 $AllowStreamOverHTTP = FALSE;
@@ -663,6 +666,8 @@ $StorageCleanupInterval = 300;
 // /  --Application Name String--
 // /   The default name to display for this application.
 // /   You can change this to make it fit with other services your organization provides.
+// /   The installation's secret is kept under this name. Stop the listener before changing it, run -v as root once after, &
+// /   start the listener again. Every page is refused until root has run a command, & every session ends.
 // /   Default is the application's own name.
 $ApplicationName = 'Application';
 // /  --Application Title String--
@@ -807,7 +812,7 @@ $WarnOnCapabilityMismatch = TRUE;
 // /   Set this to the number of attempts to make during file operations.
 // /   The application will attempt significant file operations this many times, with a pause in between.
 // /   If a significant file operation fails, the application will retry the operation this many times.
-// /   A pipeline runs its converter up to this many times, until the converter produces something.
+// /   A pipeline whose converter was stopped from outside, as by a memory ceiling, runs it again, up to this many times in all.
 // /   Valid options are integers smaller than 10.
 // /   Default is 5.
 $RetryCount = 5;
@@ -844,8 +849,11 @@ $EnablePerConversionLimits = TRUE;
 // /   Scan's memory is the one figure that is never scaled. Only its processor share is.
 // /   A type that is not listed falls back to --Default Per Conversion Resources--.
 // /   An entry that cannot be read is reported & falls back to the default.
-// /   Valid keys are Document, Spreadsheet, Presentation, Image, Video, Audio, Archive,
-// /   Model, Scad, Drawing, SVG, Subtitle, Stream, OCR, Ebook & Scan.
+// /   Valid keys are the types the sandbox profiles name: Document, Image, Video, Archive, Model, Scad,
+// /   Drawing, SVG, OCR, Ebook, Scan, LaTeX, Markup, Graph, Trace, Data & Email.
+// /   Document covers Spreadsheet & Presentation, which LibreOffice converts under the same profile, &
+// /   Video covers Audio, Subtitle & Stream, which FFMPEG converts under the same one. An entry of theirs is
+// /   read by nothing, so a config.php that names one may lose it or keep it.
 // /   Scan covers BOTH virus scanners, ClamAV & ScanCore.
 // /   Be generous with Scan & treat its memory figure as a floor rather than a target.
 // /   A ClamAV signature database is well over a gigabyte once it is loaded, so a ceiling
@@ -853,22 +861,17 @@ $EnablePerConversionLimits = TRUE;
 // /   scan is then reported as a failed scan rather than as a memory problem.
 // /   If scans begin failing on a server where they used to work, raise this first.
 $MaximumPerConversionResources = array(
-  'Document'     => '50,512',
-  'Spreadsheet'  => '50,512',
-  'Presentation' => '50,768',
-  'Image'        => '75,1024',
-  'Video'        => '90,2048',
-  'Audio'        => '50,512',
-  'Archive'      => '50,512',
-  'Model'        => '75,2048',
-  'Scad'         => '75,1024',
-  'Drawing'      => '50,512',
-  'SVG'          => '50,512',
-  'Subtitle'     => '25,256',
-  'Stream'       => '90,2048',
-  'OCR'          => '75,1024',
-  'Ebook'        => '50,768',
-  'Scan'         => '50,2048');
+  'Document' => '50,512',
+  'Image'    => '75,1024',
+  'Video'    => '90,2048',
+  'Archive'  => '50,512',
+  'Model'    => '75,2048',
+  'Scad'     => '75,1024',
+  'Drawing'  => '50,512',
+  'SVG'      => '50,512',
+  'OCR'      => '75,1024',
+  'Ebook'    => '50,768',
+  'Scan'     => '50,2048');
 // /  --Default Per Conversion Resources--
 // /   The ceiling used for any conversion type not named above.
 // /   Same 'processor,memory' format.

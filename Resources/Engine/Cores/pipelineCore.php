@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.1.0ur.
+// / v5.1.8.
 // / The Pipeline Core, one of the Engine's cores.
 // / It verifies, describes & dispatches the pipelines under Resources/Pipelines, each at the exact version the application pins.
 // / Which pipelines are accepted is the application's decision, read from its contract, so this file names none of them.
@@ -23,7 +23,7 @@
 // / A pipeline's folder holds the record of who approved what it runs, & where --Require Current Dependency Approvals-- is TRUE a
 // / pipeline is offered & run only while that record holds a current approval of each, from v5.1.0. See ABOUT_DEPENDENCIES.txt.
 // / Where two or more pipelines convert a pair, the next is tried when one fails, with a place in the order for each pair, a window of time
-// / every attempt shares, nothing a failed attempt wrote left behind & the user told, from v5.1.0ur, in HRConvert2 v4.4.9.
+// / every attempt shares, nothing a failed attempt wrote left behind & the user told, from v5.1.8, in HRConvert2 v4.4.9.
 // / Error block 34000 through 34019 is reserved, & 34001 through 34008 & 34010 through 34012 are used here.
 // / 34000 is the direct load guard of every pipeline file, which stay outside the Engine.
 // / See Documentation/ABOUT_PIPELINE_COMPONENTS.txt for the contracts this file enforces.
@@ -43,7 +43,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A c
 
 // / -----------------------------------------------------------------------------------
 // / The version of this component. Read by convertCore.php WITHOUT executing this file.
-$PipelineCoreVersion = 'v5.1.0ur';
+$PipelineCoreVersion = 'v5.1.8';
 // / -----------------------------------------------------------------------------------
 
 
@@ -193,7 +193,7 @@ function verifyPipelineComponent($pipelineFolderName, $requiredPipelineVersion) 
         $PipelinePairPriority = $PipelineMayLack = NULL;
         require ($configPath);
         list ($declarationsAreValid, $PipelineRecord) = validatePipelineDeclarations($pipelineFolderName, $converterPath, $PipelineFamily, $PipelineDisplayName, $PipelinePriority, $PipelineEntryPoint, $PipelineSubsystem, $PipelineRequestFields, $Capabilities, $PipelineExclude, $PipelineKind, $PipelineSharedModules, $PipelineUsage, $PipelineDependencies);
-        // / The place a pipeline takes in the order for a pair of its own, from v5.1.0ur. A declaration that cannot say which pairs it
+        // / The place a pipeline takes in the order for a pair of its own, from v5.1.8. A declaration that cannot say which pairs it
         // / places refuses the pipeline, & an entry that cannot be read excludes its pair, as readPipelinePairPriorities() explains.
         if ($declarationsAreValid) list ($pairPlacesAreRead, $pairPriorities, $pairsExcluded) = readPipelinePairPriorities($pipelineFolderName, $PipelinePairPriority, $PipelineRecord);
         if ($declarationsAreValid && $pairPlacesAreRead) {
@@ -204,7 +204,7 @@ function verifyPipelineComponent($pipelineFolderName, $requiredPipelineVersion) 
           $PipelineRecord['Required'] = readPipelineRequirements($pipelineFolderName, $PipelineRequiredDependencies);
           // / The gate program that judges each input before the pipeline opens it, from v5.1.0.
           $PipelineRecord['Gates'] = readPipelineGates($pipelineFolderName, $PipelineGates, $PipelineRecord['Input']);
-          // / What its result may lack where it answers after another pipeline failed, from v5.1.0ur. It is read after the pairs it
+          // / What its result may lack where it answers after another pipeline failed, from v5.1.8. It is read after the pairs it
           // / excludes are final, so it names none of them.
           $PipelineRecord['MayLack'] = readPipelineMayLack($pipelineFolderName, $PipelineMayLack, $PipelineRecord);
           $PipelineIsAvailable = TRUE; } } } }
@@ -348,7 +348,7 @@ function readPipelineGates($pipelineFolderName, $declaredGates, $inputExtensions
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to read one pair of formats as a pipeline's declaration names one, input>output, from v5.1.0ur.
+// / A function to read one pair of formats as a pipeline's declaration names one, input>output, from v5.1.8.
 // / Accepts the pair as it was declared & the pipeline's record, in that order.
 // / Returns the pair lowercased, whether it is a pair at all & whether the pipeline converts it, in that order.
 // / A pair is written as $PipelineExclude writes one. The pipeline converts it where it reads the input, writes the output & does
@@ -371,12 +371,12 @@ function readDeclaredPair($declaredPair, $pipelineRecord) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to read the place a pipeline takes in the order for each pair it names, from v5.1.0ur.
+// / A function to read the place a pipeline takes in the order for each pair it names, from v5.1.8.
 // / Accepts the folder name, the $PipelinePairPriority the pipeline declared & its record, in that order.
 // / Returns whether the declaration could be read, the places keyed by pair, & the pairs to exclude, in that order.
 // / A pipeline takes one place, $PipelinePriority, for every pair it converts. A pair named here takes the place given here instead,
 // / & lower runs first, as it does for $PipelinePriority. So a pipeline can go first for some pairs & after another for the rest.
-// / Until v5.1.0ur a pipeline had one place, so one that should go after another for some pairs had to give those pairs up.
+// / Until v5.1.8 a pipeline had one place, so one that should go after another for some pairs had to give those pairs up.
 // / A declaration that is not a list cannot say which pairs it meant to place, so the pipeline is refused, as one whose capabilities are
 // / not lists is. An entry whose place is not a whole number from 0 to 999999 excludes its pair, so a mistake never puts a pipeline
 // / ahead of the one that should go first. An entry for a pair the pipeline does not convert places nothing, & is left out with a warning.
@@ -407,7 +407,7 @@ function readPipelinePairPriorities($pipelineFolderName, $declaredPairPriorities
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to read what a pipeline's result may lack for each pair it names, where it answers after another pipeline failed, from v5.1.0ur.
+// / A function to read what a pipeline's result may lack for each pair it names, where it answers after another pipeline failed, from v5.1.8.
 // / Accepts the folder name, the $PipelineMayLack the pipeline declared & its record, in that order.
 // / Returns one word for each pair, keyed by pair, such as animation, which an interface puts into words of its own.
 // / A word is lowercase, 1 to 24 letters & dashes, beginning with a letter. An entry that is not one, or that names a pair the pipeline
@@ -434,6 +434,25 @@ function readPipelineMayLack($pipelineFolderName, $declaredMayLack, $pipelineRec
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to count how the work of the job that is running ended, from v5.1.8.
+// / Accepts what is counted & how many to add, in that order. Returns the count as it now stands.
+// / Done, Failed, FellBack & GateRefused are what the looking glass adds up. Begun is how many conversions & operations have begun & are not
+// / judged yet, which goes back to 0 as each is. The Engine's takeJobOutcomes() hands the counts to the listener with the job's budget.
+// / A conversion is counted once, as done, as failed or as refused by the gate. One that fell back is done too. An operation is counted once,
+// / however many files it was handed, & each file its gate refuses is counted as well.
+function countJobOutcome($outcomeName, $addedCount) {
+  // / Set variables.
+  global $JobOutcomes, $EnableMemoryProtection;
+  $OutcomeCount = 0;
+  if (!isset($JobOutcomes) or !is_array($JobOutcomes)) $JobOutcomes = array();
+  $OutcomeCount = max(0, (int)($JobOutcomes[$outcomeName] ?? 0) + (int)$addedCount);
+  $JobOutcomes[$outcomeName] = $OutcomeCount;
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $outcomeName, $addedCount);
+  return $OutcomeCount; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to have the gate judge one input for one pipeline, before that pipeline opens it, from v5.1.0.
 // / Accepts the pipeline's folder name, the input's path & its extension, in that order.
 // / Returns the gate's outcome, the path the pipeline is to read & the gate's folder, in that order, as gateUpload() gives them.
@@ -454,6 +473,7 @@ function judgeInputAtGate($pipelineFolderName, $inputPath, $inputExtension) {
       $GateOutcome = 'unavailable';
       warningEntry('The '.(string)$pipelineFolderName.' pipeline names the gate program '.(string)$pipelineRecord['Gates'][$cleanExtension].' for '.$cleanExtension.', & no Gate Core is loaded to run it.'); }
     else list ($GateOutcome, $GatedPath, $GateFolder) = gateUpload($pipelineRecord, $inputPath, $cleanExtension); }
+  if ($GateOutcome === 'refuse') countJobOutcome('GateRefused', 1);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / The three return values are not purged.
   purgeSensitiveMemory($EnableMemoryProtection, $pipelineRecord, $cleanExtension, $pipelineFolderName, $inputPath, $inputExtension);
@@ -690,7 +710,7 @@ function resolvePipelineCandidates($conversionFamily, $inputExtension, $outputEx
       // / it from convert() would call it with the wrong arguments & a wrong return shape.
       if ($pipelineRecord['Kind'] !== 'conversion') continue;
       if (!pipelineClaimsConversion($pipelineRecord, $inputExtension, $outputExtension)) continue;
-      // / A pair the pipeline gives a place of its own sorts by that place, & every other pair by the pipeline's priority, from v5.1.0ur.
+      // / A pair the pipeline gives a place of its own sorts by that place, & every other pair by the pipeline's priority, from v5.1.8.
       redeclare($candidatePriority, ((isset($pipelineRecord['PairPriority']) && is_array($pipelineRecord['PairPriority']) && isset($pipelineRecord['PairPriority'][$pairName])) ? (int)$pipelineRecord['PairPriority'][$pairName] : (int)$pipelineRecord['Priority']));
       // / The key sorts numerically by priority & alphabetically within a priority.
       // / Padding keeps 40 below 400 without a second comparison pass.
@@ -936,7 +956,7 @@ function pipelineApprovalsAreCurrent($pipelineFolderName) {
   $dependencyName = '';
   $manifestIsLoaded = $dependencyCoreIsLoaded = FALSE;
   list ($manifestIsLoaded, $dependencyCoreIsLoaded) = loadDependencyKnowledge();
-  if ($dependencyCoreIsLoaded && function_exists('readApprovalRecord')) list ($RecordWasRead, $recordApprovals) = readApprovalRecord(pipelineApprovalRecordPath($pipelineFolderName), date('Y-m-d'));
+  if ($dependencyCoreIsLoaded && function_exists('readApprovalRecord')) list ($RecordWasRead, $recordApprovals) = readApprovalRecord(pipelineApprovalRecordPath($pipelineFolderName), approvalsToday());
   if ($RecordWasRead) {
     $ApprovalsAreCurrent = TRUE;
     foreach ($recordApprovals as $dependencyName => $approvalRecord) {
@@ -972,6 +992,76 @@ function pipelineMayBeOffered($pipelineFolderName) {
   // / $UnmetRequirements & $LackingApprovals are not purged, because they are return values.
   purgeSensitiveMemory($EnableMemoryProtection, $toolsAreInstalled, $approvalsAreCurrent, $pipelineFolderName);
   return array($PipelineMayBeOffered, $UnmetRequirements, $LackingApprovals, $RecordWasRead); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether a verified pipeline may be offered to a user.
+// / Accepts the pipeline's folder name. Returns TRUE where the tools it cannot run without are installed, from v4.2.1.
+// / It answers from what the pipeline declares in $PipelineRequiredDependencies, & never runs a tool to answer.
+// / From v5.1.7 it answers through pipelineMayBeOffered(), so where --Require Current Dependency Approvals-- is TRUE a pipeline is
+// / offered only while its record approves everything it runs as well.
+// / It was every application's own until v5.1.8, one copy in each, & nothing kept them alike.
+function pipelineIsOffered($pipelineFolderName) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $PipelineIsOffered = FALSE;
+  $recordWasRead = FALSE;
+  $unmetRequirements = $lackingApprovals = array();
+  list ($PipelineIsOffered, $unmetRequirements, $lackingApprovals, $recordWasRead) = pipelineMayBeOffered($pipelineFolderName);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $unmetRequirements, $lackingApprovals, $recordWasRead, $pipelineFolderName);
+  return $PipelineIsOffered; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to list the formats the operation pipelines of one family read or write.
+// / Accepts the family, the list to read, which is Input or Output, & whether to leave out a pipeline that may not be offered, in that order.
+// / Returns every format those pipelines declare in that list, lowercased & each once.
+// / A workflow is checked against every format a family declares & runs only those it may be offered, from v4.2.1,
+// / so a step naming a format whose tool is not installed here is a workflow this server cannot run, & not a mistake in the workflow.
+// / It was every application's own until v5.1.8, one copy in each, & nothing kept them alike.
+function operationFamilyFormats($operationFamily, $formatList, $offeredOnly) {
+  // / Set variables.
+  global $PipelineCoreActive, $Pipelines, $EnableMemoryProtection;
+  $FamilyFormats = $pipelineRecord = array();
+  $folderName = '';
+  if (!empty($PipelineCoreActive) && is_array($Pipelines)) foreach ($Pipelines as $folderName => $pipelineRecord) {
+    if (is_array($pipelineRecord) && (string)($pipelineRecord['Kind'] ?? '') === 'operation' && (string)($pipelineRecord['Family'] ?? '') === (string)$operationFamily && is_array($pipelineRecord[(string)$formatList] ?? NULL) && ($offeredOnly !== TRUE or pipelineIsOffered($folderName))) redeclare($FamilyFormats, array_merge($FamilyFormats, $pipelineRecord[(string)$formatList])); }
+  $FamilyFormats = array_values(array_unique(array_map('strtolower', array_map('strval', $FamilyFormats))));
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $pipelineRecord, $folderName, $operationFamily, $formatList, $offeredOnly);
+  return $FamilyFormats; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to list the formats metadata may be stripped from.
+// / Accepts nothing. Returns the formats the installed Metadata pipeline says it reads, & none without it or without the tools it cannot run without, MAT2 among them.
+// / It was every application's own until v5.1.8, one copy in each, & nothing kept them alike.
+function metadataOperationFormats() {
+  // / Set variables.
+  $MetadataFormats = array();
+  $MetadataFormats = operationFamilyFormats('Metadata', 'Input', TRUE);
+  return $MetadataFormats; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to list the formats a picture may be drawn of, from v5.1.7.
+// / Accepts nothing. Returns the formats the installed Preview pipeline says it reads that the list the contract maps to ModelInputFormats
+// / names too, & none without it or without Blender. An application that maps no list has every format that pipeline reads.
+// / A format an administrator takes out of an application's model input formats is neither converted nor drawn, so a reader can be turned
+// / off in one place.
+// / It was every application's own until v5.1.8, one copy in each, & nothing kept them alike.
+function previewOperationFormats() {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $PreviewFormats = $modelFormats = array();
+  $modelFormats = applicationSetting('ModelInputFormats', NULL);
+  $PreviewFormats = operationFamilyFormats('Preview', 'Input', TRUE);
+  if (is_array($modelFormats)) $PreviewFormats = array_values(array_intersect($PreviewFormats, array_values(array_unique(array_map('strtolower', $modelFormats)))));
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $PreviewFormats is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $modelFormats);
+  return $PreviewFormats; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -1013,8 +1103,8 @@ function verifiedToolPath($manifestName) {
         $VerifiedPath = $binaryPath;
         if ($VerifiedPath === '') $VerifiedPath = FALSE;
         else if ($Verbose) logEntry((string)$manifestName.' verified at '.$VerifiedPath.', version '.$detectedVersion.($binaryOrigin === 'own' ? ', '.engineApplicationName().'\'s own build' : '').'.'); }
-      // / A missing OPTIONAL tool is logged, not warned. RAR is optional to archiving & MeshLab to
-      // / modelling under PyMeshLab, & a warning on every request for a tool nobody needs is noise.
+      // / A missing OPTIONAL tool is logged, not warned. RAR is optional to archiving, & a warning on every request
+      // / for a tool nobody needs is noise.
       // / The old checks only logged these. A pipeline that truly needs a tool raises its own error
       // / when it gets FALSE, so nothing actionable is lost by logging here instead.
       // / Required is read from the manifest, which already says which tools the application needs.
@@ -1179,7 +1269,7 @@ function discardInterruptedOutput($outputPath, $exitStatus) {
     if ($outputType === 0100000) $OutputWasDiscarded = @unlink((string)$outputPath);
     if ((int)$exitStatus === 124) {
       warningEntry('A converter ran out of time & was stopped'.($OutputWasDiscarded ? ', & what it left at '.basename((string)$outputPath).' was removed' : '').'. --Maximum Per Conversion Runtime-- sets how long each type of conversion may run.');
-      // / A command in the window every attempt at a conversion shares may have been stopped by its turn running out, from v5.1.0ur, so that setting is named too.
+      // / A command in the window every attempt at a conversion shares may have been stopped by its turn running out, from v5.1.8, so that setting is named too.
       if (is_array($ConversionWindow) && isset($ConversionWindow['Opened'])) warningEntry('Every attempt at this conversion shares one window of time, & that converter\'s turn in it may be what ran out. --Maximum Fallback Runtime-- sets how long the window is.'); }
     else if ($OutputWasDiscarded) warningEntry('A converter ended on signal '.((int)$exitStatus - 128).' before it finished, so what it left at '.basename((string)$outputPath).' was removed.'); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
@@ -1365,6 +1455,7 @@ function runOperationPipeline($operationFamily, $selectedFiles, $userFilename, $
   $OperationOutput = array();
   $pipelineIsReady = FALSE;
   $entryPointName = $chosenFolder = '';
+  countJobOutcome('Begun', 1);
   if (is_array($Pipelines)) {
     foreach ($Pipelines as $folderName => $pipelineRecord) {
       if ((string)$pipelineRecord['Family'] !== (string)$operationFamily) continue;
@@ -1379,7 +1470,11 @@ function runOperationPipeline($operationFamily, $selectedFiles, $userFilename, $
     if (!$pipelineIsReady) $OperationErrors = TRUE;
     else {
       if ($Verbose) logEntry('Dispatching the '.$operationFamily.' operation to the '.$chosenFolder.' pipeline.');
+      // / The listener is told what this job runs now, from v5.1.8, & nothing waits for it to hear.
+      nameRunningJob($chosenFolder);
       list ($OperationSuccessful, $OperationErrors, $OperationOutput) = $entryPointName($selectedFiles, $userFilename, $userExtension, $operationMethod); } }
+  countJobOutcome('Begun', -1);
+  countJobOutcome($OperationSuccessful ? 'Done' : 'Failed', 1);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $selectedFiles is not purged, because the caller still holds the selection.
   // / $OperationOutput is not purged, because it is a return value.
@@ -1388,10 +1483,10 @@ function runOperationPipeline($operationFamily, $selectedFiles, $userFilename, $
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to open the window that every attempt at one conversion shares, from v5.1.0ur.
+// / A function to open the window that every attempt at one conversion shares, from v5.1.8.
 // / Accepts how many of the pipelines that claim the conversion count, as runConversion() says. Returns whether a window was opened.
 // / Where two or more pipelines convert a pair, every attempt at it together takes no more than --Maximum Fallback Runtime-- times the
-// / time limit of the type of the first command run in it, from when that command starts. Until v5.1.0ur each command had a limit & the conversion had none, so every
+// / time limit of the type of the first command run in it, from when that command starts. Until v5.1.8 each command had a limit & the conversion had none, so every
 // / pipeline tried after another added its whole limit to the wait.
 // / A conversion only one pipeline converts opens none, & each of its commands keeps its type's limit, as before. A pipeline that claims
 // / the pair without converting it, as every pipeline does where config.php's lists decide, or whose tools are missing, refuses the file
@@ -1422,7 +1517,7 @@ function openConversionWindow($candidateCount) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to begin one pipeline's turn in the window that every attempt at a conversion shares, from v5.1.0ur.
+// / A function to begin one pipeline's turn in the window that every attempt at a conversion shares, from v5.1.8.
 // / Accepts whether the pipeline takes a turn. Returns whether any of the window's time is left, & the seconds left, in that order.
 // / A pipeline that counts takes its turn whether or not it is ready, so one that cannot run leaves its share to the ones after it.
 // / One that does not count, as runConversion() says, takes no turn, because it refuses the file before it runs anything, & is only told
@@ -1451,7 +1546,7 @@ function beginWindowTurn($pipelineTakesTurn) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to give one command no more of the window than its pipeline's turn has left, from v5.1.0ur.
+// / A function to give one command no more of the window than its pipeline's turn has left, from v5.1.8.
 // / Accepts whether the command's type is limited & its type's limit in seconds, in that order, as resolveConversionRuntime() found them.
 // / Returns whether the command is limited & the seconds it is given, in that order.
 // / The first command run in a window sets its length, --Maximum Fallback Runtime-- times its type's limit, & the window is timed from it.
@@ -1485,7 +1580,7 @@ function windowRuntime($runtimeIsLimited, $runtimeSeconds) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to list the names in a folder, from v5.1.0ur.
+// / A function to list the names in a folder, from v5.1.8.
 // / Accepts the folder's path. Returns the names it holds, or NULL where it cannot be read.
 // / The dispatcher lists the folder an output goes in before each attempt, so that only what the attempt wrote is ever removed.
 function listFolderNames($folderPath) {
@@ -1502,7 +1597,7 @@ function listFolderNames($folderPath) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to read the names of the buffers a gltf keeps beside it, from v5.1.0ur.
+// / A function to read the names of the buffers a gltf keeps beside it, from v5.1.8.
 // / Accepts the gltf's path. Returns the names, each one a plain file name, which is a file in the gltf's own folder.
 // / A buffer held inside the gltf, as a data uri does, or anywhere but beside it, has no name here, & neither has one in a gltf that is
 // / not a plain file of 16 MiB or less, or is not JSON. A gltf that large holds its buffers, so it names none beside it.
@@ -1529,7 +1624,7 @@ function gltfBufferNames($gltfPath) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to remove one path a failed attempt wrote, from v5.1.0ur.
+// / A function to remove one path a failed attempt wrote, from v5.1.8.
 // / Accepts the path & the names its folder held before the attempt began, in that order.
 // / Returns whether nothing the attempt wrote is left at the path.
 // / A name its folder held before the attempt is the user's, or another request's, so it is not the attempt's & is never removed.
@@ -1559,10 +1654,10 @@ function removeAttemptPath($attemptPath, $namesBefore) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to remove what one failed attempt at a conversion left beside the user's files, from v5.1.0ur.
+// / A function to remove what one failed attempt at a conversion left beside the user's files, from v5.1.8.
 // / Accepts the path the attempt was handed, the path it returned & the names in their folder before it began, in that order.
 // / Returns whether nothing the attempt wrote is left, & the name of what is, in that order.
-// / A failed attempt has no result, so nothing it wrote may stay or be taken for one. Until v5.1.0ur an attempt's output was removed only
+// / A failed attempt has no result, so nothing it wrote may stay or be taken for one. Until v5.1.8 an attempt's output was removed only
 // / before another pipeline was tried, so the last pipeline's stayed beside the user's files, & a gltf's buffer stayed after every one.
 // / The path returned is removed only where it is in the folder the path handed over is, because that is the folder that was listed.
 // / A gltf names its buffers, & each one beside it that the attempt wrote goes with it. The buffers are read before the gltf is removed.
@@ -1606,14 +1701,14 @@ function removeFailedAttempt($handedPath, $returnedPath, $namesBefore) {
 // / Candidates are tried in priority order. A failure warns & moves to the next one. Error
 // / 34003 fires only once the LAST candidate has also failed.
 // /
-// / Each candidate is handed the path & the extension that were asked for, from v5.1.0ur. Until then a candidate was handed
+// / Each candidate is handed the path & the extension that were asked for, from v5.1.8. Until then a candidate was handed
 // / what the one before it returned.
 // /
-// / Nothing a failed attempt wrote is left, from v5.1.0ur, the last attempt's included, & a gltf's buffers with it, as
+// / Nothing a failed attempt wrote is left, from v5.1.8, the last attempt's included, & a gltf's buffers with it, as
 // / removeFailedAttempt() explains. Every converter in this application decides success by testing file_exists on the
 // / output path, so a second attempt handed a path the first had left a partial file at would inherit it & report a
 // / success that never happened. An attempt whose output cannot be removed therefore ends the conversion, with error 34012.
-// / Until v5.1.0ur the path was cleared only before another candidate was tried.
+// / Until v5.1.8 the path was cleared only before another candidate was tried.
 // /
 // / Each candidate has its input judged by the gate program it names for the format, before it
 // / opens the file, from v5.1.0. A refusal ends the conversion, because the file is
@@ -1623,17 +1718,17 @@ function removeFailedAttempt($handedPath, $returnedPath, $namesBefore) {
 // / candidate reads, & its folder goes once the candidate returns. Whoever made a file can make one
 // / candidate fail on it, & so choose the next, so every candidate is gated & sandboxed alike.
 // /
-// / A candidate counts, from v5.1.0ur, where its declaration says it reads the input, writes the output & does
+// / A candidate counts, from v5.1.8, where its declaration says it reads the input, writes the output & does
 // / not exclude the two together, & where pipelineMayBeOffered() says the tools it cannot run without are
 // / installed & its approvals let it run. Where config.php's lists decide, every pipeline of the family claims
 // / every pair it does not exclude, so a candidate may claim a pair it does not convert, & refuse the file
 // / itself. One whose tools are missing is still tried, as before, & fails itself. Neither counts.
 // /
-// / Where two or more candidates count, every attempt shares one window of time, from v5.1.0ur, as
+// / Where two or more candidates count, every attempt shares one window of time, from v5.1.8, as
 // / openConversionWindow() explains. Once none of it is left, no further candidate is tried.
 // /
 // / A candidate that answers after one that counts failed is recorded in $ConversionFallback, with the word
-// / its declaration gives for what its result may lack, from v5.1.0ur, so the user can be told. So a
+// / its declaration gives for what its result may lack, from v5.1.8, so the user can be told. So a
 // / conversion only one installed pipeline can run is as quiet as it was before.
 // / $ConversionFallback is emptied as each conversion begins.
 function runConversion($conversionFamily, $pathname, $newPathname, $extension, $height, $width, $rotate, $bitrate) {
@@ -1651,6 +1746,7 @@ function runConversion($conversionFamily, $pathname, $newPathname, $extension, $
   $attemptCount = $secondsLeft = 0;
   $candidateFolder = '';
   $ConversionFallback = array();
+  countJobOutcome('Begun', 1);
   $inputExtension = getExtension($pathname);
   $pairName = strtolower(trim((string)$inputExtension)).'>'.strtolower(trim((string)$extension));
   list ($candidatesAreResolved, $candidateFolders) = resolvePipelineCandidates($conversionFamily, $inputExtension, $extension);
@@ -1676,6 +1772,8 @@ function runConversion($conversionFamily, $pathname, $newPathname, $extension, $
       if (!$pipelineIsReady) {
         $ConversionErrors = TRUE;
         continue; }
+      // / The listener is told what this job runs now, from v5.1.8, & nothing waits for it to hear.
+      nameRunningJob($candidateFolder);
       // / The gate judges the input before this candidate opens it. The gate has warned of a refusal & of why it could not judge.
       list ($gateOutcome, $gatedPath, $gateFolder) = judgeInputAtGate($candidateFolder, $pathname, $inputExtension);
       if ($gateOutcome === 'refuse') {
@@ -1733,6 +1831,11 @@ function runConversion($conversionFamily, $pathname, $newPathname, $extension, $
         $ConversionErrors = TRUE;
         if (count($candidateFolders) > 1) errorEntry('All '.count($candidateFolders).' installed '.$conversionFamily.' pipelines failed to convert '.$inputExtension.' to '.$extension.' & none reported a reason!', 34003, FALSE);
         else errorEntry('The '.$conversionFamily.' pipeline failed to convert '.$inputExtension.' to '.$extension.' & reported no reason!', 34003, FALSE); } } }
+  // / The conversion is judged, so it is counted, from v5.1.8. One the gate refused was counted as the gate refused it.
+  countJobOutcome('Begun', -1);
+  if ($ConversionSuccess) countJobOutcome('Done', 1);
+  else if ($gateOutcome !== 'refuse') countJobOutcome('Failed', 1);
+  if ($ConversionSuccess && $ConversionFallback !== array()) countJobOutcome('FellBack', 1);
   // / An entry point that returned nothing usable in the filename slot still has to hand the
   // / core a name, because an undefined value becomes a warning inside an AJAX response.
   if (!is_string($OutputFilename) or $OutputFilename === '') $OutputFilename = basename($NewPathname);

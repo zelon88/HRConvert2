@@ -16,8 +16,7 @@
 // / This file contains language specific GUI related text for performing file conversions.
 // /
 // / HARDWARE REQUIREMENTS ...
-// / This application requires at least a Raspberry Pi Model B+ or greater.
-// / This application will run on just about any x86 or x64 computer.
+// / See the application's README, where its requirements are kept & checked.
 // /
 // / DEPENDENCY REQUIREMENTS ...
 // / The authoritative list of dependencies is Resources/Contract/depends.php & nothing else.
@@ -31,7 +30,7 @@
 $LanguageStringsLoaded = TRUE;
 // / The version of this language pack for compatibility checking.
 // / Compatibility check takes place in convertCore.php, buildGui() function.
-$LanguageVersion = 'v4.4.9';
+$LanguageVersion = 'v4.5.0';
 $LanguageVersion = ltrim($LanguageVersion, 'vV');
 // / Set the reading direction for text on the page.
 $GUIDirection = 'ltr';
@@ -687,6 +686,17 @@ $Gui2Text261 = '첫 번째 방법이 실패하여 {file}을(를) 두 번째 방�
 $Gui2Text262 = '첫 번째 방법이 실패하여 {file}을(를) 두 번째 방법으로 변환했습니다. 첫 번째 방법으로 만든 것과 다를 수 있습니다.';
 // / 'the model's animation'
 $Gui2Text263 = '모델의 애니메이션';
+// / Why a file was refused, or was not kept whole, from v4.5.0. {file} is its name, & {limit} the most pictures or pages one conversion takes.
+// / '{file} is infected, so it was not converted.'
+$Gui2Text264 = '{file}이(가) 감염되어 변환하지 않았습니다.';
+// / '{file} holds more pictures or pages than one conversion takes. The most is {limit}.'
+$Gui2Text265 = '{file}에는 한 번의 변환에서 처리할 수 있는 것보다 많은 이미지나 페이지가 있습니다. 최대 {limit}개입니다.';
+// / '{file} takes more memory than this server allows for one picture, so it was not converted.'
+$Gui2Text266 = '{file}에는 이 서버가 이미지 하나에 허용하는 것보다 많은 메모리가 필요하여 변환하지 않았습니다.';
+// / '{file} is larger than this server fetches, so only the first part of it was kept.'
+$Gui2Text267 = '{file}은(는) 이 서버가 가져올 수 있는 크기보다 커서 앞부분만 저장했습니다.';
+// / '{file} is no longer here or could not be used, so it was left out.'
+$Gui2Text268 = '{file}이(가) 더 이상 여기에 없거나 사용할 수 없어 제외했습니다.';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

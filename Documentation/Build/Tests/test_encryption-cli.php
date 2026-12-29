@@ -17,6 +17,8 @@
 // them back, & encrypts files again under another key, & opens each with sodium alone, from what ABOUT_ENCRYPTION.txt says, as it opens files.
 // From v5.1.0 it seals names, & opens each with sodium alone & a base32 reader of its own, as ABOUT_ENCRYPTION.txt describes a
 // sealed name, in Part 13.
+// From v5.1.7 it writes files compressed, at the format's second version, & opens each with sodium & zlib alone, as
+// ABOUT_ENCRYPTION.txt describes it, damages each part of one, & seals chunks of its own to hand the core what it never writes, in Part 14.
 // It removes nothing itself. What the core removes is what it made, beneath the scratch folder.
 
 if (PHP_SAPI !== 'cli') { if (!headers_sent()) http_response_code(404); die(); }
@@ -28,7 +30,7 @@ $tree = testTree(isset($argv[1]) ? $argv[1] : (string)getcwd());
 requireContainment();
 $encryptionCoreFile = $tree.'/Resources/Engine/Cores/encryptionCore.php';
 if (!is_file($encryptionCoreFile)) testStop($tree.' has no Encryption Core. This suite tests Resources/Engine/Cores/encryptionCore.php, from v5.1.0.');
-if (!extension_loaded('sodium')) testStop('PHP\'s sodium extension is not loaded here, & the Encryption Core is made of it.');
+requireExtension('sodium', 'the Encryption Core is made of it');
 if (!is_array(posix_getgrnam('www-data'))) testStop('This host has no www-data group, which Secrets is given here as -fp gives it to the web server account.');
 
 // What the kernel, the Engine & the application would have set before the Encryption Core was loaded.
@@ -52,6 +54,8 @@ liftFunctions($tree.'/Resources/Kernel/kernel.php', array('writeFileWithoutFollo
 liftFunctions($tree.'/Resources/Engine/Cores/environmentCore.php', array('engineApplicationName', 'engineApplicationSlug'), array());
 liftFunctions($encryptionCoreFile, array('encryptionFormat', 'encryptionIsAvailable', 'encryptionLevelIsUsable', 'shredEncryptionBytes', 'encryptionCountBytes', 'encryptionBytesCount',
   'encryptedFileBytes', 'readEncryptionBytes', 'dataKeyId', 'describeEncryptionHeader', 'makeEncryptionHeader', 'readEncryptionHeader', 'classifyEncryptedFile', 'openFileKey', 'cryptEncryptionChunk',
+  'compressionIsAvailable', 'compressedFileBytesAtMost', 'makeEncryptionHeaderAt', 'readCompressedIndex', 'compressedChunkPlace', 'openChunkBody', 'readEncryptedChunk', 'writeEncryptedStream',
+  'compressFileStream', 'recompressFileStream',
   'encryptFileStream', 'decryptFileRange', 'encryptedChunkOpens', 'dataKeyPath', 'readDataKey', 'repairDataKeyAsRoot', 'settleDataKeyAsRoot', 'describeDataKey', 'userKeysAreAvailable',
   'reencryptFileStream', 'userKeyCost', 'makeUserKey', 'passwordWrapKey', 'wrapUserKey', 'unwrapUserKey', 'recoveryKeyText', 'makeRecoveryKey', 'readRecoveryKey', 'sealUserKey', 'openSealedUserKey',
   'wrapKeyRing', 'openKeyRing', 'nameFormat', 'nameSealingIsAvailable', 'encodeNameText', 'decodeNameText', 'nameKeyTag', 'makeNameKey', 'sealName', 'sealedNameTag', 'openSealedName',
@@ -82,6 +86,86 @@ function openIndependently($fileBytes, $dataKey) {
     if (!is_string($openedChunk)) return NULL;
     $plainText .= $openedChunk; }
   return $plainText; }
+
+// Opens what the core wrote compressed, from v5.1.7, as ABOUT_ENCRYPTION.txt describes the format's second version, with sodium &
+// zlib & nothing of the core's. Gives back what the file holds & the mark of each chunk, or NULL & nothing where any part does not open.
+// The header is version 2's, with 1 & 0 at bytes 10 & 11, raw deflate & no dictionary. Each chunk opens as at version 1, its nonce the
+// prefix & its index, & the header's hash & whether it is the last bound to it, & holds a mark, 0 kept or 1 deflated, & what it keeps.
+// After the last chunk come where each ends, counted from the end of the header, 8 bytes each, & HRPINDEX & the count of chunks.
+function openCompressedIndependently($fileBytes, $dataKey) {
+  if (!is_string($fileBytes) or strlen($fileBytes) < 128 + 17 + 24 or substr($fileBytes, 0, 8) !== 'HRPCRYPT' or ord($fileBytes[8]) !== 2 or substr($fileBytes, 10, 2) !== "\x01\x00"
+    or substr($fileBytes, 120, 8) !== str_repeat("\x00", 8)) return array(NULL, array());
+  $header = substr($fileBytes, 0, 128);
+  $length = unpack('P', substr($header, 16, 8))[1];
+  try { $fileKey = sodium_crypto_aead_xchacha20poly1305_ietf_decrypt(substr($header, 72, 48), substr($header, 0, 48), substr($header, 48, 24), $dataKey); }
+  catch (Throwable $openError) { return array(NULL, array()); }
+  if (!is_string($fileKey) or $length < 1) return array(NULL, array());
+  $chunkCount = intdiv($length + 65535, 65536);
+  if (substr($fileBytes, -16, 8) !== 'HRPINDEX' or unpack('P', substr($fileBytes, -8))[1] !== $chunkCount) return array(NULL, array());
+  $indexStart = strlen($fileBytes) - 16 - 8 * $chunkCount;
+  $headerHash = sodium_crypto_generichash($header, '', 32);
+  $plainText = '';
+  $chunkMarks = array();
+  $chunkStart = 0;
+  for ($chunkIndex = 0; $chunkIndex < $chunkCount; $chunkIndex++) {
+    $chunkEnd = unpack('P', substr($fileBytes, $indexStart + 8 * $chunkIndex, 8))[1];
+    $isLast = ($chunkIndex === $chunkCount - 1);
+    $chunkLength = $isLast ? $length - $chunkIndex * 65536 : 65536;
+    if ($chunkEnd <= $chunkStart or 128 + $chunkEnd > $indexStart) return array(NULL, array());
+    $openedChunk = sodium_crypto_aead_xchacha20poly1305_ietf_decrypt(substr($fileBytes, 128 + $chunkStart, $chunkEnd - $chunkStart), $headerHash.($isLast ? "\x01" : "\x00"),
+      substr($header, 32, 16).pack('P', $chunkIndex), $fileKey);
+    if (!is_string($openedChunk) or $openedChunk === '' or ord($openedChunk[0]) > 1) return array(NULL, array());
+    $keptBytes = (ord($openedChunk[0]) === 1) ? inflate_add(inflate_init(ZLIB_ENCODING_RAW), substr($openedChunk, 1), ZLIB_FINISH) : substr($openedChunk, 1);
+    if (!is_string($keptBytes) or strlen($keptBytes) !== $chunkLength) return array(NULL, array());
+    $plainText .= $keptBytes;
+    $chunkMarks[] = ord($openedChunk[0]);
+    $chunkStart = $chunkEnd; }
+  if (128 + $chunkStart !== $indexStart) return array(NULL, array());
+  return array($plainText, $chunkMarks); }
+
+// Writes the text given with the core, compressed, from v5.1.7. Gives back whether it was whole & judged, how many bytes were
+// written, what was written & whether it was written compressed, in that order.
+function compressText($plainText, $dataKey, $keyId) {
+  $source = memoryHandle($plainText);
+  $target = fopen('php://memory', 'w+b');
+  list ($wasWritten, $bytesWritten, $isJudged, $wasCompressed) = compressFileStream($source, strlen($plainText), $target, $dataKey, $keyId);
+  rewind($target);
+  $written = (string)stream_get_contents($target);
+  fclose($source);
+  fclose($target);
+  return array($wasWritten === TRUE && $isJudged === TRUE, $bytesWritten, $written, $wasCompressed); }
+
+// Seals a file of one chunk of version 2 here, from v5.1.7, with the key of a header the core made, so the core is handed what it
+// never writes. Gives back the file.
+function sealedOneChunk($chunkBody, $plainLength, $dataKey, $keyId) {
+  list ($headerMade, $headerBytes, $header, $fileKey) = makeEncryptionHeaderAt($plainLength, $dataKey, $keyId, 2);
+  $sealedChunk = sodium_crypto_aead_xchacha20poly1305_ietf_encrypt($chunkBody, sodium_crypto_generichash($headerBytes, '', 32)."\x01", substr($headerBytes, 32, 16).pack('P', 0), $fileKey);
+  return $headerBytes.$sealedChunk.pack('P', strlen($sealedChunk)).'HRPINDEX'.pack('P', 1); }
+
+// Reads a whole file as a download does, from v5.1.7. Gives back what it was taken for, whether it was read whole & what was read.
+function readsBack($fileBytes, $dataKey, $keyId, $plainLength) {
+  list ($wasRead, $bytesRead, $read, $fileState) = decryptText($fileBytes, $dataKey, $keyId, 0, $plainLength - 1);
+  return array($fileState, $wasRead, $read); }
+
+// Encrypts what the core wrote again under another key, compressed or not, from v5.1.7. Gives back whether it was whole & judged,
+// what was written & whether it was written compressed.
+function encryptAgainText($fileBytes, $dataKey, $keyId, $newKey, $newId, $compressIt) {
+  $handle = memoryHandle($fileBytes);
+  list ($fileState, $header) = classifyEncryptedFile($handle, strlen($fileBytes), array($keyId));
+  list ($keyWasOpened, $fileKey) = openFileKey($header, $dataKey, $keyId);
+  $target = fopen('php://memory', 'w+b');
+  $result = $compressIt ? recompressFileStream($handle, $header, $fileKey, $target, $newKey, $newId) : reencryptFileStream($handle, $header, $fileKey, $target, $newKey, $newId);
+  rewind($target);
+  $written = (string)stream_get_contents($target);
+  fclose($handle);
+  fclose($target);
+  return array($result[0] === TRUE && $result[2] === TRUE, $written, $compressIt ? $result[3] : FALSE); }
+
+// Text that compresses, of the length given, so a chunk of it always shrinks.
+function someText($byteCount) {
+  $lines = '';
+  while (strlen($lines) < $byteCount) $lines .= 'Line '.strlen($lines).' of a report, which says what it says again & again, as reports do.'."\n";
+  return substr($lines, 0, $byteCount); }
 
 // Hands back an open handle on a copy of the bytes given, in memory.
 function memoryHandle($fileBytes) {
@@ -196,8 +280,10 @@ function logHolds($expectedText) {
 
 
 // Part 1. The format. A file is a header of 128 bytes & chunks of 64 KiB, each sealed with 16 bytes, & a file of nothing has one chunk.
-check('the format is HRPCRYPT, version 1, domain 1, a header of 128 bytes & chunks of 64 KiB sealed with 16 bytes each, & a file key sealed in 48',
-  encryptionFormat() === array('Magic' => 'HRPCRYPT', 'Version' => 1, 'Domain' => 1, 'HeaderBytes' => 128, 'ChunkBytes' => 65536, 'TagBytes' => 16, 'SealedBytes' => 48), json_encode(encryptionFormat()));
+// From v5.1.7 the format names its second version too, written compressed, which Part 15 holds.
+check('the format is HRPCRYPT, version 1, domain 1, a header of 128 bytes & chunks of 64 KiB sealed with 16 bytes each, & a file key sealed in 48, & version 2 is compressed',
+  encryptionFormat() === array('Magic' => 'HRPCRYPT', 'Version' => 1, 'Domain' => 1, 'HeaderBytes' => 128, 'ChunkBytes' => 65536, 'TagBytes' => 16, 'SealedBytes' => 48,
+  'CompressedVersion' => 2, 'Method' => 1, 'Level' => 6, 'MarkBytes' => 1, 'EntryBytes' => 8, 'FooterBytes' => 16, 'IndexMagic' => 'HRPINDEX'), json_encode(encryptionFormat()));
 check('PHP\'s sodium extension offers here every function the core is made of', encryptionIsAvailable() === TRUE);
 check('a library is at none, install or user, as those are written, & at nothing else', encryptionLevelIsUsable('none') === TRUE && encryptionLevelIsUsable('install') === TRUE
   && encryptionLevelIsUsable('user') === TRUE && encryptionLevelIsUsable('Install') === FALSE && encryptionLevelIsUsable('User') === FALSE && encryptionLevelIsUsable('') === FALSE
@@ -827,6 +913,167 @@ check('a folder\'s IV is a line of its own, IV & sixteen random bytes as hexadec
 shredEncryptionBytes($dataNameKey['Mac']);
 shredEncryptionBytes($dataNameKey['Enc']);
 check('a name key is shredded as any key is, & each half is left holding nothing', $dataNameKey['Mac'] === NULL && $dataNameKey['Enc'] === NULL);
+
+
+// Part 14. The compressed format, from v5.1.7. A file written compressed is version 2: chunks of a mark & what each keeps, then an
+// index of where each ends & a footer. Each is opened here with sodium & zlib alone, & each part of one is damaged.
+$zipKey = random_bytes(32);
+$zipId = dataKeyId($zipKey);
+check('PHP\'s zlib extension offers here everything the core compresses & reads back with', compressionIsAvailable() === TRUE);
+$mostSizes = array(0 => 169, 1 => 170, 65536 => 65705, 65537 => 65731, 200000 => 200000 + 128 + 4 * 25 + 16);
+$wrongMost = array();
+foreach ($mostSizes as $plainSize => $mostSize) if (compressedFileBytesAtMost($plainSize) !== $mostSize) $wrongMost[] = $plainSize.' takes at most '.compressedFileBytesAtMost($plainSize);
+check('a file of N bytes written compressed takes at most 128 + N + 25 for every chunk + 16, & a length that is not one takes nothing', $wrongMost === array()
+  && compressedFileBytesAtMost(-1) === -1 && compressedFileBytesAtMost('5') === -1 && compressedFileBytesAtMost(intdiv(PHP_INT_MAX, 2) + 1) === -1, implode(', ', $wrongMost));
+$failedZip = array();
+foreach (array(300, 4096, 65535, 65536, 131072, 200000, 700000) as $plainSize) {
+  $plainText = someText($plainSize);
+  list ($wasWritten, $bytesWritten, $written, $wasCompressed) = compressText($plainText, $zipKey, $zipId);
+  list ($opened, $chunkMarks) = openCompressedIndependently($written, $zipKey);
+  list ($wasDecrypted, $bytesRead, $read, $fileState) = decryptText($written, $zipKey, $zipId, 0, $plainSize - 1);
+  if (!$wasWritten or !$wasCompressed or strlen($written) !== $bytesWritten or $bytesWritten > compressedFileBytesAtMost($plainSize) or $bytesWritten >= encryptedFileBytes($plainSize)
+    or $opened !== $plainText or in_array(0, $chunkMarks, TRUE) or !$wasDecrypted or $read !== $plainText or $fileState !== 'encrypted') $failedZip[] = $plainSize; }
+check('text of 300, 4096, 65535, 65536, 131072, 200000 & 700000 bytes is written compressed, smaller than uncompressed, every chunk deflated, opened by an opener written from ABOUT_ENCRYPTION.txt alone, & read back whole by the core',
+  $failedZip === array(), implode(', ', $failedZip));
+list ($oddWritten, $oddBytes, $oddFile, $oddCompressed) = compressText(someText(65537), $zipKey, $zipId);
+list ($oddOpened, $oddMarks) = openCompressedIndependently($oddFile, $zipKey);
+list ($shortWritten, $shortBytes, $shortFile, $shortCompressed) = compressText(someText(47), $zipKey, $zipId);
+check('a last chunk of one byte, which deflate cannot make smaller, is kept as it was beside a first that shrank, & 47 bytes of text that shrink by 3 are written at version 1',
+  $oddWritten === TRUE && $oddCompressed === TRUE && $oddOpened === someText(65537) && $oddMarks === array(1, 0) && $shortWritten === TRUE && $shortCompressed === FALSE
+  && $shortBytes === encryptedFileBytes(47) && openIndependently($shortFile, $zipKey) === someText(47), json_encode($oddMarks));
+list ($oneWritten, $oneBytes, $oneText, $oneCompressed) = compressText(random_bytes(30000), $zipKey, $zipId);
+list ($tinyWritten, $tinyBytes, $tinyText, $tinyCompressed) = compressText('x', $zipKey, $zipId);
+list ($emptyZipWritten, $emptyZipBytes, $emptyZipText, $emptyZipCompressed) = compressText('', $zipKey, $zipId);
+check('a file of one chunk that would not be smaller compressed, & a file of nothing, are written at version 1, exactly as they would be otherwise',
+  $oneWritten === TRUE && $oneCompressed === FALSE && ord($oneText[8]) === 1 && $oneBytes === encryptedFileBytes(30000) && $tinyWritten === TRUE && $tinyCompressed === FALSE && $tinyBytes === 145
+  && $emptyZipWritten === TRUE && $emptyZipCompressed === FALSE && $emptyZipBytes === 144 && openIndependently($emptyZipText, $zipKey) === '');
+$noiseText = random_bytes(5 * 65536);
+list ($noiseWritten, $noiseBytes, $noiseFile, $noiseCompressed) = compressText($noiseText, $zipKey, $zipId);
+list ($noiseOpened, $noiseMarks) = openCompressedIndependently($noiseFile, $zipKey);
+check('a longer file that does not shrink is written at version 2 all the same, every chunk kept as it was, & takes 9 bytes a chunk & 16 more than uncompressed',
+  $noiseWritten === TRUE && $noiseCompressed === TRUE && $noiseOpened === $noiseText && $noiseMarks === array(0, 0, 0, 0, 0) && $noiseBytes === encryptedFileBytes(5 * 65536) + 5 * 9 + 16);
+$mixedText = random_bytes(5 * 65536).someText(30 * 65536);
+list ($mixedWritten, $mixedBytes, $mixedFile) = compressText($mixedText, $zipKey, $zipId);
+list ($mixedOpened, $mixedMarks) = openCompressedIndependently($mixedFile, $zipKey);
+check('after four chunks in a row that do not shrink only every sixteenth is tried, & once one shrinks each is tried again, so text after noise still shrinks',
+  $mixedWritten === TRUE && $mixedOpened === $mixedText && array_slice($mixedMarks, 0, 16) === array_fill(0, 16, 0) && array_slice($mixedMarks, 16) === array_fill(0, 19, 1), json_encode($mixedMarks));
+$thenText = someText(3 * 65536).random_bytes(3 * 65536);
+list ($thenWritten, $thenBytes, $thenFile) = compressText($thenText, $zipKey, $zipId);
+list ($thenOpened, $thenMarks) = openCompressedIndependently($thenFile, $zipKey);
+check('each chunk is deflated where that makes it smaller, & kept as it was where it does not', $thenWritten === TRUE && $thenOpened === $thenText && $thenMarks === array(1, 1, 1, 0, 0, 0), json_encode($thenMarks));
+list ($zipHeaderMade, $zipHeaderBytes, $zipHeader, $zipFileKey, $zipHeaderJudged) = makeEncryptionHeaderAt(70000, $zipKey, $zipId, 2);
+list ($badVersionMade, $badVersionBytes, $badVersionHeader, $badVersionKey, $badVersionJudged) = makeEncryptionHeaderAt(70000, $zipKey, $zipId, 3);
+check('a header of version 2 names raw deflate & no dictionary in the two bytes after its domain, & the file\'s key is sealed with them bound to it, & no other version is written',
+  $zipHeaderMade === TRUE && $zipHeaderJudged === TRUE && ord($zipHeaderBytes[8]) === 2 && substr($zipHeaderBytes, 10, 2) === "\x01\x00" && field($zipHeader, 'Version') === 2
+  && sodium_crypto_aead_xchacha20poly1305_ietf_decrypt(substr($zipHeaderBytes, 72, 48), substr($zipHeaderBytes, 0, 48), substr($zipHeaderBytes, 48, 24), $zipKey) === $zipFileKey
+  && sodium_crypto_aead_xchacha20poly1305_ietf_decrypt(substr($zipHeaderBytes, 72, 48), substr($zipHeaderBytes, 0, 10)."\x01\x01".substr($zipHeaderBytes, 12, 36), substr($zipHeaderBytes, 48, 24), $zipKey) === FALSE
+  && $badVersionMade === FALSE && $badVersionBytes === '' && $badVersionJudged === TRUE);
+$reportText = someText(200000);
+list ($reportWritten, $reportBytes, $reportFile) = compressText($reportText, $zipKey, $zipId);
+$wrongZipRanges = array();
+foreach (array(array(0, 0), array(0, 65535), array(65535, 65536), array(65536, 65536), array(1000, 150000), array(131071, 131072), array(199999, 199999), array(196608, 199999), array(0, 199999)) as $range) {
+  list ($rangeWasDecrypted, $rangeBytes, $rangeText) = decryptText($reportFile, $zipKey, $zipId, $range[0], $range[1]);
+  if (!$rangeWasDecrypted or $rangeBytes !== $range[1] - $range[0] + 1 or $rangeText !== substr($reportText, $range[0], $range[1] - $range[0] + 1)) $wrongZipRanges[] = $range[0].'-'.$range[1]; }
+check('every range of a compressed file is decrypted exactly, as at version 1', $reportWritten === TRUE && $wrongZipRanges === array(), implode(' ', $wrongZipRanges));
+$reportChunks = 4;
+$reportIndex = strlen($reportFile) - 16 - 8 * $reportChunks;
+list ($middleState) = classifyText(flipByte($reportFile, $reportIndex + 8 + 1), array($zipId));
+list ($middleFirst, $middleFirstBytes, $middleFirstText) = decryptText(flipByte($reportFile, $reportIndex + 8 + 1), $zipKey, $zipId, 0, 65535);
+list ($middleWhole) = decryptText(flipByte($reportFile, $reportIndex + 8 + 1), $zipKey, $zipId, 0, 199999);
+list ($lastEntryState) = classifyText(flipByte($reportFile, $reportIndex + 3 * 8), array($zipId));
+list ($footerState) = classifyText(flipByte($reportFile, strlen($reportFile) - 8), array($zipId));
+list ($magicState) = classifyText(flipByte($reportFile, strlen($reportFile) - 16), array($zipId));
+list ($cutState) = classifyText(substr($reportFile, 0, -1), array($zipId));
+list ($longState) = classifyText($reportFile."\x00", array($zipId));
+list ($methodState) = classifyText(substr($reportFile, 0, 10)."\x02".substr($reportFile, 11), array($zipId));
+list ($dictionaryState) = classifyText(substr($reportFile, 0, 11)."\x01".substr($reportFile, 12), array($zipId));
+check('an entry of the index that was changed leaves a file taken for encrypted, & the chunk it names, & so the whole, does not open, & the chunk before it still does',
+  $middleState === 'encrypted' && $middleFirst === TRUE && $middleFirstText === substr($reportText, 0, 65536) && $middleWhole === FALSE);
+check('a last entry, a count or a footer that was changed, & a file cut short or added to, are damaged, & a header naming another method or a dictionary is not in the format',
+  $lastEntryState === 'damaged' && $footerState === 'damaged' && $magicState === 'damaged' && $cutState === 'damaged' && $longState === 'damaged' && $methodState === 'plain' && $dictionaryState === 'plain',
+  $lastEntryState.' '.$footerState.' '.$magicState.' '.$cutState.' '.$longState.' '.$methodState.' '.$dictionaryState);
+$craftText = someText(5000);
+$markTwo = readsBack(sealedOneChunk("\x02".$craftText, 5000, $zipKey, $zipId), $zipKey, $zipId, 5000);
+$longer = readsBack(sealedOneChunk("\x01".gzdeflate($craftText.'!', 6), 5000, $zipKey, $zipId), $zipKey, $zipId, 5000);
+$shorter = readsBack(sealedOneChunk("\x01".gzdeflate(substr($craftText, 0, 4999), 6), 5000, $zipKey, $zipId), $zipKey, $zipId, 5000);
+$keptShort = readsBack(sealedOneChunk("\x00".substr($craftText, 0, 4999), 5000, $zipKey, $zipId), $zipKey, $zipId, 5000);
+$noMark = readsBack(sealedOneChunk('', 5000, $zipKey, $zipId), $zipKey, $zipId, 5000);
+$notDeflate = readsBack(sealedOneChunk("\x01".'this is not deflate at all', 5000, $zipKey, $zipId), $zipKey, $zipId, 5000);
+$keptWhole = readsBack(sealedOneChunk("\x00".$craftText, 5000, $zipKey, $zipId), $zipKey, $zipId, 5000);
+$deflatedWhole = readsBack(sealedOneChunk("\x01".gzdeflate($craftText, 9), 5000, $zipKey, $zipId), $zipKey, $zipId, 5000);
+check('a chunk that opens & bears a mark but 0 or 1, or what is not raw deflate, or that does not hold exactly its length once read, hands on nothing, & one that does is read at any level',
+  $markTwo === array('encrypted', FALSE, '') && $longer === array('encrypted', FALSE, '') && $shorter === array('encrypted', FALSE, '') && $keptShort === array('encrypted', FALSE, '')
+  && $notDeflate === array('encrypted', FALSE, '') && $keptWhole === array('encrypted', TRUE, $craftText) && $deflatedWhole === array('encrypted', TRUE, $craftText),
+  json_encode(array($markTwo[1], $longer[1], $shorter[1], $keptShort[1], $notDeflate[1], $keptWhole[1], $deflatedWhole[1])));
+check('a chunk too short to hold a mark leaves its file damaged, because its index says it takes less than a mark & a seal', $noMark === array('damaged', FALSE, ''), json_encode($noMark));
+check('what a chunk keeps is read only where its mark is 0 or 1 & it holds exactly the length asked for, & nothing else is handed back',
+  openChunkBody("\x00abc", 3) === array(TRUE, 'abc') && openChunkBody("\x00abc", 4) === array(FALSE, '') && openChunkBody("\x00abc", 2) === array(FALSE, '')
+  && openChunkBody("\x01".gzdeflate('abcd', 6), 4) === array(TRUE, 'abcd') && openChunkBody("\x01".gzdeflate('abcde', 6), 4) === array(FALSE, '')
+  && openChunkBody("\x01".gzdeflate('abc', 6), 4) === array(FALSE, '') && openChunkBody("\x02abc", 3) === array(FALSE, '') && openChunkBody('', 3) === array(FALSE, '')
+  && openChunkBody("\x00", 0) === array(FALSE, '') && openChunkBody(NULL, 3) === array(FALSE, ''));
+// Entries of 40, 60 & 50, at 200, where an index whose chunks take 50 or 70 bytes would begin.
+$placeHandle = memoryHandle(str_repeat("\x00", 200).pack('P', 40).pack('P', 60).pack('P', 50));
+check('a chunk is placed only where its index has it begin where the one before ends, take a mark & a seal at least, & end within what the chunks take',
+  compressedChunkPlace($placeHandle, array('Table' => 200, 'Stored' => 50), 0) === array(128, 40) && compressedChunkPlace($placeHandle, array('Table' => 200, 'Stored' => 50), 1) === array(0, 0)
+  && compressedChunkPlace($placeHandle, array('Table' => 200, 'Stored' => 70), 1) === array(168, 20) && compressedChunkPlace($placeHandle, array('Table' => 200, 'Stored' => 70), 2) === array(0, 0)
+  && compressedChunkPlace($placeHandle, array('Table' => 200, 'Stored' => 70), 3) === array(0, 0) && compressedChunkPlace($placeHandle, array('Table' => 100, 'Stored' => 70), 0) === array(0, 0)
+  && compressedChunkPlace($placeHandle, array('Table' => 200, 'Stored' => 70), -1) === array(0, 0));
+// 16 MiB of zeros deflates to about 16 KiB, which a file of one whole chunk may hold.
+$bombBody = "\x01".gzdeflate(str_repeat("\x00", 16 << 20), 9);
+// The peak is begun again where PHP can, from 8.2, so making the bomb above is not counted as reading it.
+if (function_exists('memory_reset_peak_usage')) memory_reset_peak_usage();
+$memoryBefore = memory_get_peak_usage(TRUE);
+$bomb = readsBack(sealedOneChunk($bombBody, 65536, $zipKey, $zipId), $zipKey, $zipId, 65536);
+check('a chunk that would inflate to 16 MiB is inflated little further than a chunk holds, & hands on nothing', $bomb === array('encrypted', FALSE, '') && memory_get_peak_usage(TRUE) - $memoryBefore < (4 << 20),
+  (string)(memory_get_peak_usage(TRUE) - $memoryBefore));
+list ($nothingHeaderMade, $nothingHeaderBytes, $nothingHeader, $nothingFileKey) = makeEncryptionHeaderAt(0, $zipKey, $zipId, 2);
+$nothingSealed = sodium_crypto_aead_xchacha20poly1305_ietf_encrypt("\x00", sodium_crypto_generichash($nothingHeaderBytes, '', 32)."\x01", substr($nothingHeaderBytes, 32, 16).pack('P', 0), $nothingFileKey);
+list ($nothingState) = classifyText($nothingHeaderBytes.$nothingSealed.pack('P', strlen($nothingSealed)).'HRPINDEX'.pack('P', 1), array($zipId));
+check('a file of version 2 that names a length of nothing, which the core never writes, is damaged', $nothingHeaderMade === TRUE && $nothingState === 'damaged', $nothingState);
+// A compressed file encrypted again under another key, uncompressed & compressed, & a file of version 1 compressed as it is encrypted again.
+$movedKey = random_bytes(32);
+$movedId = dataKeyId($movedKey);
+list ($plainAgain, $plainAgainFile) = encryptAgainText($reportFile, $zipKey, $zipId, $movedKey, $movedId, FALSE);
+list ($zipAgain, $zipAgainFile, $zipAgainCompressed) = encryptAgainText($reportFile, $zipKey, $zipId, $movedKey, $movedId, TRUE);
+list ($versionOneFile) = array(encryptText($reportText, $zipKey, $zipId)[2]);
+list ($oneToTwo, $oneToTwoFile, $oneToTwoCompressed) = encryptAgainText($versionOneFile, $zipKey, $zipId, $movedKey, $movedId, TRUE);
+check('a compressed file encrypted again is written uncompressed, or compressed, under the new key, & a file of version 1 is compressed as it is encrypted again, each opened here alone',
+  $plainAgain === TRUE && strlen($plainAgainFile) === encryptedFileBytes(200000) && openIndependently($plainAgainFile, $movedKey) === $reportText
+  && $zipAgain === TRUE && $zipAgainCompressed === TRUE && openCompressedIndependently($zipAgainFile, $movedKey)[0] === $reportText && openCompressedIndependently($zipAgainFile, $zipKey)[0] === NULL
+  && $oneToTwo === TRUE && $oneToTwoCompressed === TRUE && openCompressedIndependently($oneToTwoFile, $movedKey)[0] === $reportText);
+// A compressed file that holds more than it was taken for when it was classified, or whose footer changed after, is never encrypted again.
+$longerZipHandle = memoryHandle($reportFile.'x');
+list ($longerZipState, $longerZipHeader) = classifyEncryptedFile($longerZipHandle, strlen($reportFile), array($zipId));
+list ($longerZipOpened, $longerZipKey) = openFileKey($longerZipHeader, $zipKey, $zipId);
+list ($longerZipMoved) = recompressFileStream($longerZipHandle, $longerZipHeader, $longerZipKey, fopen('php://memory', 'w+b'), $movedKey, $movedId);
+list ($longerUnzipMoved) = reencryptFileStream($longerZipHandle, $longerZipHeader, $longerZipKey, fopen('php://memory', 'w+b'), $movedKey, $movedId);
+$footerZipHandle = memoryHandle($reportFile);
+list ($footerZipState, $footerZipHeader) = classifyEncryptedFile($footerZipHandle, strlen($reportFile), array($zipId));
+list ($footerZipOpened, $footerZipKey) = openFileKey($footerZipHeader, $zipKey, $zipId);
+if (fseek($footerZipHandle, strlen($reportFile) - 1) !== 0 or fwrite($footerZipHandle, chr(ord(substr($reportFile, -1)) ^ 0x01)) !== 1) testStop('A footer in memory could not be changed.');
+list ($footerZipMoved) = recompressFileStream($footerZipHandle, $footerZipHeader, $footerZipKey, fopen('php://memory', 'w+b'), $movedKey, $movedId);
+check('a compressed file that holds more than it was taken for, or whose footer changed after it was, is never encrypted again, compressed or not',
+  $longerZipState === 'encrypted' && $longerZipOpened === TRUE && $longerZipMoved === FALSE && $longerUnzipMoved === FALSE && $footerZipState === 'encrypted' && $footerZipOpened === TRUE
+  && $footerZipMoved === FALSE);
+// Without zlib: the functions that ask for it are lifted into a namespace where the question is answered no.
+liftFunctionsInto('nozlib', $encryptionCoreFile, array('compressFileStream', 'writeEncryptedStream', 'readEncryptedChunk', 'openChunkBody'), array());
+standInFor('nozlib', array('compressionIsAvailable'));
+setHooks(array('compressionIsAvailable' => function ($arguments) { return array('answer', FALSE); }));
+$withoutSource = memoryHandle($reportText);
+$withoutTarget = fopen('php://memory', 'w+b');
+list ($withoutWritten, $withoutBytes, $withoutJudged, $withoutCompressed) = \nozlib\compressFileStream($withoutSource, 200000, $withoutTarget, $zipKey, $zipId);
+$reportHandle = memoryHandle($reportFile);
+list ($reportState, $reportHeader) = classifyEncryptedFile($reportHandle, strlen($reportFile), array($zipId));
+list ($reportKeyOpened, $reportFileKey) = openFileKey($reportHeader, $zipKey, $zipId);
+list ($withoutRead) = \nozlib\readEncryptedChunk($reportHandle, $reportHeader, $reportFileKey, 0);
+$noiseHandle = memoryHandle($noiseFile);
+list ($noiseState, $noiseHeader) = classifyEncryptedFile($noiseHandle, strlen($noiseFile), array($zipId));
+list ($noiseKeyOpened, $noiseFileKey) = openFileKey($noiseHeader, $zipKey, $zipId);
+list ($keptRead, $keptChunk) = \nozlib\readEncryptedChunk($noiseHandle, $noiseHeader, $noiseFileKey, 0);
+setHooks(array());
+check('without zlib a file asked to be compressed is written at version 1, a deflated chunk is never read, & a chunk kept as it was still is',
+  $withoutWritten === TRUE && $withoutJudged === TRUE && $withoutCompressed === FALSE && $withoutBytes === encryptedFileBytes(200000) && $withoutRead === FALSE && $keptRead === TRUE
+  && $keptChunk === substr($noiseText, 0, 65536));
 
 check('nothing was ever logged as an error by the core', count(preg_grep('/^ERROR!!! /', $TestLog)) === 0, implode("\n", $TestLog));
 

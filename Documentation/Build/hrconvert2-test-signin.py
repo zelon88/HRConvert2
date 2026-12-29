@@ -11,12 +11,12 @@
 # / on a server for users of any web browser without authentication.
 # /
 # / File Information ...
-# / v4.4.7.
+# / v4.5.0.
 # / This file tests the page's half of signing in, UI/<pack>/Resources/JS/HRC2-SignIn.js, in a real browser, against a running
 # / installation with accounts on. It is the HRConvert2 chat's browser check, committed at v4.4.4 under Purple_Team NCR-0010.
 # /
 # / Usage, from anywhere, as any user that can reach the installation:
-# /   HRC2_TEST_PASSWORD=... python3 Documentation/Build/hrconvert2-test-signin.py --user=NAME [--url=URL] [--parts=1,2,3,4,5,6,7]
+# /   HRC2_TEST_PASSWORD=... python3 Documentation/Build/hrconvert2-test-signin.py --user=NAME [--url=URL] [--parts=1,2,3,4,5,6,7,8]
 # /
 # /   --url=URL     The installation's page. http://localhost/HRProprietary/HRConvert2/convertCore.php by default.
 # /   --user=NAME   An account that may sign in, or HRC2_TEST_USER where it is not given. Its password is read from
@@ -39,6 +39,10 @@
 # /         the lost answer carried, whether it stayed or was left during the trade, & stays signed in.
 # / Part 7  An upload sent with a pass, from v4.4.7. An upload slowed in the browser until the page has traded its key twice is still
 # /         the signed in user's, & the same upload sent again, without the key, is refused with 403.
+# / Part 8  A page left by a reload or an address, from v4.5.0, with the next page 8 seconds away, so the page's own timer runs while it
+# /         is being left. It comes back signed in. So does one reloaded again before it is back, & one that keeps coming back unsigned
+# /         gives up after it has asked once. Purple_Team NCR-0045 & NCR-0066.
+# / Part 8 holds a page's answer in the browser, & takes the key out of what it sends, so the server is asked nothing out of the ordinary.
 # / The other site is made up inside the browser, at https://framer.invalid, & nothing it serves leaves the browser. The headers
 # / are taken off only in the browser, for Part 3's checks that ask for it. Nothing on the server is changed. Every page the
 # / other site frames is fetched through the browser's route, because a browser refuses a page of another site that frames a
@@ -54,8 +58,7 @@
 # / sign in that worked. Each failing check is printed, & the last line is the count.
 # /
 # / Hardware Requirements ...
-# / This application requires at least a Raspberry Pi Model B+ or greater.
-# / This application will run on just about any x86 or x64 computer.
+# / See the application's README, where its requirements are kept & checked.
 # /
 # / Dependency Requirements ...
 # / This file requires Python 3.9 or later, Playwright for Python & its Chromium, & an installation with
@@ -85,7 +88,7 @@ def print_usage():
 # / What was asked for.
 URL = 'http://localhost/HRProprietary/HRConvert2/convertCore.php'
 USER = os.environ.get('HRC2_TEST_USER', '')
-PARTS = ['1', '2', '3', '4', '5', '6', '7']
+PARTS = ['1', '2', '3', '4', '5', '6', '7', '8']
 for argument in sys.argv[1:]:
   if argument in ('--help', '-h'):
     print_usage()
@@ -836,6 +839,99 @@ async def part_seven(browser):
 
 # / -----------------------------------------------------------------------------------
 # / The run.
+# / Part 8. A page being left, from v4.5.0. A browser goes on running a page after a reload or an address begins, until the next one arrives.
+async def part_eight(browser):
+  async def is_back(page, seconds):
+    for _ in range(int(seconds * 4)):
+      await asyncio.sleep(0.25)
+      try:
+        if await page.locator('#hrc2SignOut').count() > 0: return True
+      except Exception: pass
+    return False
+  # / Gives the key a page is asked for with, or an empty string. A signed in page came by a form, so a reload of it posts the key that form
+  # / carried, which the page has traded since. What the script asks for again carries the key the tab holds.
+  def key_posted(request):
+    if not request.is_navigation_request() or request.method != 'POST': return ''
+    return urllib.parse.parse_qs(request.post_data or '').get('SignInKey', [''])[0]
+  def without_key(request): return re.sub(r'&?SignInKey=[^&]*', '', request.post_data or '')
+  # / A page that took the browser away from an answer it was still waiting for has no route left to go on with.
+  async def go_on(route, **changes):
+    try: await route.continue_(**changes)
+    except Exception: pass
+  for number, way in (('8.1', 'a reload'), ('8.2', 'an address')):
+    context, page = await signed_in_page(browser)
+    if page is None:
+      check(number + ' a page could be signed in for Part 8', False)
+      return
+    await settled_key(page)
+    record = {'holds': 1, 'outcomes': []}
+    async def hold_first(route):
+      if route.request.is_navigation_request() and record['holds'] > 0:
+        record['holds'] -= 1
+        await asyncio.sleep(8)
+      await go_on(route)
+    async def note_trade(response):
+      if not is_trade(response.request): return
+      try: record['outcomes'].append(str(sign_in_reply(await response.text()).get('Outcome', '')))
+      except Exception: pass
+    await page.route(URL + '*', hold_first)
+    page.on('response', lambda response: asyncio.ensure_future(note_trade(response)))
+    if way == 'a reload': await page.reload(wait_until='commit')
+    else: await page.goto(URL + '?color=blue', wait_until='commit')
+    check(number + ' a page left by ' + way + ', with the next one 8 seconds away, comes back signed in', await is_back(page, 15), record['outcomes'])
+    await close_context(context)
+  # / 8.3. The user reloads again once the page has asked to be drawn signed in & before that answer comes. The key a reload posts is taken out,
+  # / because the core answers one signed in for the few seconds after it is traded, & a page left for longer than that is what is tried.
+  context, page = await signed_in_page(browser)
+  if page is None:
+    check('8.3 a page could be signed in for a page reloaded twice', False)
+    return
+  await settled_key(page)
+  asked = asyncio.Event()
+  keys_seen = []
+  async def hold_revival(route):
+    key = key_posted(route.request)
+    if key != '' and key not in keys_seen: keys_seen.append(key)
+    if key != '' and key == keys_seen[0]:
+      await go_on(route, post_data=without_key(route.request))
+      return
+    if key != '' and not asked.is_set():
+      asked.set()
+      await asyncio.sleep(4)
+    await go_on(route)
+  # / Playwright's own reload waits for the page that is on its way, so the second is asked of the browser itself, as a user's key is.
+  browser_itself = await context.new_cdp_session(page)
+  await page.route(URL + '*', hold_revival)
+  await page.reload(wait_until='commit')
+  try: await asyncio.wait_for(asked.wait(), 20)
+  except Exception: pass
+  await browser_itself.send('Page.reload')
+  await asyncio.sleep(1)
+  check('8.3 a page reloaded again before it is back comes back signed in', asked.is_set() and await is_back(page, 15), asked.is_set())
+  await close_context(context)
+  # / 8.4. Every page asked for with the key is drawn unsigned, as it is where the server would not take it.
+  context, page = await signed_in_page(browser)
+  if page is None:
+    check('8.4 a page could be signed in for a page that never comes back', False)
+    return
+  await settled_key(page)
+  asked_with = []
+  async def take_key_out(route):
+    if key_posted(route.request) == '':
+      await go_on(route)
+      return
+    asked_with.append(key_posted(route.request))
+    await go_on(route, post_data=without_key(route.request))
+  await page.route(URL + '*', take_key_out)
+  await page.reload(wait_until='commit')
+  await asyncio.sleep(8)
+  try: left_with = (await page.locator('#hrc2SignInLink').count() > 0, str(await page.evaluate('window.name')))
+  except Exception as error: left_with = (False, str(error)[:80])
+  check('8.4 a page that comes back unsigned gives up once it has asked once, & forgets the key', len(asked_with) == 2 and asked_with[0] != asked_with[1] and left_with == (True, ''), (len(asked_with), left_with[0], left_with[1][-4:]))
+  await close_context(context)
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
 async def main():
   async with async_playwright() as playwright:
     try: browser = await playwright.chromium.launch()
@@ -853,6 +949,7 @@ async def main():
     if '5' in PARTS: await part_five(browser)
     if '6' in PARTS: await part_six(browser)
     if '7' in PARTS: await part_seven(browser)
+    if '8' in PARTS: await part_eight(browser)
     await browser.close()
   print('hrconvert2-test-signin: %d checks, %d passed, %d failed.' % (CHECKS, CHECKS - FAILURES, FAILURES), flush=True)
   return 0 if FAILURES == 0 else 1

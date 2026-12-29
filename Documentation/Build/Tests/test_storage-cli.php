@@ -1,13 +1,14 @@
 <?php
-// HRProprietary Engine v5.0.0. The unit suite of the Storage Core, held to every rule ABOUT_STORAGE.txt says it has, & from v5.1.0
-// to every rule ABOUT_ENCRYPTION.txt says a library at the install level has, & from v5.1.0 at the user level. From v5.1.0
-// it holds each user's choice of level, & from v5.1.0 what a listing finds that the walk would encrypt.
+// HRProprietary Engine v5.1.8, as v5.1.8 carries it. The unit suite of the Storage Core, held to every rule ABOUT_STORAGE.txt
+// says it has, & from v5.1.0 to every rule ABOUT_ENCRYPTION.txt says a library at the install level has, & from v5.1.0 at the user level.
+// From v5.1.0 it holds each user's choice of level, & from v5.1.0 what a listing finds that the walk would encrypt.
 //
 //   sudo bash Documentation/Build/Tests/contained.sh php Documentation/Build/Tests/test_storage-cli.php
 // Run it from the root of the application under test. A tree named after it is tested instead, & must be that root.
 //
-// It lifts every function of the tree's own Resources/Engine/Cores/storageCore.php but printStorageReply() & answerStorageRequest(), which
-// answer a web request, & the functions they call out of the tree's kernel, Engine, Environment Core & Authentication Manager. Nothing of
+// It lifts every function of the tree's own Resources/Engine/Cores/storageCore.php but printStorageReply(), answerStorageRequest() &
+// writeStorageFile(), which answer a web request, & the functions they call out of the tree's kernel, Engine, Environment Core &
+// Authentication Manager. Nothing of
 // any is copied into this file. Those that remove or rename are lifted
 // with unlink, rmdir & rename named as calls this suite expects, & every path they are handed is beneath the scratch folder.
 // It makes a data location, libraries, spaces, links that lead out of them & a trash, in the scratch folder, & asks the core of each.
@@ -17,6 +18,10 @@
 // data key in a Secrets of its own. It keeps libraries at the install level, & has --storage --encrypt encrypt what they hold. It lifts
 // the functions that encrypt a file in place into namespaces, where a stand-in for one call makes a page change, take, swap or delete
 // what is being encrypted at exactly the moment that matters, & then lets the call go ahead.
+// From v5.1.7 it keeps libraries that compress what they keep encrypted, & each user's choice of it, in Part 18, & reads what each
+// wrote with the Encryption Core's own readers, which test_encryption-cli.php holds to the format.
+// From v5.1.8 it holds what the version of a file is made of, & writes over the files & the records of a library kept on shares
+// that do with a file that is open what NFS & SMB mounts do, in Part 19, which needs no network: a stand-in plays each.
 // It removes nothing itself. What the Storage Core removes is what it made, beneath the scratch folder.
 
 if (PHP_SAPI !== 'cli') { if (!headers_sent()) http_response_code(404); die(); }
@@ -76,18 +81,24 @@ liftFunctions($storageCoreFile, array('storageNameIsUsable', 'libraryNameIsUsabl
   'storageDiskName', 'storageNameKeyRank', 'newStorageDiskName', 'movedStorageDiskName', 'freeStorageDiskName', 'sealStorageFolderNames', 'storageRecordNames', 'openTrashRecordNames',
   'freeReturnedName', 'storageFilesAfterIn', 'sealTrashRecordNames', 'forgetConversionFor', 'forgetConversionForNames', 'storageDiskPath', 'shownStoragePath', 'storageRuleKinds',
   'storageRulesPath', 'storageRuleIsWhole', 'readStorageRules', 'writeStorageRules', 'storageRuleFor', 'shownStorageRules', 'answerStorageRules', 'organizeStorageItem',
-  'storeOrganizedUploads', 'storageNameHolds', 'searchStorageSpace', 'sealedStorageSpace', 'shredStorageEncryption'), array());
+  'storeOrganizedUploads', 'storageNameHolds', 'searchStorageSpace', 'sealedStorageSpace', 'shredStorageEncryption', 'readLibraryCompression', 'storageCompressionPath',
+  'storageCompressionIsChosen', 'storageSpaceCompresses', 'storageCompressionSkips', 'storageCompressionIsLoaded', 'storedFileNeedsCompression', 'storageCopyBytesAt', 'storedItemShownName',
+  'chooseStorageCompression'), array());
 liftFunctions($storageCoreFile, array('placeStorageItem', 'renameStorageItem', 'moveStorageItem', 'removeStorageTree', 'trashStorageItem', 'restoreStorageItem', 'purgeStorageTrash',
   'sweepStorageFolders', 'removeAccountStorage', 'answerStorageAction', 'storeUploadedFile', 'writeStorageAuthors', 'forgetStorageAuthors', 'recordStorageKeyId', 'encryptStorageUpload',
   'storeUploadedFileAt', 'returnStoredFile', 'placeEncryptedStoredFile', 'encryptStoredFile', 'recordEncryptingOrigin', 'recoverEncryptingFolder', 'writeStorageConversion', 'forgetStorageConversion',
   'writeStorageRecord', 'storageFolderIv', 'renameStorageDiskName'), array('unlink', 'rmdir', 'rename'));
+// Every upload & every copy asks the disk, from v5.1.8. A tree from before is held to what it has.
+liftFunctions($storageCoreFile, functionsHeld($storageCoreFile, array('storageFileIsOnDisk')), array());
 // The Encryption Core, from v5.1.0, but for the three functions that make a data key as root, which test_encryption-cli.php tests.
 $encryptionCoreFile = $tree.'/Resources/Engine/Cores/encryptionCore.php';
 if (!is_file($encryptionCoreFile)) testStop($tree.' has no Encryption Core, which the Storage Core uses from v5.1.0.');
 liftFunctions($encryptionCoreFile, array('encryptionFormat', 'encryptionIsAvailable', 'encryptionLevelIsUsable', 'shredEncryptionBytes', 'encryptionCountBytes', 'encryptionBytesCount',
   'encryptedFileBytes', 'readEncryptionBytes', 'dataKeyId', 'describeEncryptionHeader', 'makeEncryptionHeader', 'readEncryptionHeader', 'classifyEncryptedFile', 'openFileKey', 'cryptEncryptionChunk',
   'encryptFileStream', 'decryptFileRange', 'encryptedChunkOpens', 'dataKeyPath', 'readDataKey', 'describeDataKey', 'userKeysAreAvailable', 'reencryptFileStream', 'makeUserKey',
-  'nameFormat', 'nameSealingIsAvailable', 'encodeNameText', 'decodeNameText', 'nameKeyTag', 'makeNameKey', 'sealName', 'sealedNameTag', 'openSealedName', 'makeNameIvText'), array());
+  'nameFormat', 'nameSealingIsAvailable', 'encodeNameText', 'decodeNameText', 'nameKeyTag', 'makeNameKey', 'sealName', 'sealedNameTag', 'openSealedName', 'makeNameIvText',
+  'compressionIsAvailable', 'compressedFileBytesAtMost', 'makeEncryptionHeaderAt', 'readCompressedIndex', 'compressedChunkPlace', 'openChunkBody', 'readEncryptedChunk', 'writeEncryptedStream',
+  'compressFileStream', 'recompressFileStream'), array());
 // The web server account's numbers are kept for the life of the process the first time they are asked for, so they are asked for once
 // here, as the web server account's, before Part 12 names root as that account for the folders this suite owns.
 if (webServerAccountNumbers()[1] < 0) testStop('This host has no www-data group, which a data key is given here as -fp gives it to the web server account.');
@@ -636,8 +647,10 @@ foreach ($fieldCases as $fieldCase) {
 check('each action answers what its fields allow, & a name is used exactly as it was written', $wrongAnswers === array() && is_dir($LibraryLoc.'/Drive/aaaaaaaaaaaaaaaaaa/Files/Ok (2)'), implode("\n", $wrongAnswers));
 testRequest(array());
 list ($storageReply, $fileWasSent, $replyIsJudged) = answerStorageAction($storageSettings, 'libraries', $bob);
+// From v5.1.7 each says its Compression, whether what the account writes to it is compressed, & whether they chose it.
 check('the libraries are listed with what each user may do, & how long the trash keeps what it holds', field($storageReply, 'Outcome') === 'libraries' && field($storageReply, 'TrashDays') === 30
-  && json_encode(field($storageReply, 'Libraries')) === '[{"Name":"Drive","Kind":"personal","Writable":true,"Purgeable":true,"Level":"none","Levels":[]},{"Name":"Shared","Kind":"shared","Writable":false,"Purgeable":false,"Level":"none","Levels":[]}]',
+  && json_encode(field($storageReply, 'Libraries')) === '[{"Name":"Drive","Kind":"personal","Writable":true,"Purgeable":true,"Level":"none","Levels":[],"Compression":"off","Compresses":false,"CompressChosen":false},'
+  .'{"Name":"Shared","Kind":"shared","Writable":false,"Purgeable":false,"Level":"none","Levels":[],"Compression":"off","Compresses":false,"CompressChosen":false}]',
   json_encode($storageReply));
 testRequest(array('StorageAction' => 'list', 'StorageName' => "name\0", 'StorageTrashId' => '20261127061500-1a2b3c4d5e6f7a8b', 'StorageWhenTaken' => 'keep '));
 check('a field is read only where it is exactly what it must be', storageInput('StorageAction', 'action') === array('list', TRUE) && storageInput('StorageName', 'name') === array('', FALSE)
@@ -2668,5 +2681,701 @@ check('-v says the names of a library above none are kept as they are where sodi
 testRequest(array());
 $TestSessionKeys = array();
 $TestSessionFolder = '';
+
+
+// Part 18. Compression, from v5.1.7. A library whose Compression is on has each file written to a space of it above none compressed
+// as it is encrypted, & one whose Compression is offered lets each user choose for their own space. A file whose name says it is compressed
+// already is never tried, what a space holds already is kept as it is, & a compressed file this PHP cannot read is error 53008.
+
+// Says which version of the format a stored file is written at, 1 or 2, or 0 where it is in neither, as its header's ninth byte says.
+function versionOf($plainPath) {
+  clearstatcache();
+  $diskPath = onDisk($plainPath);
+  $headerBytes = (is_file($diskPath) && !is_link($diskPath)) ? (string)file_get_contents($diskPath, FALSE, NULL, 0, 9) : '';
+  return (strlen($headerBytes) === 9 && substr($headerBytes, 0, 8) === 'HRPCRYPT') ? ord($headerBytes[8]) : 0; }
+
+// Text that compresses, of the length given.
+function squeezable($byteCount) {
+  return substr(str_repeat('A line that says the same thing again, as a log does. ', intdiv($byteCount, 50) + 1), 0, $byteCount); }
+
+$zipLibraries = array('Squeezed' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'install', 'Compression' => 'on'),
+  'Choosy' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'user', 'Compression' => 'offered'), 'Loose' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'install'),
+  'Bare' => array('Kind' => 'personal', 'Location' => ''), 'Team' => array('Kind' => 'shared', 'Location' => '', 'Writers' => 'everyone', 'Encryption' => 'install', 'Compression' => 'on'),
+  'Raisable' => array('Kind' => 'personal', 'Location' => '', 'EncryptionUpTo' => 'install', 'Compression' => 'offered'),
+  'RaisableOn' => array('Kind' => 'personal', 'Location' => '', 'EncryptionUpTo' => 'install', 'Compression' => 'on'),
+  'WrongWord' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'install', 'Compression' => 'yes'),
+  'SharedOffer' => array('Kind' => 'shared', 'Location' => '', 'Writers' => 'admins', 'Encryption' => 'install', 'Compression' => 'offered'),
+  'PlainOn' => array('Kind' => 'personal', 'Location' => '', 'Compression' => 'on'), 'Unset' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'install', 'Compression' => 'off'));
+$storageSettings = testSettings(array('TestLibraries' => $zipLibraries));
+$zipCompression = array();
+foreach ($storageSettings['Libraries'] as $zipName => $zipRecord) $zipCompression[$zipName] = (string)field($zipRecord, 'Compression');
+check('a library\'s Compression is off, on or offered, offered by a personal library alone, & only where its files are encrypted, & one that cannot be used compresses nothing & is a warning',
+  $zipCompression === array('Squeezed' => 'on', 'Choosy' => 'offered', 'Loose' => 'off', 'Bare' => 'off', 'Team' => 'on', 'Raisable' => 'offered', 'RaisableOn' => 'on', 'WrongWord' => 'off', 'SharedOffer' => 'off',
+  'PlainOn' => 'off', 'Unset' => 'off') && count($storageSettings['Refused']) === 0
+  && logHolds('WARNING!!! Nothing written to the library WrongWord is compressed, because its Compression is not off, on or offered.')
+  && logHolds('WARNING!!! Nothing written to the library SharedOffer is compressed, because its Compression is offered, which only a personal library may be.')
+  && logHolds('WARNING!!! Nothing written to the library PlainOn is compressed, because it keeps no file encrypted, & a file is compressed only as it is encrypted.')
+  && count(preg_grep('/ is compressed, because /', $TestLog)) === 3 && field($storageSettings['Libraries']['Unset'], 'CompressionProblem') === '', json_encode(array($zipCompression, $TestLog)));
+list ($zipUserMade, $zipUserKey, $zipUserId) = makeUserKey();
+$zipper = array('Name' => 'zipper-record', 'Username' => 'zipper', 'Role' => 'user', 'Folder' => 'dddddddddddddddddd', 'KeyIds' => array($zipUserId), 'LockedKeys' => array(), 'KeysWereRead' => TRUE,
+  'HasRecoveryKey' => TRUE);
+$TestSessionKeys = array($zipUserId => $zipUserKey);
+$TestSessionFolder = 'dddddddddddddddddd';
+list ($squeezedReady, $zipSqueezed) = storageSpace($storageSettings, 'Squeezed', $zipper);
+list ($choosyReady, $zipChoosy) = storageSpace($storageSettings, 'Choosy', $zipper);
+list ($looseReady, $zipLoose) = storageSpace($storageSettings, 'Loose', $zipper);
+list ($bareReady, $zipBare) = storageSpace($storageSettings, 'Bare', $zipper);
+list ($teamReady, $zipTeam) = storageSpace($storageSettings, 'Team', $zipper);
+list ($raisableReady, $zipRaisable) = storageSpace($storageSettings, 'Raisable', $zipper);
+list ($raisableOnReady, $zipRaisableOn) = storageSpace($storageSettings, 'RaisableOn', $zipper);
+list ($squeezedMay, $squeezedEncryption) = storageWriteEncryption($zipSqueezed);
+list ($looseMay, $looseEncryption) = storageWriteEncryption($zipLoose);
+check('what is written to a space is compressed where its library\'s Compression is on & it is above none, or offered & its user chose it, & never at none',
+  $squeezedReady === TRUE && $choosyReady === TRUE && $teamReady === TRUE && $raisableReady === TRUE && field($zipSqueezed, 'Compresses') === TRUE && field($zipChoosy, 'Compresses') === FALSE
+  && field($zipLoose, 'Compresses') === FALSE && field($zipBare, 'Compresses') === FALSE && field($zipTeam, 'Compresses') === TRUE && field($zipRaisable, 'Compresses') === FALSE
+  && $raisableOnReady === TRUE && field($zipRaisableOn, 'Level') === 'none' && field($zipRaisableOn, 'Compresses') === FALSE
+  && $squeezedMay === TRUE && field($squeezedEncryption, 'Compresses') === TRUE && $looseMay === TRUE && !isset($looseEncryption['Compresses']));
+$zipUploadText = squeezable(300000);
+$zipUploadPath = writeScratchFile($base.'/zip-upload', $zipUploadText, 0600);
+$zipIncoming = incomingStoragePath($zipSqueezed['Incoming']);
+$zipUploaded = encryptStorageUpload($zipUploadPath, $zipIncoming, $squeezedEncryption);
+$plainUploadPath = writeScratchFile($base.'/plain-upload', $zipUploadText, 0600);
+$plainIncoming = incomingStoragePath($zipLoose['Incoming']);
+$plainUploaded = encryptStorageUpload($plainUploadPath, $plainIncoming, $looseEncryption);
+check('an upload to a space that compresses is compressed as it is encrypted, from where PHP kept it, which is taken away, & one to a space that does not is written as it always was',
+  $zipUploaded === TRUE && versionOf($zipIncoming) === 2 && filesize($zipIncoming) < intdiv(encryptedFileBytes(300000), 10) && openStored($zipIncoming) === $zipUploadText && !file_exists($zipUploadPath)
+  && $plainUploaded === TRUE && versionOf($plainIncoming) === 1 && filesize($plainIncoming) === encryptedFileBytes(300000) && openStored($plainIncoming) === $zipUploadText);
+setAside($zipIncoming);
+setAside($plainIncoming);
+check('a name says a file is compressed already where it ends in a picture\'s, a sound\'s, a film\'s, an archive\'s or a compressed document\'s extension, whatever its case',
+  storageCompressionSkips('photo.JPG') === TRUE && storageCompressionSkips('song.mp3') === TRUE && storageCompressionSkips('backup.tar.gz') === TRUE && storageCompressionSkips('book.epub') === TRUE
+  && storageCompressionSkips('letter.docx') === TRUE && storageCompressionSkips('notes.txt') === FALSE && storageCompressionSkips('jpg') === FALSE && storageCompressionSkips('xjpg') === FALSE
+  && storageCompressionSkips('Azip') === FALSE && storageCompressionSkips('archive.zip.txt') === FALSE
+  && storageCompressionSkips('') === FALSE && storageCompressionSkips(NULL) === FALSE);
+$bareTree = $zipBare['Tree'];
+$squeezedTree = $zipSqueezed['Tree'];
+$notesText = squeezable(200000);
+storageFile($bareTree.'/notes.txt', $notesText);
+storageFile($bareTree.'/photo.jpg', $notesText);
+storageFile($bareTree.'/Docs/a.txt', squeezable(70000));
+storageFile($bareTree.'/Docs/b.zip', squeezable(70000));
+list ($notesOutcome) = copyStorageItem($storageSettings, $zipper, $zipBare, array(), 'notes.txt', $zipSqueezed, array(), 'keep');
+list ($photoOutcome) = copyStorageItem($storageSettings, $zipper, $zipBare, array(), 'photo.jpg', $zipSqueezed, array(), 'keep');
+list ($docsOutcome) = copyStorageItem($storageSettings, $zipper, $zipBare, array(), 'Docs', $zipSqueezed, array(), 'keep');
+check('a copy into a space that compresses is compressed as it is encrypted, file by file in a folder, but a file whose name says it is compressed already, which is never tried',
+  $notesOutcome === 'copied' && $photoOutcome === 'copied' && $docsOutcome === 'copied' && versionOf($squeezedTree.'/notes.txt') === 2 && versionOf($squeezedTree.'/photo.jpg') === 1
+  && versionOf($squeezedTree.'/Docs/a.txt') === 2 && versionOf($squeezedTree.'/Docs/b.zip') === 1 && openStored($squeezedTree.'/notes.txt') === $notesText
+  && openStored($squeezedTree.'/photo.jpg') === $notesText && openStored($squeezedTree.'/Docs/a.txt') === squeezable(70000) && openStored($squeezedTree.'/Docs/b.zip') === squeezable(70000),
+  json_encode(array($notesOutcome, $photoOutcome, $docsOutcome)));
+$squeezedNotesBytes = (string)file_get_contents(onDisk($squeezedTree.'/notes.txt'));
+list ($looseOutcome) = copyStorageItem($storageSettings, $zipper, $zipSqueezed, array(), 'notes.txt', $zipLoose, array(), 'keep');
+list ($bareOutcome, $bareName) = copyStorageItem($storageSettings, $zipper, $zipSqueezed, array(), 'notes.txt', $zipBare, array(), 'keep');
+list ($choosyOutcome) = copyStorageItem($storageSettings, $zipper, $zipSqueezed, array(), 'notes.txt', $zipChoosy, array(), 'keep');
+check('a compressed file copied where the same key seals it is copied as its bytes, compressed still, & copied out is decrypted whole, & sealed again for a space that does not compress is not compressed',
+  $looseOutcome === 'copied' && (string)file_get_contents(onDisk($zipLoose['Tree'].'/notes.txt')) === $squeezedNotesBytes && $bareOutcome === 'copied' && $bareName === 'notes (2).txt'
+  && (string)file_get_contents($bareTree.'/notes (2).txt') === $notesText && $choosyOutcome === 'copied' && versionOf($zipChoosy['Tree'].'/notes.txt') === 1
+  && sealedBy($zipChoosy['Tree'].'/notes.txt') === $zipUserId && openStoredWith($zipChoosy['Tree'].'/notes.txt', $zipUserKey) === $notesText, json_encode(array($looseOutcome, $bareOutcome, $choosyOutcome)));
+$refusedChoice = chooseStorageCompression($storageSettings, $zipSqueezed, 'on');
+$wrongChoice = chooseStorageCompression($storageSettings, $zipChoosy, 'yes');
+$sharedChoice = chooseStorageCompression($storageSettings, $zipTeam, 'on');
+$TestLog = array();
+$onChoice = chooseStorageCompression($storageSettings, $zipChoosy, 'on');
+$choicePath = $LibraryLoc.'/Choosy/dddddddddddddddddd/Compression';
+list ($choosyAgainReady, $zipChoosyOn) = storageSpace($storageSettings, 'Choosy', $zipper);
+check('a user chooses to compress their own space only where its library offers it, the choice is Compression in their space\'s own folder, & what they write from then on is compressed',
+  field($refusedChoice, 'Outcome') === 'compression-refused' && field($wrongChoice, 'Outcome') === 'compression-refused' && field($sharedChoice, 'Outcome') === 'compression-refused'
+  && field($onChoice, 'Outcome') === 'compression-set' && field($onChoice, 'Chosen') === 'on' && field($onChoice, 'Compresses') === TRUE && (string)file_get_contents($choicePath) === "on\n"
+  && field($zipChoosyOn, 'Compresses') === TRUE && logHolds('chose to compress what is written to it'), json_encode(array($refusedChoice, $wrongChoice, $sharedChoice, $onChoice)));
+list ($choosyAgain) = copyStorageItem($storageSettings, $zipper, $zipSqueezed, array(), 'notes.txt', $zipChoosyOn, array(), 'keep');
+check('a compressed file sealed again for a space that compresses is compressed again under its new key', $choosyAgain === 'copied' && versionOf($zipChoosyOn['Tree'].'/notes (2).txt') === 2
+  && sealedBy($zipChoosyOn['Tree'].'/notes (2).txt') === $zipUserId && openStoredWith($zipChoosyOn['Tree'].'/notes (2).txt', $zipUserKey) === $notesText, $choosyAgain);
+$zipListed = array();
+foreach (librariesForAccount($storageSettings, $zipper) as $zipEntry) $zipListed[(string)field($zipEntry, 'Name')] = array(field($zipEntry, 'Compression'), field($zipEntry, 'Compresses'), field($zipEntry, 'CompressChosen'));
+check('the libraries action says each library\'s Compression, whether what the account writes to it is compressed now, & whether they chose it where it is offered',
+  $zipListed['Squeezed'] === array('on', TRUE, FALSE) && $zipListed['Choosy'] === array('offered', TRUE, TRUE) && $zipListed['Raisable'] === array('offered', FALSE, FALSE)
+  && $zipListed['Bare'] === array('off', FALSE, FALSE) && $zipListed['Team'] === array('on', TRUE, FALSE), json_encode($zipListed));
+testRequest(array('StorageLibrary' => 'Choosy', 'StorageCompress' => 'off'));
+list ($offReply) = answerStorageAction($storageSettings, 'compress', $zipper);
+testRequest(array('StorageLibrary' => 'Choosy', 'StorageCompress' => 'On'));
+list ($casedReply) = answerStorageAction($storageSettings, 'compress', $zipper);
+testRequest(array('StorageLibrary' => 'Choosy'));
+list ($missingReply) = answerStorageAction($storageSettings, 'compress', $zipper);
+testRequest(array());
+check('a page turns it off & on with the compress action & StorageCompress, on or off, & anything else is refused & changes nothing', field($offReply, 'Outcome') === 'compression-set'
+  && field($offReply, 'Chosen') === 'off' && field($offReply, 'Compresses') === FALSE && (string)file_get_contents($choicePath) === "off\n" && field($casedReply, 'Outcome') === 'compression-refused'
+  && field($missingReply, 'Outcome') === 'compression-refused' && (string)file_get_contents($choicePath) === "off\n", json_encode(array($offReply, $casedReply, $missingReply)));
+writeScratchFile($choicePath.'.next', "maybe\n", 0600);
+if (!rename($choicePath.'.next', $choicePath)) testStop($choicePath.' could not be replaced.');
+$StorageCompressionWarned = array();
+$TestLog = array();
+list ($damagedChoiceReady, $zipChoosyDamaged) = storageSpace($storageSettings, 'Choosy', $zipper);
+list ($damagedChoiceAgain) = storageSpace($storageSettings, 'Choosy', $zipper);
+check('a choice that cannot be read is taken as off, which nobody chose to change, & is a warning once', field($zipChoosyDamaged, 'Compresses') === FALSE
+  && count(preg_grep('/Whether a space chose to be compressed, at '.preg_quote($choicePath, '/').', cannot be read, so what is written to it is not compressed\./', $TestLog)) === 1, implode("\n", $TestLog));
+chooseStorageCompression($storageSettings, $zipChoosy, 'on');
+// --storage --encrypt compresses what it encrypts in a space that compresses, & a page's walk compresses what it seals again.
+storageFile($squeezedTree.'/walked.txt', squeezable(150000));
+storageFile($squeezedTree.'/walked.png', squeezable(150000));
+list ($walkStatus, $walkSaid) = encryptLibraries('Squeezed');
+check('--storage --encrypt compresses each file it encrypts in a space that compresses, but one whose name says it is compressed already, & reads its name sealed',
+  $walkStatus === 0 && versionOf($squeezedTree.'/walked.txt') === 2 && versionOf($squeezedTree.'/walked.png') === 1 && openStored($squeezedTree.'/walked.txt') === squeezable(150000)
+  && openStored($squeezedTree.'/walked.png') === squeezable(150000) && preg_match('/^  Squeezed +2 file\(s\) encrypted, 4 already were, [0-9]+ name\(s\) sealed, 0 failed$/m', $walkSaid) === 1
+  && storedItemShownName($zipSqueezed, onDisk($squeezedTree), basename(onDisk($squeezedTree.'/walked.txt'))) === 'walked.txt'
+  && storedItemShownName($zipSqueezed, $squeezedTree, 'Item') === 'Item', $walkSaid);
+$choosyTree = $LibraryLoc.'/Choosy/dddddddddddddddddd/Files';
+recordStorageKeyId(storageKeyRecordPath($LibraryLoc.'/Choosy'), $testKeyId);
+storeEncrypted($choosyTree.'/old.txt', squeezable(140000), $testDataKey);
+storeEncrypted($choosyTree.'/old.zip', squeezable(140000), $testDataKey);
+forgetStorageConversion($zipChoosy);
+list ($choosyWalkReady, $zipChoosyWalk) = storageSpace($storageSettings, 'Choosy', $zipper);
+$choosyReplies = convertUntilDone($storageSettings, $zipChoosyWalk);
+check('a user\'s page sealing what the data key sealed with their key compresses it where they chose it, but a file whose name says it is compressed already',
+  field($choosyReplies[0], 'Outcome') === 'converted' && sealedBy($choosyTree.'/old.txt') === $zipUserId && versionOf($choosyTree.'/old.txt') === 2 && versionOf($choosyTree.'/old.zip') === 1
+  && sealedBy($choosyTree.'/old.zip') === $zipUserId && openStoredWith($choosyTree.'/old.txt', $zipUserKey) === squeezable(140000), json_encode($choosyReplies));
+list ($readState, $readHeader, $readKey, $readLength) = readAs($zipSqueezed, $squeezedTree.'/notes.txt');
+check('a compressed file is read as any other, as the length its user stored', $readState === 'encrypted' && $readLength === 200000 && field($readHeader, 'Version') === 2);
+list ($zipCopyMeasured, $zipCopyBytes) = storageCopyBytesAt($bareTree.'/Docs', 'install', TRUE);
+list ($plainCopyMeasured, $plainCopyBytes) = storageCopyBytes($bareTree.'/Docs', 'install');
+check('a copy that may be compressed is measured as the most each file of it takes compressed, & any other as it always was', $zipCopyMeasured === TRUE
+  && $zipCopyBytes === 2 * compressedFileBytesAtMost(70000) && $plainCopyMeasured === TRUE && $plainCopyBytes === 2 * encryptedFileBytes(70000), $zipCopyBytes.' '.$plainCopyBytes);
+$zipRows = array();
+foreach (array('Squeezed', 'Choosy', 'WrongWord', 'Loose') as $zipName) $zipRows[$zipName] = describeStorageLibrary($storageSettings, $storageSettings['Libraries'][$zipName], -1, -1, TRUE);
+check('-v says a library compresses what is written to it, or lets each user, or why it cannot, which fails nothing', strpos($zipRows['Squeezed'], 'OK, personal, encrypted, its names sealed, its files compressed as they are written, ') === 0
+  && strpos($zipRows['Choosy'], ', each user may have their files compressed as they are written, ') !== FALSE && strpos($zipRows['WrongWord'], 'OK, ') === 0
+  && strpos($zipRows['WrongWord'], ', its files not compressed, because its Compression is not off, on or offered, ') !== FALSE && strpos($zipRows['Loose'], 'compress') === FALSE, json_encode($zipRows));
+// Without zlib: the functions that ask whether this PHP can compress are lifted into a namespace where it cannot.
+liftFunctionsInto('nozip', $storageCoreFile, array('storedFileNeedsCompression', 'prepareStoredFileRead', 'storageCompressionIsLoaded', 'describeStorageLibrary', 'copyStorageFileAt'), array());
+standInFor('nozip', array('compressionIsAvailable'));
+setHooks(array('compressionIsAvailable' => function ($arguments) { return array('answer', FALSE); }));
+$StorageCompressionMissing = array();
+$TestLog = array();
+list ($nozipState) = readAs($zipSqueezed, $squeezedTree.'/notes.txt', 'nozip\prepareStoredFileRead');
+list ($nozipPlainState) = readAs($zipSqueezed, $squeezedTree.'/photo.jpg', 'nozip\prepareStoredFileRead');
+$nozipLoaded = nozip\storageCompressionIsLoaded('Squeezed');
+$nozipLoadedAgain = nozip\storageCompressionIsLoaded('Squeezed');
+$nozipRow = nozip\describeStorageLibrary($storageSettings, $storageSettings['Libraries']['Squeezed'], -1, -1, TRUE);
+list ($nozipCopied, $nozipFinding) = nozip\copyStorageFileAt(onDisk($squeezedTree.'/notes.txt'), $zipBare['Incoming'].'/nozip-copy', array('Level' => 'none', 'DataKey' => '', 'KeyId' => '',
+  'Known' => array($testKeyId), 'Keys' => array($testKeyId => $testDataKey)));
+list ($nozipBytesCopied) = nozip\copyStorageFileAt(onDisk($squeezedTree.'/notes.txt'), $zipLoose['Incoming'].'/nozip-bytes', array('Level' => 'install', 'DataKey' => $testDataKey, 'KeyId' => $testKeyId,
+  'Known' => array($testKeyId), 'Keys' => array($testKeyId => $testDataKey)));
+setHooks(array());
+check('without zlib a compressed file is unavailable, which is error 53008 & never said to be damaged, a file at version 1 is read as always, & one copied as its bytes is copied still',
+  $nozipState === 'unavailable' && $nozipPlainState === 'encrypted' && logHolds('ERROR!!! 53008, The file '.onDisk($squeezedTree.'/notes.txt').' is compressed, & PHP\'s zlib extension is not loaded, so it could not be read.')
+  && $nozipCopied === FALSE && $nozipFinding === 'unavailable' && !file_exists($zipBare['Incoming'].'/nozip-copy') && $nozipBytesCopied === TRUE
+  && (string)file_get_contents($zipLoose['Incoming'].'/nozip-bytes') === $squeezedNotesBytes && count(preg_grep('/damaged/', $TestLog)) === 0, implode("\n", $TestLog));
+setAside($zipLoose['Incoming'].'/nozip-bytes');
+check('without zlib nothing more is compressed, which is a warning once for each library, & -v fails a library that compresses, because a compressed file cannot be read',
+  $nozipLoaded === FALSE && $nozipLoadedAgain === FALSE && count(preg_grep('/What is written to the library Squeezed is not compressed, because PHP\'s zlib extension is not loaded\. Run -v to see what is missing\./', $TestLog)) === 1
+  && strpos($nozipRow, 'FAILED, its Compression is on, & PHP\'s zlib extension is not loaded, so nothing more is compressed, & a file compressed already cannot be read') === 0, $nozipRow);
+$TestSessionKeys = array();
+$TestSessionFolder = '';
+
+
+// Part 19. A write over a file of a library on a share, from v5.1.8, for NCR-0041. A library may be kept on a mount of its own, &
+// not every disk Linux mounts lets a file be replaced while something has it open. Two stand-ins do what two mounts did under Linux 6.8 on
+// 12/22/2026. nfs gives no exclusive lock to a handle opened only to be read. smb, as Linux's cifs client & Samba, refuses a rename over a
+// file anything has open, & takes that file away as the last handle on it is closed, though it reads as it was until then. It lets an
+// open file be renamed to a free name, & keeps the name of one deleted while it is open until it is closed. Every function that touches a
+// file on the way is lifted into a namespace for each, so it meets the stand-in, & each that a tree does not have is left out, so the
+// tree is judged by what a write does & not by how. The library is on the other scratch filesystem, as one on a mount of its own is.
+// An upload is a file of this suite's, because only a web request has one, so the two calls that ask PHP of it are stood in for.
+
+// What a stand-in knows of each file a lifted function has open, by the handle's number, & of each name smb keeps for a file that goes as
+// it is closed.
+$ShareOpen = $ShareLeaving = $ShareLocks = $ShareReplaced = array();
+function shareOpen($arguments) {
+  $openedHandle = @fopen((string)$arguments[0], (string)$arguments[1]);
+  $openedStatus = is_resource($openedHandle) ? fstat($openedHandle) : FALSE;
+  if (is_array($openedStatus)) $GLOBALS['ShareOpen'][(int)$openedHandle] = array('Handle' => $openedHandle, 'Path' => (string)$arguments[0], 'Mode' => (string)$arguments[1], 'File' => $openedStatus['dev'].':'.$openedStatus['ino']);
+  return array('answer', $openedHandle); }
+// Names the file a path names, as its device & inode, or nothing where there is none.
+function shareFileAt($filePath) {
+  clearstatcache();
+  $fileStatus = @lstat((string)$filePath);
+  return is_array($fileStatus) ? $fileStatus['dev'].':'.$fileStatus['ino'] : ''; }
+// Says whether anything the stand-in knows of, but the handle numbered, has a file open.
+function shareHasOpen($fileName, $passedOver) {
+  foreach ($GLOBALS['ShareOpen'] as $handleNumber => $openFile) if ($handleNumber !== $passedOver && is_resource($openFile['Handle']) && $openFile['File'] === $fileName) return TRUE;
+  return FALSE; }
+// As a handle is closed, a file that was to go & that nothing else has open goes.
+function shareClose($arguments) {
+  $closedNumber = is_resource($arguments[0]) ? (int)$arguments[0] : -1;
+  foreach ($GLOBALS['ShareLeaving'] as $leavingPath => $leavingFile) if (!shareHasOpen($leavingFile, $closedNumber)) {
+    unset($GLOBALS['ShareLeaving'][$leavingPath]);
+    if (shareFileAt($leavingPath) === $leavingFile) setAside($leavingPath); }
+  unset($GLOBALS['ShareOpen'][$closedNumber]); }
+function nfsLock($arguments) {
+  $openFile = $GLOBALS['ShareOpen'][(int)$arguments[0]] ?? array('Path' => '', 'Mode' => 'c');
+  if (((int)$arguments[1] & LOCK_UN) === LOCK_UN or ((int)$arguments[1] & LOCK_EX) !== LOCK_EX) return NULL;
+  $GLOBALS['ShareLocks'][] = $openFile['Path'];
+  if (strpbrk($openFile['Mode'], 'waxc+') === FALSE) return array('answer', FALSE); }
+function smbRename($arguments) {
+  list ($fromPath, $toPath) = array((string)$arguments[0], (string)$arguments[1]);
+  if (isset($GLOBALS['ShareLeaving'][$fromPath]) or isset($GLOBALS['ShareLeaving'][$toPath])) return array('answer', FALSE);
+  if (shareFileAt($toPath) !== '') $GLOBALS['ShareReplaced'][] = $toPath;
+  if (shareFileAt($toPath) === '' or !shareHasOpen(shareFileAt($toPath), -1)) return NULL;
+  $GLOBALS['ShareLeaving'][$toPath] = shareFileAt($toPath);
+  return array('answer', FALSE); }
+function smbUnlink($arguments) {
+  if (shareFileAt($arguments[0]) === '' or !shareHasOpen(shareFileAt($arguments[0]), -1)) return NULL;
+  $GLOBALS['ShareLeaving'][(string)$arguments[0]] = shareFileAt($arguments[0]);
+  return array('answer', TRUE); }
+// Writes what a check uploads, & hands back the upload as storageUploads() would, naming the version it expects to replace where one is given.
+$ShareUploads = 0;
+function shareUpload($uploadText, $expectedVersion = '') {
+  $GLOBALS['ShareUploads']++;
+  $uploadPath = writeScratchFile(makeFolder(otherPath('uploads'), 0700).'/'.$GLOBALS['ShareUploads'], $uploadText, 0600);
+  return array('Name' => 'upload', 'Path' => $uploadPath, 'Error' => UPLOAD_ERR_OK, 'Bytes' => strlen($uploadText), 'Expect' => (string)$expectedVersion); }
+$shareUploadHooks = array('is_uploaded_file' => function ($arguments) { return array('answer', is_file((string)$arguments[0])); },
+  'move_uploaded_file' => function ($arguments) { return array('answer', rename((string)$arguments[0], (string)$arguments[1])); });
+// Sets the hooks for the checks that follow, with nothing open & nothing going, & forgets what was asked of the share before.
+function onShare($shareHooks) {
+  $GLOBALS['ShareOpen'] = $GLOBALS['ShareLeaving'] = $GLOBALS['ShareLocks'] = $GLOBALS['ShareReplaced'] = $GLOBALS['TestLog'] = array();
+  return setHooks(($shareHooks === array()) ? array() : array_merge($GLOBALS['shareUploadHooks'], $shareHooks)); }
+// Lists the lock files Libraries holds, which are named for a path, & each warning & error the log holds.
+function shareLockFiles() { return array_values(preg_grep('/^[a-f0-9]{64}\.lock$/D', namesIn($GLOBALS['LibraryLoc']))); }
+function shareComplaints() { return array_values(preg_grep('/^(?:WARNING|ERROR)!!!/', $GLOBALS['TestLog'])); }
+
+$shareFunctions = array('writeStorageFileOver', 'storageFileIsOnDisk', 'openStorageFileToReplace', 'storageHandleIsNamed', 'storageFileVersion', 'storagePathVersion', 'lockStorageFile', 'holdStorageFile', 'releaseStorageFile', 'replaceStoredFile',
+  'replaceStoredFileAside', 'recordEncryptingOrigin', 'placeStorageItem', 'returnStoredFile', 'lockStorageSpace', 'waitForStorageSpace', 'releaseStorageSpace', 'recoverSweptStorage', 'recoverEncryptingFolders', 'recoverEncryptingFolder',
+  'takeAwayStorageTree', 'removeStorageTree', 'writeStorageRecord');
+preg_match_all('/^function ([A-Za-z]+)\(/m', (string)file_get_contents($storageCoreFile), $coreFunctions);
+$shareFunctions = array_values(array_intersect($shareFunctions, $coreFunctions[1]));
+liftFunctions($storageCoreFile, array_values(array_intersect(array('storageHandleIsNamed', 'storageFileVersion', 'storagePathVersion'), $coreFunctions[1])), array());
+foreach (array('nfs' => array('fopen', 'fclose', 'flock'), 'smb' => array('fopen', 'fclose', 'flock', 'rename', 'unlink', 'link', 'fsync'), 'plain' => array('fopen', 'rename', 'touch', 'lstat', 'fstat', 'fsync', 'function_exists')) as $shareName => $shareCalls) {
+  liftFunctionsInto($shareName, $storageCoreFile, $shareFunctions, array('unlink', 'rmdir', 'rename'));
+  standInFor($shareName, array_merge($shareCalls, array('is_uploaded_file', 'move_uploaded_file'))); }
+$nfsHooks = array('fopen' => 'shareOpen', 'fclose' => 'shareClose', 'flock' => 'nfsLock');
+$smbHooks = array('fopen' => 'shareOpen', 'fclose' => 'shareClose', 'rename' => 'smbRename', 'unlink' => 'smbUnlink');
+
+// What a version is made of. Up to 1 MiB it is what the file holds, & past that which file it is, because a longer one is not read whole.
+$versionFolder = makeFolder(otherPath('versions'), 0700);
+$versionShort = str_repeat("a line of a note that says the same again\n", 25000);
+$versionShort = substr($versionShort, 0, 1048576);
+$versions = array();
+foreach (array('short' => $versionShort, 'short again' => $versionShort, 'short, its last byte another' => substr($versionShort, 0, -1).'x', 'long' => $versionShort."\n", 'long again' => $versionShort."\n",
+  'empty' => '', 'one byte' => 'x') as $versionName => $versionText) {
+  storageFile($versionFolder.'/'.$versionName, $versionText);
+  touch($versionFolder.'/'.$versionName, 1700000000 + strlen($versionName));
+  $versions[$versionName] = storagePathVersion($versionFolder.'/'.$versionName); }
+touch($versionFolder.'/short', 1600000000);
+touch($versionFolder.'/long', 1600000000);
+$versionTouched = array(storagePathVersion($versionFolder.'/short'), storagePathVersion($versionFolder.'/long'));
+rename($versionFolder.'/long again', $versionFolder.'/long, renamed');
+$versionRenamed = storagePathVersion($versionFolder.'/long, renamed');
+$versionHandle = fopen($versionFolder.'/short', 'rb');
+fseek($versionHandle, 100000);
+$versionByHandle = storageFileVersion($versionHandle, fstat($versionHandle));
+$versionPosition = ftell($versionHandle);
+fclose($versionHandle);
+symlink($versionFolder.'/short', $versionFolder.'/link');
+check('the version of a file of up to 1 MiB is what it holds, to its last byte, wherever it is & whenever it was written, & reading it leaves the handle where it was',
+  count(preg_grep('/^[a-f0-9]{32}$/D', $versions)) === 7 && $versions['short'] === $versions['short again'] && $versionTouched[0] === $versions['short'] && $versionByHandle === $versions['short']
+  && $versionPosition === 100000 && count(array_unique(array($versions['short'], $versions['short, its last byte another'], $versions['long'], $versions['empty'], $versions['one byte']))) === 5,
+  json_encode(array($versions, $versionTouched, $versionByHandle, $versionPosition)));
+check('& that of a longer file is which file it is, so another that holds the same is another version, one written again is, & one renamed keeps its own, & neither a link nor nothing has one',
+  $versions['long'] !== $versions['long again'] && $versionTouched[1] !== $versions['long'] && $versionRenamed === $versions['long again'] && storagePathVersion($versionFolder.'/link') === ''
+  && storagePathVersion($versionFolder.'/nothing') === '', json_encode(array($versions, $versionTouched, $versionRenamed)));
+
+$mountedFolder = makeFolder(otherPath('mounted'), 0700);
+$storageSettings = testSettings(array('TestLibraries' => array('Drive' => array('Kind' => 'personal', 'Location' => ''), 'Mounted' => array('Kind' => 'personal', 'Location' => $mountedFolder))));
+list ($mountedReady, $mounted) = storageSpace($storageSettings, 'Mounted', $bob);
+$listPath = storageFile($mounted['Tree'].'/List.txt', 'eggs');
+$listLock = $LibraryLoc.'/'.hash('sha256', $listPath).'.lock';
+check('a library on a mount of its own is kept there, on another disk than the data location is on', $mountedReady === TRUE && strpos($mounted['Tree'], $mountedFolder.'/') === 0
+  && stat($listPath)['dev'] !== stat($LibraryLoc)['dev'], json_encode($mounted));
+
+// nfs.
+onShare($nfsHooks);
+list ($firstOutcome, $firstJudged, $firstVersion) = nfs\writeStorageFileOver($storageSettings, $mounted, $bob, array(), 'List.txt', shareUpload('eggs, milk'));
+list ($nextOutcome, $nextJudged, $nextVersion) = nfs\writeStorageFileOver($storageSettings, $mounted, $bob, array(), 'List.txt', shareUpload('eggs, milk & bread', $firstVersion));
+list ($staleOutcome) = nfs\writeStorageFileOver($storageSettings, $mounted, $bob, array(), 'List.txt', shareUpload('eggs', $firstVersion));
+$nfsLocks = array_values(array_unique($ShareLocks));
+$nfsComplaints = shareComplaints();
+onShare(array());
+check('where no file opened only to be read is given an exclusive lock, as on NFS, a write over is written, so is one that names the version that wrote, & one that names an older is changed',
+  $firstOutcome === 'written' && $firstJudged === TRUE && preg_match('/^[a-f0-9]{32}$/D', $firstVersion) === 1 && $nextOutcome === 'written' && $nextJudged === TRUE && $nextVersion !== $firstVersion
+  && $nextVersion === storagePathVersion($listPath) && $staleOutcome === 'changed' && (string)file_get_contents($listPath) === 'eggs, milk & bread' && namesIn($mounted['Incoming']) === array()
+  && $nfsComplaints === array(), $firstOutcome.' '.$nextOutcome.' '.$staleOutcome.' '.implode("\n", $nfsComplaints));
+check('& each takes its lock on a file of its own in Libraries, on this server\'s disk, named for the path of the file it replaces, which is gone once the write is', $nfsLocks === array($listLock)
+  && shareLockFiles() === array(), json_encode($nfsLocks).' '.implode(' ', shareLockFiles()));
+
+// Another write under way: this suite holds the lock a write over List.txt takes, & then lets go of it while a write waits.
+$suiteLock = fopen($listLock, 'c');
+$suiteHolds = (is_resource($suiteLock) && flock($suiteLock, LOCK_EX));
+$waitingVersion = storagePathVersion($listPath);
+onShare(array());
+setHooks($shareUploadHooks);
+$waitStarted = microtime(TRUE);
+list ($waitOutcome) = plain\writeStorageFileOver($storageSettings, $mounted, $bob, array(), 'List.txt', shareUpload('written over one under way', $waitingVersion));
+$waitSeconds = microtime(TRUE) - $waitStarted;
+$waitText = (string)file_get_contents($listPath);
+$waitLocks = shareLockFiles();
+check('a write over waits about two seconds for one under way, is answered busy, changes nothing & leaves the other its lock', $suiteHolds === TRUE && $waitOutcome === 'busy' && $waitSeconds >= 1.8
+  && $waitSeconds < 6 && $waitText === 'eggs, milk & bread' && $waitLocks === array(basename($listLock)) && namesIn($mounted['Incoming']) === array(), $waitOutcome.' '.round($waitSeconds, 2).'s '.implode(' ', $waitLocks));
+$letGoTries = 0;
+onShare(array('fopen' => 'shareOpen', 'fclose' => 'shareClose', 'flock' => function ($arguments) use ($suiteLock, $listLock) {
+  if (((int)$arguments[1] & LOCK_EX) !== LOCK_EX or ($GLOBALS['ShareOpen'][(int)$arguments[0]]['Path'] ?? '') !== $listLock) return NULL;
+  $GLOBALS['letGoTries']++;
+  if ($GLOBALS['letGoTries'] === 8) { setAside($listLock); fclose($suiteLock); } }));
+list ($letGoOutcome, $letGoJudged) = nfs\writeStorageFileOver($storageSettings, $mounted, $bob, array(), 'List.txt', shareUpload('written once the other let go', $waitingVersion));
+onShare(array());
+if (is_resource($suiteLock)) fclose($suiteLock);
+check('& one that lets go while a write waits, & takes its lock file away as it does, is waited for, & the write takes a lock that is named & is written', $letGoOutcome === 'written' && $letGoJudged === TRUE
+  && $letGoTries > 8 && (string)file_get_contents($listPath) === 'written once the other let go' && shareLockFiles() === array(), $letGoOutcome.' '.$letGoTries.' '.implode(' ', shareLockFiles()));
+foreach (shareLockFiles() as $lockName) setAside($LibraryLoc.'/'.$lockName);
+
+// smb. Each check begins from the file written again, whatever the one before it left.
+storageFile($listPath, 'eggs');
+onShare($smbHooks);
+list ($firstOutcome, $firstJudged, $firstVersion) = smb\writeStorageFileOver($storageSettings, $mounted, $bob, array(), 'List.txt', shareUpload('eggs, milk'));
+list ($nextOutcome, $nextJudged, $nextVersion) = smb\writeStorageFileOver($storageSettings, $mounted, $bob, array(), 'List.txt', shareUpload('eggs, milk & bread', $firstVersion));
+list ($staleOutcome) = smb\writeStorageFileOver($storageSettings, $mounted, $bob, array(), 'List.txt', shareUpload('eggs', $firstVersion));
+$smbReplaced = $ShareReplaced;
+$smbComplaints = shareComplaints();
+onShare(array());
+check('where a file is taken away when another is renamed over it while it is open, as on SMB, a write over is written, so is one that names the version that wrote, & one that names an older is changed',
+  $firstOutcome === 'written' && $firstJudged === TRUE && $nextOutcome === 'written' && $nextJudged === TRUE && $nextVersion === storagePathVersion($listPath) && $staleOutcome === 'changed'
+  && (string)@file_get_contents($listPath) === 'eggs, milk & bread' && namesIn($mounted['Tree']) === array('List.txt') && namesIn($mounted['Incoming']) === array() && $smbComplaints === array(),
+  $firstOutcome.' '.$nextOutcome.' '.$staleOutcome.' '.implode(' ', namesIn($mounted['Tree'])).' '.implode("\n", $smbComplaints));
+check('& nothing is ever renamed over the user\'s file there, but only over an empty one of the write\'s own, which is how the disk is asked', $smbReplaced !== array() && !in_array($listPath, $smbReplaced, TRUE)
+  && count(preg_grep('#^'.preg_quote($mounted['Incoming'], '#').'/[^/]+$#D', $smbReplaced)) === count($smbReplaced), implode(' ', $smbReplaced));
+
+// Something else has the file open as it is written over, as a download of it does, & reads on after.
+storageFile($listPath, 'read while it is written over');
+onShare($smbHooks);
+$readVersion = storagePathVersion($listPath);
+$readerHandle = smb\fopen($listPath, 'rb');
+$readFirst = is_resource($readerHandle) ? (string)fread($readerHandle, 4) : '';
+list ($readOutcome, $readJudged, $readWritten) = smb\writeStorageFileOver($storageSettings, $mounted, $bob, array(), 'List.txt', shareUpload('written while it is read', $readVersion));
+$readMeanwhile = (string)@file_get_contents($listPath);
+$readRest = is_resource($readerHandle) ? (string)stream_get_contents($readerHandle) : '';
+if (is_resource($readerHandle)) smb\fclose($readerHandle);
+$readAfter = (string)@file_get_contents($listPath);
+list ($sweptReturned, $sweptStuck) = smb\recoverSweptStorage($storageSettings, sweptStorageSpaces($storageSettings));
+$readComplaints = shareComplaints();
+onShare(array());
+check('a file something else has open there is written over too, reads as what was written at once & once it is closed, & whoever had it open reads the whole of what it was', $readOutcome === 'written'
+  && $readJudged === TRUE && $readMeanwhile === 'written while it is read' && $readAfter === 'written while it is read' && $readFirst.$readRest === 'read while it is written over'
+  && $readWritten === storagePathVersion($listPath), $readOutcome.' '.$readMeanwhile.' | '.$readAfter.' | '.$readFirst.$readRest);
+check('& the next sweep takes away what the share kept in the incoming folder meanwhile, & says nothing is wrong', namesIn($mounted['Incoming']) === array() && namesIn($mounted['Tree']) === array('List.txt')
+  && $sweptReturned === 0 && $sweptStuck === 0 && $readComplaints === array(), implode(' ', namesIn($mounted['Incoming'])).' '.implode("\n", $readComplaints));
+
+// A write that fails there. Something takes the name in the moment it is free, the disk will not take what was written, the file is no
+// longer the one that was held, & something else is setting files aside.
+storageFile($listPath, 'as it was');
+onShare(array_merge($smbHooks, array('link' => function ($arguments, $callNumber) use ($listPath) { if ($callNumber === 1) storageFile($listPath, 'put there in between'); })));
+list ($takenOutcome, $takenJudged) = smb\writeStorageFileOver($storageSettings, $mounted, $bob, array(), 'List.txt', shareUpload('what was written'));
+$takenTree = array();
+foreach (namesIn($mounted['Tree']) as $takenName) $takenTree[$takenName] = (string)file_get_contents($mounted['Tree'].'/'.$takenName);
+onShare(array());
+check('where something takes the name in the moment nothing has it, the write is answered upload-failed, & the file as it was is put back beside what took its name', $takenOutcome === 'upload-failed'
+  && $takenJudged === TRUE && $takenTree === array('List (2).txt' => 'as it was', 'List.txt' => 'put there in between') && namesIn($mounted['Incoming']) === array(), $takenOutcome.' '.json_encode($takenTree));
+foreach (namesIn($mounted['Tree']) as $takenName) setAside($mounted['Tree'].'/'.$takenName);
+storageFile($listPath, 'as it was');
+onShare(array_merge($smbHooks, array('fsync' => function ($arguments) { return array('answer', FALSE); })));
+list ($unsyncedOutcome) = smb\writeStorageFileOver($storageSettings, $mounted, $bob, array(), 'List.txt', shareUpload('what the disk would not take'));
+$unsyncedText = (string)@file_get_contents($listPath);
+$unsyncedCalls = (int)($TestHookCalls['fsync'] ?? 0);
+$swapHooks = array_merge($smbHooks, array('rename' => function ($arguments) use ($listPath) {
+  if ((string)$arguments[0] === $listPath) { setAside($listPath); storageFile($listPath, 'written by a program that takes no lock'); }
+  return smbRename($arguments); }));
+onShare($swapHooks);
+list ($swappedOutcome) = smb\writeStorageFileOver($storageSettings, $mounted, $bob, array(), 'List.txt', shareUpload('written over what was held', storagePathVersion($listPath)));
+$swappedText = (string)@file_get_contents($listPath);
+onShare(array());
+check('& where the disk will not take what was written the file is never set aside, & where what is set aside is not the version the write named it goes back & the write is answered changed',
+  $unsyncedOutcome === 'upload-failed' && $unsyncedCalls > 0 && $unsyncedText === 'as it was' && $swappedOutcome === 'changed' && $swappedText === 'written by a program that takes no lock'
+  && namesIn($mounted['Tree']) === array('List.txt') && namesIn($mounted['Incoming']) === array(), $unsyncedOutcome.' '.$unsyncedCalls.' '.$unsyncedText.' | '.$swappedOutcome.' '.$swappedText);
+// A write that names no version replaces whichever file has the name by then, as it does on any other disk, & never what is not a file.
+onShare($swapHooks);
+list ($unnamedOutcome, $unnamedJudged, $unnamedVersion) = smb\writeStorageFileOver($storageSettings, $mounted, $bob, array(), 'List.txt', shareUpload('written over whatever is there'));
+$unnamedText = (string)@file_get_contents($listPath);
+$unnamedReads = storagePathVersion($listPath);
+onShare(array_merge($smbHooks, array('rename' => function ($arguments) use ($listPath) {
+  if ((string)$arguments[0] === $listPath) { setAside($listPath); mkdir($listPath, 0700); writeScratchFile($listPath.'/inside.txt', 'a folder took the name', 0600); }
+  return smbRename($arguments); })));
+list ($folderOutcome, $folderJudged) = smb\writeStorageFileOver($storageSettings, $mounted, $bob, array(), 'List.txt', shareUpload('written over a folder'));
+$folderText = (string)@file_get_contents($listPath.'/inside.txt');
+onShare(array());
+check('& one that names no version replaces whichever file has the name by then, as on any other disk, & is upload-failed where a folder has it, which goes back', $unnamedOutcome === 'written'
+  && $unnamedJudged === TRUE && $unnamedText === 'written over whatever is there' && $unnamedVersion === $unnamedReads && $unnamedReads !== '' && $folderOutcome === 'upload-failed' && $folderJudged === TRUE
+  && $folderText === 'a folder took the name' && namesIn($mounted['Tree']) === array('List.txt') && namesIn($mounted['Incoming']) === array(), $unnamedOutcome.' '.$unnamedText.' | '.$folderOutcome.' '.$folderText);
+foreach (namesIn($mounted['Tree']) as $leftName) setAside($mounted['Tree'].'/'.$leftName);
+storageFile($listPath, 'written by a program that takes no lock');
+$asideLock = lockStorageSpace($mounted, FALSE);
+onShare($smbHooks);
+$asideStarted = microtime(TRUE);
+list ($asideOutcome) = smb\writeStorageFileOver($storageSettings, $mounted, $bob, array(), 'List.txt', shareUpload('while a sweep works there'));
+$asideSeconds = microtime(TRUE) - $asideStarted;
+onShare(array());
+releaseStorageSpace($asideLock);
+check('& while whatever else sets files aside in the space is at work, as a page sealing it is, the write waits about two seconds & is answered busy, & the file is as it was', $asideOutcome === 'busy'
+  && $asideSeconds >= 1.8 && (string)file_get_contents($listPath) === 'written by a program that takes no lock' && namesIn($mounted['Incoming']) === array(), $asideOutcome.' '.round($asideSeconds, 2).'s');
+
+// A file that is set aside for a moment is not missing. Another write over a file of an SMB share sets it aside, & sealing the space sets one
+// aside on any disk, each with the space's lock held. This suite does, before a write looks for the file, as it opens it & as it holds it, &
+// puts it back & lets go as the write tries that lock for the fifth time, or never.
+$momentPath = otherPath('moment');
+$momentAside = function () use ($mounted, $listPath, $momentPath) {
+  $GLOBALS['momentLock'] = lockStorageSpace($mounted, FALSE);
+  rename($listPath, $momentPath); };
+$momentHooks = array('fclose' => 'shareClose', 'fopen' => function ($arguments) use ($listPath, $momentAside) {
+    if ($GLOBALS['momentName'] === 'opened' && $GLOBALS['momentLock'] === NULL && (string)$arguments[0] === $listPath) $momentAside();
+    return shareOpen($arguments); },
+  'move_uploaded_file' => function ($arguments) use ($momentAside) {
+    $uploadWasMoved = rename((string)$arguments[0], (string)$arguments[1]);
+    if ($GLOBALS['momentName'] === 'held') $momentAside();
+    return array('answer', $uploadWasMoved); },
+  'flock' => function ($arguments) use ($listPath, $momentPath) {
+    if (((int)$arguments[1] & LOCK_EX) !== LOCK_EX or basename((string)($GLOBALS['ShareOpen'][(int)$arguments[0]]['Path'] ?? '')) !== 'Encrypting.lock') return NULL;
+    $GLOBALS['momentTries']++;
+    if ($GLOBALS['momentTries'] !== 5 or !$GLOBALS['momentEnds']) return NULL;
+    rename($momentPath, $listPath);
+    releaseStorageSpace($GLOBALS['momentLock']); });
+$momentFound = array();
+foreach (array('looked for', 'opened', 'held') as $momentName) foreach (array('its version', 'an older one') as $momentNames) {
+  storageFile($listPath, 'an older version');
+  $olderVersion = storagePathVersion($listPath);
+  storageFile($listPath, 'set aside');
+  list ($momentLock, $momentTries, $momentEnds) = array(NULL, 0, TRUE);
+  $momentUpload = shareUpload('written once it was back', ($momentNames === 'its version') ? storagePathVersion($listPath) : $olderVersion);
+  onShare($momentHooks);
+  if ($momentName === 'looked for') $momentAside();
+  list ($momentOutcome, $momentJudged) = nfs\writeStorageFileOver($storageSettings, $mounted, $bob, array(), 'List.txt', $momentUpload);
+  onShare(array());
+  if ($momentTries < 5) rename($momentPath, $listPath);
+  releaseStorageSpace($momentLock);
+  $momentFound[] = $momentName.', '.$momentNames.': '.$momentOutcome.', '.(string)@file_get_contents($listPath).(($momentJudged === TRUE && $momentTries >= 5) ? '' : ', not judged or not waited for'); }
+check('a file that is set aside for a moment as a write over it looks for it, opens it or holds it is waited for, so the write is written, or changed where it names an older version, & never missing',
+  $momentFound === array('looked for, its version: written, written once it was back', 'looked for, an older one: changed, set aside', 'opened, its version: written, written once it was back',
+  'opened, an older one: changed, set aside', 'held, its version: written, written once it was back', 'held, an older one: changed, set aside') && namesIn($mounted['Tree']) === array('List.txt')
+  && namesIn($mounted['Incoming']) === array(), json_encode($momentFound));
+storageFile($listPath, 'set aside');
+list ($momentName, $momentLock, $momentTries, $momentEnds) = array('looked for', NULL, 0, FALSE);
+$momentUpload = shareUpload('never written');
+onShare($momentHooks);
+$momentAside();
+$momentStarted = microtime(TRUE);
+list ($momentOutcome) = nfs\writeStorageFileOver($storageSettings, $mounted, $bob, array(), 'List.txt', $momentUpload);
+$momentSeconds = microtime(TRUE) - $momentStarted;
+releaseStorageSpace($momentLock);
+$momentStarted = microtime(TRUE);
+list ($nothingOutcome) = nfs\writeStorageFileOver($storageSettings, $mounted, $bob, array(), 'List.txt', shareUpload('nor this'));
+$nothingSeconds = microtime(TRUE) - $momentStarted;
+onShare(array());
+rename($momentPath, $listPath);
+check('& where it is not back in about two seconds the write is answered busy, & where nothing has the name & nothing is at work it is missing at once, & neither leaves anything', $momentOutcome === 'busy'
+  && $momentSeconds >= 1.8 && $momentSeconds < 6 && $nothingOutcome === 'missing' && $nothingSeconds < 1 && (string)file_get_contents($listPath) === 'set aside' && namesIn($mounted['Tree']) === array('List.txt')
+  && namesIn($mounted['Incoming']) === array() && shareLockFiles() === array(), $momentOutcome.' '.round($momentSeconds, 2).'s '.$nothingOutcome.' '.round($nothingSeconds, 2).'s '.implode(' ', shareLockFiles()));
+
+// A write that is stopped there, the moment the file is set aside & the moment after what was written took its name, & the sweep after each.
+foreach (array('before' => 'rename', 'after' => 'link') as $stoppedWhen => $stoppedCall) {
+  storageFile($listPath, 'stopped '.$stoppedWhen);
+  onShare(array_merge($smbHooks, array($stoppedCall => function ($arguments) use ($stoppedCall, $listPath) {
+    if ($stoppedCall === 'rename' && (string)$arguments[0] !== $listPath) return smbRename($arguments);
+    $callAnswer = $stoppedCall((string)$arguments[0], (string)$arguments[1]);
+    killThisRun();
+    return array('answer', $callAnswer); })));
+  $stoppedRun[$stoppedWhen] = runUntilKilled(function () use ($storageSettings, $mounted, $bob) { smb\writeStorageFileOver($storageSettings, $mounted, $bob, array(), 'List.txt', shareUpload('what was being written')); });
+  $stoppedLeft[$stoppedWhen] = is_file($listPath) ? (string)file_get_contents($listPath) : '<nothing>';
+  onShare(array());
+  list ($stoppedReturned[$stoppedWhen]) = recoverSweptStorage($storageSettings, sweptStorageSpaces($storageSettings));
+  $stoppedText[$stoppedWhen] = (string)@file_get_contents($listPath);
+  $stoppedIncoming[$stoppedWhen] = namesIn($mounted['Incoming']); }
+$stoppedLocks = shareLockFiles();
+onShare(array());
+setHooks($shareUploadHooks);
+list ($afterStopOutcome) = plain\writeStorageFileOver($storageSettings, $mounted, $bob, array(), 'List.txt', shareUpload('written after it'));
+onShare(array());
+check('a write stopped the moment it set the file aside has the file put back by the next sweep, & one stopped once what was written had the name keeps what was written, so neither is ever lost',
+  $stoppedRun === array('before' => 'killed', 'after' => 'killed') && $stoppedLeft === array('before' => '<nothing>', 'after' => 'what was being written') && $stoppedReturned === array('before' => 1, 'after' => 0)
+  && $stoppedText === array('before' => 'stopped before', 'after' => 'what was being written') && $stoppedIncoming === array('before' => array(), 'after' => array()) && namesIn($mounted['Tree']) === array('List.txt'),
+  json_encode(array($stoppedRun, $stoppedLeft, $stoppedReturned, $stoppedText, $stoppedIncoming)));
+check('& the lock file a stopped write leaves holds nothing, & the next write over the file takes it, & takes it away', $stoppedLocks === array(basename($listLock)) && $afterStopOutcome === 'written'
+  && (string)file_get_contents($listPath) === 'written after it' && shareLockFiles() === array(), implode(' ', $stoppedLocks).' '.$afterStopOutcome.' '.implode(' ', shareLockFiles()));
+
+// A record a library keeps of itself, replaced while something reads it, as a page may read the level of a space while its user sets another.
+// The reader closes it as the record is tried for the third time. One a folder has the name of can never be written.
+$recordPath = writeScratchFile(dirname($mounted['Incoming']).'/Level', "install\n", 0600);
+$recordTries = 0;
+onShare(array_merge($smbHooks, array('rename' => function ($arguments) {
+  $GLOBALS['recordTries']++;
+  if ($GLOBALS['recordTries'] === 3) smb\fclose($GLOBALS['recordReader']);
+  return smbRename($arguments); })));
+$recordReader = smb\fopen($recordPath, 'rb');
+$recordWritten = smb\writeStorageRecord($recordPath, "user\n", TRUE);
+if (is_resource($recordReader)) smb\fclose($recordReader);
+$recordText = (string)@file_get_contents($recordPath);
+$recordBeside = array_values(preg_grep('/^\.Level\./', namesIn(dirname($recordPath))));
+onShare(array());
+if (is_file($recordPath)) setAside($recordPath);
+check('a record of a library that is read as it is replaced is written once whoever read it is done, & is never lost, & no part of it is left', $recordWritten === TRUE && $recordText === "user\n" && $recordTries === 3
+  && $recordBeside === array(), json_encode(array($recordWritten, $recordText, $recordTries, $recordBeside)));
+
+// Any disk. A rename that is refused leaves the file, one whose answer is lost was made, & a disk that cannot be asked is taken for one that
+// takes files away.
+onShare(array('rename' => function ($arguments) use ($listPath) { if ((string)$arguments[1] === $listPath) return array('answer', FALSE); }));
+list ($refusedOutcome, $refusedJudged) = plain\writeStorageFileOver($storageSettings, $mounted, $bob, array(), 'List.txt', shareUpload('refused'));
+$refusedText = (string)@file_get_contents($listPath);
+$refusedSays = logHolds('WARNING!!! A file written to the library Mounted could not be put in place of the file it was written over from ');
+onShare(array('rename' => function ($arguments) use ($listPath) { if ((string)$arguments[1] === $listPath) { rename((string)$arguments[0], (string)$arguments[1]); return array('answer', FALSE); } }));
+list ($lostOutcome, $lostJudged, $lostVersion) = plain\writeStorageFileOver($storageSettings, $mounted, $bob, array(), 'List.txt', shareUpload('made, & its answer lost'));
+$lostText = (string)@file_get_contents($listPath);
+$lostComplaints = shareComplaints();
+$unaskedRenames = array();
+onShare(array('fopen' => function ($arguments) { if ((string)$arguments[1] === 'xb' && strpos((string)$arguments[0], '.encrypting') === FALSE) return array('answer', FALSE); },
+  'rename' => function ($arguments) use ($listPath) { if ((string)$arguments[1] === $listPath && is_file($listPath)) $GLOBALS['unaskedRenames'][] = $arguments; }));
+list ($unaskedOutcome) = plain\writeStorageFileOver($storageSettings, $mounted, $bob, array(), 'List.txt', shareUpload('written without asking'));
+$unaskedText = (string)@file_get_contents($listPath);
+onShare(array());
+check('a rename that is refused on any disk leaves the file as it was, is answered upload-failed & is a warning, & one that was made & said it was not is judged by what has the name now', $refusedOutcome === 'upload-failed'
+  && $refusedJudged === TRUE && $refusedText === 'written after it' && $refusedSays && $lostOutcome === 'written' && $lostJudged === TRUE && $lostText === 'made, & its answer lost' && $lostComplaints === array()
+  && preg_match('/^[a-f0-9]{32}$/D', $lostVersion) === 1, $refusedOutcome.' '.$refusedText.' '.$lostOutcome.' '.$lostText.' '.implode("\n", $lostComplaints));
+check('& where the disk cannot be asked the file is set aside first, as on SMB, so nothing is renamed over it', $unaskedOutcome === 'written' && $unaskedText === 'written without asking' && $unaskedRenames === array()
+  && namesIn($mounted['Tree']) === array('List.txt') && namesIn($mounted['Incoming']) === array() && shareLockFiles() === array(), $unaskedOutcome.' '.$unaskedText.' '.json_encode($unaskedRenames));
+
+// A disk that does not keep what it is handed, for NCR-0064. A rename may reach a disk before the text it names does, as it did on XFS on
+// 12/22/2026, & an NFS server that has no room left for the account keeps a part & says so only where it is asked. So what was sent is handed
+// to the disk, & held to all that was sent, before anything else. The stand-in for fsync() is a disk that keeps it, one that says it could
+// not, & one that says it did & lost the last byte, & the one for function_exists() is a php.ini that refuses fsync(). Each is tried where a
+// library encrypts nothing, where it encrypts & where it compresses too. A step is what was done, to which file, & what the user's held then.
+$keptSettings = testSettings(array('TestLibraries' => array('Drive' => array('Kind' => 'personal', 'Location' => ''), 'Mounted' => array('Kind' => 'personal', 'Location' => $mountedFolder),
+  'Sealed' => array('Kind' => 'personal', 'Location' => makeFolder(otherPath('sealed'), 0700), 'Encryption' => 'install'),
+  'Squeezed' => array('Kind' => 'personal', 'Location' => makeFolder(otherPath('squeezed'), 0700), 'Encryption' => 'install', 'Compression' => 'on'))));
+$keptDisks = array('keeps it' => array(),
+  'says it could not' => array('fsync' => function ($arguments) { return array('answer', FALSE); }),
+  'loses a byte' => array('fsync' => function ($arguments) { return array('answer', ftruncate($arguments[0], fstat($arguments[0])['size'] - 1)); }),
+  'cannot be asked' => array('function_exists' => function ($arguments) { return ((string)$arguments[0] === 'fsync') ? array('answer', FALSE) : NULL; }));
+$keptText = squeezable(100000);
+$keptFound = array();
+foreach (array('Mounted' => 0, 'Sealed' => 1, 'Squeezed' => 2) as $keptLibrary => $keptFormat) foreach ($keptDisks as $keptDisk => $keptHooks) {
+  list ($keptReady, $keptSpace) = storageSpace($keptSettings, $keptLibrary, $bob);
+  $keptPath = storageFile($keptSpace['Tree'].'/List.txt', 'as it was');
+  $keptWas = shareFileAt($keptPath);
+  $keptSteps = array();
+  onShare(array_merge($keptHooks, array('rename' => function ($arguments) use ($keptPath) { $GLOBALS['keptSteps'][] = array('renamed', shareFileAt($arguments[0]), (string)file_get_contents($keptPath)); },
+    'fsync' => function ($arguments) use ($keptPath, $keptHooks) {
+      $GLOBALS['keptSteps'][] = array('handed', shareFileAt(stream_get_meta_data($arguments[0])['uri']), (string)file_get_contents($keptPath));
+      return isset($keptHooks['fsync']) ? $keptHooks['fsync']($arguments) : NULL; })));
+  list ($keptOutcome, $keptJudged, $keptVersion) = plain\writeStorageFileOver($keptSettings, $keptSpace, $bob, array(), 'List.txt', shareUpload($keptText));
+  $keptSays = shareComplaints();
+  onShare(array());
+  $keptNow = shareFileAt($keptPath);
+  $keptReads = ($keptFormat === 0 or $keptNow === $keptWas) ? (string)file_get_contents($keptPath) : (string)openStored($keptPath);
+  $keptLeft = array_merge(namesIn($keptSpace['Incoming']), shareLockFiles());
+  if ($keptDisk === 'keeps it') $keptFound[$keptDisk][$keptLibrary] = ($keptOutcome === 'written' && $keptJudged === TRUE && $keptVersion === storagePathVersion($keptPath) && $keptNow !== $keptWas && $keptReads === $keptText
+    && versionOf($keptPath) === $keptFormat && $keptSteps === array(array('handed', $keptNow, 'as it was'), array('renamed', $keptNow, 'as it was'), array('renamed', $keptNow, 'as it was')) && $keptSays === array() && $keptLeft === array());
+  else $keptFound[$keptDisk][$keptLibrary] = ($keptOutcome === 'upload-failed' && $keptJudged === TRUE && $keptVersion === '' && $keptNow === $keptWas && $keptReads === 'as it was' && array_column($keptSteps, 0) === (($keptDisk === 'cannot be asked') ? array() : array('handed'))
+    && count($keptSays) === 1 && preg_match('#^WARNING!!! A file written to the library '.$keptLibrary.' could not be kept whole on its disk, at '.preg_quote($keptSpace['Incoming'], '#').'/[^/ ]+, so it was not written\.#', $keptSays[0]) === 1
+    && $keptLeft === array() && $keptReady === TRUE);
+  if ($keptFound[$keptDisk][$keptLibrary] !== TRUE) $keptFound[$keptDisk][$keptLibrary] = $keptOutcome.', the file '.(($keptNow === $keptWas) ? 'as it was' : 'another').', '.strlen($keptReads).' bytes, '.implode(' & ', array_column($keptSteps, 0)).' '.implode(' ', $keptLeft).' '.implode(' ', $keptSays); }
+$keptEverywhere = array('Mounted' => TRUE, 'Sealed' => TRUE, 'Squeezed' => TRUE);
+check('what a write over was sent is handed to the disk before anything is renamed, while the file is as it was, & is what has its name after, whole, where a library encrypts nothing, encrypts & compresses',
+  $keptFound['keeps it'] === $keptEverywhere, json_encode($keptFound['keeps it']));
+check('& where the disk says it could not keep it, or cannot be asked, nothing is renamed, the file is as it was, the write is answered upload-failed & is a warning that says why, & nothing is left',
+  $keptFound['says it could not'] === $keptEverywhere && $keptFound['cannot be asked'] === $keptEverywhere, json_encode(array($keptFound['says it could not'], $keptFound['cannot be asked'])));
+check('& so it is where the disk says it kept it & the last byte of it is gone, however the library keeps it', $keptFound['loses a byte'] === $keptEverywhere, json_encode($keptFound['loses a byte']));
+
+// An upload, & a copy of a file or a folder, ask the disk too, from v5.1.8, for NCR-0065. An NFS server that held the account to a quota kept the
+// first part of an upload on 12/23/2026, & the upload was answered as uploaded. The same four disks are asked of each, in the same three
+// libraries. A folder's second file is the one the disk does not keep, so what was copied before it goes too. Nobody is told that a file is
+// kept until the disk has said so, so whoever deletes their own copy then loses nothing.
+liftFunctionsInto('plain', $storageCoreFile, array('storeUploadedFile', 'storeUploadedFileAt', 'encryptStorageUpload', 'copyStorageFileAt', 'copyStorageTreeAt', 'copyStorageItem'), array('unlink', 'rmdir', 'rename'));
+list ($keptDriveReady, $keptDrive) = storageSpace($keptSettings, 'Drive', $bob);
+storageFile($keptDrive['Tree'].'/Copied.txt', $keptText);
+storageFile($keptDrive['Tree'].'/Folder/First.txt', $keptText.'first');
+storageFile($keptDrive['Tree'].'/Folder/Second.txt', $keptText.'second');
+// Says what a file in a library of the kind numbered holds, or nothing where it is not there. Its name may be sealed, as onDisk() finds it.
+function keptReads($keptPath, $keptFormat) {
+  clearstatcache();
+  if (!is_file(onDisk($keptPath))) return '';
+  return ($keptFormat === 0) ? (string)file_get_contents($keptPath) : (string)openStored($keptPath); }
+// Lists what a folder of a library keeps, but the file its names are sealed with, which is made as the first name is.
+function keptNames($folderPath) { return array_values(array_diff(namesIn($folderPath), array(storageIvName()))); }
+$uploadFound = $copyFound = $folderFound = array();
+foreach (array('Mounted' => 0, 'Sealed' => 1, 'Squeezed' => 2) as $keptLibrary => $keptFormat) foreach ($keptDisks as $keptDisk => $keptHooks) {
+  list ($keptReady, $keptSpace) = storageSpace($keptSettings, $keptLibrary, $bob);
+  $keptBefore = keptNames($keptSpace['Tree']);
+  $diskKeeps = ($keptDisk === 'keeps it');
+  // Each time the disk is asked, the names the library held then are kept. The disk is the one named from the time asked for on, which is the
+  // second for a folder.
+  $askedNames = array();
+  $askedHooks = function ($askedFrom) use ($keptHooks, $keptSpace) {
+    return array('fsync' => function ($arguments, $callNumber) use ($keptHooks, $keptSpace, $askedFrom) {
+      $GLOBALS['askedNames'][] = keptNames($keptSpace['Tree']);
+      return ($callNumber >= $askedFrom && isset($keptHooks['fsync'])) ? $keptHooks['fsync']($arguments) : NULL; }) + $keptHooks; };
+  onShare($askedHooks(1));
+  list ($uploadName, $uploadReason) = plain\storeUploadedFile($keptSpace, $keptSpace['Tree'], array(), shareUpload($keptText), 'refuse');
+  $uploadSays = shareComplaints();
+  onShare(array());
+  $uploadWhole = ($uploadName === 'upload' && $uploadReason === '' && keptReads($keptSpace['Tree'].'/upload', $keptFormat) === $keptText && versionOf($keptSpace['Tree'].'/upload') === $keptFormat && $uploadSays === array());
+  $uploadRefused = ($uploadName === '' && $uploadReason === 'upload-failed' && keptNames($keptSpace['Tree']) === $keptBefore && count($uploadSays) === 1
+    && preg_match('#^WARNING!!! An upload to the library '.$keptLibrary.' could not be kept whole on its disk, at '.preg_quote($keptSpace['Incoming'], '#').'/[^/ ]+, so it was not kept\.#', $uploadSays[0]) === 1);
+  $uploadFound[$keptDisk][$keptLibrary] = (($diskKeeps ? $uploadWhole : $uploadRefused) && namesIn($keptSpace['Incoming']) === array() && $askedNames === (($keptDisk === 'cannot be asked') ? array() : array($keptBefore)));
+  if ($uploadFound[$keptDisk][$keptLibrary] !== TRUE) $uploadFound[$keptDisk][$keptLibrary] = $uploadName.' '.$uploadReason.' '.strlen(keptReads($keptSpace['Tree'].'/upload', $keptFormat)).' bytes '.json_encode($askedNames).' '.implode(' ', $uploadSays);
+  // A copy of one file, & then of a folder, whose second file is the one its disk is asked to keep.
+  foreach (array('Copied.txt' => 1, 'Folder' => 2) as $copiedItem => $askedFrom) {
+    $keptBefore = keptNames($keptSpace['Tree']);
+    $askedNames = array();
+    onShare($askedHooks($askedFrom));
+    list ($copyOutcome, $copyName, $copyJudged) = plain\copyStorageItem($keptSettings, $bob, $keptDrive, array(), $copiedItem, $keptSpace, array(), 'refuse');
+    $copySays = shareComplaints();
+    onShare(array());
+    $copiedTo = $keptSpace['Tree'].'/'.$copiedItem;
+    $copyReads = ($copiedItem === 'Folder') ? array(keptReads($copiedTo.'/First.txt', $keptFormat), keptReads($copiedTo.'/Second.txt', $keptFormat)) : array(keptReads($copiedTo, $keptFormat));
+    $copyWants = ($copiedItem === 'Folder') ? array($keptText.'first', $keptText.'second') : array($keptText);
+    $copyWhole = ($copyOutcome === 'copied' && $copyName === $copiedItem && $copyReads === $copyWants && $copySays === array());
+    $copyRefused = ($copyOutcome === 'unavailable' && $copyName === '' && keptNames($keptSpace['Tree']) === $keptBefore && count($copySays) === 1
+      && preg_match('#^WARNING!!! A copy of the file '.preg_quote($keptDrive['Tree'], '#').'/[A-Za-z/]+\.txt could not be kept whole on its disk, at '.preg_quote($keptSpace['Incoming'], '#').'/[^ ]+, so it was not kept\.#', $copySays[0]) === 1);
+    // Every file is asked of while nothing of the copy has a name yet. Where nobody can ask, nothing is.
+    $askedTimes = ($keptDisk === 'cannot be asked') ? 0 : $askedFrom;
+    $copyIsRight = (($diskKeeps ? $copyWhole : $copyRefused) && $copyJudged === TRUE && namesIn($keptSpace['Incoming']) === array() && $askedNames === array_fill(0, $askedTimes, $keptBefore));
+    if (!$copyIsRight) $copyIsRight = $copyOutcome.' '.$copyName.' '.json_encode(array_map('strlen', $copyReads)).' '.json_encode($askedNames).' '.implode(' ', $copySays);
+    if ($copiedItem === 'Folder') $folderFound[$keptDisk][$keptLibrary] = $copyIsRight;
+    else $copyFound[$keptDisk][$keptLibrary] = $copyIsRight; }
+  foreach (array_diff(namesIn($keptSpace['Tree']), array('List.txt')) as $keptName) setAside($keptSpace['Tree'].'/'.$keptName); }
+check('an upload has its name only once the disk has said that it holds all of it, however the library keeps it', $uploadFound['keeps it'] === $keptEverywhere, json_encode($uploadFound['keeps it']));
+check('& where the disk says it could not keep it, kept a part & said it kept it, or cannot be asked, it is answered upload-failed, which is a warning that says why, & nothing of it is left',
+  $uploadFound['says it could not'] === $keptEverywhere && $uploadFound['loses a byte'] === $keptEverywhere && $uploadFound['cannot be asked'] === $keptEverywhere, json_encode($uploadFound));
+check('a copy of a file, & of each file in a folder, is held to the disk the same way before any of it has a name', $keptDriveReady === TRUE && $copyFound['keeps it'] === $keptEverywhere
+  && $folderFound['keeps it'] === $keptEverywhere, json_encode(array($copyFound['keeps it'], $folderFound['keeps it'])));
+check('& one the disk does not hold all of is unavailable, which is a warning that names the file, & nothing of it is left, though the folder\'s first file was kept',
+  $copyFound['says it could not'] === $keptEverywhere && $copyFound['loses a byte'] === $keptEverywhere && $copyFound['cannot be asked'] === $keptEverywhere && $folderFound['says it could not'] === $keptEverywhere
+  && $folderFound['loses a byte'] === $keptEverywhere && $folderFound['cannot be asked'] === $keptEverywhere && (string)file_get_contents($keptDrive['Tree'].'/Copied.txt') === $keptText
+  && namesIn($keptDrive['Tree'].'/Folder') === array('First.txt', 'Second.txt'), json_encode(array($copyFound, $folderFound)));
+
+// A share with a clock of its own. A file has this server's time until it is renamed, & the share's after, unless it was given one, as a
+// file did on 12/22/2026 where the share's clock was 7 seconds behind. Each write is longer than 1 MiB, because only then does a file's
+// version hold its time.
+$ShareTimed = array();
+onShare(array('touch' => function ($arguments) { if (count($arguments) > 1) $GLOBALS['ShareTimed'][] = shareFileAt($arguments[0]); },
+  'rename' => function ($arguments) { if (!in_array(shareFileAt($arguments[0]), $GLOBALS['ShareTimed'], TRUE)) touch((string)$arguments[0], (int)filemtime((string)$arguments[0]) - 7); clearstatcache(); }));
+$clockVersions = array();
+for ($clockTry = 1; $clockTry <= 3; $clockTry++) {
+  list ($clockOutcome, $clockJudged, $clockVersion) = plain\writeStorageFileOver($storageSettings, $mounted, $bob, array(), 'List.txt', shareUpload($versionShort.'clock '.$clockTry, ($clockTry === 1) ? '' : $clockVersion));
+  $clockVersions[] = $clockOutcome.' '.(($clockVersion !== '' && $clockVersion === storagePathVersion($listPath)) ? 'as it reads' : 'another'); }
+onShare(array());
+check('a file written on a share whose clock is not this server\'s reads back at the version its write was answered with, so a page that goes on writing it is never told somebody changed it',
+  $clockVersions === array('written as it reads', 'written as it reads', 'written as it reads'), json_encode($clockVersions));
+
+// A share that gives a file another inode number as it is renamed or read again, as an SMB share mounted with noserverino did on 12/22/2026.
+$ShareMoves = 0;
+$movingHooks = array('rename' => function ($arguments) { $GLOBALS['ShareMoves']++; });
+foreach (array('lstat', 'fstat') as $statusCall) $movingHooks[$statusCall] = function ($arguments) use ($statusCall) {
+  $movingStatus = @$statusCall($arguments[0]);
+  if (is_array($movingStatus)) $movingStatus['ino'] += $GLOBALS['ShareMoves'];
+  return array('answer', $movingStatus); };
+onShare($movingHooks);
+$movingVersions = array();
+for ($movingTry = 1; $movingTry <= 3; $movingTry++) {
+  list ($movingOutcome, $movingJudged, $movingVersion) = plain\writeStorageFileOver($storageSettings, $mounted, $bob, array(), 'List.txt', shareUpload('moving '.$movingTry, ($movingTry === 1) ? '' : $movingVersion));
+  $ShareMoves++;
+  $movingVersions[] = $movingOutcome.' '.(($movingVersion !== '' && $movingVersion === plain\storagePathVersion($listPath)) ? 'as it reads' : 'another'); }
+$movingLeft = shareLockFiles();
+onShare(array());
+check('& so does one written where a file is given another inode number each time it is read again, as on an SMB share mounted with noserverino', $ShareMoves > 3 && $movingLeft === array()
+  && $movingVersions === array('written as it reads', 'written as it reads', 'written as it reads') && (string)file_get_contents($listPath) === 'moving 3', json_encode($movingVersions));
+$TestLog = array();
 
 finish('test_storage');

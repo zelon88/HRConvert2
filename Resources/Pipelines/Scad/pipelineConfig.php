@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.9.
+// / v5.2.1.
 // / This file declares what the Scad conversion pipeline is & what it can do.
 // / It is read by pipelineCore.php on every request & it must stay cheap.
 // / It assigns variables & does nothing else, with no functions, no logic & no output.
@@ -33,7 +33,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / The version of this pipeline folder. Read without executing this file, then matched
 // / exactly against the pin in getAcceptedPipelines(). This version covers the whole
 // / folder, so pipeline.php beside it ships & moves with this file.
-$PipelineVersion = 'v4.4.9';
+$PipelineVersion = 'v5.2.1';
 
 // / What this pipeline is dispatched as. A conversion pipeline takes one file & returns
 // / the six value contract. An operation pipeline takes a selection & returns its own
@@ -66,7 +66,7 @@ $PipelineSubsystem = 'SCAD';
 
 // / Shared modules this pipeline needs, loaded before its converter is loaded.
 // / Its sanitizer is its own & is used nowhere else.
-// / workFolder.php gives a render a folder of its own beside the session's, from v4.4.9.
+// / workFolder.php gives a render a folder of its own beside the session's, from v5.1.7.
 $PipelineSharedModules = array('workFolder.php');
 
 // / The request fields this pipeline actually reads.
@@ -89,6 +89,11 @@ $Capabilities = array(
 // / Nothing is excluded. No output format here can also be an input, so the cross product
 // / has no nonsense pair in it to remove.
 $PipelineExclude = array();
+
+// / What this pipeline shells out to, from v4.3.4. Names must match the manifest exactly.
+// / Bubblewrap is named because OpenSCAD runs in the sandbox. Coreutils is not, from v5.1.7, because the Engine's time limit bounds a
+// / render now, & the Engine names Coreutils itself.
+$PipelineDependencies = array('OpenSCAD', 'Bubblewrap');
 
 // / The tools this pipeline cannot run without, by their names in depends.php, from v4.2.1.
 // / A pipeline is offered only where one tool of each entry is installed. An array in it names tools any one of which will do.

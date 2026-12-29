@@ -120,14 +120,43 @@ There are three ways to obtain HRConvert2.
 
   Option 1. The Docker image.
     a. Visit  'https://hub.docker.com/r/zelon88/hrconvert2'
-    b. Run  'docker run -d -p 8080:80 --cap-add SYS_ADMIN zelon88/hrconvert2'
-    c. SYS_ADMIN lets a container create the namespace HRConvert2's sandbox needs.
-       Without it documents, e-books, SVG, drawings, models, audio, video, subtitles,
+    b. Run;
+         docker run -d -p 8080:80 \
+           --security-opt seccomp=unconfined \
+           --security-opt apparmor=unconfined \
+           -v hrconvert2-data:/DATA/HRConvert2 zelon88/hrconvert2
+    c. The two options let the container build HRConvert2's sandbox, which Docker's own
+       filters refuse. Its seccomp profile refuses pivot_root, which bubblewrap always
+       calls, & its AppArmor profile refuses every mount. The second changes nothing on a
+       host that does not use AppArmor.
+       WHAT THEY TAKE AWAY from this one container is Docker's filter on the calls a program
+       may make to the host's kernel, & Docker's AppArmor profile. Docker's cover over parts
+       of /proc & /sys stays, & the options give the container no capability.
+       A sandbox there is shown the container's own /proc, read only, so a converter that a
+       crafted file took over could read the names & command lines of the programs in the
+       container. ABOUT_NETWORK_ISOLATION.txt says all that it could read & could not.
+       Until v4.5.0 this said --cap-add SYS_ADMIN, with which no container builds the sandbox.
+       Without them documents, e-books, SVG, drawings, models, audio, video, subtitles,
        streams, images, OCR, traces & Strip Metadata are refused, & every other conversion
        runs unprotected with a warning, or is refused too where --Require Sandbox On Docker--
-       is TRUE. No process that converts or serves a user's file holds SYS_ADMIN, or any
-       other capability.
-    d. This guide does not otherwise apply to that option.
+       is TRUE. No process that converts or serves a user's file holds a capability.
+    d. ON AN UBUNTU HOST, 24.04 OR LATER, the host refuses the sandbox as well, whatever
+       options the container is started with, until it is told to allow it. Do this once,
+       on the host, as root;
+         1. Write these lines to  /etc/apparmor.d/hrconvert2-docker
+              abi <abi/4.0>,
+              include <tunables/global>
+              profile hrconvert2-docker flags=(unconfined) {
+                userns,
+              }
+         2. Run  'apparmor_parser -r /etc/apparmor.d/hrconvert2-docker'
+         3. Start the container with  --security-opt apparmor=hrconvert2-docker  in place of
+            --security-opt apparmor=unconfined , & the first as above.
+       The profile confines nothing. It lets a container started under it make the namespace
+       the sandbox needs, & every other program on the host is restricted as before.
+    e. Run  'docker exec <container> php /var/www/html/HRProprietary/HRConvert2/convertCore.php -v'
+       & read the line  Sandbox, Docker . It says whether the sandbox works.
+    f. This guide does not otherwise apply to that option.
 
   Option 2. Clone the repository. This is the supported route & the rest of this guide.
     a. Run  'sudo git clone https://github.com/zelon88/HRConvert2 /opt/HRConvert2'
@@ -403,6 +432,38 @@ on a desktop is most of the desktop, & on a server running HRConvert2 includes C
 Tar is the Engine's now & part of the operating system, so --install-depends never installs it &
 --uninstall-depends never removes it.
 
+THE v4.5.0 DROP IN NEEDS NO REPAIR OVER v4.4.9. It adds no setting & removes none, & config.php stays
+v4.2.8. Over an older release, run what the notes below ask for as well. Run -fp, as after any drop in,
+because PHP's own time limit is written anew, & then RESTART A LISTENER THAT IS RUNNING, as the drop in
+steps below say, because five of the Engine's managers changed. '--status --watch' sees into a listener
+of this release alone.
+EACH SESSION THAT IS OPEN AS v4.5.0 IS INSTALLED ENDS, ONCE. A page left open is told to load again, &
+its files have to be uploaded again. What it had uploaded is swept as it would have been, & nobody who is
+signed in is signed out. From v4.5.0 a session is known by the day it began, so it keeps its files past
+midnight, where every session ended with the server's day until now.
+THE THREE MODEL LISTS OF THE config.php THIS SHIPS NAME WHAT IS READ & WRITTEN. What is read gains x3d, wrl
+& dxf, which Blender reads, & loses dae. What is written gains blend & loses ctm & wrl. A page offers a
+format only where the program for it is installed. -u brings the three, with --Maximum Per Conversion
+Resources--, which lost five entries nothing read. It names each list it puts back, so set again what you
+had changed in one. A drop in leaves config.php as it is, so change the lists there by hand, as the v4.4.8 &
+v4.4.6 notes below say.
+IN DOCKER, START THE CONTAINER WITH THE TWO OPTIONS  Option 1  gives above, & not with
+--cap-add SYS_ADMIN, with which no container builds the sandbox, so most converters were refused there &
+the rest ran unprotected. An Ubuntu host, 24.04 or later, needs the profile given there too. -v says OK
+beside  Sandbox, Docker  once the sandbox works.
+Both interfaces are v4.5.0, & the core requires that version exactly, so move a GUI of your own to
+v4.5.0, as CREATING_GUIS says. An upload is answered with the name each file was kept under, a fetch in
+one line, a download with each file's address, & a file that was left out or refused with a line that
+says which & why. Every language pack is v4.5.0, & a pack of your own still runs, with a warning, on the
+baseline pack's words for the five it lacks.
+A CLIENT OF YOUR OWN MEETS FOUR CHANGES, which ABOUT_REST_API describes. A second file of a name takes the
+next free name, so read the name in the answer to an upload. A request for files whose tokens do not
+verify is refused with 38, where it was served in a session nobody could reach, & one that signs nobody in
+where every visitor must sign in is refused with 40. A download's answer names each address, where it was
+empty. A request for several files goes on without one that is gone, & names it.
+The tools in Documentation/Build that came with the Engine are named engine-* now. The six names they had,
+hrconvert2-check.py among them, still run them.
+
 RUN  'sudo php convertCore.php --config --repair'  ONCE AFTER UNPACKING THE v4.4.9 DROP IN, &
 BEFORE -fp. v4.4.9 adds the Engine's --Maximum Fallback Runtime--, 2 as shipped, & every other
 command refuses with error 28000 until it has run. -u adds it by itself. config.php stays v4.2.8.
@@ -658,8 +719,8 @@ HRConvert2 is only reachable on the local network until a router is configured.
 4. For HTTPS, visit  'https://letsencrypt.org'
 5. Optionally register a domain name & point an A record at the address.
 
-DO NOT EXPOSE AN UNENCRYPTED INSTALLATION TO THE INTERNET. Files are uploaded in the
-clear & share links are guessable over plain HTTP.
+DO NOT EXPOSE AN UNENCRYPTED INSTALLATION TO THE INTERNET. Over plain HTTP files, passwords &
+share links are sent in the clear, & anybody on the way can read them.
 -----------------------------------------------------------------------------------
 
 
@@ -709,16 +770,19 @@ config.php in place of the one in use, which is then kept only in Last-Installed
 -----------------------------------------------------------------------------------
 -----NOTES-----
 
-1. HRConvert2 keeps user files completely separate & imposes no restriction on uploads.
-   PHP does impose one. -fp writes the settings that permit large uploads.
+1. HRConvert2 keeps user files completely separate, & sets no limit on the size of an upload
+   but the room --Storage Reserve-- leaves on the disk & a signed in user's
+   --User Storage Quota--. An upload of a format config.php does not list is refused.
+   PHP does set a limit. -fp writes the settings that permit large uploads.
 2. HRConvert2 is designed to run on a dedicated server.
 3. HRConvert2 does not update or patch dependencies automatically.
    Run  '--setup --update-depends'  to upgrade them, & '--setup --output-supply-chain'
    to produce an audit template of everything installed, with licences & sources.
    It also builds again an own build of the application's that an update has moved, & takes
    one away once the package manager's copy is new enough. See ABOUT_DEPENDENCIES.txt.
-4. A stream conversion holds a PHP worker & an FFMPEG worker for the whole stream.
-   Consider raising pm.max_children if many concurrent streams are expected.
+4. A stream conversion holds an Apache process & an FFMPEG worker for the whole stream.
+   Consider raising MaxRequestWorkers in Apache's mpm_prefork.conf if many concurrent
+   streams are expected.
 5. rc.local is no longer used. The document conversion listener it started no longer
    exists, & the resource listener is a systemd unit the installer writes.
 6. unoconv is no longer used or required. Documents are converted by LibreOffice directly,

@@ -2,13 +2,13 @@
 
 The Optical Character Recognition pipeline is an operation. It takes a selection of files at once & decides what to do with each one.
 
-This file is written by `Documentation/Build/hrconvert2-approvals.py --readme`.
+This file is written by `Documentation/Build/engine-approvals.py --readme`.
 It is rewritten from the pipeline's own declarations & from the dependency manifest,
 so it cannot drift from either. Do not edit it by hand.
 
 ## What it declares
 
-- **Version** v4.4.9
+- **Version** v5.1.8
 - **Kind** operation
 - **Family** OCR
 - **Entry point** ocrFiles
@@ -20,7 +20,7 @@ so it cannot drift from either. Do not edit it by hand.
 
 **Accepts** pdf, txt, doc, docx, rtf, xls, xlsx, ods, odt, abw, jpg, jpeg, bmp, webp, png, gif
 
-**Produces** txt, doc, docx, rtf, odt, pdf
+**Produces** txt, doc, docx, rtf, odt, pdf, ott, fodt
 
 ## Dependencies
 

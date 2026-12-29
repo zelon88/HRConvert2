@@ -12,8 +12,8 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.8.
-// / The Blender shared module, which is not a pipeline & converts nothing on its own, from v4.4.8.
+// / v5.1.7.
+// / The Blender shared module, which is not a pipeline & converts nothing on its own, from v5.1.7.
 // / It builds the command Blender runs a program with, & holds the part of every program that reads a scene, so the ModelBlender & Preview
 // / pipelines read a file the same way. Each pipeline hands it the rest of its program as text.
 // / A program reaches Blender as --python-expr, because this application's folder is not in the sandbox Blender runs in.
@@ -35,12 +35,12 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / -----------------------------------------------------------------------------------
 // / The version of this shared module. Read without executing this file, then matched
 // / exactly against the pin in getAcceptedSharedModules().
-$SharedModuleVersion = 'v4.4.8';
+$SharedModuleVersion = 'v5.1.7';
 // / -----------------------------------------------------------------------------------
 
 
 // / -----------------------------------------------------------------------------------
-// / A function to list the formats Blender reads & writes here, from v4.4.8.
+// / A function to list the formats Blender reads & writes here, from v5.1.7.
 // / Accepts nothing. Returns the formats Blender reads & the formats it writes, in that order.
 // / Each is read by the importer Blender carries for it, & written by its exporter. obj & ply are read by its own importers in C++, &
 // / stl, fbx, gltf, glb, x3d, wrl, 3ds & dxf by its add-ons, which are Python. It reads no off, & writes no wrl.
@@ -55,7 +55,7 @@ function blenderFormats() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to give the part of a Blender program that reads a scene, from v4.4.8.
+// / A function to give the part of a Blender program that reads a scene, from v5.1.7.
 // / Accepts nothing. Returns the Python, which defines load_scene() & drawable_types, the kinds of object that can be drawn or written as
 // / a model, & reads the arguments into arguments.
 // / Every format is read into an empty scene by its importer. A blend is refused before anything opens it, as is any format
@@ -98,7 +98,7 @@ PYTHON;
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to build the command Blender runs a program with, from v4.4.8.
+// / A function to build the command Blender runs a program with, from v5.1.7.
 // / Accepts Blender's path, the program & the arguments the program reads, in that order. Returns the command as a string.
 // / Blender runs in the background, from its factory settings, with no audio & with auto-execution off. A render runs a blend's Freestyle
 // / style modules whatever auto-execution says, which is one reason blend input is refused. A Python error in the program ends it with
@@ -118,7 +118,7 @@ function buildBlenderCommand($blenderBinary, $programText, $programArguments) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to give the last line Blender printed that says why it stopped, from v4.4.8.
+// / A function to give the last line Blender printed that says why it stopped, from v5.1.7.
 // / Accepts what Blender printed. Returns that line, or an empty string where it printed none.
 // / Blender prints its own banner & Mesa's EGL notices on every run, & the line that matters is the last one that is neither.
 // / Where the program raised an error, Blender prints the error & then the whole program, after Error: script failed, so only what came

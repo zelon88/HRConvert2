@@ -16,8 +16,7 @@
 // / This file contains language specific GUI elements for accepting file uploads.
 // /
 // / HARDWARE REQUIREMENTS ...
-// / This application requires at least a Raspberry Pi Model B+ or greater.
-// / This application will run on just about any x86 or x64 computer.
+// / See the application's README, where its requirements are kept & checked.
 // /
 // / DEPENDENCY REQUIREMENTS ...
 // / The authoritative list of dependencies is Resources/Contract/depends.php & nothing else.
@@ -38,7 +37,7 @@ $selectorBase = 'convertCore.php?';
 $taskbarPage = 'upload';
 // / Carry the page state so a selection returns to the page the user was already on.
 // / $ShowFiles & $NoGui arrive from the core & are not read here.
-// / verifyGlobals reads every superglobal this application accepts & buildGUI hands the
+// / verifyInputs() reads every superglobal this application accepts & buildGUI hands the
 // / result to an interface as an ordinary variable. An interface that read $_GET for
 // / itself would be defining API surface, which is not an interface's to define. It also
 // / gets the answer wrong, because noGui can arrive by POST & config.php can force it off
@@ -88,12 +87,22 @@ $refreshURL = 'convertCore.php?'.$sessionParams.$sortParams;
     if (!$NoGui) { ?>
     <div id='header-text' style='max-width:<?php echo $GuiWidth; ?>; margin-left:auto; margin-right:auto; text-align:center;'>
       <?php
-      // / The logo returns to this page carrying the language, colour & interface,
+      // / The logo goes to the upload page carrying the language, colour & interface,
       // / unless --Logo URL-- names somewhere else. This application has no navigation,
       // / so a logo that leaves takes the session & the user's files with it.
-      // / verifyInputs computes the address. Nothing is decided here.
+      // / From v4.5.0 it is a button that posts the session's tokens, as the bar's are, so it comes back to the same files. A link carries
+      // / none, & pressing one began a new session. An address somewhere else is a link still, & is sent nothing.
+      // / verifyInputs computes the address & says which it is. Nothing is decided here.
       ?>
-      <h1><a href='<?php echo htmlspecialchars($ResolvedLogoURL, ENT_QUOTES, 'UTF-8'); ?>'><img src='<?php echo $GuiImageDir; ?>convert-banner.png' alt='<?php echo htmlspecialchars($ApplicationName, ENT_QUOTES, 'UTF-8'); ?>' style='max-height:72px; margin-right: 10px;'/></a><?php //echo $ApplicationName; ?></h1>
+      <?php if ($LogoKeepsSession) { ?>
+      <form id='logoForm' name='logoForm' method='post' action='<?php echo htmlspecialchars($ResolvedLogoURL, ENT_QUOTES, 'UTF-8'); ?>'>
+        <input type='hidden' name='Token1' value='<?php echo htmlspecialchars($Token1, ENT_QUOTES, 'UTF-8'); ?>'>
+        <input type='hidden' name='Token2' value='<?php echo htmlspecialchars($Token2, ENT_QUOTES, 'UTF-8'); ?>'>
+        <h1><button type='submit' id='logoButton' class='hrc2-logo'><img src='<?php echo $GuiImageDir; ?>convert-banner.png' alt='<?php echo htmlspecialchars($ApplicationName, ENT_QUOTES, 'UTF-8'); ?>' style='max-height:72px; margin-right: 10px;'/></button></h1>
+      </form>
+      <?php } else { ?>
+      <h1><a href='<?php echo htmlspecialchars($ResolvedLogoURL, ENT_QUOTES, 'UTF-8'); ?>'><img src='<?php echo $GuiImageDir; ?>convert-banner.png' alt='<?php echo htmlspecialchars($ApplicationName, ENT_QUOTES, 'UTF-8'); ?>' style='max-height:72px; margin-right: 10px;'/></a></h1>
+      <?php } ?>
       <h2 class='hrc2-subheading'><?php echo $Gui1Text1; ?></h2>
       <hr />
     </div>
@@ -290,9 +299,37 @@ $refreshURL = 'convertCore.php?'.$sessionParams.$sortParams;
       </div>
       <?php // / The dropzone marks a refused upload in this page's language, on a first visit as on any other. ?>
       <script type='text/javascript'>
-        if (typeof HRC2 !== 'undefined' && typeof HRC2.configure === 'function') HRC2.configure(<?php echo json_encode(array('operationFailedText' => (isset($Gui2Text74) ? $Gui2Text74 : 'Operation Failed!'))); ?>);
+        if (typeof HRC2 !== 'undefined' && typeof HRC2.configure === 'function') HRC2.configure(<?php echo json_encode(array(
+          'tokens' => array('Token1' => (string)$Token1, 'Token2' => (string)$Token2),
+          'operationFailedText' => (isset($Gui2Text74) ? $Gui2Text74 : 'Operation Failed!'),
+          // / The core refuses an upload & a fetch before attempting either by printing an alert string with no error tag on it, so the page is
+          // / told that string, from v4.5.0, as the file list is. A file refused that way was marked as uploaded.
+          'failureStrings' => array($Alert3),
+          'refusalText' => array('cut-short' => $Gui2Text267))); ?>);
       </script>
     </div>
+    <?php if ($AllowUserURLDownload) {
+      // / The box that fetches a file from an address is drawn here, from v4.5.0, because what it fetches is a file to convert, as one
+      // / dropped above is. Until then it was in the archive panel of the file list, so only a user who had uploaded an archive found it.
+      // / It is drawn only where an administrator has turned it on, because a server that fetches any address a stranger names is an
+      // / open proxy. See --Allow User URL Download-- in config.php.
+      // / The address is not checked in the browser & is not meant to be. The core rebuilds it, & refuses one that does not lead to a
+      // / publicly routable address. HRC2.bindFetch() sends it, & lists beneath it what was fetched. ?>
+    <div align='center'>
+      <div id='fetchBox' class='file-operation-panel hrc2-fetch' style='max-width:<?php echo $GuiWidth; ?>;'>
+        <label for='userURLDownload'><strong><?php echo $Gui2Text84; ?></strong></label>
+        <div class='hrc2-fetch-row'>
+          <input type='text' id='userURLDownload' inputmode='url' dir='ltr' autocomplete='off' autocapitalize='off' spellcheck='false' value='' placeholder='https://example.com/file.m3u8'>
+          <button type='button' id='urlDownloadSubmit' class='info-button'><?php echo $Gui2Text85; ?></button>
+          <img id='fetchSpinner' src='<?php echo $PacmanLoc; ?>' style='max-width:24px; max-height:24px; display:none;' alt='<?php echo htmlspecialchars($Gui2Text140, ENT_QUOTES, 'UTF-8'); ?>'/>
+        </div>
+        <div id='fetchStatus' class='hrc2-fetch-status' role='status' aria-live='polite'></div>
+      </div>
+      <script type='text/javascript'>
+        if (typeof HRC2 !== 'undefined' && typeof HRC2.bindFetch === 'function') HRC2.bindFetch('userURLDownload', 'urlDownloadSubmit', 'fetchSpinner', 'fetchStatus');
+      </script>
+    </div>
+    <?php } ?>
     <div align='center'>
       <div id='continue' style='max-width:<?php echo $GuiWidth; ?>; text-align:center;'>
         <?php // / THIS BUTTON IS THE OTHER HALF OF THE SESSION. IT RETURNS THE USER TO

@@ -10,12 +10,11 @@ APPLICATION INFORMATION ...
 The HRProprietary Engine provides a coherent application environment. It is bundled with an application rather than installed beside one.
 
 FILE INFORMATION ...
-v3.9.7.
+v3.9.7ur.
 This plain text file describes how a dependency is declared, found, approved & audited.
 
 HARDWARE REQUIREMENTS ...
-This application requires at least a Raspberry Pi Model B+ or greater.
-This application will run on just about any x86 or x64 computer.
+See the application's README, where its requirements are kept & checked.
 
 DEPENDENCY REQUIREMENTS ...
 What the Engine itself needs is Resources/Engine/depends.php, & --setup installs it with the application's own half. Run  php <entry point> -v  to see what an installation has.
@@ -300,7 +299,7 @@ as follows.
                 whatever the package manager's is. See An Own Copy Used Always, below.
 
 A RELEASE BINARY IS FETCHED, CHECKED & INSTALLED BY ONE SCRIPT, from v4.2.5.
-Documentation/Build/hrconvert2-release-fetch.sh is handed the program's name, the https address
+Documentation/Build/engine-release-fetch.sh is handed the program's name, the https address
 of its release with {version} where the version goes, & the program's path inside a tar.gz where
 it is packed in one. It refuses anything but https, checks the file against DEPENDENCY_SHA256
 before anything is unpacked, takes only the one program named, & installs it at bin/ beneath
@@ -461,9 +460,9 @@ trigger a fresh audit.
 The second block is a copy, so it can go stale. It is rewritten from the manifest by a tool
 rather than by hand.
 
-  python3 Documentation/Build/hrconvert2-approvals.py            Write any record that is missing.
-  python3 Documentation/Build/hrconvert2-approvals.py --refresh  Rewrite the facts, keep the answers.
-  python3 Documentation/Build/hrconvert2-approvals.py --check    Report gaps & expiries. Exits 1 on a finding.
+  python3 Documentation/Build/engine-approvals.py            Write any record that is missing.
+  python3 Documentation/Build/engine-approvals.py --refresh  Rewrite the facts, keep the answers.
+  python3 Documentation/Build/engine-approvals.py --check    Report gaps & expiries. Exits 1 on a finding.
 
 THE TOOL NEVER ANSWERS AN AUDIT QUESTION & NEVER WRITES A DATE.
 It writes the questions & leaves them unanswered. An answer is a judgement a person made &
@@ -473,10 +472,16 @@ so running it after a manifest change is safe.
 A date is written as M/D/YYYY, the way the changelog writes one, or as YYYY-MM-DD. A date with
 slashes is always read month first. --check has to compare a date against the calendar & a date
 nobody can parse cannot be checked, so an unparseable date is reported rather than ignored.
+--check says how many of the approvals the records hold it judged, from v5.1.8, because it judges
+the dependencies this tree's manifest declares & a record may hold more. Where it judged a part, no
+finding is no clean answer, & it says so.
 --check also reports an audited dependency that leaves Approved on, Expires on or Audited by
 empty, & a single line field that runs onto a second line, which usually means a label below
-it was deleted. An expiry on any day but 1 January of the year after approval is reported
-too, because every dependency comes up for audit together. From v4.4.2 it reports a status that
+it was deleted. Every approval expires on a 1 January, because every dependency comes up for audit
+together, & an expiry on any other day is reported too. From v5.1.8 so is one later than the rule
+allows, which is Purple_Team's MN-0006. An approval given on or after 1 November runs to 1 January
+of the year after next at the latest, & one given before to the next 1 January. Either may end on
+an earlier 1 January, as a final approval does. From v5.1.0 it reports a status that
 is neither ADOPTED nor OWNED, which approves nothing, & an expiry of NOT APPLICABLE on a
 dependency that is not OWNED, which only an owned one may write.
 
@@ -503,7 +508,7 @@ verified, & judges each approval in them one of four ways.
 
   current           The status is ADOPTED or OWNED, & it expires today or later, or it is
                     OWNED & its Expires on begins NOT APPLICABLE. An approval holds through
-                    the day it expires on, as --check has always read one.
+                    the day it expires on, in UTC.
   lapsed            It expires on a day before today.
   not yet audited   It has no status. NOT YET AUDITED is no status.
   invalid           Anything else. A status that approves nothing, an expiry missing or
@@ -538,6 +543,12 @@ every upload & conversion is refused. The application's own record decides nothi
 pipeline. What it holds runs for every pipeline or for none, & refusing one pipeline for it
 would mean refusing them all, so -v & --check-depends report it & nothing more.
 
+TODAY IS UTC'S, FOR THE ENGINE & FOR THE TOOL, FROM v5.1.8.
+An approval lapses at midnight in UTC, whatever zone the host & PHP keep. Until v5.1.8 the Engine
+asked PHP for the date & the tool asked the host, so between the two midnights one said an approval
+was current & the other that it had lapsed. In New York it lapses at 7 in the evening of the day it
+expires on in winter, & at 8 in summer.
+
 THE ENGINE & THE TOOL READ A RECORD THE SAME WAY, & A TEST HOLDS THEM TO IT.
 A record is read by the tool, which is Python & writes the records, & by the Dependency Core,
 which is PHP & runs on every server, so two readers read one format. Each reads every label the
@@ -547,135 +558,31 @@ Core's approvalState() judge an approval alike, & the tool's --states prints the
 every section of every record. test_approvals-cli.php holds the Engine's reading to it, on every
 record in the tree & on records made to be hard to read.
 
-  python3 Documentation/Build/hrconvert2-approvals.py --states
+  python3 Documentation/Build/engine-approvals.py --states
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
---Adopting A Dependency--
+--Approving, Owning & Removing A Dependency--
 
-'Adopting' means "We are approving this dependency for use as-is."
-
-  1. Research the dependency & record every answer in the approval record as you go.
-    1a. Evaluate its security design. Judge whether its security paradigm suits ours.
-    1b. Look for recent CVEs, security issues or proof-of-concept exploits for the version we want.
-    1c. Check how active development is. How often will the features we need break?
-    1d. What does it need to function? Network? File access? System calls?
-    1e. Can it be sandboxed? Can it be isolated? Does its default behaviour pose an attack vector?
-    1f. What security options does it offer? What does a hardened configuration look like?
-    1g. Could another dependency do this job better, more safely, more simply?
-    1h. Where does it come from? Is the developer reliable? Is there a supply chain risk?
-    1i. Consider the dependency traps this creates for existing installs & for new ones.
-  2. Determine the most suitable version.
-    2a. Check what the system package does, then what a current source build does.
-    2b. Evaluate building from source with optional flags, libraries or features.
-    2c. Consider minimum versions, minimum functional levels & version edge cases.
-    2d. Consider the licensing implications. Some source builds carry non-free flags.
-  3. Obtain the dependency.
-    3a. Decide how it is distributed. Bundled asset, system package or source build.
-    3b. Find the most official download source & use only that.
-    3c. If it is a system package, document how an installer gets the version we expect.
-    3d. If a binary or code is bundled, inspect & cross-reference it as far as you are able.
-    3e. If we build it ourselves, sanity check the machine we build it on first.
-    3f. If installers build it themselves, provide a working build script.
-  4. Add or update the entry in Resources/Contract/depends.php, or in Resources/Engine/depends.php
-     for a dependency the Engine itself runs.
-  5. Run the approvals tool so the record carries the new facts.
-    5a. python3 Documentation/Build/hrconvert2-approvals.py --refresh
-    5b. Fill in Status, Approved on, Expires on & Audited by, & any Notes or Conditions.
-    5c. Expires on is 1 January of the year after approval. --check holds every record to it.
-  6. Update SUPPLY_CHAIN_AUDIT_<YEAR>.xlsx, the Dockerfile & INSTALLATION_INSTRUCTIONS.txt.
-  7. Update CHANGELOG.txt.
-  8. The dependency is 'Adopted'.
-----------------------------------------------------------------------------------------------------------------------------------------------------------------
-
-----------------------------------------------------------------------------------------------------------------------------------------------------------------
---Owning A Dependency--
-
-'Owning' means "We are forking this dependency to continue distribution or development ourselves."
-
-This begins when a third party dependency is easier or safer to distribute ourselves, has
-become unmaintained, unreliable, incompatible or compromised, or no longer performs the way we
-need it to.
-
-  1. Follow every step of 'Adopting A Dependency' above. The research is identical.
-  2. Remediate the thing that caused us to take ownership in the first place.
-  3. Record the Status as OWNED, with the date ownership was taken.
-  4. Update CHANGELOG.txt.
-  5. The dependency is 'Owned'.
-
-AN OWNED DEPENDENCY DOES NOT EXPIRE ON THE CALENDAR.
-It is re-audited when third party code comes back into it, & not otherwise. Updating it
-entirely in-house is exempt, because the audit trail for that work is the repository itself.
-Write NOT APPLICABLE, OWNED in the Expires on field so --check does not chase it.
-----------------------------------------------------------------------------------------------------------------------------------------------------------------
-
-----------------------------------------------------------------------------------------------------------------------------------------------------------------
---Removing A Dependency--
-
-'Removing' means "We are removing all reference to this dependency from the codebase."
-
-  1. Uninstall it from a complete, working installation & confirm the uninstall worked.
-  2. Confirm that installation matches what INSTALLATION_INSTRUCTIONS.txt produces.
-  3. Test everything related to it. Confirm the application still works without it.
-  4. Do NOT remove it from the current SUPPLY_CHAIN_AUDIT_<YEAR>.xlsx. Mark the removal date
-     & the reason under Description instead. A removed dependency is still history.
-  5. Remove its entry from the half of the manifest that holds it.
-  6. Search the codebase for every reference & remove each one, including any verifiedToolPath
-     call & any $PipelineDependencies declaration.
-  7. Run the approvals tool with --refresh so it drops out of every record that listed it.
-  8. Remove it from the Dockerfile & INSTALLATION_INSTRUCTIONS.txt.
-  9. Update CHANGELOG.txt.
-  10. The dependency is 'Removed'.
-----------------------------------------------------------------------------------------------------------------------------------------------------------------
-
-----------------------------------------------------------------------------------------------------------------------------------------------------------------
---Auditing Dependencies--
-
-The supply chain audit schedule begins on 1 January each year.
-
-  ADOPTED DEPENDENCIES
-    1. Audited when they are adopted, & every year after that.
-    2. Every audit is due by 1 January.
-    3. The procedure is identical to adopting it again. If you are following the audit
-       procedure, just adopt the dependency again.
-    4. Record the new dates in the approval record.
-
-  OWNED DEPENDENCIES
-    1. Audited once when ownership is taken.
-    2. Audited again whenever third party code is merged into them.
-    3. An update made entirely in-house needs no audit.
-    4. The procedure is identical to owning it again.
-
-  python3 Documentation/Build/hrconvert2-approvals.py --check
-
-That command is the whole status report. It names every dependency with no declared status &
-every approval that has expired, & exits 1 if it found anything. A finding is work to do
-rather than a broken tree. From v4.4.2 an installation reports the same of the records it holds,
-in -v & --setup --check-depends, as --What The Engine Does With The Records-- says.
-----------------------------------------------------------------------------------------------------------------------------------------------------------------
-
-----------------------------------------------------------------------------------------------------------------------------------------------------------------
---Where This Stands Today--
-
-THE FIRST AUDITS ARE RECORDED, & EVERY RECORD SAYS WHAT IS STILL OUTSTANDING.
-
-The records were scaffolded from the manifest, & the first audits were written into them in
-November 2026. Each of those approvals expires on 1 January 2027, & lapses the day after unless
-it is audited again. Every other section reads NOT YET AUDITED, among them every dependency first
-declared in v4.3.4 & everything in Documentation/DEPENDENCY_APPROVALS.txt, which v4.3.4 wrote for
-the first time. --check counts what is outstanding.
+HOW A DEPENDENCY IS APPROVED IS PURPLE_TEAM'S SOP-008, FROM v5.1.7.
+Adopting a dependency, owning one, removing one & auditing one were procedures of this document
+until v5.1.7. They are one procedure now, kept beside the register of approvals it fills, in
+zelon88/Purple_Team, SOP/SOP-008_DEPENDENCY_APPROVAL.md. SOP-008 says who audits, what an approval
+asks, how long one holds, & how a product's records are filled from the register.
+A product's chat runs  python3 Documentation/Build/engine-approvals.py --refresh , which writes
+the manifest's facts into each record, & then Purple_Team's  TOOLS/approval_check.py <Product> <tree>
+--fill , which writes what the register approves. Nobody writes an approval into a record by hand.
+The records' headers still name this document, which says what a record holds & what the Engine
+does with one, so no record is rewritten for the move.
 
 AN APPROVAL HOLDS FOR THE FACTS IT WAS GIVEN.
 A dependency is audited again when its entry changes in a way the approval did not see. That is
 a new minimum or maximum version, a new way of building or fetching it, a new build script or a
 changed one, a new Binary or Program, a new Type, Package, Source or License, a move to the other
 half of the manifest, & a pipeline that uses it for the first time. A Purpose reworded is not.
---check does not compare facts, so the changelog & the record's own history say what changed.
+--check does not compare facts. approval_check.py does, against the facts each approval was given.
 
-This project is maintained by one person & has collected more than thirty dependencies over
-ten years. These procedures are newer than most of those dependencies. The first full cycle
-will not be finished quickly, & having the procedure & an honest record of what is outstanding
-is worth more than a cycle finished on paper.
-
-If you want to help, take a dependency, answer the questions in its record & send it back.
+A PIPELINE PARKED IN Resources/Pipelines/UNAPPROVED HAS NO CURRENT APPROVAL, FROM v5.1.7.
+Its record is kept with it, as it last shipped, & nothing refreshes or checks it. Bringing it back
+does not approve it. See Resources/Pipelines/UNAPPROVED/README.md.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.9.
+// / v5.1.8.
 // / This file declares what the Stream conversion pipeline is & what it can do.
 // / It is read by pipelineCore.php on every request & it must stay cheap.
 // / It assigns variables & does nothing else, with no functions, no logic & no output.
@@ -33,7 +33,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / The version of this pipeline folder. Read without executing this file, then matched
 // / exactly against the pin in getAcceptedPipelines(). This version covers the whole
 // / folder, so pipeline.php beside it ships & moves with this file.
-$PipelineVersion = 'v4.4.9';
+$PipelineVersion = 'v5.1.8';
 
 // / What this pipeline is dispatched as. A conversion pipeline takes one file & returns
 // / the six value contract. An operation pipeline takes a selection & returns its own
@@ -101,7 +101,7 @@ $Capabilities = array(
 // / v4.2.8, so the stream menu offers a ts as a ts, & a ts is not converted to itself, nor a playlist, as no format is.
 $PipelineExclude = array('ts>ts', 'm3u8>m3u8');
 
-// / What this pipeline shells out to, from v4.3.8. Names must match the manifest exactly.
+// / What this pipeline shells out to, from v4.3.4. Names must match the manifest exactly.
 // / The Engine fetches a remote stream with Curl & watches the worker capturing it with ps, which is Procps.
 // / Bubblewrap is named because FFMPEG runs in the sandbox.
 $PipelineDependencies = array('FFMPEG', 'Curl', 'Procps', 'Bubblewrap');

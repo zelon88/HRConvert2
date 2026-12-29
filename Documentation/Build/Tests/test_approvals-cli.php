@@ -7,7 +7,7 @@
 // The Dependency Core's reading of a record, namesInSentence(), approvalRecordLabels(), stripApprovalText(), readApprovalDate(),
 // parseApprovalRecord(), approvalState(), readApprovalRecord(), applicationApprovalRecordPath(), checkApprovals() &
 // showApprovalFindings(), is lifted out of the tree exactly as the tree has it, & reads records this suite writes beneath its scratch
-// folder, each written to be hard to read in its own way. The approvals tool, Documentation/Build/hrconvert2-approvals.py, is run as a
+// folder, each written to be hard to read in its own way. The approvals tool, Documentation/Build/engine-approvals.py, is run as a
 // program with --states on the same records & on every record in the tree, & the two must judge every approval alike. Its labels,
 // its reading of a date & Python's str.strip() are held to the Engine's the same way.
 // The Pipeline Core's pipelineApprovalsAreCurrent(), pipelineMayBeOffered(), approvalsLetPipelineRun(), loadPipelineCore(),
@@ -41,10 +41,10 @@ $TestLog = array();
 $dependencyFile = $tree.'/Resources/Engine/Cores/dependencyCore.php';
 $pipelineFile = $tree.'/Resources/Engine/Cores/pipelineCore.php';
 $engineFile = $tree.'/Resources/Engine/engine.php';
-$approvalsTool = $tree.'/Documentation/Build/hrconvert2-approvals.py';
-if (!is_file($approvalsTool)) testStop($tree.' holds no Documentation/Build/hrconvert2-approvals.py, so the Engine\'s reading has nothing to be held to.');
-$today = date('Y-m-d');
-$timeZone = date_default_timezone_get();
+$approvalsTool = $tree.'/Documentation/Build/engine-approvals.py';
+if (!is_file($approvalsTool)) testStop($tree.' holds no Documentation/Build/engine-approvals.py, so the Engine\'s reading has nothing to be held to.');
+// Both readers judge an approval by the date in UTC, from v5.1.8, so that is this suite's today as well.
+$today = gmdate('Y-m-d');
 
 // What the Engine would answer for an application named Suite App.
 function engineApplicationName() { return 'Suite App'; }
@@ -57,8 +57,10 @@ foreach (array('verifyDependsManifest', 'loadDependencyKnowledge', 'pipelineTool
 
 liftFunctions($tree.'/Resources/Kernel/kernel.php', array('getChildFunction', 'purgeSensitiveMemory', 'redeclare'), array());
 // The Dependency Core's reading is lifted beside everything else, because the Pipeline Core & engine.php ask function_exists() for it.
-liftFunctions($dependencyFile, array('namesInSentence', 'approvalRecordLabels', 'stripApprovalText', 'readApprovalDate', 'parseApprovalRecord', 'approvalState', 'readApprovalRecord',
+liftFunctions($dependencyFile, array('namesInSentence', 'approvalRecordLabels', 'stripApprovalText', 'readApprovalDate', 'parseApprovalRecord', 'approvalsToday', 'approvalState', 'readApprovalRecord',
   'applicationApprovalRecordPath', 'checkApprovals', 'showApprovalFindings'), array());
+// How --subsystem names one, from v5.1.8. A tree from before is held to what it has.
+liftFunctions($dependencyFile, functionsHeld($dependencyFile, array('subsystemIsNamed')), array());
 liftFunctions($pipelineFile, array('pipelineApprovalRecordPath'), array());
 liftFunctions($engineFile, array('approvalRecordsInUse', 'printApprovalSection'), array());
 // checkApprovals() reads the manifest only where it is given a subsystem, so it is lifted again where a stand-in answers for the manifest.
@@ -67,9 +69,12 @@ liftFunctionsInto('chk', $dependencyFile, array('checkApprovals'), array());
 standInFor('pipe', array('loadDependencyKnowledge', 'pipelineToolsAreInstalled', 'loadSharedModule'));
 liftFunctionsInto('pipe', $pipelineFile, array('pipelineApprovalsAreCurrent', 'pipelineMayBeOffered', 'approvalsLetPipelineRun', 'loadPipelineCore', 'scannerPipelineFolder', 'scannerIsInstalled'), array());
 standInFor('conv', array('getExtension', 'resolvePipelineCandidates', 'loadPipelineCore', 'judgeInputAtGate', 'removeGateFolder', 'pipelineOutputIsUsable'));
+// The dispatcher counts how each conversion ended & says which pipeline runs, from v5.1.8. test_fallback-cli.php holds both, & nothing here rests on either.
+liftFunctions($pipelineFile, functionsHeld($pipelineFile, array('countJobOutcome')), array());
+function nameRunningJob($pipelineName) { return TRUE; }
 // runConversion() unlinks what an earlier candidate left at the output path, & nothing is ever there here.
 liftFunctionsInto('conv', $pipelineFile, array('runConversion'), array('unlink'));
-// The dispatcher asks these of its own Pipeline Core from v5.1.0ur, & each is lifted exactly as the tree has it. No candidate here claims a
+// The dispatcher asks these of its own Pipeline Core from v5.1.8, & each is lifted exactly as the tree has it. No candidate here claims a
 // pair by its declaration, so no window opens, & no candidate that is handed the file fails, so nothing is ever removed.
 liftFunctionsInto('conv', $pipelineFile, array('readDeclaredPair', 'openConversionWindow', 'beginWindowTurn', 'listFolderNames', 'removeFailedAttempt', 'removeAttemptPath', 'gltfBufferNames'), array('unlink', 'rmdir'));
 
@@ -104,11 +109,12 @@ function approvalLines($statusValue, $expiryValue, $moreLines = array()) {
   if ($expiryValue !== NULL) $lines[] = recordField('Expires on', $expiryValue);
   return array_merge($lines, array(recordField('Audited by', 'A tester')), $moreLines); }
 
-// Runs the approvals tool with --states on the records named, or on every record of the tree where none is, in this suite's time zone.
-// Gives each line it printed, as the record, the dependency, the state & the expiry, keyed by the record & then the dependency.
-function toolStates($recordPaths) {
-  global $approvalsTool, $timeZone;
-  list ($toolStatus, $toolSaid) = runCommand(array_merge(array('env', 'TZ='.$timeZone, 'python3', '-I', '-B', $approvalsTool, '--states'), $recordPaths));
+// Runs the approvals tool with --states on the records named, or on every record of the tree where none is, in the host's own time zone or
+// in the one named. Gives each line it printed, as the record, the dependency, the state & the expiry, keyed by the record & then the
+// dependency.
+function toolStates($recordPaths, $hostZone = '') {
+  global $approvalsTool;
+  list ($toolStatus, $toolSaid) = runCommand(array_merge(($hostZone === '' ? array('env') : array('env', 'TZ='.$hostZone)), array('python3', '-I', '-B', $approvalsTool, '--states'), $recordPaths));
   if ($toolStatus !== 0) testStop('The approvals tool\'s --states exited '.$toolStatus.'. '.substr($toolSaid, 0, 600));
   $states = array();
   foreach (explode("\n", trim($toolSaid)) as $stateLine) {
@@ -128,14 +134,14 @@ function engineStates($recordPath) {
 
 // Runs Python on a program this suite wrote, with the approvals tool loaded as a module, & gives back what it printed, decoded from JSON.
 function pythonAnswer($programText, $inputValue) {
-  global $approvalsTool, $timeZone;
+  global $approvalsTool;
   static $programCount = 0;
   $programCount++;
   $programPath = writeScratchFile(scratchPath('python-'.$programCount.'.py'), "import importlib.util, json, sys\n"
     ."spec = importlib.util.spec_from_file_location('approvals', sys.argv[1])\ntool = importlib.util.module_from_spec(spec)\nspec.loader.exec_module(tool)\n"
     ."given = json.load(open(sys.argv[2], encoding='utf-8'))\n".$programText."\n", 0644);
   $inputPath = writeScratchFile(scratchPath('python-'.$programCount.'.json'), json_encode($inputValue), 0644);
-  list ($pythonStatus, $pythonSaid) = runCommand(array('env', 'TZ='.$timeZone, 'python3', '-I', '-B', $programPath, $approvalsTool, $inputPath));
+  list ($pythonStatus, $pythonSaid) = runCommand(array('python3', '-I', '-B', $programPath, $approvalsTool, $inputPath));
   if ($pythonStatus !== 0) testStop('Python exited '.$pythonStatus.'. '.substr($pythonSaid, 0, 600));
   return json_decode($pythonSaid, TRUE); }
 
@@ -150,11 +156,11 @@ function warningsLogged() {
   global $TestLog;
   return array_values(array_filter((array)$TestLog, function ($logLine) { return strpos($logLine, 'WARNING!!! ') === 0; })); }
 
-$future = date('m/d/Y', strtotime('+400 days'));
-$futureIso = date('Y-n-j', strtotime('+400 days'));
-$todayWritten = date('m/d/Y');
-$yesterday = date('m/d/Y', strtotime('-1 day'));
-$farYear = (int)date('Y') + 2;
+$future = gmdate('m/d/Y', strtotime('+400 days'));
+$futureIso = gmdate('Y-n-j', strtotime('+400 days'));
+$todayWritten = gmdate('m/d/Y');
+$yesterday = gmdate('m/d/Y', strtotime('-1 day'));
+$farYear = (int)gmdate('Y') + 2;
 
 
 // Part 1. The labels, the dates, the whitespace & a list of names, each held to the approvals tool or to Python.
@@ -239,7 +245,7 @@ check('2.4 an invalid approval says why', strpos((string)field(field($hardApprov
   && strpos((string)field(field($hardApprovals, 'Expiry Continued'), 'Reason'), 'Expires on on more than one line') !== FALSE && strpos((string)field(field($hardApprovals, 'No Expiry'), 'Reason'), 'no Expires on') !== FALSE,
   json_encode(field($hardApprovals, 'Rejected')));
 check('2.5 the same record a day later holds what expired today as lapsed, & the request kept each day apart',
-  field(field(readApprovalRecord($hardRecord, date('Y-m-d', strtotime('+1 day')))[1], 'Current Today'), 'State') === 'lapsed' && field(field(readApprovalRecord($hardRecord, $today)[1], 'Current Today'), 'State') === 'current');
+  field(field(readApprovalRecord($hardRecord, gmdate('Y-m-d', strtotime('+1 day')))[1], 'Current Today'), 'State') === 'lapsed' && field(field(readApprovalRecord($hardRecord, $today)[1], 'Current Today'), 'State') === 'current');
 $smallSections = array('Kept Current' => approvalLines('ADOPTED', $future), 'Kept Lapsed' => approvalLines('ADOPTED', $yesterday), 'Kept Unaudited' => approvalLines(NULL, NULL));
 $smallText = recordText($smallSections);
 $otherRecords = array(
@@ -276,7 +282,7 @@ foreach ($toolOnTree as $recordPath => $recordStates) {
   foreach ($recordStates as $recordState) $treeStateCounts[$recordState[0]] = ($treeStateCounts[$recordState[0]] ?? 0) + 1; }
 check('3.2 the tool & the Engine judge every one of the '.count($toolOnTree).' records the tree should hold alike', $treeAgrees && count($toolOnTree) > 0, implode(', ', $treeDisagreements));
 check('3.3 the tree\'s records were read rather than found missing', !isset($treeStateCounts['unread']) && array_sum($treeStateCounts) > 0, json_encode($treeStateCounts));
-list ($checkStatus, $checkSaid) = runCommand(array('env', 'TZ='.$timeZone, 'python3', '-I', '-B', $approvalsTool, '--check'));
+list ($checkStatus, $checkSaid) = runCommand(array('python3', '-I', '-B', $approvalsTool, '--check'));
 // --check reads the dependencies the tool plans for each record, & --states every section a record holds, which are the same once the
 // tool has refreshed the records for the tree's manifest. A tree whose records were written for another manifest, as a kit's Starter
 // is, holds sections its plan does not name, & --check is not asked about those. So the plan is read from the tool itself, & every
@@ -293,6 +299,50 @@ if (is_array($plannedPairs)) foreach ($plannedPairs as $plannedPair) {
   if (preg_match('/^  [A-Z]+ +'.preg_quote($shownRecord, '/').' :: '.preg_quote($plannedPair[1], '/').'( |$)/m', $checkSaid) !== 1) $unreportedPairs[] = $shownRecord.' :: '.$plannedPair[1]; }
 check('3.4 --check names every approval it plans that --states finds unaudited, lapsed or invalid in the tree',
   $planStatus === 0 && is_array($plannedPairs) && count($plannedPairs) > 0 && $unreportedPairs === array(), $reportablePairs.' to report. '.implode(' | ', array_slice($unreportedPairs, 0, 4)).' '.substr($planSaid, 0, 300));
+
+// The two judge by one date, UTC's, wherever each runs, from v5.1.8, Purple_Team NCR-0017. The host is put a day ahead of UTC or a day behind
+// it & PHP on the other side, & at any hour one of the two has another date than UTC's. What expired yesterday has lapsed for both, & what
+// expires today has for neither.
+$zonesDiffer = FALSE;
+$phpZone = date_default_timezone_get();
+$midnightRecord = writeScratchFile($recordFolder.'/midnight.txt', recordText(array('Yesterday' => approvalLines('ADOPTED', $yesterday), 'Today' => approvalLines('ADOPTED', $todayWritten), 'Tomorrow' => approvalLines('ADOPTED', gmdate('m/d/Y', strtotime('+1 day'))))), 0644);
+$midnightStates = array('Yesterday' => 'lapsed', 'Today' => 'current', 'Tomorrow' => 'current');
+foreach (array('ahead' => array('AHD-14', 'Etc/GMT+12'), 'behind' => array('BHD+12', 'Etc/GMT-14')) as $hostSide => $zonePair) {
+  if (!date_default_timezone_set($zonePair[1])) testStop('This PHP does not know '.$zonePair[1].', so its clock cannot be put on the other side of UTC.');
+  if (date('Y-m-d') !== gmdate('Y-m-d')) $zonesDiffer = TRUE;
+  $toolFound = array_map(function ($foundState) { return $foundState[0]; }, (array)(toolStates(array($midnightRecord), $zonePair[0])[$midnightRecord] ?? array()));
+  $engineFound = array();
+  foreach (checkApprovals(array('Midnight' => $midnightRecord), '') as $approvalFinding) $engineFound[$approvalFinding['Name']] = $approvalFinding['State'];
+  check('3.5 with the host '.$hostSide.' of UTC & PHP on the other side, the tool judges by UTC\'s date', $toolFound === $midnightStates, json_encode($toolFound));
+  check('3.6 & so does the Engine, for what --check-depends prints', $engineFound === $midnightStates, json_encode($engineFound));
+  setHooks(array('loadDependencyKnowledge' => function ($arguments) { return array('answer', array(TRUE, TRUE)); }));
+  $InstLoc = makeFolder(scratchPath('midnight'), 0755);
+  writeScratchFile(makeFolder($InstLoc.'/Resources/Pipelines/Midnight', 0755).'/DEPENDENCY_APPROVALS.txt', (string)file_get_contents($midnightRecord), 0644);
+  list ($approvalsAreCurrent, $lackingApprovals, $recordWasRead) = \pipe\pipelineApprovalsAreCurrent('Midnight');
+  check('3.7 & for what a pipeline is offered by', $approvalsAreCurrent === FALSE && $recordWasRead === TRUE && array_keys($lackingApprovals) === array('Yesterday'), json_encode($lackingApprovals));
+  setHooks(array());
+  $InstLoc = $tree; }
+date_default_timezone_set($phpZone);
+check('3.8 one of the two had another date than UTC\'s, so the two were told apart', $zonesDiffer);
+
+// When an approval may expire, MN-0006's rule, from v5.1.8, WO-0008. Each line is the day it was given, the day it expires & whether --check says
+// that is outside the policy. The seventh is PyMeshLab's, a final approval that ends on the next 1 January although it might have run on.
+$policyLines = array(array('11/01/2026', '01/01/2028', FALSE), array('10/31/2026', '01/01/2028', TRUE), array('10/31/2026', '01/01/2027', FALSE), array('12/31/2026', '01/01/2028', FALSE), array('12/31/2026', '01/01/2029', TRUE),
+  array('01/01/2027', '01/01/2028', FALSE), array('12/10/2026', '01/01/2027', FALSE), array('12/10/2026', '12/31/2027', TRUE), array('06/01/2026', '06/01/2027', TRUE), array('12/10/2026', '01/01/2026', TRUE), array('01/01/2027', '01/01/2027', TRUE),
+  array('2026-11-01', '2028-01-01', FALSE), array('12/01/9998', '01/01/9999', FALSE), array('12/01/9999', '01/01/9999', TRUE));
+$policyAnswers = pythonAnswer("import io, contextlib, datetime\nanswers = []\nfor approved, expires, outside in given:\n  said = io.StringIO()\n  with contextlib.redirect_stdout(said):\n"
+  ."    tool.check_approval('record', 'Tool', {'Status': 'ADOPTED', 'Approved on': approved, 'Expires on': expires, 'Audited by': 'A tester'}, datetime.date(2026, 12, 15))\n  answers.append(said.getvalue())\nprint(json.dumps(answers))", $policyLines);
+$policyWrong = array();
+foreach ($policyLines as $lineIndex => $policyLine) if ((strpos((string)($policyAnswers[$lineIndex] ?? 'OFFPOLICY none'), 'OFFPOLICY') !== FALSE) !== $policyLine[2]) $policyWrong[] = $policyLine[0].' to '.$policyLine[1].': '.($policyAnswers[$lineIndex] ?? '');
+check('3.9 an approval given from November runs to 1 January of the year after next at the latest, one given before to the next, & either may end sooner', is_array($policyAnswers) && $policyWrong === array(), implode(' | ', $policyWrong));
+check('3.10 & the finding names both days & the latest the approval may run to', strpos((string)($policyAnswers[1] ?? ''), 'OFFPOLICY record :: Tool expires on 01/01/2028. An approval given on 10/31/2026 expires on a 1 January after that, & no later than 01/01/2027.') !== FALSE, (string)($policyAnswers[1] ?? ''));
+
+// What --check judged of what the records hold, from v5.1.8, so a part is never taken for the whole. The plan was read from the tool above.
+$heldCount = array_sum(array_map('count', $toolOnTree));
+$judgedCount = 0;
+if (is_array($plannedPairs)) foreach ($plannedPairs as $plannedPair) if (isset($toolOnTree[$plannedPair[0]][$plannedPair[1]])) $judgedCount++;
+check('3.11 --check says how many of the approvals the records hold it judged, & where others were not looked at', strpos($checkSaid, 'Judged '.$judgedCount.' of the '.$heldCount.' approval(s) these records hold, on '.$today.' in UTC.') !== FALSE
+  && ($judgedCount === $heldCount) === (strpos($checkSaid, ' were not looked at.') === FALSE), $judgedCount.' of '.$heldCount.'. '.substr($checkSaid, -400));
 
 
 // Part 4. checkApprovals() & showApprovalFindings(), what --setup --check-depends prints.
@@ -322,9 +372,10 @@ setHooks(array('verifyDependsManifest' => function ($arguments) { return array('
   array('Name' => 'Delta', 'Subsystem' => 'Ebooks')), 'v0.0.0')); }));
 list ($linesPrinted, $findingsText) = printedBy(function () use ($checkRecords) { return showApprovalFindings(\chk\checkApprovals($checkRecords, 'nothing matches')); });
 check('4.6 a filter that matches no subsystem keeps nothing, & says so', $linesPrinted === 0 && strpos($findingsText, 'No approval record names a dependency this checked.') !== FALSE, $findingsText);
-$filteredFindings = \chk\checkApprovals($checkRecords, 'ebook');
-check('4.7 a filter keeps the approvals of the dependencies whose subsystem it matches, in any case, & no record that was not read', array_map(function ($approvalFinding) { return $approvalFinding['Record'].':'.$approvalFinding['Name']; }, $filteredFindings)
-  === array('One:Alpha', 'Two:Delta'), json_encode($filteredFindings));
+$partFindings = \chk\checkApprovals($checkRecords, 'ebook');
+$filteredFindings = \chk\checkApprovals($checkRecords, 'ebooks');
+check('4.7 a filter keeps the approvals of the dependencies whose subsystem it names, in any case, & no record that was not read, & a part of a word names none', array_map(function ($approvalFinding) { return $approvalFinding['Record'].':'.$approvalFinding['Name']; }, $filteredFindings)
+  === array('One:Alpha', 'Two:Delta') && $partFindings === array(), json_encode(array($filteredFindings, $partFindings)));
 setHooks(array());
 $currentRecord = writeScratchFile($recordFolder.'/current.txt', recordText(array('Alpha' => approvalLines('ADOPTED', '2999-01-01'), 'Omega' => approvalLines('OWNED', 'NOT APPLICABLE, OWNED'))), 0644);
 list ($linesPrinted, $findingsText) = printedBy(function () use ($currentRecord) { return showApprovalFindings(checkApprovals(array('Current' => $currentRecord), '')); });
@@ -376,6 +427,26 @@ check('5.10 with the setting TRUE a pipeline its record approves is offered', \p
 check('5.11 with the setting TRUE a pipeline with no record is not offered', \pipe\pipelineMayBeOffered('Norecord') === array(FALSE, array(), array(), FALSE));
 $toolsInstalled = FALSE;
 check('5.12 with the setting TRUE a pipeline missing its tools is not offered, & says which', \pipe\pipelineMayBeOffered('Fresh') === array(FALSE, array('Fresh Tool'), array(), TRUE));
+$toolsInstalled = TRUE;
+// What an operation may take or make is the Pipeline Core's to say, from v5.1.8, & each product copied four functions that asked it until then.
+liftFunctionsInto('pipe', $pipelineFile, array('pipelineIsOffered', 'operationFamilyFormats', 'metadataOperationFormats', 'previewOperationFormats'), array());
+liftFunctions($tree.'/Resources/Kernel/kernel.php', array_values(array_filter(array('applicationSetting'), function ($name) { return !function_exists($name); })), array());
+$keptPipelines = $Pipelines;
+$keptState = array($PipelineCoreActive ?? NULL, $EngineSettingNames ?? NULL);
+$PipelineCoreActive = TRUE;
+$Pipelines = array('Fresh' => array('Kind' => 'operation', 'Family' => 'Preview', 'Input' => array('OBJ', 'stl', 'ply'), 'Output' => array('jpg')), 'Norecord' => array('Kind' => 'operation', 'Family' => 'Metadata', 'Input' => array('jpg', 'pdf'), 'Output' => array('jpg', 'pdf')),
+  'Stale' => array('Kind' => 'conversion', 'Family' => 'Metadata', 'Input' => array('doc'), 'Output' => array('doc')));
+$EngineSettingNames = array();
+check('5.12a the formats of an operation are what the pipelines of its family declare, in lower case, & no conversion\'s, & of a pipeline that may not be offered none', \pipe\operationFamilyFormats('Preview', 'Input', TRUE) === array('obj', 'stl', 'ply') && \pipe\operationFamilyFormats('Preview', 'Output', TRUE) === array('jpg')
+  && \pipe\metadataOperationFormats() === array() && \pipe\operationFamilyFormats('Metadata', 'Input', FALSE) === array('jpg', 'pdf'), json_encode(array(\pipe\operationFamilyFormats('Preview', 'Input', TRUE), \pipe\metadataOperationFormats())));
+check('5.12b an application that maps no model formats has a picture drawn of every one the Preview pipeline reads', \pipe\previewOperationFormats() === array('obj', 'stl', 'ply'), json_encode(\pipe\previewOperationFormats()));
+$ModelInputArray = array('STL', 'dae', 'obj');
+$EngineSettingNames = array('ModelInputFormats' => 'ModelInputArray');
+check('5.12c & one that maps them of no other', \pipe\previewOperationFormats() === array('obj', 'stl'), json_encode(\pipe\previewOperationFormats()));
+$PipelineCoreActive = FALSE;
+check('5.12d nothing is offered while the core has verified no pipeline', \pipe\operationFamilyFormats('Preview', 'Input', FALSE) === array());
+$Pipelines = $keptPipelines;
+list ($PipelineCoreActive, $EngineSettingNames) = $keptState;
 $toolsInstalled = TRUE;
 $RequireCurrentDependencyApprovals = FALSE;
 $ApprovalWarningsGiven = array();
@@ -460,7 +531,7 @@ check('7.4 a record whose every approval is current has no line, & no line says 
 // A refresh there dropped every such section & the approval in it, & HRCloud3 lost 27 records' sections that way. This tree is made up.
 $refreshTree = scratchPath('refresh-tree');
 foreach (array('Documentation/Build', 'Resources/Engine', 'Resources/Contract', 'Resources/Pipelines/Known', 'Resources/Pipelines/Carried') as $refreshFolder) makeFolder($refreshTree.'/'.$refreshFolder, 0755);
-writeScratchFile($refreshTree.'/Documentation/Build/hrconvert2-approvals.py', (string)file_get_contents($approvalsTool), 0644);
+writeScratchFile($refreshTree.'/Documentation/Build/engine-approvals.py', (string)file_get_contents($approvalsTool), 0644);
 writeScratchFile($refreshTree.'/Resources/Engine/depends.php', (string)file_get_contents($tree.'/Resources/Engine/depends.php'), 0644);
 writeScratchFile($refreshTree.'/Resources/Contract/depends.php', "<?php\n\$DependsManifest = array(\n  array('Name' => 'Known Tool', 'Binary' => 'knowntool', 'Type' => 'apt', 'Package' => 'knowntool', 'MinimumVersion' => '',\n"
   ."    'VersionCommand' => 'knowntool --version', 'Subsystem' => 'Suite Things', 'Required' => FALSE, 'License' => 'MIT',\n    'Source' => 'https://example.com/known', 'Purpose' => 'Is known to this tree.'));\n", 0644);
@@ -472,7 +543,7 @@ $carriedRecord = recordText(array('Absent Tool' => approvalLines('ADOPTED', $fut
 $knownRecord = str_replace('Does what the test needs.', 'A fact the manifest no longer says.', recordText(array('Known Tool' => approvalLines('ADOPTED', $future))));
 writeScratchFile($refreshTree.'/Resources/Pipelines/Carried/DEPENDENCY_APPROVALS.txt', $carriedRecord, 0644);
 writeScratchFile($refreshTree.'/Resources/Pipelines/Known/DEPENDENCY_APPROVALS.txt', $knownRecord, 0644);
-list ($refreshStatus, $refreshSaid) = runCommand(array('python3', '-I', '-B', $refreshTree.'/Documentation/Build/hrconvert2-approvals.py', '--refresh'));
+list ($refreshStatus, $refreshSaid) = runCommand(array('python3', '-I', '-B', $refreshTree.'/Documentation/Build/engine-approvals.py', '--refresh'));
 $carriedAfter = (string)file_get_contents($refreshTree.'/Resources/Pipelines/Carried/DEPENDENCY_APPROVALS.txt');
 $knownAfter = (string)file_get_contents($refreshTree.'/Resources/Pipelines/Known/DEPENDENCY_APPROVALS.txt');
 check('8.1 a refresh leaves byte for byte a record that names a dependency the manifest does not hold, & says which', $refreshStatus === 0 && $carriedAfter === $carriedRecord
@@ -480,10 +551,29 @@ check('8.1 a refresh leaves byte for byte a record that names a dependency the m
 check('8.2 a record whose every dependency the manifest holds is rewritten from it, & keeps its approval', $knownAfter !== $knownRecord && strpos($knownAfter, 'Is known to this tree.') !== FALSE
   && strpos($knownAfter, 'A fact the manifest no longer says.') === FALSE && engineStates($refreshTree.'/Resources/Pipelines/Known/DEPENDENCY_APPROVALS.txt') === array('Known Tool' => array('current', $future)),
   json_encode(engineStates($refreshTree.'/Resources/Pipelines/Known/DEPENDENCY_APPROVALS.txt')));
-list ($readmeStatus, $readmeSaid) = runCommand(array('python3', '-I', '-B', $refreshTree.'/Documentation/Build/hrconvert2-approvals.py', '--readme'));
+list ($readmeStatus, $readmeSaid) = runCommand(array('python3', '-I', '-B', $refreshTree.'/Documentation/Build/engine-approvals.py', '--readme'));
 check('8.3 --readme leaves the README of a pipeline that declares a dependency the manifest does not hold, & says so, & writes the other',
   $readmeStatus === 0 && (string)file_get_contents($refreshTree.'/Resources/Pipelines/Carried/README.md') === "A README written by hand for Carried.\n"
   && (string)file_get_contents($refreshTree.'/Resources/Pipelines/Known/README.md') !== "A README written by hand for Known.\n"
   && strpos($readmeSaid, "Left Resources/Pipelines/Carried/README.md as it is, because this tree's manifest does not hold Absent Tool.") !== FALSE, $readmeSaid);
+
+// An argument the tool does not know is refused with nothing written, from v5.1.8, Purple_Team NCR-0012. With none it writes what is missing,
+// so each way of asking wrongly is asked of a tree with a record missing.
+$missingRecord = $refreshTree.'/Documentation/DEPENDENCY_APPROVALS.txt';
+if (file_exists($missingRecord)) setAside($missingRecord);
+$knownBefore = (string)file_get_contents($refreshTree.'/Resources/Pipelines/Known/DEPENDENCY_APPROVALS.txt');
+foreach (array('--halp' => array('--halp'), 'a word' => array('refresh'), 'a second option' => array('--check', '--refresh'), 'an option after --states' => array('--states', '--refresh'), 'an empty one' => array('')) as $wrongName => $wrongArguments) {
+  list ($wrongStatus, $wrongSaid) = runCommand(array_merge(array('python3', '-I', '-B', $refreshTree.'/Documentation/Build/engine-approvals.py'), $wrongArguments));
+  check('8.4 '.$wrongName.' is refused with 2 & the usage, & nothing is written', $wrongStatus === 2 && strpos($wrongSaid, 'Nothing was written.') !== FALSE && strpos($wrongSaid, 'Usage: python3 Documentation/Build/engine-approvals.py [OPTION]') !== FALSE
+    && !file_exists($missingRecord) && (string)file_get_contents($refreshTree.'/Resources/Pipelines/Known/DEPENDENCY_APPROVALS.txt') === $knownBefore, $wrongStatus.' '.$wrongSaid); }
+foreach (array(array('--help'), array('-h'), array('--refresh', '--help')) as $helpArguments) {
+  list ($helpStatus, $helpSaid) = runCommand(array_merge(array('python3', '-I', '-B', $refreshTree.'/Documentation/Build/engine-approvals.py'), $helpArguments));
+  check('8.5 '.implode(' ', $helpArguments).' prints the usage & writes nothing', $helpStatus === 0 && strpos($helpSaid, 'Usage: python3 ') === 0 && !file_exists($missingRecord)
+    && (string)file_get_contents($refreshTree.'/Resources/Pipelines/Known/DEPENDENCY_APPROVALS.txt') === $knownBefore, $helpStatus.' '.$helpSaid); }
+list ($partStatus, $partSaid) = runCommand(array('python3', '-I', '-B', $refreshTree.'/Documentation/Build/engine-approvals.py', '--check'));
+check('8.6 --check on a tree that carries a pipeline it does not declare says the approval it did not look at', $partStatus === 1 && strpos($partSaid, 'Judged 1 of the 2 approval(s) these records hold') !== FALSE
+  && strpos($partSaid, 'This tree\'s manifest declares no more of them, so 1 were not looked at.') !== FALSE && strpos($partSaid, 'No finding') === FALSE, $partStatus.' '.$partSaid);
+list ($writeStatus, $writeSaid) = runCommand(array('python3', '-I', '-B', $refreshTree.'/Documentation/Build/engine-approvals.py'));
+check('8.7 with no argument it writes the record that is missing & no other', $writeStatus === 0 && is_file($missingRecord) && strpos($writeSaid, 'Wrote 1 record(s).') !== FALSE, $writeSaid);
 
 finish('test_approvals');

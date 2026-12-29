@@ -25,8 +25,7 @@
 // / cannot read a language pack, cannot know a filename & never guesses at either.
 // /
 // / HARDWARE REQUIREMENTS ...
-// / This application requires at least a Raspberry Pi Model B+ or greater.
-// / This application will run on just about any x86 or x64 computer.
+// / See the application's README, where its requirements are kept & checked.
 // /
 // / DEPENDENCY REQUIREMENTS ...
 // / The authoritative list of dependencies is Resources/Contract/depends.php & nothing else.
@@ -97,13 +96,19 @@ function markup_to_text(text) {
 
 // / -----------------------------------------------------------------------------------
 // / A function to read a line of a core reply that tells the user something, from v4.4.9.
-// / Returns what it tells, as kind, file & lacks, or null for any other line.
+// / Returns what it tells, as kind, file, lacks & limit, or null for any other line.
 // / The core tells an interface that a second choice made a file in a line of markup, so an interface that does not know
 // / the line passes it by, as line_is_filename() passes by every line that holds a tag. lacks is a word, or empty.
+// / From v4.5.0 it tells one why a file was refused, or was not kept whole, in a line of the same shape. Its kind is the
+// / reason, & limit the most there may be of what the file held too much of, or empty where no number belongs to the reason.
+// / It tells one which file an operation went on without in a second choice's shape, as the Engine has it, & its kind is left-out.
 function read_notice_line(line) {
-  var found = String(line || '').trim().match(/^<hrc2-notice data-kind="(second-choice)" data-file="([^"<>]*)" data-lacks="([a-z-]*)"><\/hrc2-notice>$/);
+  var text = String(line || '').trim();
+  var found = text.match(/^<hrc2-notice data-kind="(second-choice|left-out)" data-file="([^"<>]*)" data-lacks="([a-z-]*)"><\/hrc2-notice>$/);
+  if (found) return { kind: found[1], file: markup_to_text(found[2]), lacks: found[3], limit: '' };
+  found = text.match(/^<hrc2-notice data-kind="([a-z][a-z-]*)" data-file="([^"<>]*)" data-limit="([0-9]*)"><\/hrc2-notice>$/);
   if (!found) return null;
-  return { kind: found[1], file: markup_to_text(found[2]), lacks: found[3] }; }
+  return { kind: found[1], file: markup_to_text(found[2]), lacks: '', limit: found[3] }; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -114,7 +119,7 @@ function read_notice_line(line) {
 // / Two shapes count as a failure. A body carrying the error tag, & a body carrying one of
 // / the alert strings the core prints WITHOUT a tag when it refuses an operation before
 // / attempting it. Those strings are localized, so the calling page supplies them.
-// / An empty body is NOT a failure. A successful download prints no filename at all.
+// / An empty body is NOT a failure. An operation that has nothing to name prints nothing.
 // /
 // / THE TAG IS ASSEMBLED, NEVER WRITTEN OUT WHOLE.
 // / A page that searches a reply for a literal marker & also contains that literal in its
@@ -206,6 +211,13 @@ window.HRC2 = {
   secondChoiceText: { lacks: '{file} was converted a second way, because the first failed. It may lack {lack}.',
     differs: '{file} was converted a second way, because the first failed. It may differ from what the first way makes.',
     words: { animation: 'the model\'s animation' } },
+  // / What the page tells a user where a file was refused, or was not kept whole, by the reason the core gives, from v4.5.0.
+  // / The page supplies them from the language pack. The English defaults are a last resort.
+  refusalText: { 'infected': '{file} is infected, so it was not converted.',
+    'too-many': '{file} holds more pictures or pages than one conversion takes. The most is {limit}.',
+    'too-large': '{file} takes more memory than this server allows for one picture, so it was not converted.',
+    'cut-short': '{file} is larger than this server fetches, so only the first part of it was kept.',
+    'left-out': '{file} is no longer here or could not be used, so it was left out.' },
   // / What Identify returned for each file, keyed by its name, so a list drawn again shows it again.
   // / It has no prototype, so a file named after a property every object has is still just a file.
   identifyRecords: Object.create(null),
@@ -261,12 +273,16 @@ window.HRC2 = {
 
   // / The words a notice the core sent is told in, from v4.4.9. A word the page has no words for is told as the file
   // / differing, which is still true, so a pipeline never needs the page to know its words.
+  // / A reason the page has no words for is told as nothing, from v4.5.0, because the error beside it still says what failed.
   noticeText: function (notice) {
     var texts = this.secondChoiceText || {};
     var words = texts.words || {};
+    var kind = String((notice && notice.kind) || '');
+    var file = String((notice && notice.file) || '');
     var lack = (notice && notice.lacks && Object.prototype.hasOwnProperty.call(words, notice.lacks)) ? String(words[notice.lacks]) : '';
     var sentence = (lack !== '') ? String(texts.lacks || '') : String(texts.differs || '');
-    return sentence.split('{file}').join(String((notice && notice.file) || '')).split('{lack}').join(lack); },
+    if (kind !== 'second-choice') sentence = Object.prototype.hasOwnProperty.call(this.refusalText || {}, kind) ? String(this.refusalText[kind]) : '';
+    return sentence.split('{file}').join(file).split('{lack}').join(lack).split('{limit}').join(String((notice && notice.limit) || '')); },
 
   // / Point the hidden anchor at a file & report whether it did.
   download: function (basePath, fileName) { return download_file(basePath, fileName); },
@@ -349,7 +365,7 @@ window.HRC2 = {
     return this.post({ download: fileName }).then(function (replyText) {
       // / The core answers a failed download with an HTTP 200 & an error in the body, so
       // / the body is the only thing that reports one. An empty body is NOT a failure
-      // / here. A successful download prints nothing at all.
+      // / here. One that went well holds the file's address, from v4.5.0, & held nothing until then.
       if (self.isError(replyText)) return $.Deferred().reject(fileName).promise();
       if (!self.download(self.dataPath, fileName)) return $.Deferred().reject(fileName).promise();
       return fileName;
@@ -436,7 +452,8 @@ window.HRC2 = {
       self.spinner(loadingId, false);
       problemList = (problemList || []).filter(function (problem, index, list) { return list.indexOf(problem) === index; });
       if (problemList.length > 0) self.flash(failureId);
-      // / What a second choice made is told with the problems, in one alert, from v4.4.9, so a user is stopped once.
+      // / What a second choice made is told with the problems, in one alert, from v4.4.9, so a user is stopped once. So is why a file was
+      // / refused, from v4.5.0.
       if (problemList.length > 0 || notices.length > 0) window.alert(problemList.concat(notices).join('\n'));
       if (anySucceeded) self.flash(victoryId);
       try { self.refreshFileList(); }
@@ -1140,6 +1157,60 @@ window.HRC2 = {
     request.send(requestBody);
   },
 
+  // / Remember a file the session took in since the page was drawn, by the name the core kept it under, from v4.5.0, so Start Over
+  // / empties it with the rest. The file list publishes its own names every time it is drawn, & the upload page is never drawn again.
+  rememberFile: function (fileName) {
+    if (this.sessionFiles.indexOf(fileName) === -1) this.sessionFiles = this.sessionFiles.concat([fileName]);
+  },
+
+  // / Bind the box that fetches a file from an address, which the upload page draws where an administrator has turned fetching on.
+  // / The core answers with the name of the file it fetched, or with an error that says why it fetched none, from v4.5.0.
+  // / What was fetched is listed beneath the box, & the box is emptied for the next address. What was not is told in the core's words, &
+  // / the address stays, so it can be corrected.
+  // / No jQuery here, because the upload page does not load it.
+  bindFetch: function (fieldId, buttonId, spinnerId, statusId) {
+    var self = this;
+    var field = document.getElementById(fieldId);
+    var button = document.getElementById(buttonId);
+    var status = document.getElementById(statusId);
+    // / Every way a fetch can end comes through here, so the button is never left disabled or the spinner turning.
+    var finish = function (replyText) {
+      var parsed = self.parseReply(replyText);
+      var said = [];
+      button.disabled = false;
+      self.spinner(spinnerId, false);
+      if (parsed.errors.length > 0 || parsed.files.length === 0) {
+        window.alert(parsed.errors.length > 0 ? parsed.errors.map(markup_to_text).join('\n') : self.operationFailedText);
+        return; }
+      field.value = '';
+      parsed.files.forEach(function (fileName) { self.rememberFile(fileName); said.push('\u2713 ' + fileName); });
+      parsed.notices.forEach(function (notice) { if (self.noticeText(notice) !== '') said.push(self.noticeText(notice)); });
+      if (status) said.forEach(function (sentence) {
+        var line = document.createElement('p');
+        line.textContent = sentence;
+        status.appendChild(line); });
+    };
+    var fetchAddress = function () {
+      var address = field.value.trim();
+      var request = new XMLHttpRequest();
+      if (address === '' || button.disabled) return;
+      button.disabled = true;
+      self.spinner(spinnerId, true);
+      request.open('POST', 'convertCore.php', true);
+      request.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+      request.onload = function () { finish(request.responseText); };
+      request.onerror = function () { finish(''); };
+      request.send('Token1=' + encodeURIComponent(self.tokens.Token1) + '&Token2=' + encodeURIComponent(self.tokens.Token2) + '&userURLDownload=' + encodeURIComponent(address));
+    };
+    if (!field || !button) return false;
+    button.addEventListener('click', fetchAddress);
+    field.addEventListener('keydown', function (event) {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      fetchAddress(); });
+    return true;
+  },
+
   // / Bind the start over confirmation control on the upload page.
   // / No jQuery here, because the upload page does not load it.
   bindStartOver: function (buttonId) {
@@ -1234,9 +1305,16 @@ window.HRC2 = {
       // / A refused upload arrives with an HTTP 200 & a reply, as every core error does, so the reply is tested.
       // / Dropzone's own handler marked every upload finished whatever its reply said, so a refused file looked uploaded.
       // / A refusal is handed to Dropzone's own error handler, which marks the file & shows the words.
+      // / The core answers with the name it kept the file under, from v4.5.0, which is a free one where the session held the file's own
+      // / already, so its card shows that name, as the file list will.
       success: function (file, replyText) {
+        var keptName = '';
         if (!reply_is_error(replyText, HRC2.failureStrings)) {
-          if (file.previewElement) file.previewElement.classList.add('dz-success');
+          keptName = String(HRC2.parseReply(replyText).files[0] || '');
+          if (keptName !== '') HRC2.rememberFile(keptName);
+          if (file.previewElement) {
+            file.previewElement.classList.add('dz-success');
+            if (keptName !== '') Array.prototype.slice.call(file.previewElement.querySelectorAll('[data-dz-name]')).forEach(function (place) { place.textContent = keptName; }); }
           return; }
         file.status = Dropzone.ERROR;
         this.emit('error', file, HRC2.operationFailedText);

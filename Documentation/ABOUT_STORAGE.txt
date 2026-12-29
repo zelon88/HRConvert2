@@ -16,12 +16,12 @@ library, a user's space in one, the names a request may use, what a page may ask
 an upload, the trash, the quota & the storage reserve, what happens to a removed account's files, & what -v says of each library.
 The Storage Core is new in v5.0.0. HRCloud3 built it, & the Engine took it at that release. From v5.1.0 a library may keep
 every file encrypted, which ABOUT_ENCRYPTION.txt documents, & from v5.1.0 every name too. From v5.1.0 a space is
-searched by name, & a user's rules organize files, which --Organizing Files-- documents.
+searched by name, & a user's rules organize files, which --Organizing Files-- documents. From v5.1.7 a library may
+have what is written to it compressed, as it is encrypted, which --Libraries-- & ABOUT_ENCRYPTION.txt document.
 For the values an application names in its contract, see ABOUT_ENGINE_CONTRACT.txt. For each warning & error, see ERROR_DESCRIPTIONS.txt.
 
 HARDWARE REQUIREMENTS ...
-This application requires at least a Raspberry Pi Model B+ or greater.
-This application will run on just about any x86 or x64 computer.
+See the application's README, where its requirements are kept & checked.
 
 DEPENDENCY REQUIREMENTS ...
 What the Engine itself needs is Resources/Engine/depends.php, & --setup installs it with the application's own half. Run  php <entry point> -v  to see what an installation has.
@@ -74,6 +74,11 @@ settings. HRCloud3 names $Libraries.
   EncryptionUpTo  A personal library's only, from v5.1.0. The highest level each of its users may raise their own space
                 to, from its Encryption, the lowest. Default is its Encryption, which lets its users choose nothing. One that
                 cannot be used is a warning, & the library is used without it.
+  Compression   From v5.1.7. off, on, which compresses each file written to a space of it at the install or the user
+                level as it is encrypted, or offered, a personal library's only, which lets each user turn that on for their own
+                space. Default is off. One that cannot be used, because it is none of these, is offered by a shared library,
+                or is on a library whose files are never encrypted, is a warning, & nothing in it is compressed.
+                See --Compression-- in ABOUT_ENCRYPTION.txt.
 
 A LIBRARY WITH NO LOCATION IS KEPT IN THE DATA LOCATION, in Libraries, beside Accounts & Users. -fp
 makes Libraries & gives it to the web server account, & the library is made inside it the first time
@@ -89,6 +94,16 @@ refused where it:
   - is not a folder, or leads anywhere else through a link;
   - is one of the folders an operating system needs, such as /srv or /var itself;
   - overlaps a library listed before it.
+
+A LIBRARY MAY BE ON A NETWORK SHARE, mounted by the administrator where its Location says, & given to the
+web server account by the mount's own options. HRCloud3 v1.1.6 was tried on NFS 4.2 & 3 & on SMB 3.1.1,
+from the kernel's NFS server & Samba 4.19.5, each mounted by Linux 6.8. A file is written over in two
+steps where a share will not have it done in one, as SMB will not while something has the file open,
+which ABOUT_APPS.txt says, & a record a library keeps of itself is tried again for about two seconds
+while something reads it. A share belongs to one installation, because the lock that keeps two writes of
+one file apart is on the disk of the server that takes it. From v5.1.8 an upload, a copy & a file written
+over are each kept only once the disk has said that it holds all of it, wherever the library is, so where
+a share has no room left for the web server account each is refused, & none is answered as kept.
 
 A LIBRARY THAT CANNOT BE USED IS LEFT OUT, & the log & -v say why, & every other is used. Where none
 can be, Drive is used, a personal library in the data location, which no setting can change, so a
@@ -143,6 +158,12 @@ how far converting it to its level got, & from v5.1.0 the level. Encrypting.lock
 whatever encrypts what the space holds takes, which a shared library keeps in its own folder at its top.
 From v5.1.0 a space whose library lets its user choose keeps a fourth, Level, the level they
 chose, which the space is at. See ABOUT_ENCRYPTION.txt.
+
+LIBRARIES HOLDS THREE KINDS OF FILE OF THE STORAGE CORE'S OWN, wherever the libraries are kept. swept is
+the time of the last sweep. encrypting.lock is the lock --storage --encrypt takes. From v5.1.8 a
+name of 64 hexadecimal digits & .lock is the lock a write over one file holds while it is put in place, named
+for the file's path. It is there for that moment alone, & one that a stopped write left holds nothing, &
+may be taken away. No library's name holds a dot, so neither lock is ever taken for a library.
 
 ONE FOLDER SHOULD BE A LIBRARY OF ONE APPLICATION. Two applications on the Engine that share a folder as
 a library each keep a folder of their own at its top, & each would list the other's as a user's.
@@ -216,10 +237,11 @@ its records back. A record left behind by something taken away outside the Stora
 believed for a file, & is replaced the moment the Storage Core adds something with the same inode.
 
 WHERE A DISK KEEPS NO INODE FOR LONG, NOTHING IS RECORDED FOR LONG. Linux may give a file on a FAT or
-exFAT disk a new inode number whenever it reads it again, as after the disk is mounted again, so after
-that only an admin deletes forever what is in a shared library there. A record is checked against
-what a file is, so a file is never taken for the wrong account's, & at most an empty folder can be.
-Something mounted inside a shared library is never recorded, because it is on another disk than Authors.
+exFAT disk, or on an SMB share mounted with noserverino, a new inode number whenever it reads it again,
+as after the disk is mounted again, so after that only an admin deletes forever what is in a shared
+library there. A record is checked against what a file is, so a file is never taken for the wrong
+account's, & at most an empty folder can be. Something mounted inside a shared library is never
+recorded, because it is on another disk than Authors.
 
 A record that cannot be written is a warning, & what was added is kept. See ERROR_DESCRIPTIONS.txt.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -245,12 +267,16 @@ answered signed-out, never a sign in page, so the script that asked can always r
   StorageWhenTaken             refuse, which refuses a name that is taken, or keep, which keeps both. Default is refuse.
   StorageUpload[]              The files of an upload.
   StorageLevel                 none, install or user, the level a user chooses for their own space, from v5.1.0.
+  StorageCompress              on or off, whether what a user adds to their own space is compressed, from v5.1.7.
   StorageQuery                 What a name holds, for search, from v5.1.0. Checked whole as a name is, once the spaces
                                at either end are taken away, & up to 128 bytes.
   StorageRuleKind              images, documents, audio, video, archives or extensions, which files a rule matches, from v5.1.0.
   StorageRuleExtensions        For extensions, up to 16, each 1 to 16 lowest case letters & digits, joined by dashes.
   StorageRuleIndex             A rule's place, 0 to 31, in the order the rules are tried.
   StorageSmartUpload           on or off, whether what the user uploads is organized as it arrives.
+  StorageWriteMode             new or over, how a write keeps its file, from v5.1.7.
+  StorageWriteExpect           The version a write over means to replace, from v5.1.8: 32 lowest case
+                               hexadecimal digits, as the Storage-Version header gives one. ABOUT_APPS.txt says how.
 
   Action       Fields it uses                              Answered with
   libraries    none                                        libraries, & Libraries, each a Name, Kind, Writable, Purgeable, Level
@@ -258,7 +284,10 @@ answered signed-out, never a sign in page, so the script that asked can always r
                                                            TrashDays. Purgeable here & below says the user may empty the trash.
                                                            From v5.1.0 a personal library's Level is the one the user's
                                                            own space is at, & Levels the levels they may choose, lowest first,
-                                                           which is empty where they may choose none.
+                                                           which is empty where they may choose none. From v5.1.7
+                                                           each says its Compression, off, on or offered, Compresses, whether
+                                                           what the user writes to it is compressed now, & CompressChosen,
+                                                           whether they chose it where it is offered.
   list         Library, Folder                             listed, & Entries, each a Name, Kind, Size, Modified, Locked & Sealed, Cut,
                                                            Writable, Purgeable, Level, Convert & Held. Folders come first, & a
                                                            folder of more than 10,000 lists 10,000 & is Cut. Locked says a file is
@@ -274,7 +303,16 @@ answered signed-out, never a sign in page, so the script that asked can always r
                                                            too, & a name the walk would seal lets Convert again in the same way.
   folder       Library, Folder, NewName                    made
   upload       Library, Folder, WhenTaken, Upload[]        uploaded or partly-uploaded, Stored & Refused
-  download     Library, Folder, Name                       the file itself, or a JSON answer where it is not sent
+  write        Library, Folder, Name, WriteMode, Upload[]  written, from v5.1.7, where its one file is kept under Name, in a
+                                                           personal space alone. new keeps it where nothing has the name, & exists
+                                                           where something has. over renames it over the file that has the name,
+                                                           whole, & missing where nothing has it. Never organized by the user's
+                                                           rules. action-invalid in a shared library. See ABOUT_APPS.txt.
+                                                           From v5.1.8 over takes WriteExpect, & is changed where the
+                                                           file is another version now, & busy where it could not be held.
+                                                           Either is answered with the version it wrote, as Storage-Version.
+  download     Library, Folder, Name                       the file itself, or a JSON answer where it is not sent. From
+                                                           v5.1.8 the file is sent with its version, as Storage-Version.
   rename       Library, Folder, Name, NewName              renamed
   move         Library, Folder, Name, DestinationFolder    moved, within one library
   copy         Library, Folder, Name, DestinationLibrary,  copied, & the Name it was copied under
@@ -295,6 +333,10 @@ answered signed-out, never a sign in page, so the script that asked can always r
                                                            space records the level, & what it holds is converted to it as the
                                                            page asks convert. level-refused where the library lets its user
                                                            choose no level, or not that one.
+  compress     Library, Compress                           compression-set, & Chosen, on or off, & Compresses, from v5.1.7.
+                                                           The space records the choice in Compression, beside Level,
+                                                           & it applies to what is written from then on. compression-refused
+                                                           where the library does not offer it.
   search       Library, Query                              found, & Entries, each a Name, Kind, the Folder it is in, Size &
                                                            Modified, & More, from v5.1.0. Folders nearer the top are
                                                            searched first, & at most 100 are found among 20,000 names, in two
@@ -337,7 +379,7 @@ answered signed-out, never a sign in page, so the script that asked can always r
                       v5.1.0.
 
 EVERY FIELD IS CHECKED BEFORE ANYTHING IS TRIED. An action, a library, a trash entry, StorageWhenTaken,
-StorageLevel & the fields of a rule are sanitized & refused where sanitizing changed them. A name & a folder are checked whole, as
+StorageLevel, StorageCompress & the fields of a rule are sanitized & refused where sanitizing changed them. A name & a folder are checked whole, as
 --Names & Folders-- says. A field sent as anything but text of up to 4096 bytes is never used.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -385,6 +427,10 @@ nothing is kept where they would not allow all of it.
 AN UPLOAD TO A LIBRARY AT THE INSTALL LEVEL IS ENCRYPTED AS IT IS TAKEN FROM WHERE PHP KEPT IT, from
 v5.1.0, & is measured as the size it takes once it is encrypted. A copy is encrypted or decrypted as it goes
 from one library to another. See ABOUT_ENCRYPTION.txt.
+
+AN UPLOAD TO A SPACE THAT COMPRESSES IS COMPRESSED AS IT IS ENCRYPTED, from v5.1.7, but one whose
+name says it is compressed already, as a photo, a film, a song or an archive, & is measured as the most a
+compressed file of its length takes. So is a copy into such a space that is encrypted, or encrypted again.
 
 PHP DECIDES HOW LARGE AN UPLOAD MAY BE, by upload_max_filesize & post_max_size, which the Engine's PHP
 drop-in sets. A request larger than post_max_size arrives with no fields at all, so a page checks a
@@ -491,6 +537,7 @@ IN A SECTION OF ITS OWN, Libraries, after the interfaces.
     Shared                      OK, shared, made on first use at /DATA/HRCloud3/Libraries/Shared
     Archive                     OK, shared, nobody writes, /srv/archive
     Vault                       OK, personal, encrypted, its names sealed, /srv/vault
+    Notes                       OK, personal, encrypted, its names sealed, its files compressed as they are written, /srv/notes
     Media                       FAILED, /srv/media is not www-data's, & must be for it to be written
     System                      FAILED, its location /etc/hrcloud3 is in /etc, where the operating system keeps its own files
     Data key                    OK, key 0123456789abcdef, root:www-data 0640. Back it up with the libraries
@@ -502,6 +549,9 @@ there. A library that cannot be used says why, after every library that can. A l
 says it is encrypted, & the data key has a row of its own, from v5.1.0, which ABOUT_ENCRYPTION.txt describes.
 A library at the user level says it is encrypted with each user's key, from v5.1.0. From v5.1.0 a library
 above none says its names are sealed, or are kept as they are where PHP's sodium extension cannot seal them, which fails nothing.
+From v5.1.7 a library says its files are compressed as they are written, or that each user may have theirs compressed, or
+why its Compression cannot be used, which fails nothing, & fails where its Compression is on or offered & PHP's zlib extension is not
+loaded, because a file compressed already cannot be read then.
 
 A FAILED LIBRARY IS COUNTED AS A FAILED CHECK. -v reads the same settings a request reads, & neither
 warns, logs nor makes anything, because -v changes nothing. Where accounts are off, Libraries is named
@@ -514,8 +564,9 @@ with the features that are installed & switched off, because a library is kept f
 AN APPLICATION OFFERS LIBRARIES with these, in its contract & its entry point.
 
   $EngineEnableStorage = TRUE;                   In its contract. The Engine's default is FALSE.
-  $RequiredStorageCoreVersion = 'v5.1.0';      In its entry point, as every Engine core is pinned exactly.
-  $RequiredEncryptionCoreVersion = 'v5.1.0';   In its entry point, where it keeps a library encrypted. See ABOUT_ENCRYPTION.txt.
+  $RequiredStorageCoreVersion                    In its entry point, as every Engine core is pinned, at the version storageCore.php
+                                                 declares. A pin is exact, so it moves with the core.
+  $RequiredEncryptionCoreVersion                 The same, where it keeps a library encrypted. See ABOUT_ENCRYPTION.txt.
   'LibraryLoc' => 'web'                          In $EngineManagedLocations, so -fp makes Libraries & gives it to the web server account.
   'LibraryLocation' => 'LibraryLoc'              In $EngineSettingNames. The Engine names $LibraryLoc as it starts.
   'StorageLibraries' => '<its setting>'          In $EngineSettingNames, the setting that lists its libraries.

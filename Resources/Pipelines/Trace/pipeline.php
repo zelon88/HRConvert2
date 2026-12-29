@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.4.9.
+// / v5.1.7.
 // / The Trace pipeline's converter. pipelineCore.php loads it only to dispatch a Trace conversion.
 // / Error block 46000 through 46006 belongs to this pipeline.
 // / Potrace & ImageMagick come from verifiedToolPath().
@@ -96,7 +96,7 @@ function traceReduceImage($pathname, $imageDecoder, $workFolder) {
     if (!$commandMayRun) errorEntry('Bubblewrap is missing or non functional, so this image cannot be traced in isolation!', 46002, FALSE);
     else {
       if ($Verbose) logEntry('Reducing an image to a bitmap for tracing.');
-      // / Attempt the reduction, & stop at the first attempt that leaves a bitmap. From v4.3.1 a converter that ran to its end
+      // / Attempt the reduction, & stop at the first attempt that leaves a bitmap. From v5.1.7 a converter that ran to its end
       // / & left none is not asked again, because it would leave none again, & one a signal stopped is, as pipelineRetryIsDue() decides.
       while (pipelineRetryIsDue($bitmapPath, $stopper, $exitStatus)) {
         // / If the last attempt failed, wait a moment before trying again.
@@ -105,7 +105,7 @@ function traceReduceImage($pathname, $imageDecoder, $workFolder) {
         // / Count the number of attempts to avoid infinite loops.
         $stopper++; }
       if ($Verbose && trim($commandOutput) !== '') logEntry('ImageMagick returned the following: '.$Lol.'  '.str_replace($Lol, $Lol.'  ', trim($commandOutput)));
-      // / A bitmap is traced only where ImageMagick ended with 0, from v4.4.9. It ends with 1 where it could not make or write all of it, as
+      // / A bitmap is traced only where ImageMagick ended with 0, from v5.1.7. It ends with 1 where it could not make or write all of it, as
       // / where it has used the memory an image is allowed, & what it leaves then may be black.
       if (!file_exists($bitmapPath) or @filesize($bitmapPath) === 0 or (int)$exitStatus !== 0) errorEntry('ImageMagick could not reduce '.basename((string)$pathname).' to a bitmap after '.$stopper.' attempt(s)!', 46004, FALSE);
       else {
@@ -159,7 +159,7 @@ function traceImages($pathname, $newPathname, $extension) {
       errorEntry('Bubblewrap is missing or non functional, so this image cannot be traced in isolation!', 46002, FALSE); }
     else {
       if ($Verbose) logEntry('Tracing an image.');
-      // / Attempt the tracing, & stop at the first attempt that leaves a file. From v4.3.1 a converter that ran to its end
+      // / Attempt the tracing, & stop at the first attempt that leaves a file. From v5.1.7 a converter that ran to its end
       // / & left none is not asked again, because it would leave none again, & one a signal stopped is, as pipelineRetryIsDue() decides.
       while (pipelineRetryIsDue($newPathname, $stopper, $exitStatus)) {
         // / If the last attempt failed, wait a moment before trying again.

@@ -1,0 +1,1359 @@
+# HRProprietary Engine. v5.2.1.
+# The faults engine-plant-faults.py plants, one at a time, & what each suite or checker says when it meets one.
+# Each is a defect the Engine, its library or a checker could have, & some had. It names the suite or the checker that is to catch it.
+# Read engine-plant-faults.py first. It never plants anything in the tree this file is in.
+#
+# A fault begins FAULT & its name, & a name is never used for another fault. Its fields:
+#   Suite     The suite that is to fail, by its name. Its own header says how it is run & which example it is run from.
+#   Run       The command that is to fail instead, run from the root of a tree. A fault has a Suite or a Run.
+#   Measures  What the fault breaks, in words.
+#   Example   The example it is planted in, where that is not the suite's own. HRConvert2 for a Run that names none.
+#   Needs     Programs, or PHP extensions as php-xml, this machine must have. A fault whose Needs are missing is SKIPPED.
+#   File      The file it is planted in, from the root of a tree. A File begins a change, so one fault may make several.
+#   Find      The text to replace, which must be in the file exactly once. \n is a line break.
+#   Replace   The text put there.
+#   Expect    Words from the line it is caught by: one that begins FAIL or STOPPED for a Suite, any it prints for a Run.
+#   Timeout   The most seconds it may run, where 900 is not enough.
+#
+# A fault holds no version & no line number, so a new release moves none of them. Where the code one was written for has changed, it is REFUSED
+# until its Find is written again. Not every suite has a fault here.
+
+
+# The Engine's commands: configuration, installing, updating & what -v says.
+
+FAULT E1
+Suite: test_config
+Measures: a reset leaves the comment behind a value, which no longer says what the value is
+File: Resources/Engine/Cores/setupCore.php
+Find: $replacedTo = ($isReset ? (int)$variableRecord['CommentEnd'] : (int)$variableRecord['End']);
+Replace: $replacedTo = (int)$variableRecord['End'];
+Expect: 3.1.2 & takes out what stood behind the value
+
+FAULT E2
+Suite: test_config
+Measures: what PHP makes of a changed config.php is not compared with what it made of it before
+File: Resources/Engine/Cores/setupCore.php
+Find:     if ($ProofNotice === '') $ChangeIsProven = TRUE;
+Replace:     $ChangeIsProven = TRUE; $ProofNotice = '';\n    if ($ChangeIsProven) $settingName = '';
+Expect: 8.1 a repair that would change a setting it cannot see writes nothing
+
+FAULT E3
+Suite: test_config
+Measures: a setting is added below the closing tag, where PHP never reads it
+File: Resources/Engine/Cores/setupCore.php
+Find:   if ($closingOffset > -1 && $AdditionOffset > $closingOffset) $AdditionOffset
+Replace:   if (FALSE) $AdditionOffset
+Expect: 9.14 with a closing tag
+
+FAULT E4
+Suite: test_config
+Measures: -v says nothing of a setting config.php sets twice
+File: Resources/Engine/engine.php
+Find:     if ($configIsRead) foreach (describeRepeatedSettings($configSections) as $repeatedSetting)
+Replace:     if (FALSE) foreach (describeRepeatedSettings($configSections) as $repeatedSetting)
+Expect: 7.2 -v names a setting set twice, both its lines & the one that counts, & fails no more
+
+FAULT E5
+Suite: test_update
+Measures: an update names no setting it drops
+File: Resources/Engine/Cores/setupCore.php
+Find: if (!isset($newNames[$settingName])) array_push($RetiredSettings, $settingName);
+Replace: if (FALSE) array_push($RetiredSettings, $settingName);
+Expect: 2.8 every setting the release does not have is named as dropped
+
+FAULT E6
+Suite: test_updater
+Measures: an update carries the installation's config.php into a release that ships none, & never asks the release for the settings it adds
+File: Resources/Engine/Cores/setupCore.php
+Find:     if ($configIsCarried) {\n      exec(
+Replace:     if (FALSE) {\n      exec(
+Expect: 2.1 -u installs it
+
+FAULT E7
+Suite: test_updater
+Measures: a release that brings no config.php is treated as one that does
+File: Resources/Engine/Cores/setupCore.php
+Find: $configIsCarried = (@lstat($extractedDir.$DirSep.'Resources'.$DirSep.'config.php') === FALSE);
+Replace: $configIsCarried = FALSE;
+Expect: 2.1 -u installs it
+
+FAULT E8
+Suite: test_install
+Measures: edge names a branch, which a repository that renamed its default branch has not got
+File: Resources/Engine/Cores/environmentCore.php
+Find: '/archive/HEAD.tar.gz'
+Replace: '/archive/refs/heads/master.tar.gz'
+Expect: -u=edge fetches the default branch
+
+FAULT E9
+Suite: test_schedule
+Measures: an application may give a timer of its own a name the Engine's own units have
+File: Resources/Engine/engine.php
+Find: !in_array($timerKey, array('environment', 'listener'), TRUE)
+Replace: !in_array($timerKey, array('environment'), TRUE)
+Expect: the Engine's own two names are no application's
+
+FAULT E10
+Suite: test_starter
+Measures: an application whose contract serves no folder is told its exposure could not be checked
+File: Resources/Engine/Cores/environmentCore.php
+Find:   if (isset($EngineManagedLocations) && is_array($EngineManagedLocations)) $ServedRoleIsGiven = in_array('served', $EngineManagedLocations, TRUE);\n
+Replace: 
+Expect: -fp says an application whose contract serves no folder
+
+FAULT E11
+Suite: test_limits
+Measures: PHP's limit is the stream's minutes added to its own seconds, so a stream of 21 minutes or more is cut short
+File: Resources/Engine/Cores/environmentCore.php
+Find:   $executionTime = (max(0, (int)networkPolicy()['WatchTimeout']) * 60) + 120;
+Replace:   $executionTime = (int)networkPolicy()['WatchTimeout'] + 120;
+Expect: PHP may run a request two minutes longer
+
+FAULT E12
+Suite: test_contract
+Measures: strict contract mode does not ask for the setting defaults
+File: Resources/Engine/engine.php
+Find: , 'EnginePinSources', 'EngineSettingDefaults');
+Replace: , 'EnginePinSources');
+Expect: strictContractNames() lists the six values
+
+FAULT E13
+Suite: test_kernel_without_engine
+Measures: the kernel does not say that an Engine loaded & did not start
+File: Resources/Kernel/kernel.php
+Find: .($engineDidNotStart ? ', & did not start' : '').$lineBreak
+Replace: .$lineBreak
+Expect: the Engine line says it did not start
+
+FAULT E14
+Suite: test_identity
+Measures: root is the account called root, & not the one whose ID is 0
+File: Resources/Kernel/kernel.php
+Find:   if ($accountId === 0) {\n    $RunningAsRoot = TRUE;
+Replace:   if ($CurrentUser === 'root') {\n    $RunningAsRoot = TRUE;
+Expect: the account whose ID is 0 is root, whatever it is called, & keeps its own home
+
+
+# Dependencies & their approvals.
+
+FAULT E20
+Suite: test_approvals
+Measures: the Engine judges an approval by the host's own date, which is another day than UTC's for part of every day
+File: Resources/Engine/Cores/dependencyCore.php
+Find:   return gmdate('Y-m-d'); }
+Replace:   return date('Y-m-d'); }
+Expect: 3.6 & so does the Engine, for what --check-depends prints
+
+FAULT E21
+Suite: test_approvals
+Measures: the approvals tool judges by the host's own date
+File: Documentation/Build/engine-approvals.py
+Find:     return datetime.datetime.now(datetime.timezone.utc).date()
+Replace:     return datetime.date.today()
+Expect: 3.5 with the host ahead of UTC & PHP on the other side, the tool judges by UTC's date
+
+FAULT E22
+Suite: test_approvals
+Measures: an approval lapses on the day it expires, a day early
+File: Resources/Engine/Cores/dependencyCore.php
+Find: else if (strcmp($expiryDate, (string)$todayDate) < 0) list
+Replace: else if (strcmp($expiryDate, (string)$todayDate) <= 0) list
+Expect: 2.2 Current Today is current
+
+FAULT E23
+Suite: test_approvals
+Measures: a tool approved in November is given one month, & not the year after
+File: Documentation/Build/engine-approvals.py
+Find: RENEWAL_MONTH = 11
+Replace: RENEWAL_MONTH = 12
+Expect: 3.9 an approval given from November runs to 1 January of the year after next at the
+
+FAULT E24
+Suite: test_approvals
+Measures: an argument the approvals tool does not know writes records
+File: Documentation/Build/engine-approvals.py
+Find:         return '', [], 'does not know ' + option\n
+Replace:         return '', [], ''\n
+Expect: 8.4 --halp is refused with 2 & the usage, & nothing is written
+
+FAULT E25
+Suite: test_approvals
+Measures: --check does not say how many approvals it judged
+File: Documentation/Build/engine-approvals.py
+Find:         print('Judged ' + str(judged)
+Replace:         if False: print('Judged ' + str(judged)
+Expect: 3.11 --check says how many of the approvals the records hold it judged, & where others
+
+FAULT E26
+Suite: test_depends
+Measures: --subsystem takes any part of a name, so Sand names Sandbox
+File: Resources/Engine/Cores/dependencyCore.php
+Find: (preg_match('/(?<![\p{L}\p{N}])'.preg_quote($cleanFilter, '/').'(?![\p{L}\p{N}])/iu', (string)$subsystemName) === 1);
+Replace: (stripos((string)$subsystemName, $cleanFilter) !== FALSE);
+Expect: a whole word of a name covers each subsystem that has it, a part of a word covers none
+
+
+# The library: pipelines, gates & the order they are asked in.
+
+FAULT E30
+Suite: test_outputs
+Measures: the Image pipeline hands over the pages it has, whatever number the PDF holds
+File: Resources/Pipelines/Image/pipeline.php
+Find:         if (!file_exists($newPathname) or $pagesHeld !== $pageCount or (int)$exitStatus !== 0) {
+Replace:         if (!file_exists($newPathname) or (int)$exitStatus !== 0) {
+Expect: 4.2 a gif ImageMagick made of one page of three, & ended with 0, is taken away, & 8005
+
+FAULT E31
+Suite: test_outputs
+Measures: the Image pipeline hands over a picture of a PDF however ImageMagick ended
+File: Resources/Pipelines/Image/pipeline.php
+Find:         if (!file_exists($newPathname) or $pagesHeld !== $pageCount or (int)$exitStatus !== 0) {
+Replace:         if (!file_exists($newPathname) or $pagesHeld !== $pageCount) {
+Expect: 4.8 a gif ImageMagick held every page of & could not write whole, ending with 1, is
+
+FAULT E32
+Suite: test_outputs
+Measures: the text of a scan is read without an end
+File: Resources/Pipelines/OCR/pipeline.php
+Find:   $ocrTextLimit = 33554432;
+Replace:   $ocrTextLimit = PHP_INT_MAX - 1;
+Expect: 1.24 a scan whose pages together give 32 MiB of text
+
+FAULT E33
+Suite: test_pipeline_output
+Measures: OCR writes every page's text with nothing between one page & the next
+File: Resources/Pipelines/OCR/pipeline.php
+Find:           $combinedText .= $pageText.$Lol;
+Replace:           $combinedText .= $pageText;
+Expect: 2.1 a scan of three pages, by the automatic method, is read by Tesseract, & every
+
+FAULT E34
+Suite: test_pipeline_output
+Measures: OCR reads one page of every scan
+File: Resources/Pipelines/Shared/imageMagickDecoders.php
+Find:         $PageCount = (int)$pageMatch[1]; }
+Replace:         $PageCount = 1; }
+Expect: 2.1 a scan of three pages, by the automatic method, is read by Tesseract, & every
+
+FAULT E35
+Suite: test_session_files
+Measures: a bootable image made of the user's own boot files needs the folder of the application's
+File: Resources/Pipelines/Archive/pipeline.php
+Find:     else if ($loaderIsBrought) $bootFlags
+Replace:     else if ($loaderIsBrought && $ownFilesAreThere) $bootFlags
+Expect: 8.12 an application that names a folder that is not there of its own boot files makes
+
+FAULT E36
+Suite: test_limits
+Measures: a command a refused sandbox was to run is handed back whole
+File: Resources/Engine/engine.php
+Find:   else $SandboxedCommand = '';\n
+Replace: 
+Expect: & the command is not handed back, from v5.1.8, so a caller that never asked whether it
+
+FAULT E37
+Suite: test_limits
+Measures: a command run without a sandbox is not given what its profile sets
+File: Resources/Engine/engine.php
+Find: ['Environment'] ?? array()) as $environmentName => $environmentValue) {\n      $environmentPrefix
+Replace: ['Environment'] ?? array()) as $environmentName => $environmentValue) if (FALSE) {\n      $environmentPrefix
+Expect: a command run without a sandbox is given what its profile sets
+
+FAULT E38
+Suite: test_limits
+Measures: the Example lets ImageMagick run without a sandbox
+File: convertCore.php
+Find:     'imagemagick' => array(\n      'OperationType' => 'Image',\n      'RequireSandbox' => TRUE,\n
+Replace:     'imagemagick' => array(\n      'OperationType' => 'Image',\n
+Expect: where no sandbox can be built & --Require Sandbox-- is FALSE, the Example's imagemagick
+
+FAULT E39
+Suite: test_gate
+Measures: a model that declares a document type is parsed
+Needs: php-xml
+File: Resources/Engine/Cores/gateCore.php
+Find:       else if (stripos($xmlText, '<!DOCTYPE') !== FALSE or stripos($xmlText, '<!ENTITY') !== FALSE) $XmlProblem
+Replace:       else if (FALSE) $XmlProblem
+File: Resources/Engine/Cores/gateCore.php
+Find:           else if ($parsedDocument->doctype !== NULL) $XmlProblem
+Replace:           else if (FALSE) $XmlProblem
+Expect: 2.37 gateReadXml() refuses a doctype before it parses
+
+FAULT E40
+Suite: test_gate_programs
+Measures: an OBJ may name itself as its own library
+File: Resources/Pipelines/Gates/obj.php
+Find: if ($ownName !== '' && strtolower($bareName) === $ownName) $LibraryIsSafe = FALSE; } }
+Replace: } }
+Expect: 2.1 a library named as the OBJ itself is left out, & the gate says it left 1 out
+
+FAULT E41
+Suite: test_quarantine
+Measures: a quarantined file's identifier may end in a line break
+File: Resources/Pipelines/Quarantine/pipeline.php
+Find: preg_match('/^[0-9]{8}-[0-9]{6}-[a-f0-9]{12}$/D', $quarantineId)
+Replace: preg_match('/^[0-9]{8}-[0-9]{6}-[a-f0-9]{12}$/', $quarantineId)
+Expect: identifiers
+
+FAULT E42
+Suite: test_fallback
+Measures: a gate's refusal no longer ends the conversion, so the next pipeline is handed the file
+File: Resources/Engine/Cores/pipelineCore.php
+Find:       if ($gateOutcome === 'refuse') {\n        $ConversionErrors = TRUE;\n        break; }
+Replace:       if ($gateOutcome === 'refuse') {\n        $ConversionErrors = TRUE;\n        continue; }
+Expect: 4.1 the first pipeline's gate refuses the file, & no pipeline after it is handed it
+
+FAULT E43
+Suite: test_fallback
+Measures: a pair's own place in the order is ignored, so a pipeline goes first on a pair it should go after another on
+File: Resources/Engine/Cores/pipelineCore.php
+Find:       redeclare($candidatePriority, ((isset($pipelineRecord['PairPriority']) && is_array($pipelineRecord['PairPriority']) && isset($pipelineRecord['PairPriority'][$pairName])) ? (int)$pipelineRecord['PairPriority'][$pairName] : (int)$pipelineRecord['Priority']));
+Replace:       redeclare($candidatePriority, (int)$pipelineRecord['Priority']);
+Expect: 2.1 a pair a pipeline gives a place of its own takes that place, so it goes after one
+
+FAULT E44
+Suite: test_fallback
+Measures: the window every attempt at a conversion shares never opens, so each pipeline adds its whole limit to the wait
+File: Resources/Engine/Cores/pipelineCore.php
+Find:     if ($windowMultiple > 0) {\n      $ConversionWindow = array('Opened'
+Replace:     if (FALSE) {\n      $ConversionWindow = array('Opened'
+Expect: 3.4c & the first ran for its turn in the window, & no longer
+
+FAULT E45
+Suite: test_fallback
+Measures: a turn in the window is not held to its share, so a pipeline that hangs leaves the next none
+File: Resources/Engine/Cores/pipelineCore.php
+Find:     if ($secondsLeft < $RuntimeSeconds) {\n      $RuntimeSeconds = $secondsLeft;
+Replace:     if (FALSE) {\n      $RuntimeSeconds = $secondsLeft;
+Expect: 5.5 three pipelines share it evenly, so the third still has its turn & converts the file
+
+FAULT E46
+Suite: test_fallback
+Measures: a failed gltf's buffers are left beside the user's files
+File: Resources/Engine/Cores/pipelineCore.php
+Find:     if (strtolower(pathinfo($attemptPath, PATHINFO_EXTENSION)) === 'gltf') foreach (gltfBufferNames($attemptPath) as $bufferName) {
+Replace:     if (FALSE) foreach (gltfBufferNames($attemptPath) as $bufferName) {
+Expect: 3.3a & nothing the first pipeline wrote is left beside it
+
+FAULT E47
+Suite: test_fallback
+Measures: nothing a failed attempt wrote is removed, so the next pipeline is handed a path that holds it
+File: Resources/Engine/Cores/pipelineCore.php
+Find:       list ($attemptLeftNothing, $nameLeft) = removeFailedAttempt($newPathname, $NewPathname, $namesBefore);
+Replace:       list ($attemptLeftNothing, $nameLeft) = array(TRUE, '');
+Expect: 3.3a & nothing the first pipeline wrote is left beside it
+
+FAULT E48
+Suite: test_fallback
+Measures: an answer after a pipeline that failed is never recorded, so the user is not told a second choice made the file
+File: Resources/Engine/Cores/pipelineCore.php
+Find:         if ($earlierAttemptFailed) {\n          $ConversionFallback = array(
+Replace:         if (FALSE) {\n          $ConversionFallback = array(
+Expect: 3.1b & the user is told the second answered, with what its result may lack
+
+
+# Accounts, libraries, keys, apps, pages & events.
+
+FAULT E50
+Suite: test_storage
+Measures: a library takes a name that is the folder above it
+File: Resources/Engine/Cores/storageCore.php
+Find: \n    && $itemName !== '.' && $itemName !== '..' &&
+Replace: \n    && $itemName !== '.' &&
+Expect: a name is any UTF-8 of 1 to 255 bytes with no slash or control character
+
+FAULT E51
+Suite: test_storage
+Measures: an upload has its name before the disk has said that it holds it
+File: Resources/Engine/Cores/storageCore.php
+Find:       if (!storageFileIsOnDisk($incomingPath, $uploadBytes, $uploadIsEncrypted ? (string)$storageEncryption['KeyId'] : '')) {
+Replace:       if (FALSE) {
+Expect: an upload has its name only once the disk has said that it holds all of it, however the
+
+FAULT E52
+Suite: test_storage
+Measures: a copy has its name before the disk has said that it holds it
+File: Resources/Engine/Cores/storageCore.php
+Find:       $FileWasCopied = storageFileIsOnDisk($copyPath, $copyBytes, ($copyKind === 'encrypt' or $copyKind === 'reencrypt') ? (string)$copyEncryption['KeyId'] : '');
+Replace:       $FileWasCopied = TRUE;
+Expect: a copy of a file, & of each file in a folder, is held to the disk the same way before
+
+FAULT E53
+Suite: test_userkeys
+Measures: a pass whose account was disabled since it was given still signs in
+File: Resources/Engine/Cores/authenticationCore.php
+Find:   else list ($signInIsLive, $AccountRecord, $AccountName) = signInIsLive($signInRecord, $SignInId);
+Replace:   else list ($signInIsLive, $AccountRecord, $AccountName) = array(TRUE, readAuthenticationRecord(authenticationRecordPath('Users', (string)($signInRecord['Account'] ?? '')))[1], (string)($signInRecord['Account'] ?? ''));
+Expect: a pass given before its account is disabled signs nothing in
+
+FAULT E54
+Suite: test_userkeys
+Measures: one sign in opens the keys another's pass holds
+File: Resources/Engine/Cores/authenticationCore.php
+Find:     if ($passIsUsable && hash_equals((string)$SignedInAccount['SignIn'], substr($presentedPass, 0, 32))) {
+Replace:     if ($passIsUsable) {
+Expect: a request held as one sign in that presents the pass of another opens none of its keys, & 
+
+FAULT E55
+Suite: test_apps
+Measures: an app's manifest says it opens files without the permission to, or has the permission & names none
+File: Resources/Engine/Cores/appCore.php
+Find:   else if ($opensIsAsked !== $opensIsNamed or ($opensIsNamed && !appOpensAreUsable($manifestValue['Opens']))) $ManifestProblem
+Replace:   else if ($opensIsNamed && !appOpensAreUsable($manifestValue['Opens'])) $ManifestProblem
+Expect: a manifest like OpensAlone's says nothing, & says its manifest's Opens is not 1 to 16 kind
+
+FAULT E56
+Suite: test_apps
+Measures: an app is handed a file the address names, so its name reaches a log
+File: Resources/Engine/Cores/appCore.php
+Find:   // / All three are sent, each as text, or none is used, so a field sent as anything else never falls back to the top of a library.\n
+Replace:   // / All three are sent, each as text, or none is used, so a field sent as anything else never falls back to the top of a library.\n  $_POST += $_GET;\n
+Expect: a file the address names is never opened, so a file's name never reaches a log or a browse
+
+FAULT E57
+Suite: test_apps
+Measures: an app is handed a file of a kind its manifest does not name
+File: Resources/Engine/Cores/appCore.php
+Find:  && in_array($fileKind, (array)($appDescription['Opens'] ?? array()), TRUE))\n    list ($FileIsNamed
+Replace: )\n    list ($FileIsNamed
+Expect: & only where its kind is one the app opens
+
+FAULT E58
+Suite: test_apps
+Measures: the Files page offers to open a file with an app that never asked to open one
+File: Resources/Engine/Cores/appCore.php
+Find:   foreach (usableApps() as $appDescription) if (in_array('open', (array)$appDescription['Permissions'], TRUE) && count((array)$appDescription['Opens']) > 0)
+Replace:   foreach (usableApps() as $appDescription) if (TRUE)
+Expect: the Files page is told of each app that may be served & opens files, in the order the cont
+
+FAULT E59
+Suite: test_storage
+Measures: a write over takes its lock on the user's own file, which a share may not give
+File: Resources/Engine/Cores/storageCore.php
+Find: $lockPath = $librariesFolder.DIRECTORY_SEPARATOR.hash('sha256', (string)$filePath).'.lock';
+Replace: $lockPath = (string)$filePath;
+Expect: & each takes its lock on a file of its own in Libraries, on this server's disk, named for 
+
+FAULT E60
+Suite: test_storage
+Measures: a file set aside for a write says nowhere where it goes back to
+File: Resources/Engine/Cores/storageCore.php
+Find:     if ($copyIsOnDisk && recordEncryptingOrigin($storageSpace, $workFolder, $folderPath, $itemDisk, FALSE)) $fileWasSetAside
+Replace:     if ($copyIsOnDisk) $fileWasSetAside
+Expect: a write stopped the moment it set the file aside has the file put back by the next sweep, 
+
+FAULT E61
+Suite: test_storage
+Measures: a write that fails once the file is set aside does not put it back
+File: Resources/Engine/Cores/storageCore.php
+Find:       if ($fileWasSetAside) $returnedPath = returnStoredFile($storageSpace, $heldPath, $folderPath, $itemDisk, FALSE);\n
+Replace: 
+Expect: where something takes the name in the moment nothing has it, the write is answered upload-
+
+FAULT E62
+Suite: test_storage
+Measures: a file written on a share whose clock is not this server's is another version than its write was answered with
+File: Resources/Engine/Cores/storageCore.php
+Find:       if ($fileWasWritten) @touch($incomingPath, time());\n
+Replace: 
+Expect: a file written on a share whose clock is not this server's reads back at the version its w
+
+FAULT E63
+Suite: test_storage
+Measures: a write over leaves its lock file behind
+File: Resources/Engine/Cores/storageCore.php
+Find: storageHandleIsNamed($heldHandle, $lockPath)) @unlink($lockPath);
+Replace: storageHandleIsNamed($heldHandle, $lockPath)) $FileWasReleased = TRUE;
+Expect: & each takes its lock on a file of its own in Libraries, on this server's disk, named for 
+
+FAULT E64
+Suite: test_storage
+Measures: a library's record something reads as it is replaced is tried once, & lost
+File: Resources/Engine/Cores/storageCore.php
+Find:     while ($partWasWritten && !$RecordWasWritten && $writeTries < 100) {
+Replace:     while ($partWasWritten && !$RecordWasWritten && $writeTries < 1) {
+Expect: a record of a library that is read as it is replaced is written once whoever read it is do
+
+FAULT E65
+Suite: test_storage
+Measures: a file set aside for a moment is answered missing
+File: Resources/Engine/Cores/storageCore.php
+Find:     if ($ItemKind === 'missing') {\n      redeclare($lockHandle, waitForStorageSpace($storageSpace));\n
+Replace:     if (FALSE) {\n      redeclare($lockHandle, waitForStorageSpace($storageSpace));\n
+Expect: a file that is set aside for a moment as a write over it looks for it, opens it or holds i
+
+FAULT E66
+Suite: test_storage
+Measures: a write over is never handed to the disk before it is renamed
+File: Resources/Engine/Cores/storageCore.php
+Find:   if (is_resource($fileHandle) && function_exists('fsync') && @fsync($fileHandle)) $handleStatus = @fstat($fileHandle);\n
+Replace:   if (is_resource($fileHandle)) $handleStatus = @fstat($fileHandle);\n
+Expect: what a write over was sent is handed to the disk before anything is renamed, while the fil
+
+FAULT E67
+Suite: test_storage
+Measures: a file the disk lost a part of is taken as whole
+File: Resources/Engine/Cores/storageCore.php
+Find:   if (is_array($handleStatus) && (string)$keyId === '') $FileIsOnDisk = ((int)$handleStatus['size'] === (int)$sentBytes);\n
+Replace:   if (is_array($handleStatus) && (string)$keyId === '') $FileIsOnDisk = TRUE;\n
+Expect: & so it is where the disk says it kept it & the last byte of it is gone, however the libra
+
+FAULT E70
+Suite: test_encryption
+Measures: a count is written with its bytes in the other order, which no other server reads
+File: Resources/Engine/Cores/encryptionCore.php
+Find: $CountBytes = (PHP_INT_SIZE >= 8) ? pack('P', $byteCount) :
+Replace: $CountBytes = (PHP_INT_SIZE >= 8) ? pack('J', $byteCount) :
+Expect: a count is written as eight bytes, least significant first
+
+FAULT E71
+Suite: test_administration
+Measures: an account disabled by an administrator keeps its sign ins, which come back when it is enabled
+Needs: php-sodium php-mbstring
+File: Resources/Engine/Managers/authenticationManager.php
+Find: list ($lockedRecord['Disabled'], $lockedRecord['Generation']) = array(TRUE, (int)($lockedRecord['Generation'] ?? 1) + 1);
+Replace: list ($lockedRecord['Disabled'], $lockedRecord['Generation']) = array(TRUE, (int)($lockedRecord['Generation'] ?? 1));
+Expect: --account --disable moves the account's Generation on, so its sign ins end, & --account
+
+FAULT E72
+Suite: test_administration
+Measures: an account that is removed leaves its keys behind
+Needs: php-sodium php-mbstring
+File: Resources/Engine/Managers/authenticationManager.php
+Find:     if ($AccountWasRemoved) $keysWereRemoved = removeAccountKeys($accountName);
+Replace:     if ($AccountWasRemoved) $keysWereRemoved = TRUE;
+Expect: & the record of its encryption keys, & nobody else's
+
+FAULT E73
+Suite: test_pages
+Measures: an interface's name may end in a line break
+File: Resources/Engine/Cores/pageCore.php
+Find: preg_match('/^[A-Za-z0-9_]{1,64}$/D', $interfaceName)
+Replace: preg_match('/^[A-Za-z0-9_]{1,64}$/', $interfaceName)
+Expect: an interface is 1 to 64 letters, digits & underscores
+
+FAULT E74
+Suite: test_events
+Measures: an event's kind may be one word, which names nothing it happened to
+File: Resources/Engine/Cores/eventCore.php
+Find: (\.[a-z0-9]{1,32}){1,3}$/D', $eventKind)
+Replace: (\.[a-z0-9]{1,32}){0,3}$/D', $eventKind)
+Expect: a kind with one word is refused
+
+FAULT E75
+Suite: test_events_engine
+Measures: the Engine looks for the Event Core under another name
+File: Resources/Engine/engine.php
+Find: verifyCoreComponent('Event Core', 'Engine'.DIRECTORY_SEPARATOR.'Cores'.DIRECTORY_SEPARATOR.'eventCore.php'
+Replace: verifyCoreComponent('Event Core', 'Engine'.DIRECTORY_SEPARATOR.'Cores'.DIRECTORY_SEPARATOR.'eventCores.php'
+Expect: the core is ready, & nothing was said
+
+FAULT E76
+Suite: test_events_load
+Measures: an Event Core the kernel would not load is called ready
+File: Resources/Engine/engine.php
+Find:       if (!$coreIsLoaded) {\n        $coreState = 'refused';\n        $coreNotice = 'It could not be loaded.'; }\n      else if (!$folderIsPrivate) {
+Replace:       if (FALSE) {\n        $coreState = 'refused';\n        $coreNotice = 'It could not be loaded.'; }\n      else if (FALSE) {
+Expect: FAIL
+
+FAULT E77
+Suite: test_kernel
+Measures: what memory protection dropped is a line for every object
+File: Resources/Kernel/kernel.php
+Find:     $droppedText = ($objectsDropped > 0) ? 'Dropped '.$objectsDropped.' object(s), which cannot be shredded, for the '.$callerName.' function.' : '';
+Replace:     $droppedText = '';
+Expect: purgeSensitiveMemory() says once how many objects it dropped, naming the function that
+
+
+# The listener & the sandbox, on a host that lets a sandbox be built.
+
+FAULT E80
+Suite: test_listener
+Measures: a listener that is slow refuses a job that does not require it
+File: Resources/Engine/engine.php
+Find:       warningEntry('The Core Manager listener returned no usable answer to a budget request. '.($awarenessIsRequired ? 'Resource awareness is required, so the conversion was refused.' : 'Proceeding without resource awareness.'));\n      $BudgetWasApproved = !$awarenessIsRequired; }
+Replace:       warningEntry('The Core Manager listener returned no usable answer to a budget request. '.($awarenessIsRequired ? 'Resource awareness is required, so the conversion was refused.' : 'Proceeding without resource awareness.'));\n      $BudgetWasApproved = FALSE; }
+File: Resources/Engine/engine.php
+Find:       warningEntry('The Core Manager listener did not answer a budget request. '.($awarenessIsRequired ? 'Resource awareness is required, so the conversion was refused.' : 'Proceeding without resource awareness.'));\n      $BudgetWasApproved = !$awarenessIsRequired; }
+Replace:       warningEntry('The Core Manager listener did not answer a budget request. '.($awarenessIsRequired ? 'Resource awareness is required, so the conversion was refused.' : 'Proceeding without resource awareness.'));\n      $BudgetWasApproved = FALSE; }
+Expect: 3.1.1 with the Request Manager held up & the setting off, the job is approved, & says
+
+FAULT E81
+Suite: test_sandbox_root
+Measures: a sandbox root builds may write the kernel's settings
+File: Resources/Engine/engine.php
+Find:   if ($RunningAsRoot === TRUE) $kernelSettingsFlag = ' --ro-bind /proc/sys /proc/sys';\n
+Replace: 
+Expect: 1.1 built by root, the sandbox binds /proc/sys read only straight after --proc /proc
+
+
+# The checkers.
+
+FAULT E90
+Run: python3 Documentation/Build/engine-check.py
+Measures: a command runs without a sandbox & nothing says why
+Example: HRConvert2
+File: Resources/Engine/Cores/environmentCore.php
+Find:   // / This does not use sandboxCommand(), because it runs the application's own entry point, which is not a dependency, to see whether the installation answers.\n
+Replace: 
+Expect: SANDBOX
+
+FAULT E91
+Run: bash Documentation/Build/engine-check.sh
+Measures: a command runs without a sandbox & nothing says why
+Example: HRConvert2
+File: Resources/Engine/Cores/environmentCore.php
+Find:   // / This does not use sandboxCommand(), because it runs the application's own entry point, which is not a dependency, to see whether the installation answers.\n
+Replace: 
+Expect: SANDBOX
+
+FAULT E92
+Run: python3 Documentation/Build/engine-doccheck.py
+Measures: a document names a function nothing defines
+Example: HRConvert2
+File: Documentation/ABOUT_APPS.txt
+Find: The Engine's sendAppFramePolicy() sends it.
+Replace: The Engine's sendAppFramePolicies() sends it.
+Expect: NAMES
+
+FAULT E93
+Run: php Documentation/Build/engine-messages-cli.php
+Measures: a warning has no line in the catalogue
+Example: HRConvert2
+File: Resources/Engine/engine.php
+Find: warningEntry('A startup key for '.$keyPurpose.' was refused.');
+Replace: warningEntry('A key to start with, for '.$keyPurpose.', was refused.');
+Expect: UNDOCUMENTED
+
+FAULT E94
+Suite: test_checkers
+Measures: a file the message checker cannot read is taken for one that holds no message
+File: Documentation/Build/engine-messages-cli.php
+Find: if (count($unreadFiles) > 0) endUnchecked(
+Replace: if (FALSE) endUnchecked(
+Expect: 1.3 a tree with a file it cannot read is not checked. It fails, names the file & the
+
+FAULT E95
+Suite: test_checkers
+Measures: a mark may name a release there never was
+File: Documentation/Build/engine-doccheck.py
+Find: release_parts(found.group(1)) not in released:
+Replace: False:
+Expect: 3.1 a mark that names a release no changelog holds is found, by its line, & one before
+
+FAULT E96
+Suite: test_checkers
+Measures: a suite may run something before it asks for its runner
+File: Documentation/Build/engine-check.py
+Find:             if early and 'function requireContainment(' not in blanked[asked_at]:
+Replace:             if False and 'function requireContainment(' not in blanked[asked_at]:
+Expect: 4.1 a suite that lifts, runs, reads, writes or loads anything but the library before it
+
+
+# HRDyno, which accepts everything the library holds.
+
+FAULT E100
+Suite: test_dyno
+Measures: a pipeline of the library that HRDyno does not accept
+Example: HRDyno
+File: Resources/Contract/app-engine-config.php
+Find: \n  'Scan' => 'v
+Replace: \n  // / 'Scan' => 'v
+Expect: $EngineAcceptedPipelines accepts Scan
+
+FAULT E101
+Suite: test_dyno
+Measures: a gate program of the library that HRDyno does not accept
+Example: HRDyno
+File: Resources/Contract/app-engine-config.php
+Find: \n  'gltf.php' => 'v
+Replace: \n  // / 'gltf.php' => 'v
+Expect: $EngineAcceptedGates accepts gltf.php at the version it declares
+
+FAULT E102
+Suite: test_dyno
+Measures: a core of the Engine's that HRDyno does not pin
+Example: HRDyno
+File: dynoCore.php
+Find: \n  $RequiredWorkflowCoreVersion = 'v
+Replace: \n  $LeftOutWorkflowCoreVersion = 'v
+Expect: $RequiredWorkflowCoreVersion pins workflowCore.php at the version it declares
+
+FAULT E103
+Suite: test_dyno
+Measures: a dependency of the library that HRDyno's manifest does not hold
+Example: HRDyno
+File: Resources/Contract/depends.php
+Find: array('Name' => 'Potrace',
+Replace: array('Name' => 'Potracer',
+Expect: the manifest declares Potrace, which the Trace pipeline declares
+
+
+# What every application asks of the Engine & the library, once in each copy.
+
+FAULT E110
+Suite: test_kernel
+Measures: a name that begins with a dot in the list of names no file may have is no longer refused for it
+File: Resources/Engine/engine.php
+Find:   if (in_array($lowercaseExtension, $dangerousNames) or in_array('.'.$lowercaseExtension, $dangerousNames)) $ExtensionIsDangerous = TRUE;
+Replace:   if (in_array($lowercaseExtension, $dangerousNames)) $ExtensionIsDangerous = TRUE;
+Expect: an extension is refused by the application's own list
+
+FAULT E111
+Suite: test_kernel
+Measures: an application that lists no formats has every file refused for its format
+File: Resources/Engine/engine.php
+Find:   $ExtensionIsHandled = (!is_array($handledExtensions) or in_array(
+Replace:   $ExtensionIsHandled = (is_array($handledExtensions) && in_array(
+Expect: & handles every format
+
+FAULT E112
+Suite: test_approvals
+Measures: a format an administrator took out of an application's model formats is still drawn
+File: Resources/Engine/Cores/pipelineCore.php
+Find:   if (is_array($modelFormats)) $PreviewFormats = array_values(array_intersect(
+Replace:   if (FALSE) $PreviewFormats = array_values(array_intersect(
+Expect: 5.12c
+
+FAULT E113
+Suite: test_approvals
+Measures: the formats of an operation have a conversion's of the same family among them
+File: Resources/Engine/Cores/pipelineCore.php
+Find:     if (is_array($pipelineRecord) && (string)($pipelineRecord['Kind'] ?? '') === 'operation' && 
+Replace:     if (is_array($pipelineRecord) && 
+Expect: 5.12a
+
+
+# The looking glass.
+
+FAULT E120
+Suite: test_looking_glass
+Measures: the process that asks is started with root's terminal still open
+File: Resources/Engine/engine.php
+Find:   foreach ($inheritedStreams as $inheritedStream) if ($inheritedStream !== $keptStream) @fclose($inheritedStream);
+Replace:   foreach ($inheritedStreams as $inheritedStream) if (FALSE) @fclose($inheritedStream);
+File: Resources/Engine/Managers/lookingGlass.php
+Find:     else if (glassHoldsTerminal()) $askerStatus = 2;
+Replace:     else if (FALSE) $askerStatus = 2;
+Expect: 4.4
+
+FAULT E121
+Suite: test_looking_glass
+Measures: nobody looks for a terminal on a handle PHP cannot close
+File: Resources/Engine/Managers/lookingGlass.php
+Find:     else if (glassHoldsTerminal()) $askerStatus = 2;
+Replace:     else if (FALSE) $askerStatus = 2;
+Expect: 4.13
+
+FAULT E122
+Suite: test_looking_glass
+Measures: the process that asks stays root
+File: Resources/Engine/Managers/lookingGlass.php
+Find:     else $askerIsReady = becomeAccountForGood($accountRecord, (string)$ApacheUser);
+Replace:     else $askerIsReady = (posix_setsid() !== -1);
+Expect: 4.3
+
+FAULT E123
+Suite: test_looking_glass
+Measures: a pipeline's name is drawn whatever it says
+File: Resources/Engine/Managers/lookingGlass.php
+Find:     else if (isset($givenEntry['Name']) && pipelineNameIsKnown($givenEntry['Name'])) $jobName
+Replace:     else if (isset($givenEntry['Name']) && is_string($givenEntry['Name'])) $jobName
+Expect: 7.2
+
+FAULT E124
+Suite: test_looking_glass
+Measures: a number is drawn whatever it is
+File: Resources/Engine/Managers/lookingGlass.php
+Find:   if (is_int($givenValue) && $givenValue >= $smallestValue && $givenValue <= $largestValue) $AcceptedNumber
+Replace:   if (is_int($givenValue)) $AcceptedNumber
+Expect: 7.3
+
+FAULT E125
+Suite: test_looking_glass
+Measures: a manager's word is drawn whatever it is
+File: Resources/Engine/Managers/lookingGlass.php
+Find:   if (is_string($givenValue) && in_array($givenValue, (array)$acceptedWords, TRUE)) $AcceptedWord
+Replace:   if (is_string($givenValue)) $AcceptedWord
+Expect: 7.
+
+FAULT E126
+Suite: test_looking_glass
+Measures: a listener keeps a name this application accepts no pipeline by
+File: Resources/Engine/Managers/resourceManager.php
+Find:   if ($cleanToken !== '' && isset($workerRegistry[$cleanToken]) && pipelineNameIsKnown($pipelineName)) {
+Replace:   if ($cleanToken !== '' && isset($workerRegistry[$cleanToken])) {
+Expect: 3.1
+
+FAULT E127
+Suite: test_looking_glass
+Measures: the application is called what an administrator named it
+File: Resources/Engine/Managers/lookingGlass.php
+Find:   $nameText = substr((string)preg_replace('/[^ -~]/', '', defaultApplicationName()), 0, 18)
+Replace:   $nameText = substr((string)preg_replace('/[^ -~]/', '', applicationLabel()), 0, 18)
+Expect: 2.3
+
+FAULT E128
+Suite: test_looking_glass
+Measures: a look is written in the log
+File: Resources/Engine/engine.php
+Find:   $MessageIsQuiet = in_array($requestType, array('look', 'name'), TRUE);
+Replace:   $MessageIsQuiet = ($requestType === 'name');
+Expect: 5.1
+
+FAULT E129
+Suite: test_looking_glass
+Measures: a look that came too late is warned of as an attack would be
+File: Resources/Engine/engine.php
+Find:       if (!managerMessageIsQuiet($staleRequestType)) warningEntry('A manager socket message
+Replace:       if (TRUE) warningEntry('A manager socket message
+Expect: 5.2a
+
+FAULT E130
+Suite: test_looking_glass
+Measures: a look goes through the Core Manager, so a job waits behind it
+File: Resources/Engine/Managers/lookingGlass.php
+Find:     $socketPath = buildManagerSocketPath('resource-manager');\n    $questionText = encryptManagerMessage(array('RequestType' => 'look'), 'internal');
+Replace:     $socketPath = buildManagerSocketPath('core-manager');\n    $questionText = encryptManagerMessage(array('RequestType' => 'look'), 'core');
+File: Resources/Engine/Managers/lookingGlass.php
+Find: list ($replyIsValid, $replyPayload) = decryptManagerMessage($rawReply, 'internal');
+Replace: list ($replyIsValid, $replyPayload) = decryptManagerMessage($rawReply, 'core');
+File: Resources/Engine/Managers/coreManager.php
+Find: 'storage', 'status', 'kill-tracked'), TRUE)) $targetSocket
+Replace: 'storage', 'status', 'look', 'kill-tracked'), TRUE)) $targetSocket
+Expect: 5.
+
+FAULT E131
+Suite: test_looking_glass
+Measures: a job waits for the listener to hear which pipeline it runs
+File: Resources/Engine/engine.php
+Find:     $ListenerWasTold = sendManagerNotice(buildManagerSocketPath('request-manager'), array('RequestType' => 'name', 'BudgetToken' => (string)$BudgetToken, 'PipelineName' => $pipelineName), 'worker'); }
+Replace:     $ListenerWasTold = sendManagerMessage(buildManagerSocketPath('request-manager'), array('RequestType' => 'name', 'BudgetToken' => (string)$BudgetToken, 'PipelineName' => $pipelineName), 'worker', 6)[0]; }
+Expect: 5.3
+
+FAULT E132
+Suite: test_looking_glass
+Measures: a count nobody gave is a zero
+File: Resources/Engine/Managers/lookingGlass.php
+Find:   $CountText = '-';\n  $unitLetters
+Replace:   $CountText = '0';\n  $unitLetters
+Expect: 6.
+
+FAULT E133
+Suite: test_looking_glass
+Measures: a late answer does not say how old it is
+File: Resources/Engine/Managers/lookingGlass.php
+Find: $checkedLook['LookAge'] !== NULL && $checkedLook['LookAge'] >= 3) $HeadingLines[]
+Replace: $checkedLook['LookAge'] !== NULL && FALSE) $HeadingLines[]
+Expect: 6.2
+
+FAULT E134
+Suite: test_looking_glass
+Measures: a listener of an earlier release is asked again & again
+File: Resources/Engine/Managers/lookingGlass.php
+Find:   if (!is_resource($keptLook['Question']) && $keptLook['EarlierPid'] !== $keptLook['Pid']) {
+Replace:   if (!is_resource($keptLook['Question'])) {
+Expect: 6.5
+
+FAULT E135
+Suite: test_looking_glass
+Measures: an error PHP dies of leaves the terminal as the looking glass had it
+File: Resources/Engine/Managers/lookingGlass.php
+Find:   register_shutdown_function('closeGlassScreen');\n
+Replace: 
+Expect: 4.11
+
+FAULT E136
+Suite: test_looking_glass
+Measures: a stop signal ends it with the terminal left as it had it
+File: Resources/Engine/Managers/lookingGlass.php
+Find:   foreach (array(SIGINT, SIGTERM, SIGHUP, SIGQUIT) as $signalNumber) if (!pcntl_signal(
+Replace:   foreach (array(SIGINT) as $signalNumber) if (!pcntl_signal(
+Expect: 4.9
+
+FAULT E137
+Suite: test_looking_glass
+Measures: what is typed is left for the shell to run
+File: Resources/Engine/Managers/lookingGlass.php
+Find:   $inputIsTerminal = (defined('STDIN') && is_resource(STDIN) && @stream_isatty(STDIN));
+Replace:   $inputIsTerminal = FALSE;
+Expect: 4.8 q & Enter ends it too
+
+FAULT E138
+Suite: test_looking_glass
+Measures: a job that goes back a second time is counted twice
+File: Resources/Engine/Managers/resourceManager.php
+Find:             if ($workerWasReleased) addJobOutcomes(
+Replace:             if (TRUE) addJobOutcomes(
+Expect: 3.3
+
+FAULT E139
+Suite: test_looking_glass
+Measures: a conversion PHP died in is counted by nobody
+File: Resources/Engine/engine.php
+Find:   $GatheredOutcomes['Failed'] = $GatheredOutcomes['Failed'] + max(0, (int)($JobOutcomes['Begun'] ?? 0));\n
+Replace: 
+Expect: 3.2
+
+FAULT E140
+Suite: test_looking_glass
+Measures: a row an application adds is drawn as its function gives it
+File: Resources/Engine/Managers/lookingGlass.php
+Find:   else if ($rowKind === 'word' && glassWord($givenValue, $applicationRow['Words']) !== NULL) $RowText
+Replace:   else if ($rowKind === 'word' && is_string($givenValue)) $RowText
+Expect: 2.5
+
+FAULT E141
+Suite: test_fallback
+Measures: a conversion another pipeline finished is not counted as fallen back
+File: Resources/Engine/Cores/pipelineCore.php
+Find:   if ($ConversionSuccess && $ConversionFallback !== array()) countJobOutcome('FellBack', 1);\n
+Replace: 
+Expect: 9.2
+
+FAULT E142
+Suite: test_fallback
+Measures: a conversion the gate refused is counted as failed as well
+File: Resources/Engine/Cores/pipelineCore.php
+Find:   else if ($gateOutcome !== 'refuse') countJobOutcome('Failed', 1);
+Replace:   else countJobOutcome('Failed', 1);
+Expect: 9.4
+
+FAULT E143
+Suite: test_fallback
+Measures: an operation is counted as done however it ended
+File: Resources/Engine/Cores/pipelineCore.php
+Find:   countJobOutcome($OperationSuccessful ? 'Done' : 'Failed', 1);
+Replace:   countJobOutcome('Done', 1);
+Expect: 9.7
+
+FAULT E144
+Suite: test_gate
+Measures: an upload the gate refused is counted by nobody
+File: Resources/Engine/Cores/pipelineCore.php
+Find:   if ($GateOutcome === 'refuse') countJobOutcome('GateRefused', 1);\n
+Replace: 
+Expect: 5.16a
+
+
+# The headers a page must send, & the changelog check.
+
+FAULT E145
+Suite: test_headers
+Measures: a page is sent without Content-Security-Policy frame-ancestors
+File: Resources/Engine/Cores/authenticationCore.php
+Find:     header('Content-Security-Policy: frame-ancestors \'self\'');\n    header('X-Frame
+Replace:     header('X-Frame
+Expect: carries every header the list names  [there is no Content-Security-Policy]
+
+FAULT E146
+Suite: test_headers
+Measures: a page is sent without X-Frame-Options
+File: Resources/Engine/Cores/authenticationCore.php
+Find:     header('X-Frame-Options: SAMEORIGIN');\n
+Replace: 
+Expect: carries every header the list names  [there is no X-Frame-Options]
+
+FAULT E147
+Suite: test_headers
+Measures: a page is sent without Cross-Origin-Opener-Policy
+File: Resources/Engine/Cores/authenticationCore.php
+Find:     header('Cross-Origin-Opener-Policy: same-origin');\n
+Replace: 
+Expect: carries every header the list names  [there is no Cross-Origin-Opener-Policy]
+
+FAULT E148
+Suite: test_headers
+Measures: the policies are sent for a page & not for the answer of an action
+File: Resources/Engine/Cores/authenticationCore.php
+Find:     if (!sendFramingPolicy()) warningEntry(
+Replace:     if (($_POST['SignInAction'] ?? 'page') === 'page' && !sendFramingPolicy()) warningEntry(
+Expect: 2.10 the answer that hands a page its key carries every header
+
+FAULT E149
+Suite: test_headers
+Measures: a header is taken for sent whatever it says
+File: Documentation/Build/Tests/testlib-cli.php
+Find:     else if (!$isSaid) $lacking[]
+Replace:     else if (FALSE) $lacking[]
+Expect: 1.3
+
+FAULT E150
+Suite: test_headers
+Measures: a header that cancels itself when it is sent twice is taken for sent
+File: Documentation/Build/Tests/testlib-cli.php
+Find: $entry['Repeats'] === 'never' && count($saidEach) > 1) $lacking[]
+Replace: FALSE) $lacking[]
+Expect: 1.6
+
+FAULT E151
+Suite: test_checkers
+Measures: a changelog that only lost a line counts as one that was written in
+File: Documentation/Build/engine-changelog.py
+Find:             changed[path] = gained not in ('0', '-')
+Replace:             changed[path] = True
+Expect: 5.2
+
+FAULT E152
+Suite: test_checkers
+Measures: a changelog that is not staged answers for code that is
+File: Documentation/Build/engine-changelog.py
+Find: (['--cached'] if only_staged else [])
+Replace: []
+Expect: 5.2
+
+FAULT E153
+Suite: test_checkers
+Measures: a kind of file the changelog check does not know is let by
+File: Documentation/Build/engine-changelog.py
+Find:     return name not in DOCUMENT_NAMES and not name.lower().endswith(DOCUMENT_ENDINGS)
+Replace:     return name.lower().endswith(('.php', '.js', '.css', '.html', '.py', '.sh'))
+Expect: 5.2
+
+FAULT E154
+Suite: test_checkers
+Measures: where git cannot be asked the changelog check passes
+File: Documentation/Build/engine-changelog.py
+Find:     print('NOT CHECKED. ' + reason)\n    sys.exit(2)
+Replace:     print('NOT CHECKED. ' + reason)\n    sys.exit(0)
+Expect: 5.1
+
+
+# A session: the time zone it is timed in, the pair of tokens that opens it, the day it began & what a request does without a file that is gone.
+
+FAULT E155
+Suite: test_sessions
+Measures: the server's time zone is looked for among PHP's abbreviations, which leave out 128 of them
+File: Resources/Kernel/kernel.php
+Find:     if (@timezone_open($zoneName) !== FALSE) $TimeIsSet = TRUE; }
+Replace:     foreach (DateTimeZone::listAbbreviations() as $zoneRows) if (in_array($zoneName, array_column($zoneRows, 'timezone_id'), TRUE)) $TimeIsSet = TRUE; }
+Expect: 1.1
+
+FAULT E156
+Suite: test_sessions
+Measures: a zone PHP cannot read ends a request in a PHP error & not in error 4
+File: Resources/Kernel/kernel.php
+Find:   catch (Throwable $zoneError) { $TimeIsSet = FALSE; }
+Replace:   finally { $zoneError = NULL; }
+Expect: 1.4
+
+FAULT E157
+Suite: test_sessions
+Measures: the day is told in a zone nobody knows
+File: Resources/Kernel/kernel.php
+Find:   if (!$TimeIsSet) date_default_timezone_set('UTC');\n  $EpochTime
+Replace:   $EpochTime
+Expect: 1.3
+
+FAULT E158
+Suite: test_sessions
+Measures: a session's folder is named for today, so its files are out of reach once the day turns
+File: Resources/Kernel/kernel.php
+Find: (empty($SessionDay) ? $Date : $SessionDay)
+Replace: $Date
+Expect: 5.2
+
+FAULT E159
+Suite: test_sessions
+Measures: the day in a second token is not signed, so whoever holds a pair names another day's folder with it
+File: Resources/Kernel/kernel.php
+Find: 'HRC2-TOKEN|'.(string)$sessionDigits.'|'.(string)$Token1
+Replace: 'HRC2-TOKEN|'.(string)$Token1
+Expect: 2.7
+
+FAULT E160
+Suite: test_sessions
+Measures: a second token is taken for its day alone, & its signature is not compared
+File: Resources/Kernel/kernel.php
+Find: $claimedDigits) === 1 && hash_equals($expectedToken2, (string)$Token2)) {
+Replace: $claimedDigits) === 1) {
+Expect: 5.7
+
+FAULT E161
+Suite: test_sessions
+Measures: a pair comes back signed again for today, so an application cannot tell one that verified from one that did not
+File: Resources/Kernel/kernel.php
+Find:       $sessionDigits = $claimedDigits;
+Replace:       $sessionDigits = $claimedDigits;\n      $Token2 = signSessionToken($Token1, str_replace('_', '', (string)$Date));
+Expect: 2.3
+
+FAULT E162
+Suite: test_sessions
+Measures: a pair an earlier release signed is taken for one of today's, which gives one session a folder for each day
+File: Resources/Kernel/kernel.php
+Find:     // / The pair did not verify. Do not trust either half. Issue an entirely new session.
+Replace:     else if (is_string($Token2) && hash_equals(hash_hmac('sha256', (string)$Token1, $SecretKey), $Token2)) {\n      $sessionDigits = str_replace('_', '', (string)$Date);\n      $TokensAreValid = TRUE; }
+Expect: 2.7
+
+FAULT E163
+Suite: test_sessions
+Measures: the logfile is named for the day a session began, so one day's requests write in several
+File: Resources/Kernel/kernel.php
+Find: 'HRC2-LOG|'.$dailyContext
+Replace: 'HRC2-LOG|'.$sessionContext
+Expect: 2.4
+
+FAULT E164
+Suite: test_sessions
+Measures: a name a workflow's step gives is counted in bytes, so 22 characters of Japanese are too many
+File: Resources/Engine/Cores/workflowCore.php
+Find: }$/Dsu', $candidateText) === 1);
+Replace: }$/Ds', $candidateText) === 1);
+Expect: 3.1
+
+FAULT E165
+Suite: test_sessions
+Measures: a name of 64 emoji is taken, & no disk can keep it
+File: Resources/Engine/Cores/workflowCore.php
+Find: textIsWithin($optionValue, 64) && strlen($optionValue) <= 240 &&
+Replace: textIsWithin($optionValue, 64) &&
+Expect: 3.3
+
+FAULT E166
+Suite: test_sessions
+Measures: a Glob is counted in bytes
+File: Resources/Engine/Cores/workflowCore.php
+Find: textIsWithin($filterEntry['Glob'], 128)
+Replace: strlen($filterEntry['Glob']) <= 128
+Expect: 3.5
+
+FAULT E167
+Suite: test_sessions
+Measures: one file that is gone ends a request for several
+File: Resources/Engine/engine.php
+Find:         warningEntry('The file '.$file.' is not in this session & was refused.'); } }
+Replace:         errorEntry('The file '.$Pathname.' failed second stage validation!', 14002, TRUE); } }
+Expect: 6.1
+
+FAULT E168
+Suite: test_sessions
+Measures: a copy an earlier request staged stands for a file that is gone
+File: Resources/Engine/engine.php
+Find: $neededPathname = $copy ? $OldPathname : $Pathname;
+Replace: $neededPathname = ($copy && !file_exists($Pathname)) ? $OldPathname : $Pathname;
+File: Resources/Engine/engine.php
+Find:     else if ($copy) {\n      if ($Verbose) logEntry('Copying file '
+Replace:     else if ($copy && file_exists($OldPathname)) {\n      if ($Verbose) logEntry('Copying file '
+Expect: 4.5
+
+FAULT E169
+Suite: test_sessions
+Measures: a stale staged copy that cannot be deleted ends a request for several
+File: Resources/Engine/engine.php
+Find: errorEntry('Could not delete stale file '.$Pathname.'!', 14001, FALSE); }
+Replace: errorEntry('Could not delete stale file '.$Pathname.'!', 14001, TRUE); }
+Expect: 4.7
+
+FAULT E170
+Suite: test_sessions
+Measures: a file is left out of a request & nobody is told which
+File: Resources/Engine/engine.php
+Find:   if (!$FileIsVerified) $FilesLeftOut[] = (string)$file;
+Replace:   if (FALSE) $FilesLeftOut[] = (string)$file;
+Expect: 6.1
+
+FAULT E171
+Suite: test_sessions
+Measures: a file one operation left out is named by every operation after it
+File: Resources/Engine/engine.php
+Find:   $FilesLeftOut = array();\n  return $LeftOutNames; }
+Replace:   return $LeftOutNames; }
+Expect: 4.4
+
+FAULT E172
+Suite: test_sessions
+Measures: a result's name loses every part that begins as its file's extension does
+File: Resources/Engine/engine.php
+Find: trim((string)pathinfo((string)$file, PATHINFO_FILENAME), '.')
+Replace: trim(str_replace('.'.$OldExtension, '', $file), '.')
+Expect: 7.1
+
+FAULT E173
+Suite: test_sessions
+Measures: a request's folders are made before the sweep, which then takes them from under it
+File: Resources/Engine/engine.php
+Find:   list ($sessionsAreSwept, $thresholdMinutes) = resolveDeleteThreshold();\n  if (!$sessionsAreSwept) {\n    if ($Verbose) logEntry('--File Deletion Age Threshold-- is 0, so files are kept forever
+Replace:   verifyRequiredDirs();\n  list ($sessionsAreSwept, $thresholdMinutes) = resolveDeleteThreshold();\n  if (!$sessionsAreSwept) {\n    if ($Verbose) logEntry('--File Deletion Age Threshold-- is 0, so files are kept forever
+File: Resources/Engine/engine.php
+Find:   list ($requiredDirsExist, $RequiredDirs, $requiredDirsVerified) = verifyRequiredDirs();
+Replace:   $requiredDirsExist = TRUE;
+Expect: 5.8
+
+FAULT E174
+Suite: test_sessions
+Measures: a conversion's answer says nothing of a file it left out
+File: convertCore.php
+Find:         foreach (leftOutNoticeLines() as $LeftOutLine) print($LeftOutLine.$Lol);\n        if (!$ConversionComplete) errorEntry('Conversion Failed!', 21, TRUE);
+Replace:         if (!$ConversionComplete) errorEntry('Conversion Failed!', 21, TRUE);
+Expect: 6.1
+
+FAULT E175
+Suite: test_sessions
+Measures: a download with one file gone is told as one that failed, though the others were staged
+File: convertCore.php
+Find: $DownloadComplete = ($filesStaged > 0 or $filesAttempted === 0);
+Replace: $DownloadComplete = ($filesStaged === $filesAttempted);
+Expect: 6.3
+
+FAULT E176
+Suite: test_sessions
+Measures: a name is printed among markup as it is
+File: convertCore.php
+Find: data-kind="left-out" data-file="'.str_replace('!', '&#33;', htmlspecialchars((string)$fileName, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')).'"
+Replace: data-kind="left-out" data-file="'.(string)$fileName.'"
+Expect: 4.9
+
+FAULT E177
+Suite: test_sessions
+Measures: a result named 0 is given no path, because PHP reads its name as false
+File: Resources/Engine/engine.php
+Find: if ((string)$UserFilename !== '' && $UserExtension) {
+Replace: if ($UserFilename && $UserExtension) {
+Expect: 4.1
+
+
+# A sandbox where a part of /proc is covered, as in a container, & what an administrator of one is told.
+
+FAULT E178
+Suite: test_container
+Measures: a sandbox is asked to share the /proc here before it is asked for one of its own
+File: Resources/Engine/engine.php
+Find: foreach (array($ownProc, $sharedProc) as $procChoice) foreach (
+Replace: foreach (array($sharedProc, $ownProc) as $procChoice) foreach (
+Expect: 1.1
+
+FAULT E179
+Suite: test_container
+Measures: one bubblewrap is asked both ways before the next is asked for a /proc of its own
+File: Resources/Engine/engine.php
+Find: foreach (array($ownProc, $sharedProc) as $procChoice) foreach ($candidateBinaries as $candidateLabel => $candidateBinary) {
+Replace: foreach ($candidateBinaries as $candidateLabel => $candidateBinary) foreach (array($ownProc, $sharedProc) as $procChoice) {
+Expect: 1.3
+
+FAULT E180
+Suite: test_container
+Measures: an attempt that was cut short is taken for a refusal, so a sandbox shares the /proc here for it
+File: Resources/Engine/engine.php
+Find:  or ($procChoice === $sharedProc && $ProbeWasInterrupted)) continue;
+Replace: ) continue;
+Expect: 3.6
+
+FAULT E181
+Suite: test_container
+Measures: the /proc a sandbox shares can be written in it
+File: Resources/Engine/engine.php
+Find: $SharedProc = ' --ro-bind /proc /proc';
+Replace: $SharedProc = ' --bind /proc /proc';
+Expect: 2.6
+
+FAULT E182
+Suite: test_container
+Measures: a tool is given a /proc of its own, whatever the launcher found
+File: Resources/Engine/engine.php
+Find:       .$procFlags\n      .$kernelSettingsFlag
+Replace:       .' --proc /proc'\n      .$kernelSettingsFlag
+Expect: 2.4
+
+FAULT E183
+Suite: test_session_files
+Measures: a render is given a /proc of its own, whatever the launcher found
+File: Resources/Pipelines/Scad/pipeline.php
+Find:       .$procFlags\n
+Replace:       .' --proc /proc'\n
+Expect: 3.9
+
+FAULT E184
+Suite: test_container
+Measures: a tool that shares the /proc here runs as the account the server runs as
+File: Resources/Engine/engine.php
+Find: if ($procChoice === $sharedProc) $userNamespaceLocks[] = ' --unshare-user';
+Replace: if (FALSE) $userNamespaceLocks[] = ' --unshare-user';
+Expect: 2.3
+
+FAULT E185
+Suite: test_container
+Measures: a tool's account is chosen twice where its sandbox is built inside a mount of a size
+File: Resources/Engine/engine.php
+Find:  && strpos((string)$sandboxLauncher, ' --unshare-user') === FALSE) $ScratchLauncher
+Replace: ) $ScratchLauncher
+Expect: 2.10
+
+FAULT E186
+Suite: test_container
+Measures: -v says nothing of a /proc that is shared
+File: Resources/Engine/engine.php
+Find: if ($procFlags !== $ownProc) print(
+Replace: if (FALSE) print(
+Expect: 4.1
+
+FAULT E187
+Suite: test_container
+Measures: in a container the warning names -fp, which cannot let one build a sandbox
+File: Resources/Engine/engine.php
+Find: else if ($RunningInContainer) $commandHint = ' '.describeContainerSandbox();
+Replace: else if (FALSE) $commandHint = ' '.describeContainerSandbox();
+Expect: 3.2
+
+FAULT E188
+Suite: test_container
+Measures: a container whose host restricts user namespaces is told to go without a profile
+File: Resources/Engine/engine.php
+Find: if ($RunningInContainer && namespaceRestriction() === '1') $ContainerAdvice
+Replace: if (FALSE) $ContainerAdvice
+Expect: 3.3
+
+FAULT E189
+Suite: test_container
+Measures: the kernel check names a capability that builds no sandbox
+File: Resources/Engine/Cores/environmentCore.php
+Find: 'This is a HOST setting. '.describeContainerSandbox()
+Replace: 'This is a HOST setting. Correct it on the host, or run this container with --cap-add SYS_ADMIN.'
+Expect: 5.1
+
+FAULT E190
+Suite: test_container
+Measures: the reason a bubblewrap was refused the second time is not given
+File: Resources/Engine/engine.php
+Find: if (!isset($refusedReasons[$candidateLabel]) or $refusedReasons[$candidateLabel] !== $refusedReason) array_push(
+Replace: if (!isset($refusedReasons[$candidateLabel])) array_push(
+Expect: 3.5
+
+FAULT E191
+Suite: test_container
+Measures: one reason is given twice
+File: Resources/Engine/engine.php
+Find: if (!isset($refusedReasons[$candidateLabel]) or $refusedReasons[$candidateLabel] !== $refusedReason) array_push(
+Replace: array_push(
+Expect: 3.1
+
+FAULT E192
+Suite: test_container
+Measures: -v says a container builds no sandbox, & not how one is started that does
+File: Resources/Engine/engine.php
+Find: 'FAILED, not functional'.($containerAdvice === '' ? '' : '. '.$containerAdvice)
+Replace: 'FAILED, not functional'
+Expect: 4.3
+
+FAULT E193
+Suite: test_container
+Measures: the environment check says a container builds no sandbox, & not how one is started that does
+File: Resources/Engine/engine.php
+Find: ).($containerAdvice === '' ? '' : ' '.$containerAdvice));
+Replace: ));
+Expect: 4.4
+
+FAULT E194
+Suite: test_container
+Measures: an error's description names no option a container can be started with
+File: Documentation/ERROR_DESCRIPTIONS.txt
+Find:   Container runtimes also block what bubblewrap requires. In Docker, start the container with\n  --security-opt seccomp=unconfined --security-opt apparmor=unconfined .
+Replace:   Container runtimes also block what bubblewrap requires. In Docker, use a seccomp profile that permits unshare.
+Expect: 5.3
+
+FAULT E195
+Suite: test_container
+Measures: the document says less of what a tool can see in a shared /proc than a tool can
+File: Documentation/ABOUT_NETWORK_ISOLATION.txt
+Find: command line, the mounts & the connections of every other process there
+Replace: command line of every other process there
+Expect: 2.7

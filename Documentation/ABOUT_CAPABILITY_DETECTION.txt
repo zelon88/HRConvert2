@@ -10,12 +10,11 @@ APPLICATION INFORMATION ...
 The HRProprietary Engine provides a coherent application environment. It is bundled with an application rather than installed beside one.
 
 FILE INFORMATION ...
-v3.8.8.
+v3.8.8ur.
 This plain text file describes how HRConvert2 finds out what its dependencies can actually do, and what it does with the answer.
 
 HARDWARE REQUIREMENTS ...
-This application requires at least a Raspberry Pi Model B+ or greater.
-This application will run on just about any x86 or x64 computer.
+See the application's README, where its requirements are kept & checked.
 
 DEPENDENCY REQUIREMENTS ...
 Capability detection requires nothing this application does not already require. Every dependency that cannot answer is handled, and most of them cannot.
@@ -50,8 +49,8 @@ and read what ImageMagick offers as readable formats.
 MSL is a scripting language ImageMagick executes. The three URL handlers fetch a remote
 address without passing through addressMayBeReached, dnsLookup, isPubliclyRoutableIP, or any other
 guard this application owns. A design that let detection add formats would have made all
-four uploadable, because $Allowed is built from the accepted format arrays and verifyFile()
-gates on $Allowed. A tool's own opinion of itself is a filter. It is never a source.
+four uploadable, because $Allowed is built from the accepted format arrays and the Engine's
+verifyFile() gates on it. A tool's own opinion of itself is a filter. It is never a source.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

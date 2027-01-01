@@ -1,5 +1,5 @@
 <?php
-// HRProprietary Engine v5.1.7. The suite of what the LaTeX & OCR pipelines take from a converter, & of what the shared LibreOffice
+// HRProprietary Engine v5.1.7ur. The suite of what the LaTeX & OCR pipelines take from a converter, & of what the shared LibreOffice
 // module copies, from v5.1.7, & of the pages the OCR pipeline reads, Purple_Team NCR-0040.
 //
 //   sudo bash Documentation/Build/Tests/contained.sh php Documentation/Build/Tests/test_pipeline_output-cli.php
@@ -16,6 +16,8 @@
 // makes are two filesystems.
 // The OCR pipeline is HRConvert2 v4.4.9's, taken whole, & it reads a scan by a rule of its own: a page that cannot be read ends the scan
 // with an error & nothing is handed on, & a scan pdftotext left nothing usable of is read page by page.
+// From HRConvert2 v4.5.1 each tool writes in a folder the Engine makes for that run, & what is made is placed in the user's folder by the Engine, under
+// the next free name where something took the one chosen in between. Until then what took it was replaced.
 //
 // It removes nothing but what the pipelines themselves remove. Every file it writes is beneath its scratch folders.
 
@@ -59,6 +61,7 @@ function notHere($functionName) { testStop($functionName.'() was reached, & this
 function verifiedToolPath(...$arguments) { notHere('verifiedToolPath'); }
 function verifiedToolVerdict(...$arguments) { notHere('verifiedToolVerdict'); }
 function makeWorkFolder(...$arguments) { notHere('makeWorkFolder'); }
+function makeSessionWorkFolder(...$arguments) { notHere('makeSessionWorkFolder'); }
 function runInWorkFolder(...$arguments) { notHere('runInWorkFolder'); }
 function removeWorkFolder(...$arguments) { notHere('removeWorkFolder'); }
 function sandboxCommand(...$arguments) { notHere('sandboxCommand'); }
@@ -103,13 +106,18 @@ function commandWords($command) {
 liftFunctions($kernelFile, array('getChildFunction', 'purgeSensitiveMemory', 'redeclare', 'sanitizeString', 'sanitize', 'getExtension', 'pathIsTrustedByRoot', 'findAccountDatabaseEntry', 'identifyRunningAccount', 'folderIsHeldForRoot', 'readFileWithoutFollowing'), array());
 liftFunctions($kernelFile, array('temporaryPathBeside', 'writeFileWithoutFollowing', 'copyFileWithoutFollowing'), array('rename', 'unlink'));
 liftFunctions($engineFile, array('is_dir_empty', 'cleanFolderTree', 'cleanFiles'), array('unlink', 'rmdir'));
+$ConvertLoc = makeFolder(scratchPath('days'), 0700);
+if (liftToolFolders($tree)) {
+  eval('function applicationSetting($name, $default) { return $default; } function extensionIsHandled($extension) { return TRUE; }');
+  liftFunctions($engineFile, array('placeSessionFile', 'extensionIsDangerous', 'dangerousFileNames'), array('unlink', 'rename')); }
 liftFunctions($pipelineCoreFile, array('pipelineCommandWasStopped', 'pipelineCommandWasInterrupted', 'discardInterruptedOutput', 'pipelineOutputIsUsable'), array('unlink'));
-standInFor('tex', array('verifiedToolPath', 'verifiedToolVerdict', 'makeWorkFolder', 'runInWorkFolder', 'removeWorkFolder', 'sandboxCommand', 'pipelineRetryIsDue', 'resolveConversionRuntime'));
-liftFunctionsInto('tex', $latexFile, array('latexFirstError', 'latexNeedsRerun', 'typesetLaTeX'), array('unlink', 'rename'));
+liftSandboxRefusals('', $tree);
+standInFor('tex', array('verifiedToolPath', 'verifiedToolVerdict', 'makeWorkFolder', 'makeSessionWorkFolder', 'runInWorkFolder', 'removeWorkFolder', 'sandboxCommand', 'pipelineRetryIsDue', 'resolveConversionRuntime'));
+liftFunctionsInto('tex', $latexFile, array_merge(array('latexFirstError', 'latexNeedsRerun', 'typesetLaTeX'), functionsHeld($latexFile, array('stageLaTeXPass'))), array('unlink', 'rename'));
 standInFor('ocr', array('verifiedToolPath', 'verifyFile', 'imageMagickDecoder', 'sandboxCommand', 'sandboxWasBuilt', 'runPipelineCommand', 'resolveConversionRuntime', 'convertWithLibreOffice', 'verifyDocumentConversionEngine', 'runVirusScan'));
 liftFunctionsInto('ocr', $workFolderFile, array('makeWorkFolder', 'makeSessionWorkFolder', 'removeWorkFolder'), array());
 liftFunctionsInto('ocr', $decodersFile, array('readPdfPageCount'), array());
-liftFunctionsInto('ocr', $ocrFile, array('runOcrTool', 'readScanPages', 'ocrFiles'), array('unlink', 'rename'));
+liftFunctionsInto('ocr', $ocrFile, array_merge(array('runOcrTool', 'readScanPages', 'ocrFiles'), functionsHeld($ocrFile, array('runOcrOffice'))), array('unlink', 'rename'));
 liftFunctionsInto('loinput', $libreOfficeFile, array('makeLibreOfficeInput'), array());
 standInFor('lo', array('locateDependency', 'makeLibreOfficeInput', 'sanitizeDocumentLinks', 'sandboxCommand', 'sandboxWasBuilt', 'removeLibreOfficeProfile'));
 liftFunctionsInto('lo', $libreOfficeFile, array('convertWithLibreOffice'), array('exec', 'rename'));
@@ -136,6 +144,7 @@ function typesetOnce($pdfLeft, $logLeft, $otherFilesystem) {
   setHooks(array(
     'verifiedToolPath' => function ($arguments, $count) { return array('answer', '/stand/in/xelatex'); },
     'makeWorkFolder' => function ($arguments, $count) use ($workFolder) { return array('answer', array(TRUE, $workFolder)); },
+    'makeSessionWorkFolder' => function ($arguments, $count) use ($workFolder) { return array('answer', array(TRUE, $workFolder)); },
     'sandboxCommand' => function ($arguments, $count) { return array('answer', array(TRUE, $arguments[0])); },
     'pipelineRetryIsDue' => function ($arguments, $count) { return array('answer', $count === 1); },
     'removeWorkFolder' => function ($arguments, $count) { return array('answer', TRUE); },
@@ -181,13 +190,14 @@ check('1.6 a log TeX leaves as a link to a file that asks for one is not read, &
 // what a tool leaves in the place of what it writes, or what takes the name the text is given while the first page is drawn. Gives back the three values, what ImageMagick & Tesseract were asked to read, what
 // LibreOffice was handed each time, as whether it was a link & the text it held, & the user's folder, in that order.
 function ocrOnce($fileDescriptions, $method, $userExtension, $otherFilesystem) {
-  global $TestLog, $ConvertTempDir, $ConvertLoc, $outsideFolder, $secretPath, $writablePath, $caseNumber;
+  global $TestLog, $ConvertTempDir, $ConvertDir, $ConvertLoc, $outsideFolder, $secretPath, $writablePath, $caseNumber;
   $TestLog = array();
   $caseNumber++;
   $ConvertLoc = makeFolder(scratchPath('ocr-sessions-'.$caseNumber), 0700);
   $tempFolder = makeFolder(scratchPath('ocr-temp-'.$caseNumber), 0700);
   $userFolder = makeFolder(($otherFilesystem ? otherPath('ocr-user-'.$caseNumber) : scratchPath('ocr-user-'.$caseNumber)), 0700);
   $ConvertTempDir = $tempFolder.'/';
+  $ConvertDir = $userFolder.'/';
   $asked = array('ImageMagick' => 0, 'Tesseract' => array());
   $libreOfficeHanded = array();
   foreach ($fileDescriptions as $fileName => $fileDescription) writeScratchFile($tempFolder.'/'.$fileName, json_encode($fileDescription), 0600);
@@ -280,12 +290,13 @@ foreach (array(FALSE => 'its own', TRUE => 'another') as $otherFilesystem => $fi
   check($partNumber.'.4 a link pdftotext leaves as the text is not handed to LibreOffice either, which is handed the text of the scan\'s own pages', $libreOfficeHanded === array(array(FALSE, pagesRead(array(1, 2, 3)))),
     json_encode($libreOfficeHanded).' '.implode(' | ', $TestLog));
   check($partNumber.'.5 & what every link led to is as it was', whatIsAt($secretPath) === 'a file holding '.json_encode('! a line that is not the conversion\'s'), whatIsAt($secretPath));
-  // The core chose the text's name while it was free. Something that took it since is replaced as a name & never opened.
+  // The core chose the text's name while it was free. Something that took it since is never opened. The text is read by the name it says it was given.
   foreach (array('.6' => 'a link to a file', '.7' => 'a link that leads nowhere') as $checkNumber => $whatIsThere) {
     list ($threeValues, $asked, $libreOfficeHanded, $userFolder) = ocrOnce(array('scan.pdf' => scanned(2, $whatIsThere.' at its name')), 2, 'txt', (bool)$otherFilesystem);
+    $placedText = $userFolder.'/'.basename((string)field(field($threeValues, 2), 0));
     check($partNumber.$checkNumber.' the text is placed as a plain file where '.$whatIsThere.' took its name in between, & nothing is written or made where that leads', field($threeValues, 0) === TRUE
-      && whatIsAt($userFolder.'/scan.txt') === 'a file holding '.json_encode(pagesRead(array(1, 2))) && whatIsAt($writablePath) === 'a file holding '.json_encode('written by nobody here') && whatIsAt($outsideFolder.'/nothing.txt') === 'nothing',
-      whatIsAt($userFolder.'/scan.txt').' '.whatIsAt($writablePath).' '.whatIsAt($outsideFolder.'/nothing.txt').' '.implode(' | ', $TestLog)); } }
+      && whatIsAt($placedText) === 'a file holding '.json_encode(pagesRead(array(1, 2))) && whatIsAt($writablePath) === 'a file holding '.json_encode('written by nobody here') && whatIsAt($outsideFolder.'/nothing.txt') === 'nothing',
+      whatIsAt($placedText).' '.whatIsAt($writablePath).' '.whatIsAt($outsideFolder.'/nothing.txt').' '.implode(' | ', $TestLog)); } }
 
 
 // Part 4. The shared LibreOffice module. LibreOffice reads a copy of its input, & never one a link leads to.

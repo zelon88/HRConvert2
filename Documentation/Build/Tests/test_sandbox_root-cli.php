@@ -1,5 +1,5 @@
 <?php
-// HRProprietary Engine, from v5.1.6. The suite of the sandbox root builds. Where root builds it, sandboxCommand() binds /proc/sys read
+// HRProprietary Engine, from v5.1.6ur. The suite of the sandbox root builds. Where root builds it, sandboxCommand() binds /proc/sys read
 // only over the /proc it makes, & a sandbox any other account builds is built as before.
 //
 //   sudo bash Documentation/Build/Tests/contained-install.sh php Documentation/Build/Tests/test_sandbox_root-cli.php
@@ -71,6 +71,9 @@ liftFunctions($tree.'/Resources/Kernel/kernel.php', array('getChildFunction', 'p
 standInFor('rs', array('verifySandboxLauncher', 'sandboxScratchFlags', 'sandboxIdentityFlags', 'sandboxProfileAsks', 'sandboxAccountFlags', 'sandboxProfileFlags', 'sandboxOverlayFlags', 'sandboxIsRequired', 'sandboxRequiredProfiles', 'limitCommand', 'sandboxWasBuilt'));
 // What a sandbox's scratch folders may hold is test_folders-cli.php's to ask, from v5.1.7, so its answer here is a stand-in's.
 liftFunctionsInto('rs', $engineFile, array('sandboxSealFlags', 'sandboxCommand'), array());
+liftSandboxRefusals('', $tree);
+// Whether a folder is one a tool may be handed is test_tool_folders-cli.php's to ask, from HRConvert2 v4.5.1, so each may be here.
+eval('namespace rs; function handToolFolder($folderPath) { return TRUE; }');
 // The launcher is this machine's bubblewrap, a sandbox is required, & the command comes back unlimited, so it is run as it was built.
 setHooks(array(
   'verifySandboxLauncher' => function ($arguments, $count) use ($Bubblewrap) { return array('answer', array($Bubblewrap, escapeshellarg($Bubblewrap), FALSE, FALSE, 'size', ' --proc /proc')); },

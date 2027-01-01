@@ -114,36 +114,31 @@ $DeleteDevelopmentDocumentation = FALSE;
 // /   Default is TRUE.
 $MaintainHTAccess = TRUE;
 // /  --Require Sandbox--
-// /   Whether a conversion that cannot be isolated is refused or run unprotected.
-// /   A conversion dependency parses an untrusted file & most of them have a history of
-// /   memory corruption bugs. Bubblewrap bounds what a successful exploit can reach.
-// /   If set to TRUE, a server without a working sandbox refuses every conversion that
-// /   depends on one.
-// /   If set to FALSE, those conversions run unprotected & every one writes a warning,
-// /   except those whose sandbox profile sets RequireSandbox, which are refused either way.
-// /   Such a tool reads a file an upload names, which is no bug this setting can accept.
+// /   Whether a conversion or a scan is refused where no sandbox can be built for its tool, or has it run without one.
+// /   Each tool parses an untrusted file, & most of them have a history of memory corruption bugs. Bubblewrap bounds
+// /   what a successful exploit can reach.
+// /   If set to TRUE, a server without a working sandbox refuses every conversion & every scan that runs a tool.
+// /   If set to FALSE, their tools run there without one, & every run writes a warning.
+// /   THAT COMPROMISES THE HOST'S SECURITY. A tool's folder of its own holds nothing back without a sandbox. A file
+// /   crafted to take over a converter then runs with everything the application can reach, every user's files, its
+// /   settings & data, & the network.
+// /   A tool whose sandbox profile sets RequireSandbox is refused either way, because it reads a file an upload names,
+// /   which is no bug this setting can accept.
+// /   A server that can build a sandbox always uses one. Where it cannot, the fix is to install or repair Bubblewrap, as
+// /   README.md says, & not this setting.
 // /   In a container this setting is not read. --Require Sandbox On Docker-- decides there.
 // /   Run -v to see whether this server has a working sandbox.
 // /   Valid options are TRUE or FALSE.
 // /   Default is TRUE.
 $RequireSandbox = TRUE;
 // /  --Require Sandbox On Docker--
-// /   Whether a conversion that cannot be isolated is refused when running in a container.
-// /   This is the container equivalent of --Require Sandbox-- & exists because a container
-// /   cannot build a sandbox at all unless it was started with the correct options.
-// /   Outside a container this setting is not read. --Require Sandbox-- decides there.
-// /   Bubblewrap builds its sandbox from unprivileged user namespaces, & Docker's default
-// /   seccomp & AppArmor profiles both block what that requires.
-// /   A container started normally therefore has NO working sandbox, & requiring one would
-// /   mean refusing every conversion that depends on one.
-// /   If set to FALSE, a container without a working sandbox runs conversions unprotected,
-// /   except those whose sandbox profile sets RequireSandbox, for the reason given above.
-// /   Every one of them writes a warning unless --Throw Sandbox Warning-- is disabled.
-// /   If set to TRUE, a container without a working sandbox refuses those conversions,
-// /   which matches the behaviour of a bare metal installation.
-// /   A container that CAN build a sandbox always gets one. This setting only decides what
-// /   happens when it cannot.
-// /   To give a container a working sandbox, start it with the following options.
+// /   Whether a conversion or a scan is refused in a container where no sandbox can be built for its tool, or has it run
+// /   without one.
+// /   This is the container equivalent of --Require Sandbox--. Outside a container it is not read, & --Require Sandbox--
+// /   decides there.
+// /   Bubblewrap builds its sandbox from unprivileged user namespaces, & Docker's default seccomp & AppArmor profiles
+// /   both block what that requires. A container started normally therefore has NO working sandbox.
+// /   To give a container one, start it as README.md says, with the following options.
 // /     --security-opt seccomp=unconfined
 // /     --security-opt apparmor=unconfined
 // /   No capability is needed, & --cap-add SYS_ADMIN does not build one.
@@ -152,11 +147,21 @@ $RequireSandbox = TRUE;
 // /   profile of its own, named in the place of unconfined.
 // /   Documentation/ABOUT_NETWORK_ISOLATION.txt gives one, says what each option takes away
 // /   & what a tool can see from inside a sandbox built in a container.
+// /   If set to TRUE, a container without a working sandbox refuses every conversion & every scan that runs a tool, as a
+// /   server does. Where --Virus Scanning-- is TRUE & --User Virus Scanning-- FALSE, every upload is scanned as it arrives.
+// /   That scan is refused with the rest, & an upload nothing scanned is not kept.
+// /   The page, the log & -v each say why, & how the container is started.
+// /   If set to FALSE, their tools run there without one, & every run writes a warning unless --Throw Sandbox Warning-- is
+// /   FALSE. A tool whose sandbox profile sets RequireSandbox is refused either way, for the reason given above.
+// /   THAT COMPROMISES THE HOST'S SECURITY. A tool's folder of its own holds nothing back without a sandbox. A file
+// /   crafted to take over a converter then runs with everything the application can reach, every user's files, its
+// /   settings & data, & the network.
+// /   A container that can build a sandbox always uses one. Where it cannot, the fix is how it is started, & not this setting.
 // /   Run -v inside the container to see whether a sandbox works.
 // /   The container is detected automatically, by any one signal only a container leaves.
 // /   Valid options are TRUE or FALSE.
-// /   Default is FALSE.
-$RequireSandboxOnDocker = FALSE;
+// /   Default is TRUE, from HRConvert2 v4.5.1. It was FALSE until then, & an installation keeps what its config.php sets.
+$RequireSandboxOnDocker = TRUE;
 // /  --Require Current Dependency Approvals--
 // /   Whether a pipeline is offered only while its record approves everything it runs.
 // /   Each pipeline's folder holds a DEPENDENCY_APPROVALS.txt, a record of the dependencies it runs that says, for each one,
@@ -174,25 +179,24 @@ $RequireSandboxOnDocker = FALSE;
 // /   Default is FALSE.
 $RequireCurrentDependencyApprovals = FALSE;
 // /  --Throw Sandbox Warning--
-// /   Whether an unprotected conversion writes a warning to the log.
-// /   A conversion runs unprotected only when bubblewrap is unavailable & --Require Sandbox--
-// /   is FALSE, which is a state the administrator chose deliberately.
-// /   If set to TRUE, every such conversion writes a warning. A busy server on which the
+// /   Whether a tool run without a sandbox writes a warning to the log.
+// /   One runs so only where no sandbox can be built & an administrator has turned --Require Sandbox-- off, or
+// /   --Require Sandbox On Docker-- in a container. Each of the two says what that costs.
+// /   If set to TRUE, every such run writes a warning. A busy server on which the
 // /   sandbox is permanently unavailable will produce one per conversion.
 // /   If set to FALSE, those warnings are suppressed. The state is still reported by
 // /   -v & is still recorded once at startup.
-// /   This does NOT suppress the refusal that occurs when --Require Sandbox-- is TRUE.
-// /   A refusal is a failure & is always reported.
+// /   This does NOT suppress a refusal. A refusal is a failure & is always reported.
 // /   Valid options are TRUE or FALSE.
 // /   Default is TRUE.
 $ThrowSandboxWarning = TRUE;
 // /  --Stream Duration Timeout--
 // /   Set the maximum amount of time in minutes that FFMPEG will stream a file from a streaming provider for a user.
 // /   This setting must be lower than the PHP execution timer. -fp writes one two minutes longer, so run -fp once this is changed.
-// /   This setting must be lower than the --File Deletion Age Threshold-- located in the ---General Information--- section of this config.php file.
+// /   It may be longer than the --File Deletion Age Threshold--, from v4.5.1, because a session is not swept while something works in it.
 // /   This setting is costly because it requires FFMPEG & the application to both maintain dedicated threads for the duration of the users stream.
 // /   On popular public facing servers, setting this too high can result in the server becoming overwhelmed by on-going streams.
-// /   Valid options are integers greater than 1, but not more than the PHP execution time or the --File Deletion Age Threshold--.
+// /   Valid options are integers greater than 1, but not more than the PHP execution time.
 // /   This option MUST be set higher than 0.
 // /   Default is 15.
 $StreamWatchTimeout = 15;
@@ -241,8 +245,8 @@ $MaxStreamInspectionFileSize = 8191;
 // /   Where kernel.apparmor_restrict_unprivileged_unconfined is 0, any local account can enter a profile that permits a
 // /   namespace by name, this one & the distribution's own among them. Setting it to 1 closes that for every profile, &
 // /   costs the application nothing, because its profile is attached by path rather than entered by name. Do so on a shared host.
-// /   Conversions will refuse where the copy does not work, unless --Require Sandbox-- is also FALSE.
-// /   Setting both to FALSE runs every conversion unprotected & is worse again.
+// /   Where the copy does not work conversions & scans are refused, & the fix is to repair it, as README.md says.
+// /   Turning --Require Sandbox-- off as well is no fix. It has every tool that may run without a sandbox do so, & says what that costs.
 // /   Valid options are TRUE or FALSE.
 // /   Default is TRUE.
 $AllowUnprivilegedNamespaces = TRUE;
@@ -743,6 +747,7 @@ $EnableWorkflowBuilder = TRUE;
 $EnableWorkflowImportExport = TRUE;
 // /  --File Deletion Age Threshold--
 // /   Age in minutes of files to be deleted.
+// /   A session something is still working in is kept until that has ended, however old it is, from v4.5.1.
 // /   Set to 0 to keep files forever.
 // /   Valid options are integers 0 or larger.
 // /   Default is 60.
@@ -892,8 +897,11 @@ $MinimumPerConversionResources = '10,128';
 // /   Where two or more pipelines can convert a pair, --Maximum Fallback Runtime-- bounds every attempt at it together.
 // /   A command it stops is not attempted again, & whatever it had written is removed.
 // /   Set a type to 0 to give it no time limit.
-// /   With resource awareness on, the listener also reaps a worker that outlives --Default Expected
-// /   Runtime-- plus --Worker Stale Grace Period--. A command that worker started still ends here.
+// /   With resource awareness on, the listener ends a worker that outlives the time it was given. Each
+// /   command is given its type's figure as it begins, so the listener ends no worker before that command
+// /   ends here. It gives no more at once than --Maximum Expected Runtime--, so keep that no smaller than
+// /   the largest figure here. A type with a larger one, or with none, is held to that setting & --Worker
+// /   Stale Grace Period-- wherever the listener runs.
 // /   A type that is not listed falls back to --Default Per Conversion Runtime--.
 // /   An entry that cannot be read is reported & falls back to the default.
 // /   Valid keys are Document, Image, Video, Archive, Model, Scad, Drawing, SVG, OCR, Ebook, Scan,
@@ -968,6 +976,8 @@ $WorkerReapInterval = 15;
 // /  --Worker Stale Grace Period--
 // /   Seconds added to every expected runtime before a worker is considered stale.
 // /   A conversion that is merely slow should not be reaped, so keep this generous.
+// /   A command that uses all the time --Maximum Per Conversion Runtime-- allows it leaves its worker this
+// /   long to say so, clear up after it & go on, before the listener would end the worker too.
 // /   Valid options are integers 0 and larger.
 // /   Default is 60.
 $WorkerStaleGracePeriod = 60;
@@ -990,13 +1000,22 @@ $ReserveResourcePercentage = 20;
 // /   Default is 0.
 $MaxConcurrentWorkers = 0;
 // /  --Maximum Expected Runtime--
-// /   The longest runtime a worker may declare or extend to, in seconds.
-// /   A request above this is refused rather than truncated.
+// /   The longest runtime a worker may be given at once, in seconds.
+// /   A worker is given its time again before each command it runs, so this bounds one command of an
+// /   operation & not the whole of it, however many files or attempts the operation has.
+// /   Keep it no smaller than the largest figure in --Maximum Per Conversion Runtime--. A command whose
+// /   type may take longer than this runs for this long & --Worker Stale Grace Period--, & is then ended.
+// /   So is one whose type has no time limit there. The log names this setting where that ends one.
+// /   A request for more than this is given this, & is never refused for its time.
+// /   Until v4.5.1 this was 900, & an installation made before then keeps its own until it is changed.
+// /   Restart the listener once it is, because a running one goes by what it read as it started.
 // /   Valid options are integers greater than 0.
-// /   Default is 900.
-$MaxExpectedRuntime = 900;
+// /   Default is 7200.
+$MaxExpectedRuntime = 7200;
 // /  --Maximum Runtime Extensions--
-// /   How many times one worker may ask for more time before it is refused.
+// /   How many times one worker may ask for time on top of what it has before it is refused.
+// /   The time a worker is given before each command it runs is not an extension & is not counted, so
+// /   this shortens nothing --Maximum Per Conversion Runtime-- allows. Nothing here asks for an extension.
 // /   Valid options are integers 0 and larger.
 // /   Default is 3.
 $MaxRuntimeExtensions = 3;
@@ -1006,7 +1025,10 @@ $MaxRuntimeExtensions = 3;
 // /   Default is 10.
 $DefaultConversionCost = 10;
 // /  --Default Expected Runtime--
-// /   The runtime declared for a conversion that does not declare its own, in seconds.
+// /   The runtime a worker is given as it begins, & once more as a command it ran ends, in seconds.
+// /   It is for what the worker does itself. Each command it runs is given the figure its type has in
+// /   --Maximum Per Conversion Runtime--, so this bounds no conversion, & a file that would take longer
+// /   than this to copy is given longer. More than --Maximum Expected Runtime-- is treated as that.
 // /   Valid options are integers greater than 0.
 // /   Default is 120.
 $DefaultExpectedRuntime = 120;
@@ -1050,7 +1072,7 @@ $MaxWorkflowFiles = 100;
 // /  --Maximum Workflow Runtime--
 // /   The longest a workflow may run, in minutes. It is checked before each operation, & a workflow past it stops there.
 // /   An operation already running is left to finish, because a converter stopped part way leaves a broken file.
-// /   Keep it shorter than --File Deletion Age Threshold--, or a session may be swept while its workflow still runs.
+// /   A session is not swept while its workflow runs, however long that is, from v4.5.1.
 // /   Requires --Enable Workflows--.
 // /   Valid options are integers 1 and larger.
 // /   Default is 30.

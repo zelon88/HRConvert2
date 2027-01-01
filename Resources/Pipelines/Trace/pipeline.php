@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.1.7.
+// / v5.1.7ur.
 // / The Trace pipeline's converter. pipelineCore.php loads it only to dispatch a Trace conversion.
 // / Error block 46000 through 46006 belongs to this pipeline.
 // / Potrace & ImageMagick come from verifiedToolPath().
@@ -59,8 +59,10 @@ function traceFormatNames($inputExtension, $outputExtension) {
 // / Accepts the staged image, the decoder that reads it & the work folder, in that order.
 // / Returns whether the bitmap was made & its path, in that order. The path is empty where none was made.
 // / The image is copied into the work folder as source, & ImageMagick reads it there by the decoder named, takes its first frame, lays it on
-// / white so a transparent part reads as background, & writes it as an 8 bit grey PGM. Both files are named by name alone, so nothing a user
+// / white so a transparent part reads as background, & writes it as an 8 bit grey PGM. Both files have names of this pipeline's own, so nothing a user
 // / named reaches the command, & the decoder comes from traceFormatNames(), never from the file.
+// / ImageMagick writes the bitmap in a folder of its own inside the work folder, from HRConvert2 v4.5.1, & it is moved out for Potrace to read, so Potrace
+// / finds nothing else ImageMagick left. Until then ImageMagick could write beside the copy it read.
 // / The conversion runs under the policy this pipeline carries, exactly as an Image pipeline conversion runs under its own.
 // / The function is longer than most, so its first return value is its sanity check.
 function traceReduceImage($pathname, $imageDecoder, $workFolder) {
@@ -69,21 +71,22 @@ function traceReduceImage($pathname, $imageDecoder, $workFolder) {
   $BitmapWasMade = FALSE;
   $BitmapPath = '';
   $imageBinary = FALSE;
-  $commandMayRun = FALSE;
-  $sourcePath = $bitmapPath = $magickCommand = $policyFolder = $commandOutput = '';
+  $commandMayRun = $folderWasMade = FALSE;
+  $sourcePath = $bitmapFolder = $bitmapPath = $magickCommand = $policyFolder = $commandOutput = '';
   $policyVariables = array();
   $exitStatus = -1;
   $stopper = 0;
   $sleepTime = $SleepTimer;
   $sourcePath = $workFolder.$DirSep.'source';
-  $bitmapPath = $workFolder.$DirSep.'bitmap.pgm';
+  list ($folderWasMade, $bitmapFolder) = makeToolFolder($workFolder, 'bitmap');
+  $bitmapPath = $bitmapFolder.$DirSep.'bitmap.pgm';
   // / Locate & verify ImageMagick. A path is returned only when both succeeded.
   $imageBinary = verifiedToolPath('ImageMagick');
   if ($imageBinary === FALSE) errorEntry('The installed ImageMagick version is missing, unidentifiable, or too old, & Potrace reads only BMP & the PNM formats itself!', 46003, FALSE);
-  else if (!@copy($pathname, $sourcePath)) errorEntry('Could not stage '.basename((string)$pathname).' for tracing!', 46005, FALSE);
+  else if (!$folderWasMade or !@copy($pathname, $sourcePath)) errorEntry('Could not stage '.basename((string)$pathname).' for tracing!', 46005, FALSE);
   else {
     // / -delete 1--1 keeps the first frame of an animation or a multi page TIFF, & leaves an image of one frame as it is.
-    $magickCommand = escapeshellarg($imageBinary).' '.escapeshellarg($imageDecoder.':source').' -delete '.escapeshellarg('1--1').' -background white -alpha remove -alpha off -colorspace Gray -depth 8 bitmap.pgm';
+    $magickCommand = escapeshellarg($imageBinary).' '.escapeshellarg($imageDecoder.':').escapeshellarg($sourcePath).' -delete '.escapeshellarg('1--1').' -background white -alpha remove -alpha off -colorspace Gray -depth 8 '.escapeshellarg($bitmapPath);
     // / The policy folder is the sandbox's read only resource, & is named in MAGICK_CONFIGURE_PATH, as the Image pipeline names its own.
     $policyFolder = dirname(__FILE__).$DirSep.'Policy';
     if (is_file($policyFolder.$DirSep.'policy.xml')) $policyVariables = array('MAGICK_CONFIGURE_PATH' => $policyFolder);
@@ -93,7 +96,7 @@ function traceReduceImage($pathname, $imageDecoder, $workFolder) {
     // / The policy.xml the installed ImageMagick reads is covered too, wherever its build keeps it.
     if ($policyFolder !== '' && function_exists('coverResolvedImageMagickPolicy')) coverResolvedImageMagickPolicy('imagemagick');
     list ($commandMayRun, $magickCommand) = sandboxCommand($magickCommand, $sourcePath, $bitmapPath, FALSE, 'imagemagick', $policyFolder, $policyVariables);
-    if (!$commandMayRun) errorEntry('Bubblewrap is missing or non functional, so this image cannot be traced in isolation!', 46002, FALSE);
+    if (!$commandMayRun) errorEntry('Bubblewrap is missing or non functional, so this image cannot be traced in isolation! '.answerSandboxRefusal(46002), 46002, FALSE);
     else {
       if ($Verbose) logEntry('Reducing an image to a bitmap for tracing.');
       // / Attempt the reduction, & stop at the first attempt that leaves a bitmap. From v5.1.7 a converter that ran to its end
@@ -101,18 +104,19 @@ function traceReduceImage($pathname, $imageDecoder, $workFolder) {
       while (pipelineRetryIsDue($bitmapPath, $stopper, $exitStatus)) {
         // / If the last attempt failed, wait a moment before trying again.
         if ($stopper !== 0) sleep($sleepTime++);
-        list ($exitStatus, $commandOutput) = runInWorkFolder($magickCommand, $workFolder);
+        list ($exitStatus, $commandOutput) = runInWorkFolder($magickCommand, $bitmapFolder);
         // / Count the number of attempts to avoid infinite loops.
         $stopper++; }
       if ($Verbose && trim($commandOutput) !== '') logEntry('ImageMagick returned the following: '.$Lol.'  '.str_replace($Lol, $Lol.'  ', trim($commandOutput)));
       // / A bitmap is traced only where ImageMagick ended with 0, from v5.1.7. It ends with 1 where it could not make or write all of it, as
       // / where it has used the memory an image is allowed, & what it leaves then may be black.
-      if (!file_exists($bitmapPath) or @filesize($bitmapPath) === 0 or (int)$exitStatus !== 0) errorEntry('ImageMagick could not reduce '.basename((string)$pathname).' to a bitmap after '.$stopper.' attempt(s)!', 46004, FALSE);
+      if (!is_file($bitmapPath) or is_link($bitmapPath) or @filesize($bitmapPath) === 0 or (int)$exitStatus !== 0 or !@rename($bitmapPath, $workFolder.$DirSep.'bitmap.pgm')) errorEntry('ImageMagick could not reduce '.basename((string)$pathname).' to a bitmap after '.$stopper.' attempt(s)!', 46004, FALSE);
       else {
         $BitmapWasMade = TRUE;
-        $BitmapPath = $bitmapPath; } } }
+        $BitmapPath = $workFolder.$DirSep.'bitmap.pgm'; } } }
+  if ($folderWasMade) removeToolFolder($bitmapFolder);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $imageBinary, $commandMayRun, $sourcePath, $bitmapPath, $magickCommand, $policyFolder, $commandOutput, $policyVariables, $exitStatus, $stopper, $sleepTime, $pathname, $imageDecoder, $workFolder);
+  purgeSensitiveMemory($EnableMemoryProtection, $imageBinary, $commandMayRun, $folderWasMade, $sourcePath, $bitmapFolder, $bitmapPath, $magickCommand, $policyFolder, $commandOutput, $policyVariables, $exitStatus, $stopper, $sleepTime, $pathname, $imageDecoder, $workFolder);
   return array($BitmapWasMade, $BitmapPath); }
 // / -----------------------------------------------------------------------------------
 
@@ -144,8 +148,8 @@ function traceImages($pathname, $newPathname, $extension) {
     errorEntry('The Trace pipeline cannot read '.strtolower((string)pathinfo((string)$pathname, PATHINFO_EXTENSION)).' or cannot write '.strtolower((string)$extension).'!', 46006, FALSE); }
   else if ($potraceReadsImage) $bitmapPath = (string)$pathname;
   else {
-    // / An image Potrace cannot read is reduced in a folder of the conversion's own, beside the staged image.
-    list ($folderWasMade, $workFolder) = makeWorkFolder($pathname, 'trace');
+    // / An image Potrace cannot read is reduced in a folder of the conversion's own, beside the session's.
+    list ($folderWasMade, $workFolder) = makeSessionWorkFolder('trace');
     if (!$folderWasMade) errorEntry('Could not stage '.basename((string)$pathname).' for tracing!', 46005, FALSE);
     else list ($bitmapWasMade, $bitmapPath) = traceReduceImage($pathname, $imageDecoder, $workFolder);
     // / traceReduceImage() has logged why it made no bitmap.
@@ -156,7 +160,7 @@ function traceImages($pathname, $newPathname, $extension) {
     list ($commandMayRun, $potraceCommand) = sandboxCommand($potraceCommand, $bitmapPath, $newPathname, FALSE, 'potrace');
     if (!$commandMayRun) {
       $ConversionErrors = TRUE;
-      errorEntry('Bubblewrap is missing or non functional, so this image cannot be traced in isolation!', 46002, FALSE); }
+      errorEntry('Bubblewrap is missing or non functional, so this image cannot be traced in isolation! '.answerSandboxRefusal(46002), 46002, FALSE); }
     else {
       if ($Verbose) logEntry('Tracing an image.');
       // / Attempt the tracing, & stop at the first attempt that leaves a file. From v5.1.7 a converter that ran to its end

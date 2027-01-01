@@ -1,5 +1,5 @@
 <?php
-// HRProprietary Engine v5.2.1. The suite of a sandbox in a container, from v5.2.1: what the Engine builds where a part of /proc is covered, what
+// HRProprietary Engine v5.2.1ur. The suite of a sandbox in a container, from v5.2.1: what the Engine builds where a part of /proc is covered, what
 // a tool in it can see & do, & what an administrator is told. Purple_Team WO-0024, part 1 item 6, & NCR-0018.
 //
 //   bash Documentation/Build/Tests/assemble-example.sh /path/to/a/new/folder
@@ -61,6 +61,10 @@ standInFor('sb', array('locateDependency', 'privateBwrapPath', 'sandboxCopyIsJud
   'sandboxRequiredProfiles', 'sandboxWasBuilt', 'verifySystemdRun', 'resolveConversionRuntime'));
 liftFunctionsInto('sb', $engineFile, functionsHeld($engineFile, array('sandboxProcFlags', 'describeContainerSandbox', 'conversionTypeForProfile', 'parseConversionLimit', 'resolveConversionLimit', 'sandboxProfileAsks', 'sandboxMountLauncher',
   'sandboxScratchFlags', 'sandboxSealFlags', 'sandboxProfileFlags', 'sandboxAccountFlags', 'sandboxIdentityFlags', 'limitCommand', 'verifySandboxLauncher', 'sandboxCommand')), array('exec'));
+liftSandboxRefusals('sb', $tree);
+liftBudgetRequests($tree);
+// Whether a folder is one a tool may be handed is test_tool_folders-cli.php's to ask, from HRConvert2 v4.5.1, so each may be here.
+eval('namespace sb; function handToolFolder($folderPath) { return TRUE; }');
 $ownProc = ' --proc /proc';
 $sharedProc = ' --ro-bind /proc /proc';
 

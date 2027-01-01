@@ -500,7 +500,8 @@ gone unchanged for longer than it, so a file made again is kept for as long agai
 operation places, such as one extracted from an archive, is given the time it was placed, so the
 date an archive gave it does not count. Only plain files at the top of the folder are deleted. A
 folder a workflow is running in is left for the next sweep, so nothing is deleted from under a
-workflow. A file that cannot be deleted is counted in a warning. Until v4.2.3 no sweep removed
+workflow, & from HRConvert2 v4.5.1 so is one any other request works in. A file that cannot be deleted is
+counted in a warning. Until v4.2.3 no sweep removed
 anything a user kept. An application offers fewer lifetimes, or only Never, by naming them in
 $EngineFileLifetimes in its contract, from v5.0.0. HRCloud3 offers only Never. The sweep never
 reaches a library, whose trash keeps what is deleted for the days TrashLifetime names instead.

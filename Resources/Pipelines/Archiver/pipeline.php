@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.1.8.
+// / v5.1.8ur.
 // / The Archiver pipeline. pipelineCore.php loads it only to dispatch an Archive operation.
 // / Error block 4000 through 4006 belongs to this pipeline, & so does 13012.
 // / It also raises 13006, 13008, 13009 & 13010, which it shares with the Archive pipeline.
@@ -35,6 +35,22 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 
 
 // / -----------------------------------------------------------------------------------
+// / A function to place a finished archive in the session, from HRConvert2 v4.5.1.
+// / Accepts the archive's path & the name it is to have, in that order. Returns whether it was placed & the name it was placed under, in that order.
+// / A name taken since the archive was begun is passed over for the next free one, as placeSessionFile() decides.
+function placeFinishedArchive($workArchive, $archiveName) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $ArchiveWasPlaced = $nameWasRefused = FALSE;
+  $PlacedName = '';
+  list ($ArchiveWasPlaced, $PlacedName, $nameWasRefused) = placeSessionFile((string)$workArchive, (string)$archiveName);
+  if (!$ArchiveWasPlaced) errorEntry('Could not place the archive '.$archiveName.' in the session!', 4007, FALSE);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $nameWasRefused, $workArchive, $archiveName);
+  return array($ArchiveWasPlaced, $PlacedName); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to archive a selection of files.
 // / Accepts the files, the name of one archive for all of them, the archive format & a method, which is not read, in that order.
 // / Returns whether any file was archived, whether anything went wrong & the name of every archive it made, in that order.
@@ -52,16 +68,18 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / Every archiver runs through runPipelineCommand(), from v5.1.7. An archive one the time limit stopped or a signal ended was writing is
 // / removed by discardInterruptedOutput(), & is not offered. Where every file went into that archive, no file after it starts another under
 // / its name, because an archive quietly missing what went into it first is worse than none.
+// / An archive is made in a folder makeToolFolder() makes for it beside the session's, from HRConvert2 v4.5.1, & joins the session once it is whole. Each
+// / archiver is handed a new folder, & one that adds to an archive finds that archive in it & nothing else. Until then each wrote in the session itself.
 function archiveSelection($FilesToArchive, $UserFilename, $UserExtension, $Method) {
   // / Set variables.
   global $Verbose, $VirusScan, $Lol, $Lolol, $EnableMemoryProtection;
   $ArchiveComplete = $ArchiveErrors = $virusFound = $skip = $variableIsSanitized = FALSE;
   $fileIsVerified = $scanComplete = $sandboxIsAvailable = $anyFileSucceeded = $loopCheck = FALSE;
-  $archiveWasStarted = $archiveIsCut = FALSE;
+  $archiveWasStarted = $archiveIsCut = $folderWasMade = $folderIsReady = $archiveWasPlaced = FALSE;
   $exitStatus = 0;
   $sevenZipBinary = $rarBinary = $zipBinary = $tarBinary = $mkisofsBinary = FALSE;
   $clean = $copy = TRUE;
-  $returnData = $file = $pathname = $oldPathname = $oldExtension = $newPathname = $archiveCommand = $resolvedFilename = '';
+  $returnData = $file = $pathname = $oldPathname = $oldExtension = $newPathname = $archiveCommand = $resolvedFilename = $archiveFolder = $workArchive = $placedName = '';
   $scanFindings = array();
   $scannerUsed = '';
   $ArchivedFiles = array();
@@ -130,69 +148,91 @@ function archiveSelection($FilesToArchive, $UserFilename, $UserExtension, $Metho
       if (!$scanComplete) errorEntry('Could not perform a virus scan!', 4002, TRUE);
       if ($virusFound) errorEntry('Virus detected!', 4003, TRUE);
       if ($Verbose) logEntry('Virus scan complete.'); }
+    // / Give this file's archiver a folder. An archive that is only begun is made in one of its own, & one this file is added to is carried into a new one.
+    if ($clean) {
+      if ($folderWasMade) removeToolFolder($archiveFolder);
+      // / The values before them are shredded first, as redeclare() would, because a list() cannot pass through redeclare().
+      purgeSensitiveMemory($EnableMemoryProtection, $folderWasMade, $archiveFolder);
+      list ($folderWasMade, $archiveFolder) = makeToolFolder('', 'archiver');
+      redeclare($folderIsReady, $folderWasMade);
+      redeclare($workArchive, $archiveFolder.DIRECTORY_SEPARATOR.$resolvedFilename); }
+    else redeclare($folderIsReady, renewToolFolder($archiveFolder, array(basename($workArchive))));
     // / Select the archiver for the requested output format & confirm it is usable.
     // / Handle archiving of rar compatible files.
     if (in_array($UserExtension, $rararr)) {
       if ($rarBinary === FALSE) {
         $ArchiveErrors = TRUE;
         errorEntry('Rar output requires the rar utility, which is missing or too old!', 13012, FALSE); }
-      else $archiveCommand = escapeshellarg($rarBinary).' a -ep '.escapeshellarg($newPathname).' '.escapeshellarg($pathname); }
+      else $archiveCommand = escapeshellarg($rarBinary).' a -ep '.escapeshellarg($workArchive).' '.escapeshellarg($pathname); }
     // / Handle archiving of zip compatible files.
     else if (in_array($UserExtension, $ziparr)) {
       if ($zipBinary === FALSE) {
         $ArchiveErrors = TRUE;
         errorEntry('Zip is missing, unidentifiable, or too old!', 13010, FALSE); }
-      else $archiveCommand = escapeshellarg($zipBinary).' -j '.escapeshellarg($newPathname).' '.escapeshellarg($pathname); }
+      else $archiveCommand = escapeshellarg($zipBinary).' -j '.escapeshellarg($workArchive).' '.escapeshellarg($pathname); }
     // / Handle archiving of 7-Zip compatible files.
     else if (in_array($UserExtension, $tararr)) {
       if ($sevenZipBinary === FALSE) {
         $ArchiveErrors = TRUE;
         errorEntry('The installed 7-Zip version is missing, unidentifiable, or too old!', 13008, FALSE); }
-      else $archiveCommand = escapeshellarg($sevenZipBinary).' a '.escapeshellarg($newPathname).' '.escapeshellarg($pathname); }
+      else $archiveCommand = escapeshellarg($sevenZipBinary).' a '.escapeshellarg($workArchive).' '.escapeshellarg($pathname); }
     // / Handle archiving of mkisofs compatible files.
     else if (in_array($UserExtension, $isoarr)) {
       if ($mkisofsBinary === FALSE) {
         $ArchiveErrors = TRUE;
         errorEntry('Mkisofs is missing, unidentifiable, or too old!', 13009, FALSE); }
-      else $archiveCommand = escapeshellarg($mkisofsBinary).' -o '.escapeshellarg($newPathname).' '.escapeshellarg($pathname); }
+      else $archiveCommand = escapeshellarg($mkisofsBinary).' -o '.escapeshellarg($workArchive).' '.escapeshellarg($pathname); }
     // / Perform the archive operation inside a sandbox.
     // / An archiver reads a file the user supplied & writes a structure it controls, so it
     // / is isolated for the same reason every other dependency is.
-    if ($archiveCommand !== '') {
-      list ($sandboxIsAvailable, $archiveCommand) = sandboxCommand($archiveCommand, $pathname, $newPathname, FALSE, 'archive');
+    if ($archiveCommand !== '' && $folderIsReady) {
+      list ($sandboxIsAvailable, $archiveCommand) = sandboxCommand($archiveCommand, $pathname, $workArchive, FALSE, 'archive');
       if (!$sandboxIsAvailable) {
         $ArchiveErrors = TRUE;
-        errorEntry('Bubblewrap is missing or non functional, so this archive operation cannot be isolated!', 13006, FALSE); }
+        errorEntry('Bubblewrap is missing or non functional, so this archive operation cannot be isolated! '.answerSandboxRefusal(13006), 13006, FALSE); }
       else {
         list ($returnData, $exitStatus) = runPipelineCommand($archiveCommand);
-        discardInterruptedOutput($newPathname, $exitStatus);
+        discardInterruptedOutput($workArchive, $exitStatus);
         $archiveIsCut = pipelineCommandWasInterrupted($exitStatus); } }
     // / Log the output of the archive operation to the logfile, if it is not blank.
     if ($Verbose && trim($returnData) !== '') logEntry('The archiver returned the following: '.$Lol.'  '.str_replace($Lol, $Lol.'  ', str_replace($Lolol, $Lol, str_replace($Lolol, $Lol, trim($returnData)))));
     // / The output file is the only verdict on whether the operation produced anything.
-    if (!file_exists($newPathname)) {
+    if (!$folderIsReady or !file_exists($workArchive)) {
       $ArchiveErrors = TRUE;
       errorEntry('Could not archive file '.$pathname.' to '.$newPathname.'!', 4004, FALSE); }
     else {
       $loopCheck = TRUE;
       $archiveWasStarted = TRUE;
-      // / An archive several files went into is named once.
-      if (!in_array($resolvedFilename, $ArchivedFiles, TRUE)) $ArchivedFiles[] = $resolvedFilename;
-      if ($Verbose) logEntry('Archived file '.$pathname.' to '.$newPathname.'.'); }
-    // / An archive that was cut short is gone, so it is no longer named. Where every file was going into it, nothing that went in earlier
+      if ($Verbose) logEntry('Archived file '.$pathname.' to '.$newPathname.'.');
+      // / An archive of this file alone is whole, so it joins the session now. One several files go into is placed once the last has.
+      if ($UserFilename === '') {
+        // / The values before them are shredded first, as redeclare() would, because a list() cannot pass through redeclare().
+        purgeSensitiveMemory($EnableMemoryProtection, $archiveWasPlaced, $placedName);
+        list ($archiveWasPlaced, $placedName) = placeFinishedArchive($workArchive, $resolvedFilename);
+        if ($archiveWasPlaced) $ArchivedFiles[] = $placedName;
+        else {
+          $loopCheck = FALSE;
+          $ArchiveErrors = TRUE; } } }
+    // / An archive that was cut short is gone. Where every file was going into it, nothing that went in earlier
     // / is in an archive any more, so the request stops & reports that nothing was archived.
-    if ($archiveIsCut) {
-      $ArchivedFiles = array_values(array_diff($ArchivedFiles, array($resolvedFilename)));
-      if ($UserFilename !== '') {
-        $anyFileSucceeded = FALSE;
-        break; } }
+    if ($archiveIsCut && $UserFilename !== '') {
+      $anyFileSucceeded = FALSE;
+      break; }
     // / Record that at least one file in this request succeeded.
     // / $loopCheck is reset on every iteration, so without this the result would reflect
     // / only the LAST file rather than the whole request.
     if ($loopCheck) $anyFileSucceeded = TRUE; }
+  // / An archive several files went into is whole once the last has, & is named once.
+  if ($UserFilename !== '' && $anyFileSucceeded) {
+    list ($archiveWasPlaced, $placedName) = placeFinishedArchive($workArchive, basename($workArchive));
+    if ($archiveWasPlaced) $ArchivedFiles[] = $placedName;
+    else {
+      $anyFileSucceeded = FALSE;
+      $ArchiveErrors = TRUE; } }
+  if ($folderWasMade) removeToolFolder($archiveFolder);
   if ($anyFileSucceeded) $ArchiveComplete = TRUE;
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $archiveWasStarted, $archiveIsCut, $exitStatus, $archiveName, $resolvedFilename, $file, $rararr, $ziparr, $tararr, $isoarr, $pathname, $oldPathname, $newPathname, $scanComplete, $virusFound, $scanFindings, $scannerUsed, $returnData, $variableIsSanitized, $fileIsVerified, $oldExtension, $clean, $copy, $skip, $loopCheck, $anyFileSucceeded, $archiveCommand, $sandboxIsAvailable, $sevenZipBinary, $rarBinary, $zipBinary, $tarBinary, $mkisofsBinary, $FilesToArchive, $UserFilename, $UserExtension, $Method);
+  purgeSensitiveMemory($EnableMemoryProtection, $archiveWasStarted, $archiveIsCut, $folderWasMade, $folderIsReady, $archiveWasPlaced, $archiveFolder, $workArchive, $placedName, $exitStatus, $archiveName, $resolvedFilename, $file, $rararr, $ziparr, $tararr, $isoarr, $pathname, $oldPathname, $newPathname, $scanComplete, $virusFound, $scanFindings, $scannerUsed, $returnData, $variableIsSanitized, $fileIsVerified, $oldExtension, $clean, $copy, $skip, $loopCheck, $anyFileSucceeded, $archiveCommand, $sandboxIsAvailable, $sevenZipBinary, $rarBinary, $zipBinary, $tarBinary, $mkisofsBinary, $FilesToArchive, $UserFilename, $UserExtension, $Method);
   return array($ArchiveComplete, $ArchiveErrors, $ArchivedFiles); }
 // / -----------------------------------------------------------------------------------
 ?>

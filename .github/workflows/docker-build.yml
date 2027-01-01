@@ -7,7 +7,7 @@
 # / https://www.gnu.org/licenses/gpl-3.0.html
 # /
 # / FILE INFORMATION ...
-# / v4.5.0.
+# / v4.5.1.
 # / This file builds & publishes the HRConvert2 Docker image automatically.
 # / Place it at .github/workflows/docker-build.yml in the repository root.
 # /
@@ -49,6 +49,18 @@
 # / hosts, whose kernel lets a container build it only once the host has an AppArmor profile that permits it. The test loads
 # / the one INSTALLATION_INSTRUCTIONS.txt gives for such a host, & starts the image as README.md says to on one.
 # /
+# / AN IMAGE THAT LOSES WHAT A VOLUME HOLDS FAILS AS WELL, FROM v4.5.1, on each architecture, & nothing is published after that.
+# / Documentation/Build/hrconvert2-test-container.py has EARLIER_IMAGE fill volumes, closes that server to visitors & replaces its
+# / container with this image. It starts this image without its options too, which must refuse every conversion & say why.
+# / EARLIER_IMAGE stays v4.5.0's in later releases, because that is the last whose replacement lost the settings, Purple_Team
+# / NCR-0098, so its volumes hold what an administrator who replaced one has.
+# /
+# / THE CHECKOUT LEAVES NO TOKEN BEHIND, FROM v4.5.1, & no layer of an image may hold one. Until then actions/checkout kept the
+# / job's token in .git/config, & the image held .git, .github & that token, Purple_Team NCR-0104. The checkouts below are told to
+# / keep none, .dockerignore keeps both folders from the build, & Documentation/Build/hrconvert2-test-layers.py looks for all three:
+# / in the folder before anything is built, & in every layer of the image before anything is published. It looks into EARLIER_IMAGE
+# / as well, which holds all three, so what it does not find in this one is not there.
+# /
 # / WHAT IT DOES NOT DO.
 # / It does not update the version stamps inside the source. Those are still edited by
 # / hand & the tag must match them, or the core will refuse to run against its own config.
@@ -69,6 +81,7 @@ on:
 
 env:
   DOCKERHUB_IMAGE: zelon88/hrconvert2
+  EARLIER_IMAGE: zelon88/hrconvert2:v4.5.0
 
 jobs:
   # --- STAGE 1: BUILD AND SMOKE TEST EACH ARCHITECTURE ON ITS OWN RUNNER ---
@@ -91,6 +104,14 @@ jobs:
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # / The token is handed over in the environment, because a command line is printed & can be read by the whole machine.
+      - name: Look for the token in the folder the image is built from
+        env:
+          HRC2_BUILD_TOKEN: ${{ github.token }}
+        run: python3 -I -B Documentation/Build/hrconvert2-test-layers.py
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -186,6 +207,31 @@ jobs:
             exit 1
           fi
 
+      # / Docker may write an image out to this machine's disk before it hands it over, & an image is several gigabytes. The build's own
+      # / copy of each layer is in the cache by now, so it is let go here first.
+      - name: Look into every layer of the image
+        env:
+          HRC2_BUILD_TOKEN: ${{ github.token }}
+        run: |
+          docker buildx prune --all --force > /dev/null || true
+          df -h /
+          python3 -I -B Documentation/Build/hrconvert2-test-layers.py --image=temp-test-image
+
+      # / An administrator updates by replacing the container on the volume it had, so this does the same, & without the options once.
+      - name: Replace containers
+        run: |
+          docker pull --quiet "$EARLIER_IMAGE"
+          df -h /
+          python3 -I -B Documentation/Build/hrconvert2-test-container.py --image=temp-test-image --earlier="$EARLIER_IMAGE" --apparmor=hrconvert2-docker
+
+      # / This image is let go first, for the same reason. Nothing after this step needs it.
+      - name: Show that the same look finds what the earlier image holds
+        run: |
+          docker rm -f hrc2test > /dev/null || true
+          docker rmi -f temp-test-image > /dev/null || true
+          df -h /
+          python3 -I -B Documentation/Build/hrconvert2-test-layers.py --earlier="$EARLIER_IMAGE"
+
       - name: Clean up
         if: always()
         run: docker rm -f hrc2test || true
@@ -213,6 +259,13 @@ jobs:
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Look for the token in the folder the image is built from
+        env:
+          HRC2_BUILD_TOKEN: ${{ github.token }}
+        run: python3 -I -B Documentation/Build/hrconvert2-test-layers.py
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3

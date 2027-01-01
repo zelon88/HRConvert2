@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.5.0.
+// / v4.5.1.
 // / This file tests the Docker image's smoke test, without Docker.
 // /
 // / It takes the step named Smoke test out of .github/workflows/docker-build.yml, exactly as the workflow has it, & runs it in
@@ -22,6 +22,9 @@
 // / its sandbox. It failed none of them until v4.5.0, Purple_Team NCR-0071 & NCR-0018.
 // / The workflow loads an AppArmor profile on the machine first & starts the image with two options. Both must be the ones README.md
 // / gives for an Ubuntu host, so the image is tested as an administrator runs it.
+// / From v4.5.1 it holds each checkout of that workflow to leaving no token behind, Purple_Team NCR-0104. It takes what a container asks
+// / of config.php as it starts out of entrypoint.sh as well, & runs it on the config.php this release ships, with resource awareness on
+// / & with it off. The first must start the listener, the second must not, & neither may write an error, Purple_Team NCR-0105.
 // /
 // / Run it from the root of a checkout, beside convertCore.php. An installation has no .github, so it cannot be run there.
 // /   php Documentation/Build/hrconvert2-test-image-cli.php
@@ -150,7 +153,7 @@ $cases = array(
   'a whole image for arm64, which has no Isohybrid' => array('linux/arm64', $armReport, 0, TRUE, 0, TRUE, ''),
   'an image without FFMPEG' => array('linux/amd64', $noMediaReport, 0, TRUE, 0, FALSE, 'FFMPEG, media & streams     FAILED'),
   'an image whose every command refuses, & whose page answers' => array('linux/amd64', $refusedReport, 1, TRUE, 0, FALSE, 'HRConvert2-28000'),
-  'an image that cannot build its sandbox' => array('linux/amd64', str_replace(array('Sandbox, Docker             OK', '2 check(s)'), array('Sandbox, Docker             FAILED, not functional. A container builds a sandbox when it is started with --security-opt seccomp=unconfined & --security-opt apparmor=unconfined.', '3 check(s)'), $wholeReport), 0, TRUE, 0, FALSE, 'Sandbox, Docker             FAILED'),
+  'an image that cannot build its sandbox' => array('linux/amd64', str_replace(array('Sandbox, Docker             OK', '2 check(s)'), array('Sandbox, Docker             FAILED, not functional. Start the container as README.md says, with --security-opt seccomp=unconfined & --security-opt apparmor=unconfined.', '3 check(s)'), $wholeReport), 0, TRUE, 0, FALSE, 'Sandbox, Docker             FAILED'),
   'an image for amd64 without Isohybrid' => array('linux/amd64', $armReport, 0, TRUE, 0, FALSE, 'Isohybrid, iso'),
   'an image with an old tool' => array('linux/amd64', str_replace(array('LibreOffice, documents      OK', '2 check(s)'), array('LibreOffice, documents      FAILED, 6.4 found, requires 7.6 or later', '3 check(s)'), $wholeReport), 0, TRUE, 0, FALSE, 'LibreOffice, documents'),
   'an image one of whose pipelines cannot be offered' => array('linux/amd64', str_replace('19 of 19 OK', '19 of 19 OK'."\n".'  Graph                       NOT OFFERED, Graphviz & Blender are not installed', $wholeReport), 0, TRUE, 0, FALSE, 'Graphviz & Blender'),
@@ -184,6 +187,32 @@ if ($profileLoaded !== $profileAsked or $profileInGuide !== $profileAsked) {
 if ($optionsAsked === array() or $optionsGiven !== $optionsAsked) {
   $wrongAnswers++;
   print('  WRONG  The workflow does not start the image with the options README.md gives for an Ubuntu host: '.json_encode(array($optionsAsked, $optionsGiven)).PHP_EOL); }
-print('  '.count($cases).' images tested, & the host they are tested on, '.$wrongAnswers.' wrong'.PHP_EOL);
+// / Each checkout says that it keeps no token, because one it keeps is in the folder an image is built from.
+$checkoutCount = preg_match_all('/^ +(?:- )?uses: actions\/checkout@\S+\n((?: {8,}.*\n)*)/m', $workflowText, $checkoutsFound);
+$keptTokens = array();
+foreach ((array)$checkoutsFound[1] as $checkoutNumber => $checkoutText) if (preg_match('/^ +persist-credentials: false$/m', $checkoutText) !== 1) $keptTokens[] = 'number '.($checkoutNumber + 1);
+if ((int)$checkoutCount === 0 or $keptTokens !== array()) {
+  $wrongAnswers++;
+  print('  WRONG  A checkout of the workflow keeps the token it was made with: '.((int)$checkoutCount === 0 ? 'none was found' : implode(' & ', $keptTokens).' of '.$checkoutCount).PHP_EOL); }
+// / What entrypoint.sh asks of config.php, which is handed over on standard input, so no file is written. The listener's command is a stand-in.
+$entrypointText = is_file('Documentation/Build/entrypoint.sh') ? (string)file_get_contents('Documentation/Build/entrypoint.sh') : '';
+$configText = is_file('Resources/config.php') ? (string)file_get_contents('Resources/config.php') : '';
+$askingScript = (preg_match('/^ {2}if HRC2_CONFIG=.*?^ {2}fi$/ms', $entrypointText, $askingFound) === 1) ? $askingFound[0] : 'exit 9';
+$startStandIns = 'say() { echo "[entrypoint] $*"; }'.PHP_EOL.'su() { echo "A listener is started."; return 0; }'.PHP_EOL.'php() { command php -d allow_url_include=1 "$@"; }'.PHP_EOL.'CORE=convertCore.php; CONFIG=php://stdin'.PHP_EOL;
+foreach (array('TRUE' => TRUE, 'FALSE' => FALSE) as $settingValue => $listenerIsWanted) {
+  $settingText = (string)preg_replace('/^\$EnableResourceAwareness = (?:TRUE|FALSE);$/m', '$EnableResourceAwareness = '.$settingValue.';', $configText, -1, $settingCount);
+  $startStatus = -1;
+  $startSaid = '';
+  $startProcess = proc_open(array('bash', '-c', $startStandIns.$askingScript), array(0 => array('pipe', 'r'), 1 => array('pipe', 'w'), 2 => array('redirect', 1)), $startPipes, NULL, array('PATH' => (string)getenv('PATH')));
+  if (is_resource($startProcess)) {
+    @fwrite($startPipes[0], $settingText);
+    fclose($startPipes[0]);
+    $startSaid = (string)stream_get_contents($startPipes[1]);
+    fclose($startPipes[1]);
+    $startStatus = proc_close($startProcess); }
+  if ($settingCount === 1 && $startStatus === 0 && strpos($startSaid, 'ERROR!!!') === FALSE && (strpos($startSaid, 'A listener is started.') !== FALSE) === $listenerIsWanted && (strpos($startSaid, 'No listener will be started.') === FALSE) === $listenerIsWanted) continue;
+  $wrongAnswers++;
+  print('  WRONG  A container that starts with $EnableResourceAwareness '.$settingValue.' says: '.trim(str_replace("\n", ' ', $startSaid)).PHP_EOL); }
+print('  '.count($cases).' images tested, the host they are tested on, '.(int)$checkoutCount.' checkouts & what a container asks as it starts, '.$wrongAnswers.' wrong'.PHP_EOL);
 exit($wrongAnswers > 0 ? 1 : 0);
 // / -----------------------------------------------------------------------------------

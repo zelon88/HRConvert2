@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.1.8.
+// / v5.1.8ur.
 // / The Ebook pipeline's converter. pipelineCore.php loads it only to dispatch an Ebook conversion.
 // / Error block 30000 through 30002 belongs to this pipeline.
 // / Calibre comes from verifiedToolPath(). It is this application's own copy of the release Calibre publishes, from v5.1.7.
@@ -60,7 +60,7 @@ function convertEbooks($pathname, $newPathname, $extension) {
     list ($commandMayRun, $ebookCommand) = sandboxCommand($ebookCommand, $pathname, $newPathname, FALSE, 'calibre');
     if (!$commandMayRun) {
       $ConversionErrors = TRUE;
-      errorEntry('Bubblewrap is missing or non functional, so this e-book conversion cannot be isolated!', 30002, FALSE); }
+      errorEntry('Bubblewrap is missing or non functional, so this e-book conversion cannot be isolated! '.answerSandboxRefusal(30002), 30002, FALSE); }
     else {
       if ($Verbose) logEntry('Converting e-book to '.$extension.'.');
       // / Attempt the conversion, & stop at the first attempt that leaves a file. From v5.1.7 a converter that ran to its end

@@ -1,5 +1,5 @@
 <?php
-// HRProprietary Engine v5.0.0. The suite of the limits a command runs under, of whether a sandbox was built for it, & of how long
+// HRProprietary Engine v5.0.0ur. The suite of the limits a command runs under, of whether a sandbox was built for it, & of how long
 // a session is kept.
 //
 //   sudo bash Documentation/Build/Tests/contained.sh php Documentation/Build/Tests/test_limits-cli.php
@@ -82,6 +82,7 @@ function removeWorkFolder(...$arguments) { notHere('removeWorkFolder'); }
 function copyFileWithoutFollowing(...$arguments) { notHere('copyFileWithoutFollowing'); }
 function cleanDataLocation(...$arguments) { notHere('cleanDataLocation'); }
 function verifyRequiredDirs(...$arguments) { notHere('verifyRequiredDirs'); }
+function holdSessionFolders(...$arguments) { notHere('holdSessionFolders'); }
 function enumerateDataLocations(...$arguments) { notHere('enumerateDataLocations'); }
 function runAsAccount(...$arguments) { notHere('runAsAccount'); }
 
@@ -108,6 +109,14 @@ liftFunctionsInto('lim', $engineFile, array('verifySystemdRun', 'limitCommand'),
 standInFor('sc', array('verifySandboxLauncher', 'sandboxScratchFlags', 'sandboxIdentityFlags', 'sandboxProfileAsks', 'sandboxAccountFlags', 'sandboxProfileFlags', 'sandboxOverlayFlags', 'sandboxIsRequired', 'sandboxRequiredProfiles', 'limitCommand', 'sandboxWasBuilt'));
 // What a sandbox's scratch folders may hold is test_folders-cli.php's to ask, from v5.1.7, so its answer here is a stand-in's.
 liftFunctionsInto('sc', $engineFile, array('sandboxSealFlags', 'sandboxCommand'), array());
+liftSandboxRefusals('', $tree);
+// Whether a folder is one a tool may be handed is test_tool_folders-cli.php's to ask, from HRConvert2 v4.5.1, so each may be here.
+eval('namespace sc; function handToolFolder($folderPath) { return TRUE; }');
+// The folders the OCR pipeline has its tools write in are the tree's own, from the same version, in a data location of this suite's.
+$ConvertLoc = makeFolder(scratchPath('days'), 0755);
+$SesHash = 'day';
+$PermissionLevels = 0755;
+liftToolFolders($tree);
 liftFunctionsInto('sb', $engineFile, array('sandboxWasBuilt'), array());
 standInFor('lo', array('locateDependency', 'makeLibreOfficeInput', 'sanitizeDocumentLinks', 'sandboxCommand', 'sandboxWasBuilt', 'removeLibreOfficeProfile', 'limitCommand'));
 liftFunctionsInto('lo', $libreOfficeFile, array('convertWithLibreOffice'), array('exec', 'rename'));
@@ -115,8 +124,8 @@ standInFor('ocr', array('verifiedToolPath', 'sanitize', 'verifyFile', 'imageMagi
   'convertWithLibreOffice', 'verifyDocumentConversionEngine', 'runVirusScan'));
 // From v5.1.7 ocrFiles() reads each file in a folder of its own, & hands a scan to readScanPages(). Each of the three removes or moves
 // what its tools left there.
-liftFunctionsInto('ocr', $ocrFile, array('runOcrTool', 'readScanPages', 'ocrFiles'), array('rename', 'unlink'));
-standInFor('sw', array('cleanDataLocation', 'verifyRequiredDirs', 'enumerateDataLocations', 'runAsAccount'));
+liftFunctionsInto('ocr', $ocrFile, array_merge(array('runOcrTool', 'readScanPages', 'ocrFiles'), functionsHeld($ocrFile, array('runOcrOffice'))), array('rename', 'unlink'));
+standInFor('sw', array('cleanDataLocation', 'verifyRequiredDirs', 'holdSessionFolders', 'enumerateDataLocations', 'runAsAccount'));
 liftFunctionsInto('sw', $engineFile, array('prepareWebRequest', 'runEngineCleanCommand'), array());
 liftFunctionsInto('sw', $resourceManagerFile, array('cleanEveryConvertLoc'), array());
 
@@ -340,15 +349,16 @@ $RequiredDirs = array();
 $InstLoc = $tree;
 $SweptAt = array();
 setHooks(array(
-  'cleanDataLocation' => function ($arguments, $count) { $GLOBALS['SweptAt'][] = $arguments[2]; return array('answer', array(TRUE, FALSE)); },
-  'verifyRequiredDirs' => function ($arguments, $count) { return array('answer', array(TRUE, array(), 3)); },
+  'cleanDataLocation' => function ($arguments, $count) { $GLOBALS['SweptAt'][] = $arguments[2]; $GLOBALS['InOrder'][] = 'swept'; return array('answer', array(TRUE, FALSE)); },
+  'holdSessionFolders' => function ($arguments, $count) { $GLOBALS['InOrder'][] = 'held'; return array('answer', TRUE); },
+  'verifyRequiredDirs' => function ($arguments, $count) { $GLOBALS['InOrder'][] = 'made'; return array('answer', array(TRUE, array(), 3)); },
   'enumerateDataLocations' => function ($arguments, $count) use ($poolFolder) { return array('answer', array(array('Path' => $poolFolder, 'Type' => 'primary'))); },
   'runAsAccount' => function ($arguments, $count) { notHere('runAsAccount'); }));
 // Runs a sweep with the threshold configured. Gives back what it returned, the thresholds each location was swept by & what it printed.
 function sweepWith($configured, $sweepFunction, $sweepArguments) {
-  global $DeleteThreshold, $SweptAt, $TestLog;
+  global $DeleteThreshold, $SweptAt, $InOrder, $TestLog;
   $DeleteThreshold = $configured;
-  $SweptAt = $TestLog = array();
+  $SweptAt = $InOrder = $TestLog = array();
   ob_start();
   $sweepAnswer = call_user_func_array($sweepFunction, $sweepArguments);
   $sweepPrinted = (string)ob_get_clean();
@@ -357,6 +367,7 @@ list ($sweepAnswer, $sweptAt) = sweepWith(0, 'sw\\prepareWebRequest', array());
 check('a request sweeps nothing at a threshold of 0, & is still served', $sweepAnswer === TRUE && $sweptAt === array(), json_encode($sweptAt));
 list ($sweepAnswer, $sweptAt) = sweepWith(45, 'sw\\prepareWebRequest', array());
 check('a request sweeps the temporary location & the data location by the threshold', $sweepAnswer === TRUE && $sweptAt === array(45, 45), json_encode($sweptAt));
+check('& holds its session once it has swept & before it makes its folders, so no other sweep takes what it makes', $InOrder === array('swept', 'swept', 'held', 'made'), implode(', ', $InOrder));
 list ($sweepAnswer, $sweptAt, $sweepPrinted) = sweepWith(0, 'sw\\runEngineCleanCommand', array(''));
 check('a bare -c sweeps nothing at a threshold of 0, & says so', $sweepAnswer === 0 && $sweptAt === array() && strpos($sweepPrinted, 'keeps files forever') !== FALSE, json_encode($sweptAt));
 list ($sweepAnswer, $sweptAt) = sweepWith(0, 'sw\\runEngineCleanCommand', array('now'));

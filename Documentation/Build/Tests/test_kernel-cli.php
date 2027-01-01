@@ -1,5 +1,5 @@
 <?php
-// The HRProprietary Engine v4.3.1. The unit suite of what HRProtect's v0.0.6 changed in the kernel & the Engine, which is the Engine's now:
+// The HRProprietary Engine v4.3.1ur. The unit suite of what HRProtect's v0.0.6 changed in the kernel & the Engine, which is the Engine's now:
 // an application's argument, sanitizePath(), printableText(), a worker of the application's own & a file the kernel opens.
 // It was HRProtect's own suite until v4.3.1, & every check is as HRProtect's v0.0.7 held it.
 //
@@ -426,6 +426,7 @@ check('no copy that was refused left a file beside where it would have gone', co
 liftFunctions($tree.'/Resources/Kernel/kernel.php', array_values(array_filter(array('getExtension', 'redeclare'), function ($name) { return !function_exists($name); })), array());
 liftFunctions($tree.'/Resources/Kernel/kernel.php', array_values(array_filter(array('applicationSetting'), function ($name) { return !function_exists($name); })), array());
 liftFunctions($tree.'/Resources/Engine/engine.php', array('dangerousFileNames', 'extensionIsHandled', 'extensionIsDangerous', 'findFreeOutputName', 'verifyFile'), array('unlink'));
+liftBudgetRequests($tree);
 $ConvertDir = $copyFolder.'/';
 $ConvertTempDir = makeFolder(scratchPath('served-by-verifyfile'), 0700).'/';
 $Allowed = array('txt');

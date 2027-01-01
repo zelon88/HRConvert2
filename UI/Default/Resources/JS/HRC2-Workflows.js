@@ -11,7 +11,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / FILE INFORMATION
-// / v4.1.4.
+// / v4.5.1.
 // / This file contains the client side javascript library that runs workflows from an interface, & builds them where a server allows it.
 // / It is the Workflows panel's behaviour & nothing else. It needs no other library, not even jQuery.
 // / It speaks only the API in Documentation/ABOUT_REST_API.md, so any interface that gives it somewhere to draw can use it.
@@ -35,8 +35,7 @@
 // / A library's workflow is described in the page's language where its administrator wrote that, or else in the first language they wrote, or else as its author did.
 // /
 // / HARDWARE REQUIREMENTS ...
-// / This application requires at least a Raspberry Pi Model B+ or greater.
-// / This application will run on just about any x86 or x64 computer.
+// / See the application's README, where its requirements are kept & checked.
 // /
 // / DEPENDENCY REQUIREMENTS ...
 // / The authoritative list of dependencies is Resources/Contract/depends.php & nothing else.
@@ -71,12 +70,14 @@ window.HRC2Workflows = {
     running: 'A workflow is running.', idle: 'No workflow is running.',
     unavailable: 'Workflows are not available on this server.', empty: 'No workflows are installed on this server.',
     library: 'Library', pickPipeline: 'Select a pipeline above...', options: 'Options', back: 'Back', remove: 'Delete',
-    take: 'Take: ', selectedFiles: 'the selected files', stepFiles: 'the files step {step} made', sessionFiles: 'every file in the list when it runs',
+    take: 'Take: ', selectedFiles: 'the selected files', stepFiles: 'the files step {step} made', stepPassed: 'the files step {step} passed on', sessionFiles: 'every file in the list when it runs',
     each: 'each file on its own', together: 'all files together', fromSelection: 'from Selected Files', fromStep: 'from Step {step}',
     toFormat: 'to {format}', confirmDelete: 'This workflow deletes files. A deleted file cannot be brought back.', confirmRun: 'Delete & Run', cancel: 'Cancel',
     confirmDeleteFiles: 'This workflow deletes these files. A deleted file cannot be brought back.',
     preview: 'Preview', previewHeadline: 'If the workflow ran now, each step would take:', leftOut: 'Left out: ', nothingTaken: 'No files.',
-    keeps: 'Passed on unchanged: ', suspicious: 'Suspicious, but not confirmed infected: ', incomplete: 'Not scanned in full: ',
+    keeps: 'Passed on unchanged: ', infected: 'Infected: ', suspicious: 'Suspicious, but not confirmed infected: ', incomplete: 'Not scanned in full: ', notScanned: 'Not scanned, so not passed on: ',
+    noSandboxContainer: 'This server could not build the sandbox its tools run in, so this was refused. Its administrator must start the container as README.md says. Error {errors}.',
+    noSandbox: 'This server could not build the sandbox its tools run in, so this was refused. Its administrator must install or repair Bubblewrap as README.md says. Error {errors}.',
     kinds: 'Only these kinds: ', extensions: 'Only these extensions: ', byName: 'Select By Name: ', patternHint: 'Use * and ? as wildcards, or write a regular expression between slashes.',
     smallest: 'Smallest size: ', largest: 'Largest size: ', sortBy: 'Sort By: ', arrival: 'In the order they arrive', nameOrder: 'Name',
     allFiles: 'all files', allKind: 'all {kind}', name: 'Name', untitled: 'My workflow', newWorkflow: 'New', importFile: 'Import', exportFile: 'Export',
@@ -453,7 +454,7 @@ window.HRC2Workflows = {
     });
   },
 
-  // / Keep each operation's name, whether it is the server's own Select, its modes, its options & what becomes of the files it takes, & nothing else.
+  // / Keep each operation's name, whether it is the server's own Select, its modes, its options, what becomes of the files it takes & whether it passes them on, & nothing else.
   // / A choice option keeps the groups its choices are sorted into, each a Name & its Choices.
   cleanCatalog: function (entries) {
     var self = this;
@@ -471,7 +472,7 @@ window.HRC2Workflows = {
           Groups: self.isList(option.Groups) ? option.Groups.filter(function (group) { return group && typeof group.Name === 'string' && self.isList(group.Choices); }).map(function (group) {
             return { Name: group.Name, Choices: group.Choices.filter(function (choice) { return typeof choice === 'string'; }) }; }) : [] }); });
       if (entry.BuiltIn !== true && modes.length === 0) return;
-      cleaned.push({ Name: entry.Name, BuiltIn: entry.BuiltIn === true, Modes: modes, Options: options, Consumes: (typeof entry.Consumes === 'string') ? entry.Consumes : '' }); });
+      cleaned.push({ Name: entry.Name, BuiltIn: entry.BuiltIn === true, Modes: modes, Options: options, Consumes: (typeof entry.Consumes === 'string') ? entry.Consumes : '', Passes: entry.Passes === true }); });
     return cleaned;
   },
 
@@ -811,10 +812,15 @@ window.HRC2Workflows = {
   },
 
   // / The files one reference names, in words. The selected files, the files an earlier step made, or every file the list holds when a Select step runs.
-  referenceWords: function (reference) {
+  // / A step that passes its files on, as a Scan does, hands over the files it took & not what it made, so the words say so, from v4.5.1.
+  // / The steps are the ones the reference is among, as a preview lists them or as they are built here. Where they do not say, the operation's entry does.
+  referenceWords: function (reference, steps) {
+    var number = String(reference).replace(/^step /, '');
+    var named = this.isList(steps) ? steps[parseInt(number, 10) - 1] : null;
+    var entry = named ? this.catalogEntry(String(named.Operation || '')) : null;
     if (reference === 'selection') return this.text.selectedFiles;
     if (reference === 'session') return this.text.sessionFiles;
-    return this.fill(this.text.stepFiles, { step: String(reference).replace(/^step /, '') });
+    return this.fill((named && (named.Passes === true || (entry && entry.Passes))) ? this.text.stepPassed : this.text.stepFiles, { step: number });
   },
 
   // / Where a step's files come from, named as the boxes are. The Selected Files box, or the step whose files it takes.
@@ -1348,7 +1354,7 @@ window.HRC2Workflows = {
         step.Input = sources.filter(function (reference) { return chosen.indexOf(reference) !== -1; }).concat(chosen.filter(function (reference) { return sources.indexOf(reference) === -1; }));
         touched(); });
       label.appendChild(box);
-      label.appendChild(self.make('span', self.referenceWords(source)));
+      label.appendChild(self.make('span', self.referenceWords(source, self.steps)));
       group.appendChild(label); });
     return self.makeRow(self.text.take, group, '');
   },
@@ -1616,15 +1622,21 @@ window.HRC2Workflows = {
   },
 
   // / Show how a workflow ended, & the files it made. Each file can be fetched, as a conversion's can.
+  // / A file that ended the workflow because it is infected is named first after them, from v4.5.1, so a user who gave it a group is told which.
   // / A file an operation found suspicious is named after them, from v4.2.3, because the workflow went on & a user may not read the report.
   // / So is a file a scanner could not read in full, such as an encrypted archive, because such a file is not known to be clean.
+  // / So is a file no scanner gave an answer on, from v4.5.1, because the workflow went on without it.
+  // / What was refused because the server could build no sandbox is said last, with what puts that right & the errors its log has, from v4.5.1.
   // / The result stays until the next workflow starts, because the server has already forgotten it.
   showResult: function (line, reply) {
     var self = this;
     var status = self.element('status');
     var made = (reply && self.isList(reply.Produced)) ? reply.Produced.filter(function (name) { return typeof name === 'string' && name !== ''; }) : [];
+    var infected = (reply && self.isList(reply.Infected)) ? reply.Infected.filter(function (name) { return typeof name === 'string' && name !== ''; }) : [];
     var suspicious = (reply && self.isList(reply.Suspicious)) ? reply.Suspicious.filter(function (name) { return typeof name === 'string' && name !== ''; }) : [];
     var incomplete = (reply && self.isList(reply.Incomplete)) ? reply.Incomplete.filter(function (name) { return typeof name === 'string' && name !== ''; }) : [];
+    var notScanned = (reply && self.isList(reply.NotScanned)) ? reply.NotScanned.filter(function (name) { return typeof name === 'string' && name !== ''; }) : [];
+    var refusedAs = (reply && self.isList(reply.RefusedAs)) ? reply.RefusedAs.filter(function (number) { return typeof number === 'number' && number > 0; }) : [];
     var list = null;
     self.showLines([line]);
     if (!status) return;
@@ -1639,8 +1651,11 @@ window.HRC2Workflows = {
         if (index > 0) list.appendChild(document.createTextNode(' '));
         list.appendChild(fetch); });
       status.appendChild(list); }
+    if (infected.length > 0) status.appendChild(self.labelledNames(self.text.infected, infected, 'hrc2-wf-infected'));
     if (suspicious.length > 0) status.appendChild(self.labelledNames(self.text.suspicious, suspicious, 'hrc2-wf-suspicious'));
     if (incomplete.length > 0) status.appendChild(self.labelledNames(self.text.incomplete, incomplete, 'hrc2-wf-incomplete'));
+    if (notScanned.length > 0) status.appendChild(self.labelledNames(self.text.notScanned, notScanned, 'hrc2-wf-not-scanned'));
+    if (refusedAs.length > 0) status.appendChild(self.make('p', String((reply.InContainer === true) ? self.text.noSandboxContainer : self.text.noSandbox).split('{errors}').join(refusedAs.join(', '))));
   },
 
   // / A line naming files after a label, as namesLine() names them. The label is text, as every name is.
@@ -1685,7 +1700,7 @@ window.HRC2Workflows = {
     steps.forEach(function (step, index) {
       var names = self.isList(step.Takes) ? step.Takes.filter(function (name) { return typeof name === 'string'; }) : [];
       var keeps = self.isList(step.Keeps) ? step.Keeps.filter(function (name) { return typeof name === 'string'; }) : [];
-      var words = self.isList(step.Unknown) ? step.Unknown.map(function (reference) { return self.referenceWords(String(reference)); }) : [];
+      var words = self.isList(step.Unknown) ? step.Unknown.map(function (reference) { return self.referenceWords(String(reference), steps); }) : [];
       var leftOut = Math.max(0, parseInt(step.LeftOut, 10) || 0);
       status.appendChild(self.make('p', self.fill(self.text.step, { step: index + 1, steps: steps.length, operation: self.operationName(String(step.Operation || '')) }), 'hrc2-wf-preview-step'));
       if (names.length > 0 || words.length > 0 || keeps.length === 0) status.appendChild(self.namesLine(names, words, 'hrc2-wf-preview-files'));
@@ -2002,7 +2017,7 @@ window.HRC2Workflows = {
       if (!step || step.Consumes !== 'deleted') return;
       (self.isList(step.Takes) ? step.Takes : []).forEach(function (name) { if (typeof name === 'string' && named.names.indexOf(name) === -1) named.names.push(name); });
       (self.isList(step.Unknown) ? step.Unknown : []).forEach(function (reference) {
-        var word = self.referenceWords(String(reference));
+        var word = self.referenceWords(String(reference), reply.Steps);
         if (named.words.indexOf(word) === -1) named.words.push(word); }); });
     return named;
   },

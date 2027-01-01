@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.1.8.
+// / v5.1.8ur.
 // / This file declares the ScanCore scanner pipeline.
 // /
 // / A scanner declares no input or output formats & that is not an omission.
@@ -64,7 +64,8 @@ $PipelineUsage = array('cli', 'web', 'gui');
 // / A scanner takes no request fields. It is handed paths by the caller & nothing else.
 $PipelineRequestFields = array();
 
-$PipelineSharedModules = array();
+// / workFolder.php makes the folder each scan writes its log in, from HRConvert2 v4.5.1, & takes it away as the scan ends.
+$PipelineSharedModules = array('workFolder.php');
 
 // / ScanCore is bundled rather than installed, so there is no binary to look for & nothing
 // / for verifiedToolPath to find. The dependency is declared here instead, which is how

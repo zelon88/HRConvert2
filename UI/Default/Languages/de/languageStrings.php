@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / FILE INFORMATION ...
-// / v3.7,4.
+// / v4.5.1.
 // / This file contains language specific GUI related text for performing file conversions.
 // /
 // / HARDWARE REQUIREMENTS ...
@@ -30,7 +30,7 @@
 $LanguageStringsLoaded = TRUE;
 // / The version of this language pack for compatibility checking.
 // / Compatibility check takes place in convertCore.php, buildGui() function.
-$LanguageVersion = 'v4.5.0';
+$LanguageVersion = 'v4.5.1';
 $LanguageVersion = ltrim($LanguageVersion, 'vV');
 // / Set the reading direction for text on the page.
 $GUIDirection = 'ltr';
@@ -69,7 +69,7 @@ if ($FileCount === 1) $FCPlural2 = 'Ihre Datei kann jetzt mithilfe der folgenden
 // / -----------------------------------------------------------------------------------
 // / Set GUI - Header Related Variables.
 // / 'Click, Tap, or Drop files here to upload.'
-$GuiHeaderText1 = 'Klicken, tippen oder legen Sie Dateien hier ab, um sie hochzuladen.';
+$GuiHeaderText1 = 'Dateien hier ablegen oder klicken, um sie hochzuladen.';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -92,23 +92,23 @@ $Gui1Text1 = 'Online-Dateikonverter, Extraktor, Kompressor';
 // / $ApplicationName.' is based off the open-source web-app <a href=\'https://github.com/zelon88/HRConvert2\'>HRConvert2</a> by <a href=\'https://github.com/zelon88\'>Zelon88</a> that converts files without tracking users across the net or infringing on your intellectual property.'
 $Gui1Text2 = $ApplicationName.' basiert auf der Open-Source-Web-App HRConvert2 von <a href=\'https://github.com/zelon88\'>Zelon88</a>, die Dateien konvertiert, ohne Benutzer über das Internet zu verfolgen oder Ihr geistiges Eigentum zu verletzen.';
 // / 'More Info ...'
-$Gui1Text3 = 'Mehr Info...';
+$Gui1Text3 = 'Mehr Infos ...';
 // / 'Less Info ...'
-$Gui1Text4 = 'Weniger Informationen...';
+$Gui1Text4 = 'Weniger Infos ...';
 // / 'All user-supplied data is erased automatically, so you don\'t need to worry about forfeiting your personal information or property while using our services.'
 $Gui1Text5 = 'Alle vom Benutzer bereitgestellten Daten werden automatisch gelöscht, sodass Sie sich keine Sorgen über den Verlust Ihrer persönlichen Daten oder Ihres Eigentums machen müssen, wenn Sie unsere Dienste nutzen.';
 // / 'Currently '.$ApplicationName.' supports '.$SupportedFormatCount.' different file formats, including documents, spreadsheets, images, media, 3D models, CAD drawings, vector files, archives, disk images, & more.'
-$Gui1Text6 = 'Derzeit '.$ApplicationName.' unterstützt '.$SupportedFormatCount.' verschiedene Dateiformate, einschließlich Dokumente, Tabellenkalkulationen, Bilder, Medien, 3D-Modelle, CAD-Zeichnungen, Vektordateien, Archive, Disk-Images und mehr.';
+$Gui1Text6 = 'Derzeit unterstützt '.$ApplicationName.' '.$SupportedFormatCount.' verschiedene Dateiformate, einschließlich Dokumente, Tabellenkalkulationen, Bilder, Medien, 3D-Modelle, CAD-Zeichnungen, Vektordateien, Archive, Disk-Images und mehr.';
 // / 'View Supported Formats ...'
-$Gui1Text7 = 'Unterstützte Formate Anzeigen...';
+$Gui1Text7 = 'Unterstützte Formate anzeigen ...';
 // / 'Hide Supported Formats ...'
-$Gui1Text8 = 'Unterstützte Formate Ausblenden...';
+$Gui1Text8 = 'Unterstützte Formate ausblenden ...';
 // / 'Supported Formats'
 $Gui1Text9 = 'Unterstützte Formate';
 // / 'Audio Formats'
 $Gui1Text10 = 'Audio-Formate';
 // / 'Supports specific bitrate.'
-$Gui1Text11 = 'Unterstützt bestimmte Bitrate.';
+$Gui1Text11 = 'Die Bitrate ist einstellbar.';
 // / 'Video Formats'
 $Gui1Text12 = 'Video-Formate';
 // / 'Stream Formats'
@@ -136,15 +136,15 @@ $Gui1Text23 = 'Zeichnung-Formate';
 // / 'Can convert drawing files to image formats.'
 $Gui1Text24 = 'Kann Zeichnungsformate in Bildformate konvertieren.';
 // / 'OCR Support'
-$Gui1Text25 = 'Optische Zeichenerkennungsunterstützung';
+$Gui1Text25 = 'Texterkennung (OCR)';
 // / 'OCR Operations support the following input formats...'
-$Gui1Text26 = 'Optische Zeichenerkennungsoperationen unterstützen die folgenden Eingabeformate...';
+$Gui1Text26 = 'Die Texterkennung (OCR) unterstützt die folgenden Eingabeformate ...';
 // / 'OCR Operations support the following output formats...'
-$Gui1Text27 = 'Operationen unterstützen die folgenden Ausgabeformate...';
+$Gui1Text27 = 'Die Texterkennung (OCR) unterstützt die folgenden Ausgabeformate ...';
 // / 'Select files by clicking, tapping, or dropping them into the box below.'
 $Gui1Text28 = 'Wählen Sie Dateien aus, indem Sie sie anklicken, antippen oder in das unten stehende Feld ziehen.';
 // / 'Continue ...'
-$Gui1Text29 = 'Weitermachen...';
+$Gui1Text29 = 'Weiter ...';
 // / 'Can convert stream formats to video formats.'
 $Gui1Text30 = 'Kann Stream-Formate in Videoformate konvertieren.';
 // / 'Subtitle Formats'
@@ -162,7 +162,7 @@ $Gui1Text34 = 'Dateiverweise in hochgeladenen Quelldateien werden entfernt, sofe
 $Gui1Text35 = 'Alle hochgeladenen Dateien löschen und eine neue Sitzung starten?';
 // / 'Start Over'
 // / Labels the control that opens the panel & the button inside it that confirms.
-$Gui1Text36 = 'Neu Anfangen';
+$Gui1Text36 = 'Neu anfangen';
 // / 'Refresh'
 // / Alternate text for the refresh control on the upload page. That control is a glyph
 // / with no text of its own, so this is the only description a screen reader has & the
@@ -187,39 +187,39 @@ $Gui2Text1 = 'Dateikonvertierungsoptionen';
 // / 'Download'
 $Gui2Text5 = 'Herunterladen';
 // / 'Share'
-$Gui2Text6 = 'Aktie';
+$Gui2Text6 = 'Teilen';
 // / 'Close Share Options'
-$Gui2Text7 = 'Schließen Sie Die Freigabeoptionen';
+$Gui2Text7 = 'Optionen zum Teilen schließen';
 // / 'Virus Scan'
-$Gui2Text8 = 'Virusscan';
+$Gui2Text8 = 'Virenscan';
 // / 'Close Virus Scan Options'
-$Gui2Text9 = 'Schließen Sie Die Virus-Scan-Optionen';
+$Gui2Text9 = 'Virenscan-Optionen schließen';
 // / 'Archive'
-$Gui2Text10 = 'Archiv';
+$Gui2Text10 = 'Archivieren';
 // / 'Close Archive Options'
 $Gui2Text11 = 'Archivoptionen schließen';
 // / 'OCR'
-$Gui2Text12 = 'Optische Zeichenerkennung';
+$Gui2Text12 = 'Texterkennung (OCR)';
 // / 'Close OCR Options'
-$Gui2Text13 = 'Optionen Der Optischen Zeichenerkennung Schließen';
+$Gui2Text13 = 'Optionen der Texterkennung schließen';
 // / 'Convert'
 $Gui2Text14 = 'Konvertieren';
 // / 'Close Convert Options'
-$Gui2Text15 = 'Konvertierungsoptionen Schließen';
+$Gui2Text15 = 'Konvertierungsoptionen schließen';
 // / 'Archive This File'
-$Gui2Text16 = 'Diese Datei Archivieren';
+$Gui2Text16 = 'Diese Datei archivieren';
 // / 'Specify Filename: '
-$Gui2Text17 = 'Dateinamen Angeben: ';
+$Gui2Text17 = 'Dateinamen angeben: ';
 // / 'Format'
 $Gui2Text18 = 'Format';
 // / 'Share This File'
-$Gui2Text23 = 'Teile Diese Datei';
+$Gui2Text23 = 'Diese Datei teilen';
 // / 'Link Status: '
-$Gui2Text24 = 'Verbindungsstatus: ';
+$Gui2Text24 = 'Link-Status: ';
 // / 'Not Generated'
-$Gui2Text25 = 'Nicht Generiert';
+$Gui2Text25 = 'Noch nicht vorhanden';
 // / 'Generated'
-$Gui2Text26 = 'Generiert';
+$Gui2Text26 = 'Erstellt';
 // / 'Clipboard Status: '
 $Gui2Text27 = 'Zwischenablagestatus: ';
 // / 'Copied'
@@ -231,69 +231,69 @@ $Gui2Text30 = $FCPlural1;
 // / 'Your file'.$FCPlural2.' now ready to convert using the options below.'
 $Gui2Text31 = $FCPlural2;
 // / 'Generate Link & Copy to Clipboard'
-$Gui2Text32 = 'Link Generieren Und In Die Zwischenablage Kopieren';
+$Gui2Text32 = 'Link erstellen und in die Zwischenablage kopieren';
 // / 'Generate Link'
-$Gui2Text33 = 'Verknüpfung Generieren';
+$Gui2Text33 = 'Link erstellen';
 // / 'Scan This File For Viruses'
-$Gui2Text34 = 'Scannen Sie Diese Datei Auf Viren';
+$Gui2Text34 = 'Diese Datei auf Viren prüfen';
 // / 'Scan File With ScanCore'
-$Gui2Text35 = 'Datei mit ScanCore Scannen';
+$Gui2Text35 = 'Datei mit ScanCore scannen';
 // / 'Scan File With ClamAV'
-$Gui2Text36 = 'Datei mit ClamAV Scannen';
+$Gui2Text36 = 'Datei mit ClamAV scannen';
 // / 'Scan File With ScanCore & ClamAV'
-$Gui2Text37 = 'Datei Mit ScanCore & ClamAV Scannen';
+$Gui2Text37 = 'Datei mit ScanCore & ClamAV scannen';
 // / 'Perform Optical Character Recognition On This File'
-$Gui2Text38 = 'Führen Sie eine optische Zeichenerkennung für diese Datei durch';
+$Gui2Text38 = 'Text in dieser Datei erkennen (OCR)';
 // / 'Method'
 $Gui2Text39 = 'Methode';
 // / 'Simple'
 $Gui2Text40 = 'Einfach';
 // / 'Advanced'
-$Gui2Text41 = 'Fortschrittlich';
+$Gui2Text41 = 'Erweitert';
 // / 'Convert This Archive'
-$Gui2Text42 = 'Konvertieren Sie Dieses Archiv';
+$Gui2Text42 = 'Dieses Archiv konvertieren';
 // / 'Convert This Document'
-$Gui2Text43 = 'Dieses Dokument Konvertieren';
+$Gui2Text43 = 'Dieses Dokument konvertieren';
 // / 'Convert This Spreadsheet'
-$Gui2Text44 = 'Diese Tabelle Konvertieren';
+$Gui2Text44 = 'Diese Tabelle konvertieren';
 // / 'Convert This Audio'
-$Gui2Text45 = 'Dieses Audio Konvertieren';
+$Gui2Text45 = 'Diese Audiodatei konvertieren';
 // / 'Convert This Video'
-$Gui2Text46 = 'Dieses Video Konvertieren';
+$Gui2Text46 = 'Dieses Video konvertieren';
 // / 'Convert This Stream'
-$Gui2Text47 = 'Diesen Stream Konvertieren';
+$Gui2Text47 = 'Diesen Stream konvertieren';
 // / 'Convert This 3D Model'
-$Gui2Text48 = 'Dieses Modell Konvertieren';
+$Gui2Text48 = 'Dieses Modell konvertieren';
 // / 'Convert This Technical Drawing Or Vector File'
-$Gui2Text49 = 'Konvertieren Sie diese technische Zeichnung oder Vektordatei';
+$Gui2Text49 = 'Diese technische Zeichnung oder Vektordatei konvertieren';
 // / 'Convert This Image'
-$Gui2Text50 = 'Dieses Bild Konvertieren';
+$Gui2Text50 = 'Dieses Bild konvertieren';
 // / 'Archive File'
-$Gui2Text51 = 'Datei Archivieren';
+$Gui2Text51 = 'Datei archivieren';
 // / 'Convert Into Document'
-$Gui2Text52 = 'In Dokument Umwandeln';
+$Gui2Text52 = 'In Dokument umwandeln';
 // / 'Archive Files'
-$Gui2Text53 = 'Dateien Archivieren';
+$Gui2Text53 = 'Dateien archivieren';
 // / 'Convert Document'
-$Gui2Text54 = 'Dokument Konvertieren';
+$Gui2Text54 = 'Dokument konvertieren';
 // / 'Convert Spreadsheet'
-$Gui2Text55 = 'Tabellenkalkulation Konvertieren';
+$Gui2Text55 = 'Tabelle konvertieren';
 // / 'Convert Presentation'
-$Gui2Text56 = 'Präsentation Konvertieren';
+$Gui2Text56 = 'Präsentation konvertieren';
 // / 'Convert Audio'
-$Gui2Text57 = 'Audio Konvertieren';
+$Gui2Text57 = 'Audio konvertieren';
 // / 'Convert Video'
-$Gui2Text58 = 'Video Konvertieren';
+$Gui2Text58 = 'Video konvertieren';
 // / 'Convert Stream'
-$Gui2Text59 = 'Stream Konvertieren';
+$Gui2Text59 = 'Stream konvertieren';
 // / 'Convert Model'
-$Gui2Text60 = 'Modell Konvertieren';
+$Gui2Text60 = 'Modell konvertieren';
 // / 'Convert Drawing'
-$Gui2Text61 = 'Zeichnung Konvertieren';
+$Gui2Text61 = 'Zeichnung konvertieren';
 // / 'Convert Image'
-$Gui2Text62 = 'Bild Konvertieren';
+$Gui2Text62 = 'Bild konvertieren';
 // / 'Width & Height'
-$Gui2Text64 = 'Breite Höhe: ';
+$Gui2Text64 = 'Breite und Höhe: ';
 // / 'Rotate: '
 $Gui2Text65 = 'Drehen: ';
 // / 'Bitrate: '
@@ -301,31 +301,31 @@ $Gui2Text66 = 'Bitrate: ';
 // / 'Delete'
 $Gui2Text67 = 'Löschen';
 // / 'Close Delete Options'
-$Gui2Text68 = 'Schließen Sie Die Löschoptionen';
+$Gui2Text68 = 'Löschoptionen schließen';
 // / 'Delete This File'
-$Gui2Text69 = 'Diese Datei Löschen';
+$Gui2Text69 = 'Diese Datei löschen';
 // / 'Confirm Delete'
-$Gui2Text70 = 'Diese Datei Löschen';
+$Gui2Text70 = 'Löschen bestätigen';
 // / 'Cannot convert this file! Try changing the name.'
 $Gui2Text71 = 'Diese Datei kann nicht konvertiert werden! Versuchen Sie, den Namen zu ändern.';
 // / 'Cannot perform a virus scan on this file!'
 $Gui2Text72 = 'Für diese Datei kann kein Virenscan durchgeführt werden!';
 // / 'File Link Copied to Clipboard!'
-$Gui2Text73 = 'Dateilink In Die Zwischenablage Kopiert!';
+$Gui2Text73 = 'Dateilink in die Zwischenablage kopiert!';
 // / 'Operation Failed!'
-$Gui2Text74 = 'Operation Fehlgeschlagen!';
+$Gui2Text74 = 'Vorgang fehlgeschlagen!';
 // / 'Convert These Subtitles'
-$Gui2Text75 = 'Konvertieren Sie Diese Untertitel';
+$Gui2Text75 = 'Diese Untertitel konvertieren';
 // / 'Convert Subtitles'
-$Gui2Text76 = 'Konvertiere Untertitel';
+$Gui2Text76 = 'Untertitel konvertieren';
 // / 'Convert This Presentation'
-$Gui2Text77 = 'Diese Präsentation umwandeln';
+$Gui2Text77 = 'Diese Präsentation konvertieren';
 // / 'Convert This XPS File'
-$Gui2Text78 = 'XPS-Datei Konvertieren';
+$Gui2Text78 = 'XPS-Datei konvertieren';
 // / 'Render This OpenSCAD Model'
-$Gui2Text79 = 'Dieses OpenSCAD-Modell Rendern';
+$Gui2Text79 = 'Dieses OpenSCAD-Modell rendern';
 // / 'Render Model'
-$Gui2Text80 = 'Modell Rendern';
+$Gui2Text80 = 'Modell rendern';
 // / 'Convert This E-Book'
 $Gui2Text81 = 'Dieses E-Book konvertieren';
 // / 'Convert E-Book'
@@ -339,9 +339,9 @@ $Gui2Text85 = 'Abrufen';
 // / 'Identify'
 $Gui2Text86 = 'Identifizieren';
 // / 'Close Identify Options'
-$Gui2Text87 = 'Identifizierungsoptionen Schließen';
+$Gui2Text87 = 'Identifizierungsoptionen schließen';
 // / 'Identify This File'
-$Gui2Text88 = 'Diese Datei Identifizieren';
+$Gui2Text88 = 'Diese Datei identifizieren';
 // / 'Size: '
 $Gui2Text89 = 'Größe: ';
 // / 'Modified: '
@@ -353,7 +353,7 @@ $Gui2Text92 = 'MIME-Typ: ';
 // / 'Character Set: '
 $Gui2Text93 = 'Zeichensatz: ';
 // / 'Extension Matches Content: '
-$Gui2Text94 = 'Endung Passt Zum Inhalt: ';
+$Gui2Text94 = 'Endung passt zum Inhalt: ';
 // / 'Details: '
 $Gui2Text95 = 'Details: ';
 // / 'Notes: '
@@ -369,7 +369,7 @@ $Gui2Text102 = 'Unbekannt';
 // / 'Cannot identify this file!'
 $Gui2Text103 = 'Diese Datei kann nicht identifiziert werden!';
 // / 'Sort By: '
-$Gui2Text104 = 'Sortieren Nach: ';
+$Gui2Text104 = 'Sortieren nach: ';
 // / 'Name'
 $Gui2Text105 = 'Name';
 // / 'Size'
@@ -382,11 +382,11 @@ $Gui2Text108 = 'Typ';
 // / 'Select'
 $Gui2Text109 = 'Auswählen';
 // / 'Select All'
-$Gui2Text110 = 'Alle Auswählen';
+$Gui2Text110 = 'Alle auswählen';
 // / 'Select None'
-$Gui2Text111 = 'Keine Auswählen';
+$Gui2Text111 = 'Keine auswählen';
 // / 'Select By Type'
-$Gui2Text112 = 'Nach Typ Auswählen';
+$Gui2Text112 = 'Nach Typ auswählen';
 // / 'Selected: '
 $Gui2Text113 = 'Ausgewählt: ';
 // / 'Documents'
@@ -424,7 +424,7 @@ $Gui2Text129 = 'Ausgewählte Dateien';
 // / 'Select files in the list below.'
 $Gui2Text130 = 'Wählen Sie Dateien in der Liste unten aus.';
 // / 'Select By Name: '
-$Gui2Text131 = 'Nach Name Auswählen: ';
+$Gui2Text131 = 'Nach Name auswählen: ';
 // / 'Use * and ? as wildcards, or write a regular expression between slashes.'
 $Gui2Text132 = 'Verwenden Sie * und ? als Platzhalter oder schreiben Sie einen regulären Ausdruck zwischen Schrägstrichen.';
 // / 'Workflow'
@@ -489,9 +489,9 @@ $Gui2Text161 = 'Verfügbare Pipelines';
 // / 'Select a pipeline above...'
 $Gui2Text162 = 'Wählen Sie oben eine Pipeline aus...';
 // / 'Select Pipeline...'
-$Gui2Text163 = 'Pipeline Auswählen...';
+$Gui2Text163 = 'Pipeline auswählen...';
 // / 'Select Files...'
-$Gui2Text164 = 'Dateien Auswählen...';
+$Gui2Text164 = 'Dateien auswählen...';
 // / 'Add a step'
 $Gui2Text165 = 'Schritt hinzufügen';
 // / 'Options'
@@ -549,55 +549,55 @@ $Gui2Text191 = 'Es läuft kein Workflow.';
 // / 'Extract'
 $Gui2Text192 = 'Entpacken';
 // / 'Close Extract Options'
-$Gui2Text193 = 'Entpackoptionen Schließen';
+$Gui2Text193 = 'Entpackoptionen schließen';
 // / 'Extract This Archive'
-$Gui2Text194 = 'Dieses Archiv Entpacken';
+$Gui2Text194 = 'Dieses Archiv entpacken';
 // / 'Every file it holds is added to your files, under its own name or the next free one.'
 $Gui2Text195 = 'Jede Datei darin kommt zu Ihren Dateien, unter ihrem eigenen Namen oder dem nächsten freien.';
 // / 'Extract Files'
-$Gui2Text196 = 'Dateien Entpacken';
+$Gui2Text196 = 'Dateien entpacken';
 // / 'to {format}'
 $Gui2Text197 = 'in {format}';
 // / 'This workflow deletes files. A deleted file cannot be brought back.'
 $Gui2Text198 = 'Dieser Workflow löscht Dateien. Eine gelöschte Datei lässt sich nicht wiederherstellen.';
 // / 'Delete & Run'
-$Gui2Text199 = 'Löschen Und Ausführen';
+$Gui2Text199 = 'Löschen und ausführen';
 // / 'Cancel'
 $Gui2Text200 = 'Abbrechen';
 // / 'Rename'
 $Gui2Text201 = 'Umbenennen';
 // / 'Close Rename Options'
-$Gui2Text202 = 'Umbenennungsoptionen Schließen';
+$Gui2Text202 = 'Umbenennungsoptionen schließen';
 // / 'Rename This File'
-$Gui2Text203 = 'Diese Datei Umbenennen';
+$Gui2Text203 = 'Diese Datei umbenennen';
 // / 'New Name'
 $Gui2Text204 = 'Neuer Name';
 // / 'Use {name} for the name it has, {n} for its place among the selected files & {date} for today. Its extension is kept.'
-$Gui2Text205 = 'Verwenden Sie {name} für ihren bisherigen Namen, {n} für ihre Stelle unter den ausgewählten Dateien und {date} für das heutige Datum. Die Dateiendung bleibt erhalten.';
+$Gui2Text205 = 'Verwenden Sie {name} für den bisherigen Namen, {n} für die Position unter den ausgewählten Dateien und {date} für das heutige Datum. Die Dateiendung bleibt erhalten.';
 // / 'Strip Metadata'
-$Gui2Text206 = 'Metadaten Entfernen';
+$Gui2Text206 = 'Metadaten entfernen';
 // / 'Close Strip Metadata Options'
-$Gui2Text207 = 'Metadatenoptionen Schließen';
+$Gui2Text207 = 'Metadatenoptionen schließen';
 // / 'Strip The Metadata From This File'
-$Gui2Text208 = 'Metadaten Aus Dieser Datei Entfernen';
+$Gui2Text208 = 'Metadaten aus dieser Datei entfernen';
 // / 'A copy is made beside it without its authors, places, dates & the software that made it. What it shows is left as it was.'
 $Gui2Text209 = 'Daneben wird eine Kopie ohne Autoren, Orte, Daten und die Software angelegt, mit der sie erstellt wurde. Was sie zeigt, bleibt unverändert.';
 // / 'Merge PDFs'
-$Gui2Text210 = 'PDFs Zusammenführen';
+$Gui2Text210 = 'PDFs zusammenführen';
 // / 'Split PDF'
-$Gui2Text211 = 'PDF Aufteilen';
+$Gui2Text211 = 'PDF aufteilen';
 // / 'Merge Or Split'
-$Gui2Text212 = 'Zusammenführen Oder Aufteilen';
+$Gui2Text212 = 'Zusammenführen oder aufteilen';
 // / 'Close Merge & Split Options'
-$Gui2Text213 = 'Optionen Zum Zusammenführen Und Aufteilen Schließen';
+$Gui2Text213 = 'Optionen zum Zusammenführen und Aufteilen schließen';
 // / 'Merge The Selected PDFs Into One'
-$Gui2Text214 = 'Die Ausgewählten PDFs Zu Einer Zusammenführen';
+$Gui2Text214 = 'Die ausgewählten PDFs zu einer zusammenführen';
 // / 'Their pages follow one another in the order the PDFs were selected.'
 $Gui2Text215 = 'Ihre Seiten folgen in der Reihenfolge aufeinander, in der die PDFs ausgewählt wurden.';
 // / 'Select two or more PDFs to merge them.'
 $Gui2Text216 = 'Wählen Sie zwei oder mehr PDFs aus, um sie zusammenzuführen.';
 // / 'Make A PDF Of Each Page'
-$Gui2Text217 = 'Aus Jeder Seite Eine PDF Erstellen';
+$Gui2Text217 = 'Aus jeder Seite eine PDF erstellen';
 // / 'Every selected file is deleted with it: {count} files.'
 $Gui2Text218 = 'Jede ausgewählte Datei wird mit gelöscht: {count} Dateien.';
 // / 'Every selected file is renamed with it: {count} files.'
@@ -645,21 +645,21 @@ $Gui2Text239 = 'Verdächtig, aber nicht als infiziert bestätigt: ';
 // / 'Not scanned in full: '
 $Gui2Text240 = 'Nicht vollständig geprüft: ';
 // / 'Convert This Data File'
-$Gui2Text241 = 'Diese Datendatei Konvertieren';
+$Gui2Text241 = 'Diese Datendatei konvertieren';
 // / 'Convert Data File'
-$Gui2Text242 = 'Datendatei Konvertieren';
+$Gui2Text242 = 'Datendatei konvertieren';
 // / 'Convert This LaTeX Document'
-$Gui2Text243 = 'Dieses LaTeX-Dokument Konvertieren';
+$Gui2Text243 = 'Dieses LaTeX-Dokument konvertieren';
 // / 'Trace This Image Into A Vector Drawing'
-$Gui2Text244 = 'Dieses Bild Als Vektorzeichnung Nachzeichnen';
+$Gui2Text244 = 'Dieses Bild als Vektorzeichnung nachzeichnen';
 // / 'Trace Image'
-$Gui2Text245 = 'Bild Nachzeichnen';
+$Gui2Text245 = 'Bild nachzeichnen';
 // / 'Convert This Email'
-$Gui2Text246 = 'Diese E-Mail Konvertieren';
+$Gui2Text246 = 'Diese E-Mail konvertieren';
 // / 'Convert Email'
-$Gui2Text247 = 'E-Mail Konvertieren';
+$Gui2Text247 = 'E-Mail konvertieren';
 // / 'Convert This Markup Document'
-$Gui2Text248 = 'Dieses Markup-Dokument Konvertieren';
+$Gui2Text248 = 'Dieses Markup-Dokument konvertieren';
 // / 'Data Files'
 $Gui2Text249 = 'Datendateien';
 // / 'LaTeX Documents'
@@ -669,17 +669,17 @@ $Gui2Text251 = 'E-Mails';
 // / 'Markup Documents'
 $Gui2Text252 = 'Markup-Dokumente';
 // / 'Convert This Graph'
-$Gui2Text253 = 'Diesen Graphen Konvertieren';
+$Gui2Text253 = 'Diesen Graphen konvertieren';
 // / 'Convert Graph'
-$Gui2Text254 = 'Graph Konvertieren';
+$Gui2Text254 = 'Graph konvertieren';
 // / 'Graphs'
 $Gui2Text255 = 'Graphen';
 // / 'Preview'
 $Gui2Text256 = 'Vorschau';
 // / 'Close Preview Options'
-$Gui2Text257 = 'Vorschauoptionen Schließen';
+$Gui2Text257 = 'Vorschauoptionen schließen';
 // / 'Draw A Picture Of This Model'
-$Gui2Text258 = 'Ein Bild Dieses Modells Zeichnen';
+$Gui2Text258 = 'Ein Bild dieses Modells zeichnen';
 // / 'A picture of it is drawn beside it, from above & to one side. Workbench is quick & plain, & Cycles is lit & shaded, & slower.'
 $Gui2Text259 = 'Daneben wird ein Bild davon gezeichnet, von oben und von der Seite. Workbench ist schnell und schlicht, Cycles ist beleuchtet und schattiert, aber langsamer.';
 // / 'Renderer'
@@ -702,6 +702,20 @@ $Gui2Text266 = 'Die Datei {file} braucht mehr Speicher, als dieser Server für e
 $Gui2Text267 = 'Die Datei {file} ist größer, als dieser Server abruft, daher wurde nur ihr erster Teil behalten.';
 // / '{file} is no longer here or could not be used, so it was left out.'
 $Gui2Text268 = 'Die Datei {file} ist nicht mehr vorhanden oder konnte nicht verwendet werden und wurde daher ausgelassen.';
+// / What a step takes from an earlier one that passes its files on, as a scan does, & the words before the files a workflow ended over, from v4.5.1.
+// / 'the files step {step} passed on'
+$Gui2Text269 = 'die von Schritt {step} weitergegebenen Dateien';
+// / 'Infected: '
+$Gui2Text270 = 'Infiziert: ';
+// / What a page says where this server could build no sandbox, from v4.5.1, in a container & anywhere else. {errors} is the number of each error its log has for it.
+// / README.md, Bubblewrap & what is in braces stay as they are.
+// / 'This server could not build the sandbox its tools run in, so this was refused. Its administrator must start the container as README.md says. Error {errors}.'
+$Gui2Text271 = 'Dieser Server konnte die Sandbox, in der seine Werkzeuge laufen, nicht aufbauen, daher wurde dies abgelehnt. Der Administrator muss den Container so starten, wie es README.md beschreibt. Fehler {errors}.';
+// / 'This server could not build the sandbox its tools run in, so this was refused. Its administrator must install or repair Bubblewrap as README.md says. Error {errors}.'
+$Gui2Text272 = 'Dieser Server konnte die Sandbox, in der seine Werkzeuge laufen, nicht aufbauen, daher wurde dies abgelehnt. Der Administrator muss Bubblewrap so installieren oder reparieren, wie es README.md beschreibt. Fehler {errors}.';
+// / The words before the files no scanner gave an answer on, which a workflow went on without, from v4.5.1.
+// / 'Not scanned, so not passed on: '
+$Gui2Text273 = 'Nicht geprüft, daher nicht weitergegeben: ';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

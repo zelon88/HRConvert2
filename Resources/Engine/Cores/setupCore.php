@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / Fileinformation ...
-// / v5.1.8.
+// / v5.1.8ur.
 // / HRConvert2 Setup Core.
 // / A detachable installation & configuration component. convertCore.php runs without it.
 // / This file defines functions only. convertCore.php dispatches into them.
@@ -456,6 +456,8 @@ function configLoaderProgram() {
 // / The process prints each hash on a line of its own & ends with their count, so an answer cut short is no answer.
 // / Root has loaded the installation's own config.php by the time any command runs, so it loads that file & the one staged beside it here.
 // / A file from anywhere else may be another account's, so the web server user loads it, as it would once the file was in use.
+// / One no other account could have changed is not another account's, so root loads that as well, from HRConvert2 v4.5.1, as it is where root
+// / alone may enter the folder a release is staged in.
 function loadConfigSettings($configPath) {
   // / Set variables.
   global $InstLoc, $RunningAsRoot, $ApacheUser, $EnableMemoryProtection;
@@ -475,6 +477,7 @@ function loadConfigSettings($configPath) {
   // / application loads with every request. A sandbox would answer for another environment, & a host with none must still be configured.
   $loaderCommand = escapeshellarg(configLoaderProgram()).' -d display_errors=stderr -d log_errors=0 -d html_errors=0 -d max_execution_time=30 -r '.escapeshellarg($loaderCode).' -- '.escapeshellarg((string)$configPath).' 2>&1';
   $fileIsOurs = ((string)@realpath(dirname((string)$configPath)) === (string)@realpath($InstLoc.DIRECTORY_SEPARATOR.'Resources'));
+  if (!$fileIsOurs && $RunningAsRoot && function_exists('pathIsTrustedByRoot')) list ($fileIsOurs) = pathIsTrustedByRoot((string)$configPath);
   if ($fileIsOurs or !$RunningAsRoot) exec($loaderCommand, $loaderOutput, $loaderExitCode);
   else list ($loaderOutput, $loaderExitCode) = runAsAccount($loaderCommand, $ApacheUser);
   foreach ($loaderOutput as $outputLine) {
@@ -1674,6 +1677,27 @@ function composeConfigFile($engineParts, $applicationParts, $settingDefaults) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to say whether a config.php is the one a release ships, unchanged, from HRConvert2 v4.5.1.
+// / Accepts the file & the root of the release's tree, in that order. Returns TRUE where the file is the defaults that generateConfigFile() writes
+// / from the two halves of the configuration template in the tree, to the byte. A file somebody changed is not, & nor is any file of a release
+// / that ships another.
+function configIsTheReleases($configPath, $treePath) {
+  // / Set variables.
+  global $EngineSettingDefaults, $EnableMemoryProtection;
+  $ConfigIsUnchanged = $engineWasRead = $applicationWasRead = $configWasRead = FALSE;
+  $engineTemplate = $applicationTemplate = $configText = $readNotice = '';
+  $engineParts = $applicationParts = array();
+  list ($engineTemplate, $applicationTemplate) = configurationTemplatePaths($treePath);
+  list ($engineWasRead, $engineParts) = readConfigTemplate($engineTemplate);
+  list ($applicationWasRead, $applicationParts) = readConfigTemplate($applicationTemplate);
+  list ($configWasRead, $configText, $readNotice) = readFileWithoutFollowing((string)$configPath, 16777216);
+  if ($engineWasRead && $applicationWasRead && $configWasRead) $ConfigIsUnchanged = ($configText === composeConfigFile($engineParts, $applicationParts, (isset($EngineSettingDefaults) && is_array($EngineSettingDefaults)) ? $EngineSettingDefaults : array()));
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $engineWasRead, $applicationWasRead, $configWasRead, $engineTemplate, $applicationTemplate, $configText, $readNotice, $engineParts, $applicationParts, $configPath, $treePath);
+  return $ConfigIsUnchanged; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to write a complete configuration file from the two halves of the configuration template.
 // / Accepts the path to write. Returns whether it was written & how many settings it holds.
 // /
@@ -1753,9 +1777,11 @@ function planConfigRepairOutcome($configModel, $detectedSections, $addedSettings
 // / Every mode except backup requires root.
 // / A backup is permitted to any account whose destination it can write, because taking a copy damages nothing.
 // / Nothing is written if any section failed validation, because a file that cannot be parsed correctly cannot be edited safely.
+// / With no path a release works on its own config.php, as it did, & one that is not installed says which settings are in force, from HRConvert2 v4.5.1,
+// / because installing it keeps those.
 function runConfigUtility($suppliedPath, $utilityMode, $modeTarget, $operatorConfirmed) {
   // / Set variables.
-  global $RunningAsRoot, $CurrentUser, $Lol, $RequiredConfigVersion, $EnableMemoryProtection, $InstLoc, $DirSep;
+  global $RunningAsRoot, $CurrentUser, $Lol, $RequiredConfigVersion, $EnableMemoryProtection, $InstLoc, $InstalledConfigFile, $DirSep;
   $generatedOk = FALSE;
   $generatedCount = 0;
   $UtilityCompleted = FALSE;
@@ -1803,6 +1829,7 @@ function runConfigUtility($suppliedPath, $utilityMode, $modeTarget, $operatorCon
       else {
         print($Lol.engineApplicationName().' Configuration Utility'.$Lol);
         print('File      '.$configTarget.$Lol);
+        if ((string)$suppliedPath === '' && isset($InstalledConfigFile) && (string)$InstalledConfigFile !== '') print('NOTE      This release is not installed. The settings in force are in '.$InstalledConfigFile.', & installing it keeps those.'.$Lol);
         print('Reports   v'.ltrim($detectedConfigVersion, 'vV').$Lol);
         print('Core needs v'.ltrim((string)$RequiredConfigVersion, 'vV').$Lol);
         // / The version is reported & never enforced. An out of date file is exactly the
@@ -2935,9 +2962,10 @@ function installApplicationTimers($installMissing) {
 // / produces an installation that looks finished & is not.
 // / WITH -y NOTHING PROMPTS. Stage four keeps whatever config.php already declares, which
 // / for a fresh clone is the shipped defaults. Run --config afterwards to change them.
+// / Where there is an installation already, stage four walks that installation's settings, from HRConvert2 v4.5.1, because the release is installed with them.
 function runCompleteInstall($authorizationToken, $operatorConfirmed) {
   // / Set variables.
-  global $InstLoc, $DirSep, $Lol, $EnableMemoryProtection;
+  global $InstLoc, $InstalledConfigFile, $DirSep, $Lol, $EnableMemoryProtection;
   $InstallCompleted = FALSE;
   $StagesCompleted = 0;
   $stageSucceeded = $permissionsWereFixed = $locationsAreReady = $serviceWasInstalled = FALSE;
@@ -2948,8 +2976,9 @@ function runCompleteInstall($authorizationToken, $operatorConfirmed) {
   $componentIsAvailable = TRUE;
   $stageCount = $pathsCorrected = $locationsCreated = $optionalProblems = 0;
   $stageTotal = 7;
-  $operatorChoice = $serviceStatus = '';
+  $operatorChoice = $serviceStatus = $configInForce = '';
   $dependencyFindings = array();
+  if (isset($InstalledConfigFile)) $configInForce = (string)$InstalledConfigFile;
   print($Lol.engineApplicationName().' Complete Installation'.$Lol);
   print($stageTotal.' stages. Dependencies, locations, permissions, configuration, service,'.$Lol);
   print('permissions again, checks.'.$Lol);
@@ -2993,9 +3022,9 @@ function runCompleteInstall($authorizationToken, $operatorConfirmed) {
             $StagesCompleted++;
             print('  Keeping the configuration this installation already declares.'.$Lol);
             print('  Run the following to change anything.'.$Lol);
-            print('    sudo php '.$InstLoc.$DirSep.engineApplicationEntryPoint().' --config'.$Lol); }
-          else if (runConfigUtility('', 'interactive', '', FALSE)) $StagesCompleted++;
-          else print('  Configuration was cancelled. The shipped defaults remain in place.'.$Lol);
+            print('    sudo php '.($configInForce === '' ? $InstLoc : dirname(dirname($configInForce))).$DirSep.engineApplicationEntryPoint().' --config'.$Lol); }
+          else if (runConfigUtility($configInForce, 'interactive', '', FALSE)) $StagesCompleted++;
+          else print('  Configuration was cancelled. No setting was changed.'.$Lol);
           // / Stage five. The service unit, generated from the configuration above.
           print($Lol.'Stage 5 of '.$stageTotal.'. Listener service.'.$Lol);
           // / TRUE, TRUE. An installation with no listener running is not installed yet.
@@ -3039,7 +3068,7 @@ function runCompleteInstall($authorizationToken, $operatorConfirmed) {
           print('  The public URL, for share links. Set it with --config.'.$Lol);
           print('  A web server virtual host, if the installation is not served yet.'.$Lol.$Lol); } } } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $componentIsAvailable, $stageSucceeded, $permissionsWereFixed, $locationsAreReady, $serviceWasInstalled, $dependenciesReady, $stageCount, $pathsCorrected, $locationsCreated, $optionalProblems, $operatorChoice, $serviceStatus, $dependencyFindings, $schedulesAreCurrent, $scheduleStatuses, $authorizationToken, $operatorConfirmed, $stageTotal);
+  purgeSensitiveMemory($EnableMemoryProtection, $componentIsAvailable, $stageSucceeded, $permissionsWereFixed, $locationsAreReady, $serviceWasInstalled, $dependenciesReady, $stageCount, $pathsCorrected, $locationsCreated, $optionalProblems, $operatorChoice, $serviceStatus, $configInForce, $dependencyFindings, $schedulesAreCurrent, $scheduleStatuses, $authorizationToken, $operatorConfirmed, $stageTotal);
   return array($InstallCompleted, $StagesCompleted); }
 // / -----------------------------------------------------------------------------------
 
@@ -3347,9 +3376,229 @@ function codeMissingFromTree($installedTree, $candidateTree) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to say whether two trees hold the same release, as far as its settings go, from HRConvert2 v4.5.1.
+// / Accepts the root of each. Returns TRUE where the version file & both halves of the configuration template are the same in both, to the byte.
+// / So a release built again under one version, with another default in it, is not the same release.
+function treesHoldOneRelease($firstTree, $secondTree) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $ReleaseIsOne = TRUE;
+  $firstPaths = $secondPaths = array();
+  $pathIndex = 0;
+  $versionPath = DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'versionInfo.php';
+  $firstPaths = array_merge(array(rtrim((string)$firstTree, DIRECTORY_SEPARATOR).$versionPath), configurationTemplatePaths($firstTree));
+  $secondPaths = array_merge(array(rtrim((string)$secondTree, DIRECTORY_SEPARATOR).$versionPath), configurationTemplatePaths($secondTree));
+  for ($pathIndex = 0; $pathIndex < count($firstPaths); $pathIndex++) if (!filesAreIdentical($firstPaths[$pathIndex], $secondPaths[$pathIndex])) $ReleaseIsOne = FALSE;
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $firstPaths, $secondPaths, $pathIndex, $versionPath, $firstTree, $secondTree);
+  return $ReleaseIsOne; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to give a staged release the settings of the installation it is to replace, from HRConvert2 v4.5.1.
+// / Accepts the installation's config.php, the staged tree & the config.php of the tree it was staged from, in that order.
+// / Returns whether the settings were kept, why they were not, whether config.php went across whole & the lines that tell an administrator what
+// / was done, each a label & a text, in that order.
+// /
+// / Until then an install put the release's own config.php in place, so installing a whole release over a server, & replacing a container, which
+// / installs one, turned authentication off & let anybody in & register. Purple_Team NCR-0098 & NCR-0101.
+// / The settings are kept as an update keeps them. mergeConfigFile() carries every value over, takes the release's own list where the two differ & names it,
+// / & a setting only the release knows takes its default. A release that brings no config.php is given the installation's whole.
+// / So is the release that is installed already, because an update to that one puts nothing back. A container made again from one image, however
+// / often, keeps each list its administrator changed.
+// / What decides who may come in is then proven rather than assumed. PHP loads both files, & where either cannot be loaded, or one of the three settings
+// / that open a server reads otherwise than it did, the release is not installed. A config.php can set them in ways a merge cannot carry, as inside an if.
+function keepInstalledConfig($installedConfig, $stagedTree, $releaseConfig) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $SettingsAreKept = $ConfigIsCarried = FALSE;
+  $KeepNotice = '';
+  $KeepLines = array();
+  $stagedConfig = $settingName = $installedNotice = $stagedNotice = '';
+  $installedIsLoaded = $stagedIsLoaded = FALSE;
+  $keptNames = $putBackNames = $droppedNames = $addedNames = $installedHashes = $stagedHashes = $openedNames = $changedNames = array();
+  $stagedConfig = rtrim((string)$stagedTree, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'config.php';
+  $ConfigIsCarried = (@lstat($stagedConfig) === FALSE or treesHoldOneRelease(dirname(dirname((string)$installedConfig)), $stagedTree));
+  if ($ConfigIsCarried) $SettingsAreKept = carryConfigFile($installedConfig, $stagedConfig);
+  else list ($SettingsAreKept, $keptNames, $putBackNames, $droppedNames) = mergeConfigFile($installedConfig, $stagedConfig);
+  if (!$SettingsAreKept) $KeepNotice = 'The error above says why.';
+  else {
+    list ($installedIsLoaded, $installedHashes, $installedNotice) = loadConfigSettings($installedConfig);
+    list ($stagedIsLoaded, $stagedHashes, $stagedNotice) = loadConfigSettings($stagedConfig);
+    foreach ($installedHashes as $settingName => $installedNotice) if ($settingName !== 'ConfigVersion' && !in_array($settingName, $putBackNames, TRUE) && isset($stagedHashes[$settingName]) && $stagedHashes[$settingName] !== $installedNotice) $changedNames[] = (string)$settingName;
+    $addedNames = array_keys(array_diff_key($stagedHashes, $installedHashes));
+    $openedNames = array_values(array_intersect($changedNames, array('EnableAuthentication', 'AllowAnonymousVisitors', 'AllowRegistration')));
+    if (!$installedIsLoaded or !$stagedIsLoaded) $KeepNotice = 'PHP could not load '.($installedIsLoaded ? 'the release\'s config.php once it held them. '.$stagedNotice : $installedConfig.'.');
+    else if (count($openedNames) > 0) $KeepNotice = 'PHP would read $'.implode(' & $', $openedNames).' otherwise, because '.$installedConfig.' sets '.(count($openedNames) === 1 ? 'it' : 'them').' by more than a line of '.(count($openedNames) === 1 ? 'its' : 'their').' own. Write each as one line there, as the release\'s config.php does.';
+    if ($KeepNotice !== '') $SettingsAreKept = FALSE; }
+  if ($SettingsAreKept) {
+    $KeepLines[] = array('Settings', $ConfigIsCarried ? 'config.php was kept as it was.' : 'Kept. '.count($keptNames).' of them '.(count($keptNames) === 1 ? 'is' : 'are').' not this release\'s default.');
+    if (!$ConfigIsCarried && count($addedNames) > 0) $KeepLines[] = array('Added', 'The following settings are new in this release, & each is at its default. $'.implode(', $', $addedNames));
+    if (count($putBackNames) > 0) $KeepLines[] = array('Put back', 'The following lists are the new release\'s, as an update leaves them. Set again what you had changed. $'.implode(', $', $putBackNames));
+    if (count($droppedNames) > 0) $KeepLines[] = array('Dropped', 'The following settings are not in this release. $'.implode(', $', $droppedNames));
+    if (count($changedNames) > 0) $KeepLines[] = array('Look at', 'PHP reads the following otherwise than it did. $'.implode(', $', $changedNames));
+    // / A release somebody configured before installing it is one whose settings they expect. They are not used, so that is said.
+    // / One whose comments or layout alone were changed sets nothing of theirs, so there is nothing to say of it.
+    if ((string)$releaseConfig !== '' && is_file((string)$releaseConfig) && !configHoldsTheDefaults($releaseConfig, dirname(dirname((string)$releaseConfig))) && !filesAreIdentical($releaseConfig, $installedConfig)) {
+      $KeepLines[] = array('Not used', $releaseConfig.' was changed before it was installed. The settings of the installation were kept instead. Change them with --config.');
+      warningEntry($releaseConfig.' was changed before the release it came with was installed, & was not used, because the settings of the installation were kept.'); } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $stagedConfig, $settingName, $installedNotice, $stagedNotice, $installedIsLoaded, $stagedIsLoaded, $keptNames, $putBackNames, $droppedNames, $addedNames, $installedHashes, $stagedHashes, $openedNames, $changedNames, $installedConfig, $stagedTree, $releaseConfig);
+  return array($SettingsAreKept, $KeepNotice, $ConfigIsCarried, $KeepLines); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to keep the config.php of a tree that was put aside, before that tree is removed, from HRConvert2 v4.5.1.
+// / Accepts the tree, which is the backup most often, & a config.php that stays & may be the same, in that order.
+// / Returns whether nothing is lost with the tree, why something would be & where a copy was put, in that order. The last is empty where none was needed.
+// /
+// / Until then an install put a release's defaults over an administrator's config.php & left theirs in the backup alone, where the next install or
+// / update removed it. Purple_Team NCR-0098 & NCR-0101. So the one there may be the only copy of a server's settings.
+// / The copy is root's & 0600 in root's own folder, Engine, named for the time it was made. No copy is made of a file whose bytes the one that stays holds,
+// / or that Engine holds already, so a container replaced every night adds nothing. None is ever removed here.
+function keepSetAsideConfig($asideTree, $stayingConfig) {
+  // / Set variables.
+  global $EngineDir, $EnableMemoryProtection;
+  $NothingIsLost = TRUE;
+  $LossNotice = $KeptPath = '';
+  $asideConfig = $asideText = $readNotice = $writeNotice = $keptStamp = $heldName = '';
+  $asideWasRead = $copyWasWritten = $copyIsHeld = FALSE;
+  $heldNames = array();
+  $copyNumber = 0;
+  $asideConfig = rtrim((string)$asideTree, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'config.php';
+  if (trim((string)$asideTree) !== '' && (file_exists($asideConfig) or is_link($asideConfig))) {
+    // / config.php is some tens of kilobytes, so 16 MiB is more than any will be.
+    list ($asideWasRead, $asideText, $readNotice) = readFileWithoutFollowing($asideConfig, 16777216);
+    $copyIsHeld = filesAreIdentical($asideConfig, (string)$stayingConfig);
+    if (isset($EngineDir) && is_string($EngineDir) && $EngineDir !== '') $heldNames = @scandir($EngineDir);
+    if (is_array($heldNames)) foreach ($heldNames as $heldName) if (!$copyIsHeld && preg_match('/^config-[0-9-]+\.php$/D', (string)$heldName) === 1) $copyIsHeld = filesAreIdentical($asideConfig, $EngineDir.DIRECTORY_SEPARATOR.$heldName);
+    if (!$asideWasRead) list ($NothingIsLost, $LossNotice) = array(FALSE, $readNotice);
+    else if (!$copyIsHeld) {
+      $keptStamp = (string)$EngineDir.DIRECTORY_SEPARATOR.'config-'.date('Y-m-d-His');
+      $KeptPath = $keptStamp.'.php';
+      for ($copyNumber = 2; $copyNumber <= 99 && (file_exists($KeptPath) or is_link($KeptPath)); $copyNumber++) $KeptPath = $keptStamp.'-'.$copyNumber.'.php';
+      list ($copyWasWritten, $writeNotice) = writeFileWithoutFollowing($KeptPath, $asideText, 0600);
+      if (!$copyWasWritten) list ($NothingIsLost, $LossNotice, $KeptPath) = array(FALSE, $writeNotice, ''); } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / None of $NothingIsLost, $LossNotice & $KeptPath is purged, because all three are return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $asideConfig, $asideText, $readNotice, $writeNotice, $keptStamp, $heldName, $asideWasRead, $copyWasWritten, $copyIsHeld, $heldNames, $copyNumber, $asideTree, $stayingConfig);
+  return array($NothingIsLost, $LossNotice, $KeptPath); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to note which mounted config.php an installation was last given, from HRConvert2 v4.5.1.
+// / Accepts the text of the file. Returns whether it was noted. Without a text nothing is written, & it returns whether there is a note & the sum in it, in that order.
+// / The note is the sum of its bytes, in root's own folder, Engine. takeMountedConfig() asks it whether the file on the host was changed since.
+function mountedConfigNote($configText = NULL) {
+  // / Set variables.
+  global $EngineDir, $EnableMemoryProtection;
+  $NoteIsThere = FALSE;
+  $NotedSum = '';
+  $notePath = $noteNotice = '';
+  $notePath = rtrim((string)$EngineDir, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'mounted-config.txt';
+  if ((string)$EngineDir !== '' && is_dir((string)$EngineDir)) {
+    if ($configText !== NULL) list ($NoteIsThere, $noteNotice) = writeFileWithoutFollowing($notePath, hash('sha256', (string)$configText).PHP_EOL, 0600);
+    else if (is_file($notePath)) {
+      list ($NoteIsThere, $NotedSum, $noteNotice) = readFileWithoutFollowing($notePath, 4096);
+      $NotedSum = trim($NotedSum); } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $notePath, $noteNotice, $configText);
+  return array($NoteIsThere, $NotedSum); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to give the installation the config.php its administrator mounted over a container image's, where that was changed since it was last given it, from
+// / HRConvert2 v4.5.1.
+// / Accepts the hosted location & the application folder, in that order.
+// / Returns whether the installation was given it, whether it should have been & was not, & the lines that say so, each a label & a text, in that order.
+// /
+// / A container made anew holds the whole release in the hosted location, & installs it with the mounted config.php. One that is started again holds the loader there
+// / & the mounted config.php, which nobody can remove while it is mounted, so what was changed on the host is found here.
+// / Nothing is taken where configIsTheAdministrators() says that it sets only what the release ships. Nor is it where it is the one the installation was last given, so
+// / a setting changed in the container with --config stays until the file on the host is changed.
+// / One that is not root's is made root's first, as -fp makes the running tree root's. Root runs what is in it, so one that cannot be is not taken, & nor is one PHP
+// / cannot load. The one it replaces is kept as keepSetAsideConfig() keeps one. The note is written before the file is, so a start that cannot write either never goes round again.
+function takeMountedConfig($hostedLoc, $applicationLoc) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $ConfigWasTaken = $TakingFailed = FALSE;
+  $TakeLines = array();
+  $mountedConfig = $installedConfig = $configText = $readNotice = $resolvedPath = $trustNotice = $failNotice = $notedSum = $keptPath = '';
+  $configWasRead = $configIsTrusted = $configIsLoaded = $noteIsThere = $nothingIsLost = FALSE;
+  $settingHashes = $addedSettings = array();
+  $configIsComplete = FALSE;
+  $mountedConfig = rtrim((string)$hostedLoc, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'config.php';
+  $installedConfig = rtrim((string)$applicationLoc, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'config.php';
+  if ((string)@realpath((string)$hostedLoc) !== (string)@realpath((string)$applicationLoc) && configIsTheAdministrators($mountedConfig, $hostedLoc, $applicationLoc) && !filesAreIdentical($mountedConfig, $installedConfig)) {
+    list ($configWasRead, $configText, $readNotice) = readFileWithoutFollowing($mountedConfig, 16777216);
+    list ($noteIsThere, $notedSum) = mountedConfigNote();
+    if (!$configWasRead) $failNotice = $readNotice;
+    else if ($notedSum !== hash('sha256', $configText)) {
+      list ($configIsTrusted, $resolvedPath, $trustNotice) = pathIsTrustedByRoot($mountedConfig);
+      if (!$configIsTrusted) {
+        changeOwnerWithoutFollowing($mountedConfig, 'root', 'root');
+        @chmod($mountedConfig, 0644);
+        purgeSensitiveMemory($EnableMemoryProtection, $resolvedPath, $trustNotice);
+        list ($configIsTrusted, $resolvedPath, $trustNotice) = pathIsTrustedByRoot($mountedConfig); }
+      if (!$configIsTrusted) $failNotice = $trustNotice.' Make it root\'s on the host, & one no other account may write.';
+      else {
+        list ($configIsLoaded, $settingHashes, $readNotice) = loadConfigSettings($mountedConfig);
+        if (!$configIsLoaded) $failNotice = 'PHP could not load it. '.$readNotice;
+        else {
+          list ($nothingIsLost, $readNotice, $keptPath) = keepSetAsideConfig($applicationLoc, $mountedConfig);
+          if (!$nothingIsLost) $failNotice = 'The one it was to replace could not be kept. '.$readNotice;
+          else {
+            list ($noteIsThere) = mountedConfigNote($configText);
+            if ($noteIsThere) $ConfigWasTaken = carryConfigFile($mountedConfig, $installedConfig);
+            if (!$ConfigWasTaken) $failNotice = 'It could not be written into '.$applicationLoc.'.'; } } } }
+    if ($ConfigWasTaken) {
+      $TakeLines[] = array('Settings', 'config.php is the one mounted at '.$mountedConfig.', which was changed on the host.');
+      list ($configIsComplete, $addedSettings) = completeCarriedConfig($applicationLoc, $configText);
+      if (count($addedSettings) > 0) $TakeLines[] = array('Added', 'This release needs setting(s) it lacked, so each was added at its default. $'.implode(', $', $addedSettings));
+      if ($keptPath !== '') $TakeLines = array_merge($TakeLines, describeSetAsideConfig($keptPath, $mountedConfig, TRUE)); }
+    else if ($failNotice !== '') {
+      $TakingFailed = TRUE;
+      $TakeLines[] = array('Not used', $mountedConfig.' was changed on the host, & could not be used, so the settings are as they were. '.$failNotice);
+      warningEntry('The config.php mounted at '.$mountedConfig.' was changed, & could not be used, so the settings are as they were. '.$failNotice); } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $TakeLines is not purged, because it is a return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $mountedConfig, $installedConfig, $configText, $readNotice, $resolvedPath, $trustNotice, $failNotice, $notedSum, $keptPath, $configWasRead, $configIsTrusted, $configIsLoaded, $noteIsThere, $nothingIsLost, $settingHashes, $addedSettings, $configIsComplete, $hostedLoc, $applicationLoc);
+  return array($ConfigWasTaken, $TakingFailed, $TakeLines); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say what a config.php that was put aside sets otherwise than the one in use, from HRConvert2 v4.5.1.
+// / Accepts the copy keepSetAsideConfig() made, the config.php in use & whether that is one an administrator mounted over a container image's, in that order.
+// / Returns the lines that tell an administrator, each a label & a text.
+// / Both are read as text & neither is run. A setting only one of the two has is not named, & nor is the version stamp.
+// / A mounted one is put right on the host, because each new container is given it again.
+function describeSetAsideConfig($keptPath, $configInUse, $useIsMounted = FALSE) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $AsideLines = array();
+  $asideWasRead = $currentWasRead = FALSE;
+  $asideSettings = $currentSettings = $asideValues = $differingNames = $settingRecord = array();
+  list ($asideWasRead, $asideSettings) = readConfigSettings((string)@file_get_contents((string)$keptPath));
+  list ($currentWasRead, $currentSettings) = readConfigSettings((string)@file_get_contents((string)$configInUse));
+  foreach ($asideSettings as $settingRecord) $asideValues[$settingRecord['Name']] = $settingRecord['Plain'];
+  foreach ($currentSettings as $settingRecord) if ($settingRecord['Name'] !== 'ConfigVersion' && isset($asideValues[$settingRecord['Name']]) && $asideValues[$settingRecord['Name']] !== $settingRecord['Plain']) $differingNames[$settingRecord['Name']] = '$'.$settingRecord['Name'];
+  $AsideLines[] = array('Put aside', 'The config.php an install or update put aside is kept as '.$keptPath.'.');
+  if (!$asideWasRead or !$currentWasRead) $AsideLines[] = array('', 'It could not be compared with the one in use. Read it, if you once lost your settings.');
+  else if (count($differingNames) === 0) $AsideLines[] = array('', 'It sets nothing otherwise than the one in use.');
+  else {
+    $AsideLines[] = array('', 'It sets '.count($differingNames).' setting(s) otherwise than the one in use. '.implode(', ', $differingNames).'.');
+    if ($useIsMounted) $AsideLines[] = array('', 'If those are your settings, set them in the file on the host that is mounted at '.$configInUse.'.');
+    else $AsideLines[] = array('', 'If those are your settings, copy it over '.$configInUse.', then run --config --repair & -fp.'); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $asideWasRead, $currentWasRead, $asideSettings, $currentSettings, $asideValues, $differingNames, $settingRecord, $keptPath, $configInUse, $useIsMounted);
+  return $AsideLines; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to install the tree that is running into the application folder.
 // / Accepts the running tree, the application folder & the backup location, in that order.
-// / Returns whether it was installed & a sentence saying what happened, in that order.
+// / Returns whether it was installed, a sentence saying what happened, the lines that say what became of the settings & whether config.php went
+// / across whole, in that order.
 // /
 // / The application lives in the data location, outside the web root, & is root's.
 // / Only the entries the contract names in $EngineApplicationLayout are copied, so nothing else in the folder a release was unpacked into is taken along.
@@ -3359,11 +3608,20 @@ function codeMissingFromTree($installedTree, $candidateTree) {
 // / until the new one is in place, & is removed then. Where the new one cannot be put in place, the one it replaces is put back.
 // / Nothing is removed from the application folder before the new installation is in place.
 // / The running tree must be one root trusts, & the folder the application lives in must be one only root can change, or nothing is copied.
+// / The settings of the installation it replaces are kept, from HRConvert2 v4.5.1, & the release's own config.php is installed only where there is no
+// / installation to keep any of. The kernel found that installation as this process started, & keepInstalledConfig() gives its settings to the staged copy, so the
+// / installation is never in place without them. Where they cannot be kept nothing is installed.
+// / The config.php the backup holds is kept before the backup is replaced, or nothing is installed. keepSetAsideConfig() says why.
+// / A config.php its administrator mounted over a container image's & changed is installed with the release, as it always was, & the one it replaces is kept the same way.
+// / The kernel names it in $MountedConfigFile, & adopts no other then.
 function installApplicationTree($sourceTree, $applicationLoc, $backupLoc) {
   // / Set variables.
-  global $EngineApplicationLayout, $RunningAsRoot, $EnableMemoryProtection;
-  $TreeWasInstalled = FALSE;
+  global $EngineApplicationLayout, $InstalledConfigFile, $InstalledConfigNotice, $MountedConfigFile, $RunningAsRoot, $EnableMemoryProtection;
+  $TreeWasInstalled = $ConfigIsCarried = FALSE;
   $InstallNotice = '';
+  $SettingLines = array();
+  $installedConfig = $keepNotice = $asidePathKept = '';
+  $settingsAreKept = $nothingIsLost = FALSE;
   $sourcePath = $applicationPath = $applicationParent = $resolvedParent = $trustNotice = $treeNotice = $stagedPath = $layoutEntry = $entryNotice = $retireNotice = $installFailure = '';
   $asidePath = $placeStatus = $removalNotice = '';
   $parentIsTrusted = $treeIsTrusted = $entryWasCopied = $treeWasKept = $oldWasRemoved = FALSE;
@@ -3390,7 +3648,9 @@ function installApplicationTree($sourceTree, $applicationLoc, $backupLoc) {
     else if (!$treeIsTrusted) $installFailure = 'The running tree at '.$sourcePath.' can be changed by an account other than root, so it was not installed. '.$treeNotice;
     else if (count($missingCode) > 0) $installFailure = 'The tree at '.$sourcePath.' lacks '.count($missingCode).' file(s) of code the installation at '.$applicationPath.' holds, '.$missingCode[0].' among them, so it was not installed. A drop-in holds only the files that changed. Unpack it into '.$applicationPath.' & run -fp there.';
     else if (is_link($applicationPath) or (file_exists($applicationPath) && !is_dir($applicationPath))) $installFailure = $applicationPath.' is not a folder, so nothing was installed.';
+    else if ((string)$InstalledConfigNotice !== '') $installFailure = 'The settings of the installation it was to replace could not be read, so nothing was installed. '.$InstalledConfigNotice.' Look at that file, give it back to root with -fp run in that installation, & run this again.';
     else {
+      $installedConfig = (string)$InstalledConfigFile;
       $stagedPath = $applicationParent.DIRECTORY_SEPARATOR.'.'.basename($applicationPath).'-install-'.bin2hex(random_bytes(8));
       if (!@mkdir($stagedPath, 0700) or !@chmod($stagedPath, 0700)) $installFailure = 'A folder to stage the installation in could not be created beside '.$applicationPath.'.';
       else {
@@ -3405,6 +3665,23 @@ function installApplicationTree($sourceTree, $applicationLoc, $backupLoc) {
             $installFailure = 'The running tree was not installed. '.$entryNotice;
             break; } }
         if ($installFailure === '' && !is_file($stagedPath.DIRECTORY_SEPARATOR.engineApplicationEntryPoint())) $installFailure = 'The running tree holds no '.engineApplicationEntryPoint().', so it was not installed.';
+        if ($installFailure === '' && $installedConfig !== '') {
+          list ($settingsAreKept, $keepNotice, $ConfigIsCarried, $SettingLines) = keepInstalledConfig($installedConfig, $stagedPath, $sourcePath.DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'config.php');
+          if (!$settingsAreKept) $installFailure = 'The settings of the installation it was to replace could not be kept, so nothing was installed. '.$keepNotice; }
+        if ($installFailure === '' && is_dir($applicationPath) && file_exists(rtrim((string)$backupLoc, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'config.php')) {
+          list ($nothingIsLost, $keepNotice, $asidePathKept) = keepSetAsideConfig($backupLoc, $applicationPath.DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'config.php');
+          if (!$nothingIsLost) $installFailure = 'The config.php an earlier install put aside in '.$backupLoc.' could not be kept, so nothing was installed. '.$keepNotice.' Move it out of there by hand, & run this again.';
+          else if ($asidePathKept !== '') $SettingLines = array_merge($SettingLines, describeSetAsideConfig($asidePathKept, $applicationPath.DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'config.php')); }
+        // / The one in the data location gives way to one its administrator mounted, so it is kept too.
+        if ($installFailure === '' && (string)$MountedConfigFile !== '') {
+          purgeSensitiveMemory($EnableMemoryProtection, $keepNotice, $asidePathKept);
+          list ($nothingIsLost, $keepNotice, $asidePathKept) = keepSetAsideConfig($applicationPath, $MountedConfigFile);
+          if (!$nothingIsLost) $installFailure = 'The config.php of the installation it was to replace could not be kept, so nothing was installed. '.$keepNotice;
+          else {
+            // / It is the installation's from here on, so it is given what this release needs that it lacks, as one that was carried across is.
+            $ConfigIsCarried = TRUE;
+            $SettingLines[] = array('Settings', 'config.php is the one mounted at '.$MountedConfigFile.', because it sets something otherwise than this release does.');
+            if ($asidePathKept !== '') $SettingLines = array_merge($SettingLines, describeSetAsideConfig($asidePathKept, $MountedConfigFile, TRUE)); } }
         // / The installation it replaces is moved aside first, to the backup or beside the application folder.
         if ($installFailure === '' && is_dir($applicationPath)) {
           list ($treeWasKept, $retireNotice) = retireApplicationTree($applicationPath, $backupLoc);
@@ -3416,8 +3693,14 @@ function installApplicationTree($sourceTree, $applicationLoc, $backupLoc) {
           else if ($placeStatus === 'restored') $installFailure = 'The staged installation could not be moved into '.$applicationPath.', so the installation it would have replaced was put back.';
           else if ($placeStatus === 'unrestored') $installFailure = 'The staged installation could not be moved into '.$applicationPath.', & the installation it would have replaced could not be put back from '.$asidePath.'. Move it back by hand.';
           else $installFailure = 'The staged installation could not be moved into '.$applicationPath.'.';
-          // / One the backup could not hold is removed only once the new one is in place.
-          if ($TreeWasInstalled && !$treeWasKept && $asidePath !== '') list ($oldWasRemoved, $removalNotice) = removeTreeWithoutFollowing($asidePath);
+          // / One the backup could not hold is removed only once the new one is in place, & once its config.php is kept, from HRConvert2 v4.5.1, where the
+          // / new one was not given it whole. A list an update puts back is in no other file.
+          if ($TreeWasInstalled && !$treeWasKept && $asidePath !== '' && $installedConfig !== '') {
+            purgeSensitiveMemory($EnableMemoryProtection, $keepNotice, $asidePathKept);
+            list ($nothingIsLost, $keepNotice, $asidePathKept) = keepSetAsideConfig($asidePath, $applicationPath.DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'config.php');
+            if ($asidePathKept !== '') $SettingLines = array_merge($SettingLines, describeSetAsideConfig($asidePathKept, $applicationPath.DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'config.php')); }
+          if ($TreeWasInstalled && !$treeWasKept && $asidePath !== '' && ($nothingIsLost or $installedConfig === '')) list ($oldWasRemoved, $removalNotice) = removeTreeWithoutFollowing($asidePath);
+          else if ($TreeWasInstalled && !$treeWasKept && $asidePath !== '') $removalNotice = 'Its config.php could not be kept elsewhere. '.$keepNotice;
           if ($TreeWasInstalled && !$treeWasKept && $asidePath !== '' && !$oldWasRemoved) warningEntry('The installation it replaced is left at '.$asidePath.', & could not be removed. '.$removalNotice.' Remove it by hand.'); }
         // / A staged copy that was not moved into place is removed. It is root's & only root can enter it.
         // / This does not use sandboxCommand(), because it removes the application's own staged tree, which only the host can reach.
@@ -3428,8 +3711,8 @@ function installApplicationTree($sourceTree, $applicationLoc, $backupLoc) {
     warningEntry($installFailure); }
   else if ($TreeWasInstalled) logEntry($InstallNotice);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $installedWasRead, $missingCode, $sourcePath, $applicationPath, $applicationParent, $resolvedParent, $trustNotice, $treeNotice, $stagedPath, $layoutEntry, $entryNotice, $retireNotice, $installFailure, $asidePath, $placeStatus, $removalNotice, $parentIsTrusted, $treeIsTrusted, $entryWasCopied, $treeWasKept, $oldWasRemoved, $filesCopied, $entryFiles, $layoutEntries, $sourceTree, $applicationLoc, $backupLoc);
-  return array($TreeWasInstalled, $InstallNotice); }
+  purgeSensitiveMemory($EnableMemoryProtection, $installedWasRead, $missingCode, $sourcePath, $applicationPath, $applicationParent, $resolvedParent, $trustNotice, $treeNotice, $stagedPath, $layoutEntry, $entryNotice, $retireNotice, $installFailure, $asidePath, $placeStatus, $removalNotice, $parentIsTrusted, $treeIsTrusted, $entryWasCopied, $treeWasKept, $oldWasRemoved, $filesCopied, $entryFiles, $layoutEntries, $installedConfig, $keepNotice, $asidePathKept, $settingsAreKept, $nothingIsLost, $sourceTree, $applicationLoc, $backupLoc);
+  return array($TreeWasInstalled, $InstallNotice, $SettingLines, $ConfigIsCarried); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -3507,11 +3790,14 @@ function filesAreIdentical($firstPath, $secondPath) {
 // /
 // / A name is removed only when the application holds the same bytes under the same name.
 // / What an administrator keeps there, & a release unpacked there & not installed, is never removed, because neither has a copy anywhere else.
+// / The config.php a release brought is removed as well where it is the one the installed release ships, from HRConvert2 v4.5.1, because an
+// / install keeps the installation's settings & leaves the release's behind. One somebody changed is left, & where it sets anything otherwise the install
+// / has said it was not used.
 // / A folder is entered only when root alone can change it, & is removed only once it is empty.
 // / The hosted location's own files are kept.
 function removeHostedCopies($hostedPath, $applicationPath, $relativePath, $keptFiles, $mayRepair) {
   // / Set variables.
-  global $EnableMemoryProtection;
+  global $RunningInContainer, $EnableMemoryProtection;
   $NamesRemoved = $NamesLeft = 0;
   $entryStatus = $childNames = array();
   $childName = $resolvedPath = $trustNotice = $removalNotice = $keptPath = '';
@@ -3520,6 +3806,8 @@ function removeHostedCopies($hostedPath, $applicationPath, $relativePath, $keptF
   clearstatcache(TRUE, (string)$hostedPath);
   $entryStatus = @lstat((string)$hostedPath);
   if (!is_array($entryStatus) or array_key_exists((string)$relativePath, $keptFiles)) $NamesLeft = 0;
+  // / A config.php mounted over a container image's cannot be removed, & is its administrator's or the image's own, from HRConvert2 v4.5.1.
+  else if ((string)$relativePath === 'Resources'.DIRECTORY_SEPARATOR.'config.php' && !empty($RunningInContainer) && fileIsMountedOver((string)$hostedPath, dirname(dirname((string)$hostedPath)))) $NamesLeft = 0;
   else if (((int)$entryStatus['mode'] & 0170000) === 0040000) {
     list ($folderIsTrusted, $resolvedPath, $trustNotice) = pathIsTrustedByRoot((string)$hostedPath);
     $childNames = $folderIsTrusted ? @scandir((string)$hostedPath) : FALSE;
@@ -3533,7 +3821,7 @@ function removeHostedCopies($hostedPath, $applicationPath, $relativePath, $keptF
       // / anything left in it. rmdir refuses a folder that is not empty.
       foreach (array_keys($keptFiles) as $keptPath) if (strpos((string)$keptPath, $relativePath.DIRECTORY_SEPARATOR) === 0) $folderIsNeeded = TRUE;
       if ($mayRepair && !$folderIsNeeded && count(array_diff((array)@scandir((string)$hostedPath), array('.', '..'))) === 0 && @rmdir((string)$hostedPath)) $NamesRemoved++; } }
-  else if (((int)$entryStatus['mode'] & 0170000) === 0100000 && filesAreIdentical($hostedPath, $applicationPath)) {
+  else if (((int)$entryStatus['mode'] & 0170000) === 0100000 && (filesAreIdentical($hostedPath, $applicationPath) or ((string)$relativePath === 'Resources'.DIRECTORY_SEPARATOR.'config.php' && configIsTheReleases($hostedPath, dirname(dirname((string)$applicationPath)))))) {
     if ($mayRepair) list ($nameWasRemoved, $removalNotice) = removeFileWithoutFollowing((string)$hostedPath);
     if ($nameWasRemoved) $NamesRemoved = 1;
     else $NamesLeft = 1; }
@@ -4318,6 +4606,33 @@ function carryConfigFile($installedPath, $releasePath) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to have a release that was given a config.php whole add each setting it needs that the file lacks.
+// / Accepts the application folder the release is in now & the text of config.php as it was, in that order.
+// / Returns whether the release could & the settings it added, in that order.
+// / The release says which settings it needs, through its own --config --repair, & refuses every other command until it has them.
+// / What it added is read out of the two, because the utility says how many it wrote & not which.
+// / It was a part of updateApplication() until HRConvert2 v4.5.1, from which an install may give a release a config.php whole as well.
+// / This does not use sandboxCommand(), because it runs the installed release's own entry point, which is not a dependency.
+function completeCarriedConfig($applicationPath, $previousText) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $ConfigIsComplete = FALSE;
+  $AddedSettings = array();
+  $repairOutput = $previousSettings = $completedSettings = array();
+  $repairExitCode = 1;
+  $previousWasRead = $completedWasRead = FALSE;
+  exec('php '.escapeshellarg((string)$applicationPath.DIRECTORY_SEPARATOR.engineApplicationEntryPoint()).' --config --repair -y 2>&1', $repairOutput, $repairExitCode);
+  if ($repairExitCode === 0) $ConfigIsComplete = TRUE;
+  else warningEntry('The new release could not add the settings it needs to config.php. Its --config --repair said: '.implode(' ', array_slice(array_filter($repairOutput), -3)));
+  list ($previousWasRead, $previousSettings) = readConfigSettings((string)$previousText);
+  list ($completedWasRead, $completedSettings) = readConfigSettings((string)@file_get_contents((string)$applicationPath.DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'config.php'));
+  if ($previousWasRead && $completedWasRead) $AddedSettings = array_values(array_unique(array_diff(array_column($completedSettings, 'Name'), array_column($previousSettings, 'Name'))));
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $repairOutput, $previousSettings, $completedSettings, $repairExitCode, $previousWasRead, $completedWasRead, $applicationPath, $previousText);
+  return array($ConfigIsComplete, $AddedSettings); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to update the application in place.
 // / Called by the -u & --update command line arguments, & never reachable from the web.
 // / Replacing application code needs write access to the installation, which shell access already implies.
@@ -4346,10 +4661,10 @@ function updateApplication($requestedVersion) {
   $updateRepairExitCode = 1;
   $swapCompleted = $rolledBack = FALSE;
   $targetVersion = $targetURL = $workDir = $downloadPath = $extractedDir = $stagedDir = $oldDir = $backupOutput = '';
-  $preservedSettings = $changedArrays = $retiredSettings = $addedSettings = $carriedSettings = $repairedSettings = $extractOutput = $extractedRoots = $repairOutput = array();
-  $retiredSetting = $addedSetting = '';
-  $carriedWasRead = $repairedWasRead = FALSE;
-  $extractExitCode = $backupExitCode = $repairExitCode = 1;
+  $preservedSettings = $changedArrays = $retiredSettings = $addedSettings = $extractOutput = $extractedRoots = $settingLines = $settingLine = array();
+  $retiredSetting = $addedSetting = $lossNotice = $keptConfig = '';
+  $configIsComplete = $nothingIsLost = FALSE;
+  $extractExitCode = $backupExitCode = 1;
   $parentIsTrusted = $backupIsHeld = FALSE;
   $resolvedParent = $trustNotice = $resolvedBackupParent = $backupNotice = '';
   $backupStatus = array();
@@ -4465,13 +4780,7 @@ function updateApplication($requestedVersion) {
   if ($swapCompleted) {
     // / The new release says which settings it needs, & adds those a config.php it did not bring lacks. It refuses every other command until it has
     // / them, so one that cannot be given them does not answer below, & is rolled back with the installation's own config.php as it was.
-    if ($configIsCarried) {
-      exec('php '.escapeshellarg($InstLoc.$DirSep.engineApplicationEntryPoint()).' --config --repair -y 2>&1', $repairOutput, $repairExitCode);
-      if ($repairExitCode !== 0) warningEntry('The new release could not add the settings it needs to config.php. Its --config --repair said: '.implode(' ', array_slice(array_filter($repairOutput), -3)));
-      // / What it added is read out of the two files, because the utility says how many it wrote & not which.
-      list ($carriedWasRead, $carriedSettings) = readConfigSettings((string)@file_get_contents($oldDir.$DirSep.'Resources'.$DirSep.'config.php'));
-      list ($repairedWasRead, $repairedSettings) = readConfigSettings((string)@file_get_contents($InstLoc.$DirSep.'Resources'.$DirSep.'config.php'));
-      if ($carriedWasRead && $repairedWasRead) $addedSettings = array_values(array_unique(array_diff(array_column($repairedSettings, 'Name'), array_column($carriedSettings, 'Name')))); }
+    if ($configIsCarried) list ($configIsComplete, $addedSettings) = completeCarriedConfig($InstLoc, (string)@file_get_contents($oldDir.$DirSep.'Resources'.$DirSep.'config.php'));
     print('Validating ...'.$Lol);
     $installationIsValid = validateInstallation($InstLoc);
     if (!$installationIsValid) {
@@ -4514,7 +4823,12 @@ function updateApplication($requestedVersion) {
     // / The backup location is emptied before a new backup is written into it.
     // / A misconfigured $BackupLoc would empty whatever it points at instead.
     else if (is_dir($BackupLoc) && !pathIsSafeToModifyRecursively($BackupLoc)) errorEntry('The backup location resolved to a system directory & was NOT emptied. Check $BackupLoc in config.php. Path: '.$BackupLoc.'.', 31019, TRUE);
-    else {
+    // / The config.php in it is kept first, from HRConvert2 v4.5.1, because an install before then may have left an administrator's there alone.
+    // / Where it cannot be, the backup is left as it is rather than emptied.
+    else list ($nothingIsLost, $lossNotice, $keptConfig) = keepSetAsideConfig($BackupLoc, $oldDir.$DirSep.'Resources'.$DirSep.'config.php');
+    if ($backupIsHeld && !$nothingIsLost) warningEntry('The previous installation was not preserved, because the config.php an earlier one left in '.$BackupLoc.' could not be kept. '.$lossNotice.' Move it out of there by hand. The update itself is unaffected.');
+    else if ($backupIsHeld) {
+      if ($keptConfig !== '') $settingLines = describeSetAsideConfig($keptConfig, $InstLoc.$DirSep.'Resources'.$DirSep.'config.php');
       if (is_dir($BackupLoc)) exec('rm -rf '.escapeshellarg($BackupLoc).' 2>&1');
       exec('cp -a '.escapeshellarg($oldDir).' '.escapeshellarg($BackupLoc).' 2>&1', $backupOutput, $backupExitCode);
       if ($backupExitCode === 0 && is_dir($BackupLoc)) {
@@ -4542,6 +4856,8 @@ function updateApplication($requestedVersion) {
     logEntry('Application updated to '.$targetVersion.' from '.$EngineApplicationVersion.'.');
     print($Lol.'Updated to '.$targetVersion.'.'.$Lol);
     print('The previous installation is preserved at '.$BackupLoc.'.'.$Lol);
+    // / What an earlier install or update had put aside there is kept elsewhere, from HRConvert2 v4.5.1, & where is said.
+    foreach ($settingLines as $settingLine) print($settingLine[1].$Lol);
     // / A config.php the release did not bring is the installation's, with nothing reset & nothing dropped, so only what was added is named.
     if ($configIsCarried) print($Lol.'config.php was kept as it was.'.(count($addedSettings) === 0 ? '' : ' This release needs '.count($addedSettings).' setting(s) it lacked, so each was added at its default.').$Lol);
     foreach ($addedSettings as $addedSetting) print('  $'.$addedSetting.$Lol);
@@ -4562,7 +4878,7 @@ function updateApplication($requestedVersion) {
   // / Remove the temporary working directory whatever the outcome.
   if ($workDir !== '' && is_dir($workDir)) exec('rm -rf '.escapeshellarg($workDir).' 2>&1');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $configIsCarried, $addedSettings, $addedSetting, $carriedSettings, $repairedSettings, $carriedWasRead, $repairedWasRead, $repairOutput, $repairExitCode, $backupExitCode, $backupOutput, $changedArray, $retiredSettings, $retiredSetting, $targetResolved, $packageDownloaded, $configMerged, $installationIsValid, $swapCompleted, $rolledBack, $targetVersion, $targetURL, $workDir, $downloadPath, $extractedDir, $stagedDir, $oldDir, $preservedSettings, $changedArrays, $extractOutput, $extractedRoots, $extractExitCode, $requestedVersion, $updatePermissionsFixed, $updateRepairExitCode, $alreadyInstalled, $binaryIsReady, $binaryStatus, $binaryDetail, $parentIsTrusted, $resolvedParent, $trustNotice, $backupIsHeld, $resolvedBackupParent, $backupNotice, $backupStatus);
+  purgeSensitiveMemory($EnableMemoryProtection, $configIsCarried, $configIsComplete, $addedSettings, $addedSetting, $settingLines, $settingLine, $lossNotice, $keptConfig, $nothingIsLost, $backupExitCode, $backupOutput, $changedArray, $retiredSettings, $retiredSetting, $targetResolved, $packageDownloaded, $configMerged, $installationIsValid, $swapCompleted, $rolledBack, $targetVersion, $targetURL, $workDir, $downloadPath, $extractedDir, $stagedDir, $oldDir, $preservedSettings, $changedArrays, $extractOutput, $extractedRoots, $extractExitCode, $requestedVersion, $updatePermissionsFixed, $updateRepairExitCode, $alreadyInstalled, $binaryIsReady, $binaryStatus, $binaryDetail, $parentIsTrusted, $resolvedParent, $trustNotice, $backupIsHeld, $resolvedBackupParent, $backupNotice, $backupStatus);
   return $UpdateSucceeded; }
 // / -----------------------------------------------------------------------------------
 
@@ -4688,6 +5004,12 @@ function refreshEnvironmentTimer() {
 // / The installed copy then runs -fp, which serves it from the hosted location & repeats every other repair from the installed tree.
 // / Its exit status is the one this leaves with.
 // / A tree that cannot be installed leaves with status one, because what -fp is for is not done, & the application goes on running from where it is.
+// / Where there is an installation it runs with that installation's settings until then, from HRConvert2 v4.5.1, & that is said.
+// / Where the installed copy is what ran, takeMountedConfig() looks for a config.php mounted over a container image's that was changed on the host, from HRConvert2 v4.5.1,
+// / & where it gives the installation one, -fp runs again with it.
+// / A tree whose config.php names another data location than the one the hosted location is served from is not installed, from HRConvert2 v4.5.1. It would
+// / take the hosted location away from that installation, with a release's defaults in the place of its settings. Which of the two is meant is
+// / the administrator's to say. An installation whose own config.php names a new data location moves there as it always has.
 // / A listener running as the tree is installed still runs the release it started with, & is said to.
 // / The installed copy's -fp says so only when it changes the unit, & the unit names the installed copy either way, so it is said here when the unit did not change.
 // / It is not restarted, for the reason installListenerService() gives.
@@ -4697,23 +5019,40 @@ function refreshEnvironmentTimer() {
 // / later run has removed that, & the prompt still names the old path either way.
 function handOverToApplication($commandStatus) {
   // / Set variables.
-  global $RunningAsRoot, $RunningFromCLI, $InstLoc, $ApplicationLoc, $BackupLoc, $OperatorFolder, $OperatorFolderStatus, $Lol, $EnableMemoryProtection;
+  global $RunningAsRoot, $RunningFromCLI, $InstLoc, $HostedLoc, $ApplicationLoc, $BackupLoc, $InstalledConfigFile, $MountedConfigFile, $OperatorFolder, $OperatorFolderStatus, $Lol, $EnableMemoryProtection;
   $ExitStatus = (int)$commandStatus;
   $cliArguments = $commandOutput = $folderNow = array();
   $cliArgumentCount = $childStatus = 0;
   $commandExitCode = 1;
-  $cliCommand = $cliTarget = $cliSecondTarget = $installNotice = $phpBinary = $listenerUnitPath = $listenerUnitBefore = $binaryStatus = $binaryDetail = '';
-  $cliConfirmed = $cliVectorParsed = $commandInstalls = $commandMoves = $folderWasMoved = $folderIsSetAside = $treeWasInstalled = $listenerWasRunning = $binaryIsReady = FALSE;
+  $cliCommand = $cliTarget = $cliSecondTarget = $installNotice = $phpBinary = $listenerUnitPath = $listenerUnitBefore = $binaryStatus = $binaryDetail = $servedPath = $servedNotice = $previousText = '';
+  $servedIsKnown = FALSE;
+  $cliConfirmed = $cliVectorParsed = $commandInstalls = $commandMoves = $folderWasMoved = $folderIsSetAside = $treeWasInstalled = $listenerWasRunning = $binaryIsReady = $configIsCarried = $configIsComplete = $configWasTaken = $takingFailed = FALSE;
+  $settingLines = $settingLine = $addedSettings = array();
   if ($RunningAsRoot && $RunningFromCLI) {
     list ($cliArguments, $cliArgumentCount, $cliCommand, $cliTarget, $cliSecondTarget, $cliConfirmed, $cliVectorParsed) = parseArgumentVector(isset($_SERVER['argv']) ? $_SERVER['argv'] : array());
     $commandInstalls = ($cliCommand === '-fp' or $cliCommand === '--fix-permissions' or ($cliCommand === '--setup' && $cliTarget === '--install-complete'));
     $commandMoves = ($commandInstalls or $cliCommand === '-u' or $cliCommand === '--update'); }
   if ($commandInstalls && (string)@realpath($InstLoc) !== (string)@realpath($ApplicationLoc) && function_exists('installApplicationTree')) {
     print($Lol.'Installation'.$Lol);
-    list ($treeWasInstalled, $installNotice) = installApplicationTree($InstLoc, $ApplicationLoc, $BackupLoc);
+    list ($servedPath, $servedNotice) = installationServedFrom($HostedLoc, engineApplicationEntryPoint());
+    // / The installation the settings were taken from is the one being replaced, wherever its config.php would have it be from now on.
+    $servedIsKnown = ($servedPath === '' or in_array((string)@realpath($servedPath), array((string)@realpath($ApplicationLoc), (string)@realpath($InstLoc)), TRUE) or ((string)$InstalledConfigFile !== '' && (string)@realpath($servedPath) === (string)@realpath(dirname(dirname((string)$InstalledConfigFile)))));
+    // / What config.php holds is read before the installation that holds it is moved, because nothing says where it is afterwards.
+    if ((string)$InstalledConfigFile !== '' or (string)$MountedConfigFile !== '') $previousText = (string)@file_get_contents((string)$MountedConfigFile !== '' ? (string)$MountedConfigFile : (string)$InstalledConfigFile);
+    if (!$servedIsKnown) {
+      $installNotice = $HostedLoc.' is served from the installation at '.$servedPath.', & this release\'s config.php names '.dirname($ApplicationLoc).' as its data location, so nothing was installed. To replace that installation set --Data Storage Directory-- in '.$InstLoc.DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'config.php to '.dirname($servedPath).'. To install a second one set --Installation Directory-- there to a folder of its own.';
+      warningEntry($installNotice); }
+    else list ($treeWasInstalled, $installNotice, $settingLines, $configIsCarried) = installApplicationTree($InstLoc, $ApplicationLoc, $BackupLoc);
     print('  '.str_pad(($treeWasInstalled ? 'Installed' : 'NOT DONE'), 12).$installNotice.$Lol);
-    if (!$treeWasInstalled) $ExitStatus = 1;
+    if (!$treeWasInstalled) {
+      $ExitStatus = 1;
+      if ((string)$InstalledConfigFile !== '') print('  '.str_pad('', 12).'Until it is installed it runs from '.$InstLoc.', with the settings in '.$InstalledConfigFile.'.'.$Lol); }
     else {
+      // / A config.php that went across whole is given each setting this release needs that it lacks, as an update gives it. Nothing is reset & nothing is dropped, so only what was added is named.
+      if ($configIsCarried) list ($configIsComplete, $addedSettings) = completeCarriedConfig($ApplicationLoc, $previousText);
+      if ((string)$MountedConfigFile !== '') mountedConfigNote($previousText);
+      if (count($addedSettings) > 0) $settingLines[] = array('Added', 'This release needs setting(s) config.php lacked, so each was added at its default. $'.implode(', $', $addedSettings));
+      foreach ($settingLines as $settingLine) print('  '.str_pad((string)$settingLine[0], 12).(string)$settingLine[1].$Lol);
       $phpBinary = ((string)PHP_BINARY !== '') ? (string)PHP_BINARY : 'php';
       $listenerUnitPath = '/etc/systemd/system/'.engineApplicationSlug().'-listener.service';
       $listenerUnitBefore = is_file($listenerUnitPath) ? (string)@file_get_contents($listenerUnitPath) : '';
@@ -4731,6 +5070,17 @@ function handOverToApplication($commandStatus) {
       passthru(escapeshellarg($phpBinary).' '.escapeshellarg($ApplicationLoc.DIRECTORY_SEPARATOR.engineApplicationEntryPoint()).' -fp', $childStatus);
       $ExitStatus = (int)$childStatus;
       if ($listenerWasRunning && (string)@file_get_contents($listenerUnitPath) === $listenerUnitBefore) print($Lol.'  '.str_pad('Note', 12).'The listener still runs the release it started with. Restart it.'.$Lol.'  '.str_pad('', 12).'systemctl restart '.engineApplicationSlug().'-listener'.$Lol); } }
+  else if ($commandInstalls && (string)@realpath($InstLoc) === (string)@realpath($ApplicationLoc)) {
+    list ($configWasTaken, $takingFailed, $settingLines) = takeMountedConfig($HostedLoc, $ApplicationLoc);
+    if (count($settingLines) > 0) print($Lol.'Installation'.$Lol);
+    foreach ($settingLines as $settingLine) print('  '.str_pad((string)$settingLine[0], 12).(string)$settingLine[1].$Lol);
+    if ($takingFailed) $ExitStatus = 1;
+    if ($configWasTaken) {
+      $phpBinary = ((string)PHP_BINARY !== '') ? (string)PHP_BINARY : 'php';
+      print('  '.str_pad('Running', 12).$ApplicationLoc.DIRECTORY_SEPARATOR.engineApplicationEntryPoint().' -fp'.$Lol);
+      // / This does not use sandboxCommand(), because it runs the installed copy's own entry point, which is not a dependency.
+      passthru(escapeshellarg($phpBinary).' '.escapeshellarg($ApplicationLoc.DIRECTORY_SEPARATOR.engineApplicationEntryPoint()).' -fp', $childStatus);
+      $ExitStatus = (int)$childStatus; } }
   // / The shell's folder is compared with what its path holds now. A folder that is gone, or one where the installation a run moved
   // / aside is kept, sends the operator to the installation, & any other is entered again by its own path.
   if ($commandMoves && is_string($OperatorFolder) && $OperatorFolder !== '' && is_array($OperatorFolderStatus) && isset($OperatorFolderStatus['dev'], $OperatorFolderStatus['ino'])) {
@@ -4740,6 +5090,6 @@ function handOverToApplication($commandStatus) {
     $folderIsSetAside = ((trim((string)$BackupLoc) !== '' && pathHoldsPath((string)$BackupLoc, $OperatorFolder)) or pathHoldsPath(oldInstallationPath((string)$ApplicationLoc), $OperatorFolder));
     if ($folderWasMoved) print($Lol.'  '.str_pad('Note', 12).'This shell\'s folder, '.$OperatorFolder.', was moved or removed by this run.'.$Lol.'  '.str_pad('', 12).'cd '.((is_dir($OperatorFolder) && !$folderIsSetAside) ? $OperatorFolder : $ApplicationLoc).$Lol.$Lol); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $cliArguments, $commandOutput, $folderNow, $cliArgumentCount, $childStatus, $commandExitCode, $cliCommand, $cliTarget, $cliSecondTarget, $installNotice, $phpBinary, $listenerUnitPath, $listenerUnitBefore, $binaryStatus, $binaryDetail, $cliConfirmed, $cliVectorParsed, $commandInstalls, $commandMoves, $folderWasMoved, $folderIsSetAside, $treeWasInstalled, $listenerWasRunning, $binaryIsReady, $commandStatus);
+  purgeSensitiveMemory($EnableMemoryProtection, $servedPath, $servedNotice, $servedIsKnown, $previousText, $configIsCarried, $configIsComplete, $configWasTaken, $takingFailed, $settingLines, $settingLine, $addedSettings, $cliArguments, $commandOutput, $folderNow, $cliArgumentCount, $childStatus, $commandExitCode, $cliCommand, $cliTarget, $cliSecondTarget, $installNotice, $phpBinary, $listenerUnitPath, $listenerUnitBefore, $binaryStatus, $binaryDetail, $cliConfirmed, $cliVectorParsed, $commandInstalls, $commandMoves, $folderWasMoved, $folderIsSetAside, $treeWasInstalled, $listenerWasRunning, $binaryIsReady, $commandStatus);
   return $ExitStatus; }
 // / -----------------------------------------------------------------------------------

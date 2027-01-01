@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / FILE INFORMATION ...
-// / v3.8.3.
+// / v4.5.1.
 // / This file contains language specific GUI related text for performing file conversions.
 // /
 // / HARDWARE REQUIREMENTS ...
@@ -30,7 +30,7 @@
 $LanguageStringsLoaded = TRUE;
 // / The version of this language pack for compatibility checking.
 // / Compatibility check takes place in convertCore.php, buildGui() function.
-$LanguageVersion = 'v4.5.0';
+$LanguageVersion = 'v4.5.1';
 $LanguageVersion = ltrim($LanguageVersion, 'vV');
 // / Set the reading direction for text on the page.
 $GUIDirection = 'ltr';
@@ -701,6 +701,20 @@ $Gui2Text266 = '{file} demande plus de mémoire que ce serveur n\'en autorise po
 $Gui2Text267 = '{file} est plus gros que ce que ce serveur télécharge, seule sa première partie a donc été conservée.';
 // / '{file} is no longer here or could not be used, so it was left out.'
 $Gui2Text268 = '{file} n\'est plus là ou n\'a pas pu être utilisé, il a donc été laissé de côté.';
+// / What a step takes from an earlier one that passes its files on, as a scan does, & the words before the files a workflow ended over, from v4.5.1.
+// / 'the files step {step} passed on'
+$Gui2Text269 = 'les fichiers transmis par l’étape {step}';
+// / 'Infected: '
+$Gui2Text270 = 'Infectés: ';
+// / What a page says where this server could build no sandbox, from v4.5.1, in a container & anywhere else. {errors} is the number of each error its log has for it.
+// / README.md, Bubblewrap & what is in braces stay as they are.
+// / 'This server could not build the sandbox its tools run in, so this was refused. Its administrator must start the container as README.md says. Error {errors}.'
+$Gui2Text271 = 'Ce serveur n\'a pas pu créer le bac à sable dans lequel ses outils s\'exécutent, cette demande a donc été refusée. Son administrateur doit démarrer le conteneur comme l\'indique README.md. Erreur {errors}.';
+// / 'This server could not build the sandbox its tools run in, so this was refused. Its administrator must install or repair Bubblewrap as README.md says. Error {errors}.'
+$Gui2Text272 = 'Ce serveur n\'a pas pu créer le bac à sable dans lequel ses outils s\'exécutent, cette demande a donc été refusée. Son administrateur doit installer ou réparer Bubblewrap comme l\'indique README.md. Erreur {errors}.';
+// / The words before the files no scanner gave an answer on, which a workflow went on without, from v4.5.1.
+// / 'Not scanned, so not passed on: '
+$Gui2Text273 = 'Pas analysés, donc pas transmis: ';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

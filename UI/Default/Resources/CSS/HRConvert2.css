@@ -552,9 +552,12 @@ select.hrc2-wf-row-control {
 .hrc2-wf-confirm-files {
   padding-inline-start: 12px;
   overflow-wrap: anywhere; }
-/* / A result names the files found suspicious, & those not scanned in full, beneath what it made, from v4.2.3, & a long name wraps anywhere, as a preview's does. */
+/* / A result names the files found suspicious, & those not scanned in full, beneath what it made, from v4.2.3, & a long name wraps anywhere, as a preview's does.
+   / It names those found infected before them, & those no scanner gave an answer on after them, from v4.5.1. */
+.hrc2-wf-status .hrc2-wf-infected,
 .hrc2-wf-status .hrc2-wf-suspicious,
-.hrc2-wf-status .hrc2-wf-incomplete {
+.hrc2-wf-status .hrc2-wf-incomplete,
+.hrc2-wf-status .hrc2-wf-not-scanned {
   margin-top: 6px;
   overflow-wrap: anywhere; }
 

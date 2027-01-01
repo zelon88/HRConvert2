@@ -36,7 +36,7 @@
 // / on a server for users of any web browser without authentication. 
 // /
 // / File information ...
-// / v4.1.7.
+// / v4.5.1.
 // / This file contains the configuration information for HRConvert2.
 // / Fill out this file completely & accurately before running the application.
 // / Serious filesystem damage could occur from incorrect directory settings.

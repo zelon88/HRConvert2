@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.1.7.
+// / v5.1.7ur.
 // / The Data pipeline's converter. pipelineCore.php loads it only to dispatch a Data conversion.
 // / Error block 44000 through 44007 belongs to this pipeline.
 // / Dasel & yq come from verifiedToolPath().
@@ -48,7 +48,8 @@ function dataFormatName($extension) {
 // / Accepts the tool's command, the conversion's work folder & the sandbox profile, in that order.
 // / Returns whether the command may run & the command to run, in that order.
 // / Each tool reads its standard input & writes its standard output, which this pipeline opens, so it is handed no path.
-// / The sandbox is built around the work folder, which is empty, so a tool exploited by what it reads finds nothing there to read or change.
+// / The sandbox is built around the work folder, which holds nothing but the JSON an XML is made from, & a tool may only read there. It is given no folder to
+// / write in, from HRConvert2 v4.5.1, so a tool exploited by what it reads changes nothing. Until then it could write in the work folder.
 // / A tool reading a hostile document is stopped by the Engine's time limit for Data, which --Maximum Per Conversion Runtime-- sets, because a
 // / document that never finishes parsing must not hold a request for ever. It was 300 seconds of this pipeline's own until v5.1.7.
 function dataSandboxCommand($toolCommand, $workFolder, $sandboxProfile) {
@@ -56,7 +57,7 @@ function dataSandboxCommand($toolCommand, $workFolder, $sandboxProfile) {
   global $DirSep, $EnableMemoryProtection;
   $CommandMayRun = FALSE;
   $SandboxedCommand = '';
-  list ($CommandMayRun, $SandboxedCommand) = sandboxCommand($toolCommand, $workFolder.$DirSep.'input', $workFolder.$DirSep.'output', FALSE, $sandboxProfile);
+  list ($CommandMayRun, $SandboxedCommand) = sandboxCommand($toolCommand, $workFolder.$DirSep.'input', '', FALSE, $sandboxProfile);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $toolCommand, $workFolder, $sandboxProfile);
   return array($CommandMayRun, $SandboxedCommand); }
@@ -127,6 +128,8 @@ function openDataOutput($outputPath) {
 // / The files are opened here rather than by a redirection in the command, so no path is ever written into a command a shell reads.
 // / The input is opened only where it is a plain file, from v5.1.7, as openDataInput() opens it, & the output is always a new file, as
 // / openDataOutput() makes it. The tool is handed both open. /dev/null, where what a tool prints is not wanted, is written to as it is.
+// / Every command of a conversion is built before the first is run, so the Engine's renewCommandTime() has the listener let each take its own time as it
+// / is run, from HRConvert2 v4.5.1. Until then one that followed a slow one was ended with its worker.
 function dataRunCommand($commandToRun, $inputPath, $outputPath) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -139,6 +142,7 @@ function dataRunCommand($commandToRun, $inputPath, $outputPath) {
   $outputTarget = array();
   $pipeChunk = '';
   $pipeNumber = 0;
+  renewCommandTime((string)$commandToRun);
   $outputTarget = ((string)$outputPath === '') ? array('pipe', 'w') : array('file', '/dev/null', 'w');
   $outputIsReady = in_array((string)$outputPath, array('', '/dev/null'), TRUE);
   list ($inputHandle, $inputNotice) = openDataInput($inputPath);
@@ -186,7 +190,7 @@ function dataRunCommand($commandToRun, $inputPath, $outputPath) {
 // / TOML is a table at its top & CSV is a list of records, so Dasel is asked what a document is before either is written, & any other shape is refused.
 // / Dasel 3 writes a list as TOML that is not TOML & reports success. It refuses CSV from anything but a list itself, & from a list whose records
 // / do not share the same plain fields, which is reported as a file that was not made.
-// / Each run reads from & writes to files this function opens, in a sandbox built around an empty folder of the conversion's own.
+// / Each run reads from & writes to files this function opens, in a sandbox built around a folder of the conversion's own.
 // / The function is longer than most, so it returns the six value contract, whose first value is its sanity check.
 function convertDataFiles($pathname, $newPathname, $extension) {
   // / Set variables.
@@ -222,7 +226,7 @@ function convertDataFiles($pathname, $newPathname, $extension) {
     list ($toolStatus, $toolOutput) = verifiedToolVerdict('yq');
     errorEntry('The installed yq version is missing, unidentifiable, or too old, so nothing can be written as XML!'.($toolStatus !== '' ? ' It is '.$toolStatus.($toolOutput !== '' ? ': '.$toolOutput : '.') : ''), 44004, FALSE); }
   if (!$ConversionErrors) {
-    list ($folderWasMade, $workFolder) = makeWorkFolder($pathname, 'data');
+    list ($folderWasMade, $workFolder) = makeSessionWorkFolder('data');
     if (!$folderWasMade) {
       $ConversionErrors = TRUE;
       errorEntry('Could not make a work folder for the data conversion of '.basename((string)$pathname).'!', 44006, FALSE); } }
@@ -238,7 +242,7 @@ function convertDataFiles($pathname, $newPathname, $extension) {
       list ($readMayRun, $readCommand) = dataSandboxCommand(escapeshellarg($yqBinary).' '.$yqFlags.' -p xml -o json .', $workFolder, 'yq'); }
     if (!$commandMayRun or (($outputFormat === 'toml' or $outputFormat === 'csv') && !$typeMayRun) or ($outputFormat === 'xml' && (!$writeMayRun or !$readMayRun))) {
       $ConversionErrors = TRUE;
-      errorEntry('Bubblewrap is missing or non functional, so this data conversion cannot be isolated!', 44002, FALSE); }
+      errorEntry('Bubblewrap is missing or non functional, so this data conversion cannot be isolated! '.answerSandboxRefusal(44002), 44002, FALSE); }
     else {
       if ($Verbose) logEntry('Converting '.$inputFormat.' data to '.$outputFormat.'.');
       // / The shape is asked about once, because what the document is does not change between attempts.

@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.5.0.
+// / v4.5.1.
 // / HRConvert2 Convert Core.
 // / This file contains the core logic of the application.
 // /
@@ -44,7 +44,7 @@ function verifyInstallation() {
   // / Define what version of HRConvert2 this core file represents.
   // / Note that this number does not have to match the version numbers of individual components listed below.
   // / The version of the core is typically several versions ahead of individual component versions. This is normal.
-  $HRConvertVersion = 'v4.5.0';
+  $HRConvertVersion = 'v4.5.1';
   $HRConvertVersion = ltrim($HRConvertVersion, 'vV');
   // / Handed to the Engine here, where it is defined, so there is only ever one copy.
   $EngineApplicationVersion = $HRConvertVersion;
@@ -58,13 +58,13 @@ function verifyInstallation() {
   // / Note that this check looks for the component version to be identical to what is listed below.
   // / A GUI version that does not exactly match the version listed below is not considered acceptable.
   // / This is because Guis are not always guaranteed to be forward or reverse compatible.
-  $RequiredGuiVersion = 'v4.5.0';
+  $RequiredGuiVersion = 'v4.5.1';
   $RequiredGuiVersion = ltrim($RequiredGuiVersion, 'vV');
   // / Define the Language Pack version that this convertCore.php can accept.
   // / Note that this check looks for the component version to be identical to what is listed below.
   // / A Language Pack version that does not exactly match the version listed below is not considered acceptable.
   // / This is because Language Packs are not always guaranteed to be forward or reverse compatible.
-  $RequiredLanguageVersion = 'v4.5.0';
+  $RequiredLanguageVersion = 'v4.5.1';
   $RequiredLanguageVersion = ltrim($RequiredLanguageVersion, 'vV');
   // / No Core Manager version is pinned here. Every manager role is a subcomponent of the
   // / Engine & getAcceptedManagers() inside the Engine pins each one exactly.
@@ -1104,6 +1104,7 @@ function secondChoiceNoticeLine($fileName, $lacksWord) {
 // / Accepts the file's name, the kind of reason, & the most there may be of what it held too much of, which is 0 where no number belongs
 // / to the reason, in that order. Returns one line of markup.
 // / An upload's kinds are unsupported, infected & failed. A conversion's are infected, too-many & too-large. A fetch's is cut-short.
+// / Anything a tool was to do has two more, from v4.5.1, which sandboxNoticeLines() writes.
 // / An interface that does not know the line passes it by, as it passes by every line that holds a tag, & the name is escaped as
 // / secondChoiceNoticeLine() escapes one. A kind that is no word of lowercase letters & dashes is written as failed.
 function refusalNoticeLine($fileName, $refusalKind, $refusalLimit) {
@@ -1135,6 +1136,24 @@ function leftOutNoticeLines() {
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $NoticeLines is not purged, because it is the return value.
   purgeSensitiveMemory($EnableMemoryProtection, $fileName);
+  return $NoticeLines; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to write the line that tells an interface this server refused something because it could build no sandbox, from v4.5.1.
+// / Accepts nothing. Returns one line of markup where the Engine refused anything for that since this was last asked, & no line otherwise.
+// / Its kind says what puts it right, which is how the container is started, no-sandbox-container, or Bubblewrap, no-sandbox. The place of a
+// / file's name holds the number of each error the log has for it, so a user can give it to whoever runs the server. Purple_Team MN-0027.
+// / The core prints it before the lines of leftOutNoticeLines(), & before it reports a failure, because reporting one ends the request.
+function sandboxNoticeLines() {
+  // / Set variables.
+  global $RunningInContainer, $EnableMemoryProtection;
+  $NoticeLines = $refusalNumbers = array();
+  if (function_exists('takeSandboxRefusals')) $refusalNumbers = takeSandboxRefusals();
+  if (count($refusalNumbers) > 0) $NoticeLines[] = refusalNoticeLine(implode(', ', $refusalNumbers), $RunningInContainer ? 'no-sandbox-container' : 'no-sandbox', 0);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $NoticeLines is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $refusalNumbers);
   return $NoticeLines; }
 // / -----------------------------------------------------------------------------------
 
@@ -1467,6 +1486,7 @@ function extractOperationFormats() {
 // / Archive, OCR, Identify & Scan are each an operation pipeline's, & one whose pipeline is missing is not offered, from v4.1.6, nor one whose tools are not installed, from v4.2.1.
 // / Convert offers the formats of the families offeredConversionFamilies() names, so a step cannot ask for a format no installed tool writes.
 // / Scan is offered where a scanner is, & its Scanner offers all & each scanner offeredScanners() names. All is every scanner this server has.
+// / Scan Passes its files on, from v4.5.1, so the step after it takes the files the scan passed, & not the report it made of them. Purple_Team NCR-0094.
 // / A choice that is only offered on some servers is declared twice, from v4.2.1. Choices is every choice this application knows & Offered is the ones this server runs.
 // / A workflow naming a choice this server does not offer is valid & is not offered here, so a shipped workflow whose tool is not installed is not called a broken one.
 // / Extract is the Extractor pipeline's, from v4.1.7. It reads the archives extractOperationFormats() lists, one at a time, & names no option, because every file is named as its archive names it.
@@ -1511,7 +1531,7 @@ function applicationOperations() {
         'Options' => array('Extension' => array('Type' => 'choice', 'Default' => 'pdf', 'Choices' => $ocrFormats), 'Method' => array('Type' => 'choice', 'Default' => '0', 'Choices' => array('0', '1', '2')), 'Filename' => array('Type' => 'name', 'Default' => ''))),
       'Identify' => array('Invoke' => 'invokeIdentifyOperation', 'Budget' => 'Identify', 'Enabled' => ($AllowUserIdentify === TRUE && operationPipelineIsOffered('Identify')), 'Inputs' => array(), 'Modes' => array('together'),
         'Options' => array('Report' => array('Type' => 'boolean', 'Default' => TRUE), 'Filename' => array('Type' => 'name', 'Default' => 'User_Identify_Report'))),
-      'Scan' => array('Invoke' => 'invokeScanOperation', 'Budget' => 'user virus scan', 'Enabled' => ($AllowUserVirusScan === TRUE && operationPipelineIsOffered('Scan') && count($scanners) > 0), 'Inputs' => array(), 'Modes' => array('together'),
+      'Scan' => array('Invoke' => 'invokeScanOperation', 'Budget' => 'user virus scan', 'Enabled' => ($AllowUserVirusScan === TRUE && operationPipelineIsOffered('Scan') && count($scanners) > 0), 'Inputs' => array(), 'Modes' => array('together'), 'Passes' => TRUE,
         'Options' => array('Scanner' => array('Type' => 'choice', 'Default' => 'all', 'Choices' => array('all', 'clamav', 'scancore'), 'Offered' => array_values(array_unique(array_merge(array('all'), $scanners)))))),
       'Delete' => array('Invoke' => 'invokeDeleteOperation', 'Budget' => FALSE, 'Enabled' => filesPipelineIsInstalled(), 'Inputs' => array(), 'Modes' => array('together'), 'Consumes' => 'deleted', 'Options' => array()),
       'Rename' => array('Invoke' => 'invokeRenameOperation', 'Budget' => FALSE, 'Enabled' => filesPipelineIsInstalled(), 'Inputs' => array(), 'Modes' => array('together'), 'Consumes' => 'renamed',
@@ -1618,7 +1638,7 @@ function convertOperationGroups() {
 // / File, & the word its pipeline gives for what it may lack, as Lacks, which may be empty. Where no file was made that way it finds nothing.
 // / It is Refused too, from v4.5.0, where a file was not converted for a reason a user can act on: each such file's name, as File, the kind of
 // / reason, as Kind, & the most there may be of what it held too much of, as Limit, which is 0 where no number belongs to the reason. Where one of
-// / them was infected it finds Halt as well, which is threat, so a workflow ends & says why.
+// / them was infected it finds Halt as well, which is threat, & Infected, its name, from v4.5.1, so a workflow ends & says why & over which file.
 // / A size, a rotation or a bitrate of 0 is passed on as none, which is what a page sends when a user leaves one alone.
 // / Family is the conversion family a menu sends, from v4.2.8. A workflow names none, & its files are converted by the first family that can.
 function invokeConvertOperation($selectedFiles, $operationOptions) {
@@ -1626,7 +1646,7 @@ function invokeConvertOperation($selectedFiles, $operationOptions) {
   global $SecondChoiceFiles, $ConversionRefusals, $EnableMemoryProtection;
   $OperationSucceeded = $OperationErrors = FALSE;
   $ProducedFiles = $OperationFindings = array();
-  $optionValues = array();
+  $optionValues = $refusalRecord = array();
   $numericName = '';
   $optionValues = array('Filename' => (string)($operationOptions['Filename'] ?? ''), 'Extension' => strtolower((string)($operationOptions['Extension'] ?? '')), 'Family' => (string)($operationOptions['Family'] ?? ''));
   foreach (array('Height', 'Width', 'Rotate', 'Bitrate') as $numericName) $optionValues[$numericName] = (isset($operationOptions[$numericName]) && (string)$operationOptions[$numericName] !== '0') ? (string)$operationOptions[$numericName] : '';
@@ -1636,9 +1656,10 @@ function invokeConvertOperation($selectedFiles, $operationOptions) {
   // / So is a file that was refused for a reason a user can act on, from v4.5.0. An infected one ends a workflow, as Scan's finding one does.
   if (is_array($ConversionRefusals) && count($ConversionRefusals) > 0) {
     $OperationFindings['Refused'] = array_values($ConversionRefusals);
-    if (in_array('infected', array_column($ConversionRefusals, 'Kind'), TRUE)) $OperationFindings['Halt'] = 'threat'; }
+    if (in_array('infected', array_column($ConversionRefusals, 'Kind'), TRUE)) $OperationFindings['Halt'] = 'threat';
+    foreach ($ConversionRefusals as $refusalRecord) if (($refusalRecord['Kind'] ?? '') === 'infected') $OperationFindings['Infected'][] = (string)($refusalRecord['File'] ?? ''); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $optionValues, $numericName, $selectedFiles, $operationOptions);
+  purgeSensitiveMemory($EnableMemoryProtection, $optionValues, $refusalRecord, $numericName, $selectedFiles, $operationOptions);
   return array($OperationSucceeded, $OperationErrors, $ProducedFiles, $OperationFindings); }
 // / -----------------------------------------------------------------------------------
 
@@ -1757,32 +1778,38 @@ function invokeIdentifyOperation($selectedFiles, $operationOptions) {
 // / It holds Suspicious, the files found suspicious, from v4.2.3, & the workflow names them & goes on, because a heuristic is not a detection.
 // / It holds Incomplete, the files a scanner could not read in full, from v4.2.3, which the workflow names too & goes on, because an
 // / encrypted archive is an ordinary file & not a threat.
+// / It holds Infected, the files found infected, from v4.5.1, so the workflow says which of a group ended it, & Passed, every file a scanner reached a
+// / verdict on & none found infected, which the steps after this one take. Purple_Team NCR-0094.
+// / It holds NotScanned too, from v4.5.1, the files no scanner gave an answer on, because each failed or was stopped for its time. The workflow names them & goes on without them.
+// / Halt is stopped or runtime where the scan ended before its last file, because the workflow was to stop or had run too long. A threat comes first.
 // / A button's scan hands its report straight to the browser, & a workflow keeps it in the session instead, beside what it scanned.
-// / The report is named User_Virus_Scan_Report.txt, or the next free name when that is taken, & is copied there, from v4.4.9, by the
-// / kernel's copyFileWithoutFollowing().
+// / The report is named User_Virus_Scan_Report.txt, or the next free name when that is taken, & the Engine's placeSessionFile() puts it there, from
+// / v4.5.1, as it puts every file an operation makes.
 function invokeScanOperation($selectedFiles, $operationOptions) {
   // / Set variables.
-  global $ConvertDir, $EnableMemoryProtection;
+  global $EnableMemoryProtection;
   $OperationSucceeded = $OperationErrors = FALSE;
   $ProducedFiles = $OperationFindings = array();
-  $threatWasFound = $nameWasFound = $reportWasKept = FALSE;
-  $reportPath = $reportName = $keptPath = $keptName = $keepNotice = '';
-  $suspiciousFiles = $incompleteFiles = array();
-  list ($OperationSucceeded, $OperationErrors, $threatWasFound, $reportPath, $reportName, $suspiciousFiles, $incompleteFiles) = userVirusScan($selectedFiles, strtolower((string)($operationOptions['Scanner'] ?? 'all')));
+  $threatWasFound = $reportWasKept = $nameWasRefused = FALSE;
+  $reportPath = $reportName = $keptName = $endReason = '';
+  $suspiciousFiles = $incompleteFiles = $infectedFiles = $passedFiles = $unscannedFiles = array();
+  list ($OperationSucceeded, $OperationErrors, $threatWasFound, $reportPath, $reportName, $suspiciousFiles, $incompleteFiles, $infectedFiles, $passedFiles, $endReason, $unscannedFiles) = userVirusScan($selectedFiles, strtolower((string)($operationOptions['Scanner'] ?? 'all')));
   if ($threatWasFound) $OperationFindings['Halt'] = 'threat';
+  else if ($endReason !== '') $OperationFindings['Halt'] = $endReason;
+  if (count($infectedFiles) > 0) $OperationFindings['Infected'] = $infectedFiles;
+  if (count($passedFiles) > 0) $OperationFindings['Passed'] = $passedFiles;
   if (count($suspiciousFiles) > 0) $OperationFindings['Suspicious'] = $suspiciousFiles;
   if (count($incompleteFiles) > 0) $OperationFindings['Incomplete'] = $incompleteFiles;
+  if (count($unscannedFiles) > 0) $OperationFindings['NotScanned'] = $unscannedFiles;
   clearstatcache(TRUE, (string)$reportPath);
   if (is_file((string)$reportPath)) {
-    list ($nameWasFound, $keptPath, $keptName) = array(TRUE, $ConvertDir.'User_Virus_Scan_Report.txt', 'User_Virus_Scan_Report.txt');
-    if (file_exists($keptPath) or is_link($keptPath)) list ($nameWasFound, $keptPath, $keptName) = findFreeOutputName($ConvertDir, 'User_Virus_Scan_Report', 'txt');
-    if ($nameWasFound) list ($reportWasKept, $keepNotice) = copyFileWithoutFollowing((string)$reportPath, $keptPath, 0666 & ~umask());
+    list ($reportWasKept, $keptName, $nameWasRefused) = placeSessionFile((string)$reportPath, 'User_Virus_Scan_Report.txt');
     if ($reportWasKept) $ProducedFiles[] = $keptName;
     else {
       $OperationErrors = TRUE;
-      warningEntry(trim('A workflow\'s virus scan report could not be kept beside the files it scanned. '.$keepNotice)); } }
+      warningEntry('A workflow\'s virus scan report could not be kept beside the files it scanned.'); } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $threatWasFound, $nameWasFound, $reportWasKept, $reportPath, $reportName, $keptPath, $keptName, $keepNotice, $suspiciousFiles, $incompleteFiles, $selectedFiles, $operationOptions);
+  purgeSensitiveMemory($EnableMemoryProtection, $threatWasFound, $reportWasKept, $nameWasRefused, $reportPath, $reportName, $keptName, $endReason, $suspiciousFiles, $incompleteFiles, $infectedFiles, $passedFiles, $unscannedFiles, $selectedFiles, $operationOptions);
   return array($OperationSucceeded, $OperationErrors, $ProducedFiles, $OperationFindings); }
 // / -----------------------------------------------------------------------------------
 
@@ -1958,7 +1985,8 @@ function invokeSplitOperation($selectedFiles, $operationOptions) {
 // /   Reason          Why this profile is not empty. Read this before changing anything.
 // /
 // / Adding a profile.
-// / Run bisect.sh, or a copy edited for the tool, against the conversion, add the entry, write the Reason & stop.
+// / Run bisect.sh, or a copy edited for the tool, against the conversion, add the entry, write the Reason & name in the contract's
+// / $EngineSandboxRefusals, from v4.5.1, the errors its pipelines hand answerSandboxRefusal().
 // / Nothing else in this application needs to know the profile exists.
 function getSandboxProfiles() {
   // / Set variables.
@@ -2338,14 +2366,14 @@ function virusScan($path) {
 // / -----------------------------------------------------------------------------------
 // / A function to convert a file based on a pre-determined input type & return the results.
 // / Streams are the only conversion that keeps running after the user has been served.
-// / The stream supervision variables are globals so the core can reach them after this returns.
+// / $WaitForStream is a global so convertFiles() can tell one that is still running once this returns. What it is making is the Engine's to wait for.
 // / Every converter returns the output path & the extension it actually produced, because a
 // / bootable disk image rewrites both. Everything else hands back what it was given.
 // / $UserFilename is initialized here rather than only inside the Archive branch.
 // / An undefined return value is a warning & a warning corrupts an AJAX response.
 function convert($type, $pathname, $newPathname, $extension, $height, $width, $rotate, $bitrate) {
   // / Set variables.
-  global $SupportedConversionTypes, $PipelineCoreActive, $WaitForStream, $StreamPID, $StreamOutputPath, $Verbose, $EnableMemoryProtection;
+  global $SupportedConversionTypes, $PipelineCoreActive, $WaitForStream, $Verbose, $EnableMemoryProtection;
   $ConversionSuccess = $ConversionErrors = FALSE;
   $UserFilename = basename($newPathname);
   $WorkerPID = 0;
@@ -2371,11 +2399,9 @@ function convert($type, $pathname, $newPathname, $extension, $height, $width, $r
       errorEntry('The '.$type.' conversion family has no installed pipeline!', 34005, FALSE); }
     // / A non zero worker PID means the core must stay alive after serving the user.
     // / Any pipeline whose dependency outlives the request reports its process here, & is supervised for up to $StreamWatchTimeout minutes by the code that supervises FFMPEG.
-    // / These are set inside this branch, so a conversion of any other type never overwrites them.
-    if ($WorkerPID > 0) {
-      $WaitForStream = TRUE;
-      $StreamPID = $WorkerPID;
-      $StreamOutputPath = $newPathname; } }
+    // / The Pipeline Core keeps what is needed for that, from v4.5.1, & the Engine places the file once it is whole. It is not in the session until then.
+    // / This is set inside this branch, so a conversion of any other type never overwrites it.
+    if ($WorkerPID > 0) $WaitForStream = TRUE; }
   // / A type config.php does not allow is refused, & the log says so, as operationMayRun() says it of an operation.
   else {
     $ConversionErrors = TRUE;
@@ -2677,6 +2703,8 @@ function downloadFiles($Download) {
       continue; }
     // / Past this point the file is one this function agreed to act on, so it counts.
     $filesAttempted++;
+    // / A page asks for a stream's file as soon as it is told its name, & is given it once it is whole, from v4.5.1.
+    waitForHeldName($file);
     // / Make sure all iteration specific required variables are properly sanitized.
     list ($fileIsVerified, $pathname, $oldPathname, $oldExtension, $newPathname, $resolvedFilename) = verifyFile($file, FALSE, FALSE, $clean, $copy, $skip);
     if (!$fileIsVerified) {
@@ -2867,9 +2895,8 @@ function renameFiles($FilesToRename, $NamePattern) {
       continue; }
     redeclare($candidateName, $newName);
     for ($attemptNumber = 0; $attemptNumber < 3 && !$fileWasRenamed; $attemptNumber++) {
-      clearstatcache(TRUE, $ConvertDir.$candidateName);
-      // / A name that is taken, or that a link holds, is passed over for the next free one.
-      if (file_exists($ConvertDir.$candidateName) or is_link($ConvertDir.$candidateName)) {
+      // / A name that is taken, or that a link holds, is passed over for the next free one. So is one a running stream's file is to have, from v4.5.1.
+      if (outputNameIsTaken($ConvertDir.$candidateName)) {
         purgeSensitiveMemory($EnableMemoryProtection, $candidateName, $freePath, $nameWasFound);
         list ($nameWasFound, $freePath, $candidateName) = findFreeOutputName($ConvertDir, (string)$newBase, $extensionPart);
         if (!$nameWasFound) break; }
@@ -3075,15 +3102,18 @@ function convertFiles($ConvertSelected, $UserFilename, $UserExtension, $Height, 
 // / Accepts the files & the scan type, which is clamav, scancore or all, in that order.
 // / Returns whether a verdict was reached, whether anything went wrong, whether any file was found infected, the report's path, its name
 // / the files found suspicious & the files not scanned in full, in that order. A suspicious file is one ScanCore matched without a hash, from v4.2.3,
-// / & is not an infected one. A file not scanned in full is one ScanCore could not read all of, such as an encrypted archive, from v4.2.3.
+// / & is not an infected one. A file not scanned in full is one a scanner could not read all of, such as an encrypted archive, from v4.2.3.
+// / After those come the files found infected, the files that passed, each of which a scanner reached a verdict on & none found infected, & why the
+// / scan ended before its last file, stopped or runtime, or an empty string where it did not, in that order, from v4.5.1. Only a workflow's scan ends early.
+// / Last come the files no scanner gave an answer on, from v4.5.1, because each failed or was stopped for its time. None of those is in any other list.
 // / The scan is the Scan pipeline's, from v4.1.6. This dispatches to it, names the report, & reads what the scan found.
 // / A missing Scan pipeline is reported rather than read as a scan that found nothing, because a clean verdict nobody reached is the one answer a scan must never give.
 function userVirusScan($FilesToScan, $type) {
   // / Set variables.
   global $PipelineCoreActive, $ConsolidatedLogFileName, $EnableMemoryProtection;
   $ScanComplete = $ScanErrors = $UserVirusFound = FALSE;
-  $ReportPath = $ReportName = '';
-  $SuspiciousFiles = $IncompleteFiles = $scanFindings = array();
+  $ReportPath = $ReportName = $EndReason = '';
+  $SuspiciousFiles = $IncompleteFiles = $InfectedFiles = $PassedFiles = $UnscannedFiles = $scanFindings = array();
   if (!$PipelineCoreActive or !function_exists('runOperationPipeline')) {
     $ScanErrors = TRUE;
     errorEntry('A virus scan was requested but no Scan pipeline is installed!', 34006, FALSE); }
@@ -3094,10 +3124,14 @@ function userVirusScan($FilesToScan, $type) {
       $ReportPath = is_string($scanFindings['Report'] ?? NULL) ? $scanFindings['Report'] : '';
       $ReportName = is_string($scanFindings['ReportName'] ?? NULL) ? $scanFindings['ReportName'] : '';
       $SuspiciousFiles = (isset($scanFindings['Suspicious']) && is_array($scanFindings['Suspicious'])) ? array_values(array_filter($scanFindings['Suspicious'], 'is_string')) : array();
-      $IncompleteFiles = (isset($scanFindings['Incomplete']) && is_array($scanFindings['Incomplete'])) ? array_values(array_filter($scanFindings['Incomplete'], 'is_string')) : array(); } }
+      $IncompleteFiles = (isset($scanFindings['Incomplete']) && is_array($scanFindings['Incomplete'])) ? array_values(array_filter($scanFindings['Incomplete'], 'is_string')) : array();
+      $InfectedFiles = (isset($scanFindings['Infected']) && is_array($scanFindings['Infected'])) ? array_values(array_filter($scanFindings['Infected'], 'is_string')) : array();
+      $PassedFiles = (isset($scanFindings['Passed']) && is_array($scanFindings['Passed'])) ? array_values(array_filter($scanFindings['Passed'], 'is_string')) : array();
+      $UnscannedFiles = (isset($scanFindings['NotScanned']) && is_array($scanFindings['NotScanned'])) ? array_values(array_filter($scanFindings['NotScanned'], 'is_string')) : array();
+      $EndReason = is_string($scanFindings['Ended'] ?? NULL) ? $scanFindings['Ended'] : ''; } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $scanFindings, $FilesToScan, $type);
-  return array($ScanComplete, $ScanErrors, $UserVirusFound, $ReportPath, $ReportName, $SuspiciousFiles, $IncompleteFiles); }
+  return array($ScanComplete, $ScanErrors, $UserVirusFound, $ReportPath, $ReportName, $SuspiciousFiles, $IncompleteFiles, $InfectedFiles, $PassedFiles, $EndReason, $UnscannedFiles); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -3285,6 +3319,8 @@ if (!$CommandLineHandled && $UserType === 'web' && admitWebRequest(basename(__FI
       else list ($UploadComplete, $UploadErrors, $UploadAnswers) = uploadFiles();
       // / Each file is answered in a line of its own, from v4.5.0, whether it was kept or not. The core prints, & the operation returned.
       foreach ($UploadAnswers as $UploadAnswer) print($UploadAnswer.$Lol);
+      // / Where a scan was refused for want of a sandbox the page is told so too, from v4.5.1, because the file was not kept for it.
+      foreach (sandboxNoticeLines() as $SandboxLine) print($SandboxLine.$Lol);
       if (!$UploadComplete) errorEntry('Upload Failed!', 18, TRUE);
       if ($UploadErrors) logEntry('Upload finished with errors.');
       if ($Verbose) logEntry('Upload Complete.'); }
@@ -3319,6 +3355,7 @@ if (!$CommandLineHandled && $UserType === 'web' && admitWebRequest(basename(__FI
         list ($ArchiveComplete, $ArchiveErrors, $ArchivedFiles, $ArchiveFindings) = invokeArchiveOperation($FilesToArchive, array('Filename' => $UserFilename, 'Extension' => $UserExtension));
         // / The core prints, & the operation returned, as contract 6 says. The interface reads one line per file.
         foreach ($ArchivedFiles as $ArchivedFile) print($ArchivedFile.$Lol);
+        foreach (sandboxNoticeLines() as $SandboxLine) print($SandboxLine.$Lol);
         foreach (leftOutNoticeLines() as $LeftOutLine) print($LeftOutLine.$Lol);
         if (!$ArchiveComplete) errorEntry('Archive Failed!', 20, TRUE);
         if ($ArchiveErrors) logEntry('Archive finished with errors.');
@@ -3336,6 +3373,7 @@ if (!$CommandLineHandled && $UserType === 'web' && admitWebRequest(basename(__FI
         list ($ExtractComplete, $ExtractErrors, $ExtractedFiles, $ExtractFindings) = invokeExtractOperation($FilesToExtract, array());
         // / The core prints, & the operation returned, as contract 6 says. The interface reads one line per file.
         foreach ($ExtractedFiles as $ExtractedFile) print($ExtractedFile.$Lol);
+        foreach (sandboxNoticeLines() as $SandboxLine) print($SandboxLine.$Lol);
         foreach (leftOutNoticeLines() as $LeftOutLine) print($LeftOutLine.$Lol);
         if (!$ExtractComplete) errorEntry('Extract Failed!', 32, TRUE);
         if ($ExtractErrors) logEntry('Extract finished with errors.');
@@ -3364,6 +3402,7 @@ if (!$CommandLineHandled && $UserType === 'web' && admitWebRequest(basename(__FI
         list ($StripComplete, $StripErrors, $StrippedFiles, $StripFindings) = invokeStripMetadataOperation($FilesToStrip, array('Filename' => $UserFilename));
         // / The core prints, & the operation returned, as contract 6 says. The interface reads one line per file.
         foreach ($StrippedFiles as $StrippedFile) print($StrippedFile.$Lol);
+        foreach (sandboxNoticeLines() as $SandboxLine) print($SandboxLine.$Lol);
         foreach (leftOutNoticeLines() as $LeftOutLine) print($LeftOutLine.$Lol);
         if (!$StripComplete) errorEntry('Strip Metadata Failed!', 34, TRUE);
         if ($StripErrors) logEntry('Strip Metadata finished with errors.');
@@ -3380,6 +3419,7 @@ if (!$CommandLineHandled && $UserType === 'web' && admitWebRequest(basename(__FI
         list ($PreviewComplete, $PreviewErrors, $PreviewedFiles, $PreviewFindings) = invokePreviewOperation($FilesToPreview, array('Filename' => $UserFilename, 'Extension' => $UserExtension, 'Renderer' => $Method));
         // / The core prints, & the operation returned, as contract 6 says. The interface reads one line per file.
         foreach ($PreviewedFiles as $PreviewedFile) print($PreviewedFile.$Lol);
+        foreach (sandboxNoticeLines() as $SandboxLine) print($SandboxLine.$Lol);
         foreach (leftOutNoticeLines() as $LeftOutLine) print($LeftOutLine.$Lol);
         if (!$PreviewComplete) errorEntry('Preview Failed!', 37, TRUE);
         if ($PreviewErrors) logEntry('Preview finished with errors.');
@@ -3395,6 +3435,7 @@ if (!$CommandLineHandled && $UserType === 'web' && admitWebRequest(basename(__FI
         list ($MergeComplete, $MergeErrors, $MergedFiles, $MergeFindings) = invokeMergeOperation($FilesToMerge, array('Filename' => $UserFilename));
         // / The core prints, & the operation returned, as contract 6 says. The interface reads one line per file.
         foreach ($MergedFiles as $MergedFile) print($MergedFile.$Lol);
+        foreach (sandboxNoticeLines() as $SandboxLine) print($SandboxLine.$Lol);
         foreach (leftOutNoticeLines() as $LeftOutLine) print($LeftOutLine.$Lol);
         if (!$MergeComplete) errorEntry('Merge Failed!', 35, TRUE);
         if ($MergeErrors) logEntry('Merge finished with errors.');
@@ -3410,6 +3451,7 @@ if (!$CommandLineHandled && $UserType === 'web' && admitWebRequest(basename(__FI
         list ($SplitComplete, $SplitErrors, $SplitFiles, $SplitFindings) = invokeSplitOperation($FilesToSplit, array());
         // / The core prints, & the operation returned, as contract 6 says. The interface reads one line per file.
         foreach ($SplitFiles as $SplitFile) print($SplitFile.$Lol);
+        foreach (sandboxNoticeLines() as $SandboxLine) print($SandboxLine.$Lol);
         foreach (leftOutNoticeLines() as $LeftOutLine) print($LeftOutLine.$Lol);
         if (!$SplitComplete) errorEntry('Split Failed!', 36, TRUE);
         if ($SplitErrors) logEntry('Split finished with errors.');
@@ -3429,6 +3471,7 @@ if (!$CommandLineHandled && $UserType === 'web' && admitWebRequest(basename(__FI
         if (isset($ConversionFindings['SecondChoice']) && is_array($ConversionFindings['SecondChoice'])) foreach ($ConversionFindings['SecondChoice'] as $SecondChoiceFile) print(secondChoiceNoticeLine($SecondChoiceFile['File'] ?? '', $SecondChoiceFile['Lacks'] ?? '').$Lol);
         // / A file refused for a reason a user can act on is named the same way, from v4.5.0, before a failure halts the request.
         if (isset($ConversionFindings['Refused']) && is_array($ConversionFindings['Refused'])) foreach ($ConversionFindings['Refused'] as $RefusedFile) print(refusalNoticeLine($RefusedFile['File'] ?? '', $RefusedFile['Kind'] ?? '', $RefusedFile['Limit'] ?? 0).$Lol);
+        foreach (sandboxNoticeLines() as $SandboxLine) print($SandboxLine.$Lol);
         foreach (leftOutNoticeLines() as $LeftOutLine) print($LeftOutLine.$Lol);
         if (!$ConversionComplete) errorEntry('Conversion Failed!', 21, TRUE);
         if ($ConversionErrors) logEntry('Conversion finished with errors.');
@@ -3451,6 +3494,7 @@ if (!$CommandLineHandled && $UserType === 'web' && admitWebRequest(basename(__FI
         // / The interface reads this reply one line per produced file, exactly as it reads the reply from a conversion.
         // / A pipeline never prints these itself, because its output shares a stream with any PHP warning.
         foreach ($OcrOutputFilenames as $OcrOutputFilename) print($OcrOutputFilename.$Lol);
+        foreach (sandboxNoticeLines() as $SandboxLine) print($SandboxLine.$Lol);
         foreach (leftOutNoticeLines() as $LeftOutLine) print($LeftOutLine.$Lol);
         if (!$ConversionComplete) errorEntry('OCR Operation Failed!', 22, TRUE);
         if ($ConversionErrors) logEntry('OCR Operation finished with errors.');
@@ -3471,6 +3515,8 @@ if (!$CommandLineHandled && $UserType === 'web' && admitWebRequest(basename(__FI
         list ($IdentifyComplete, $IdentifyErrors, $IdentifyFiles, $IdentifyResult) = invokeIdentifyOperation($FilesToIdentify, array('Report' => $IdentifyReport, 'Filename' => $IdentifyFilename));
         // / The core prints, & the pipeline returned, as contract 6 says.
         print(encodeIdentifyReply($IdentifyComplete, $IdentifyErrors, $IdentifyResult).$Lol);
+        // / Where no sandbox could be built no tool was asked, or not every one, & a line after the answer says so, from v4.5.1.
+        foreach (sandboxNoticeLines() as $SandboxLine) print($SandboxLine.$Lol);
         if (!$IdentifyComplete) errorEntry('Identify Failed!', 31, TRUE);
         if ($IdentifyErrors) logEntry('Identify finished with errors.');
         if ($Verbose) logEntry('Identify Complete.'); }
@@ -3527,12 +3573,14 @@ if (!$CommandLineHandled && $UserType === 'web' && admitWebRequest(basename(__FI
       else if (!takeOperationBudget('user virus scan')) print($Alert3.$Lol);
       else {
         logEntry('Initiating User Virus Scanner.');
-        list ($ScanComplete, $ScanErrors, $UserVirusFound, $UserScanReportPath, $UserScanReportName, $UserSuspiciousFiles, $UserIncompleteFiles) = userVirusScan($FilesToScan, $UserScanType);
+        list ($ScanComplete, $ScanErrors, $UserVirusFound, $UserScanReportPath, $UserScanReportName, $UserSuspiciousFiles, $UserIncompleteFiles, $UserInfectedFiles, $UserPassedFiles, $UserScanEnded, $UserUnscannedFiles) = userVirusScan($FilesToScan, $UserScanType);
+        foreach (sandboxNoticeLines() as $SandboxLine) print($SandboxLine.$Lol);
         if (!$ScanComplete) errorEntry('User Virus Scan Failed!', 23, TRUE);
         if ($UserVirusFound) logEntry('The User Virus Scan detected infected files.');
         if (!$UserVirusFound) logEntry('The User Virus Scan did not detect any infected files.');
         if (count($UserSuspiciousFiles) > 0) logEntry('The User Virus Scan found '.count($UserSuspiciousFiles).' suspicious file(s).');
         if (count($UserIncompleteFiles) > 0) logEntry('The User Virus Scan could not read '.count($UserIncompleteFiles).' file(s) in full.');
+        if (count($UserUnscannedFiles) > 0) logEntry('The User Virus Scan has no answer on '.count($UserUnscannedFiles).' file(s), because no scanner gave one.');
         if ($ScanErrors) logEntry('User Virus Scan finished with errors.');
         if ($Verbose) logEntry('User Virus Scan Complete.'); }
       $BudgetWasReleased = giveBackOperationBudget('user virus scan'); }

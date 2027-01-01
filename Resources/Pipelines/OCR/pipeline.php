@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.1.8.
+// / v5.1.8ur.
 // / The OCR pipeline. pipelineCore.php loads it only to dispatch an OCR operation.
 // / Error block 15000 through 15020 belongs to this pipeline.
 // / It also raises 8001 for ImageMagick.
@@ -40,9 +40,12 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 
 // / -----------------------------------------------------------------------------------
 // / A function to run one of OCR's tools in the sandbox, from v5.1.7.
-// / Accepts the finished command, the path it reads, the path the sandbox lets it write beside, the file it writes, the name its output
+// / Accepts the finished command, the path it reads, the path it is told to write, the file that gives, the name its output
 // / is logged under, & the ImageMagick policy folder & its variables, which only ImageMagick is given, in that order.
 // / Returns whether the command was let run, what it printed & how it ended, in that order.
+// / The tool writes in a folder makeToolFolder() makes for this run, from HRConvert2 v4.5.1, so the command is told that folder's path in the place of the one it
+// / was written with. The file it leaves is moved to the path given, by its name & whatever it is, & the folder goes with anything else it left. So a page is
+// / drawn, or read, where nothing an earlier page's tool left is.
 // / Every tool runs under the tesseract profile, which is never run without a sandbox, so a command no sandbox could be built for is
 // / never run, & its caller raises 15012. What a tool the time limit stopped or a signal ended left is removed before anything reads it.
 // / Until v5.1.7 each of the six commands carried these lines of its own.
@@ -52,16 +55,41 @@ function runOcrTool($toolCommand, $readPath, $writePath, $outputPath, $converter
   $ToolMayRun = FALSE;
   $ToolOutput = '';
   $ExitStatus = -1;
-  $sandboxedCommand = '';
-  list ($ToolMayRun, $sandboxedCommand) = sandboxCommand((string)$toolCommand, (string)$readPath, (string)$writePath, FALSE, 'tesseract', (string)$policyFolder, (array)$policyVariables);
+  $sandboxedCommand = $toolFolder = $ownWritePath = $ownOutputPath = '';
+  $folderWasMade = FALSE;
+  list ($folderWasMade, $toolFolder) = makeToolFolder(dirname((string)$writePath), 'tool');
+  $ownWritePath = $toolFolder.DIRECTORY_SEPARATOR.basename((string)$writePath);
+  $ownOutputPath = $toolFolder.DIRECTORY_SEPARATOR.basename((string)$outputPath);
+  if ($folderWasMade) list ($ToolMayRun, $sandboxedCommand) = sandboxCommand(str_replace(escapeshellarg((string)$writePath), escapeshellarg($ownWritePath), (string)$toolCommand), (string)$readPath, $ownWritePath, FALSE, 'tesseract', (string)$policyFolder, (array)$policyVariables);
   if ($ToolMayRun) {
     list ($ToolOutput, $ExitStatus) = runPipelineCommand($sandboxedCommand);
-    discardInterruptedOutput((string)$outputPath, $ExitStatus);
+    discardInterruptedOutput($ownOutputPath, $ExitStatus);
+    @rename($ownOutputPath, (string)$outputPath);
     // / Log the output of the operation to the logfile, if it is not blank.
     if ($Verbose && trim((string)$ToolOutput) !== '') logEntry('The converter ('.$converterName.') returned the following: '.$Lol.'  '.str_replace($Lol, $Lol.'  ', str_replace($Lolol, $Lol, str_replace($Lolol, $Lol, trim((string)$ToolOutput))))); }
+  if ($folderWasMade) removeToolFolder($toolFolder);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $sandboxedCommand, $toolCommand, $readPath, $writePath, $outputPath, $converterName, $policyFolder, $policyVariables);
+  purgeSensitiveMemory($EnableMemoryProtection, $sandboxedCommand, $toolFolder, $ownWritePath, $ownOutputPath, $folderWasMade, $toolCommand, $readPath, $writePath, $outputPath, $converterName, $policyFolder, $policyVariables);
   return array($ToolMayRun, $ToolOutput, $ExitStatus); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to have LibreOffice convert one file for OCR in a folder of its own, from HRConvert2 v4.5.1.
+// / Accepts the path it reads, the name of the file it is to write, that file's extension & the path the file is moved to, in that order.
+// / Returns what it printed. Whether a file is at that path is the verdict on whether it wrote one, as it is for every tool here.
+// / LibreOffice names what it writes after the output it is given, so the name is the one the user's file is to have.
+function runOcrOffice($readPath, $outputName, $targetExtension, $finishedPath) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $ToolOutput = $officeFolder = '';
+  $folderWasMade = $documentConverted = FALSE;
+  list ($folderWasMade, $officeFolder) = makeToolFolder(dirname((string)$finishedPath), 'office');
+  if ($folderWasMade) list ($documentConverted, $ToolOutput) = convertWithLibreOffice($readPath, $officeFolder.DIRECTORY_SEPARATOR.$outputName, $targetExtension);
+  if ($documentConverted) @rename($officeFolder.DIRECTORY_SEPARATOR.$outputName, (string)$finishedPath);
+  if ($folderWasMade) removeToolFolder($officeFolder);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $officeFolder, $folderWasMade, $documentConverted, $readPath, $outputName, $targetExtension, $finishedPath);
+  return $ToolOutput; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -106,11 +134,12 @@ function readScanPages($workFolder, $pdfPath, $textPath, $imageBinary, $tesserac
   else {
     // / The page split is refused where no sandbox can be built, from v5.0.0, as every other step is, & is asked first, so nothing is
     // / counted or drawn where nothing could be. The decoder & the page number are escaped apart from the path, so the sandbox finds it.
+    // / What is asked about is never run, so it is given no folder to write in, from HRConvert2 v4.5.1.
     $probeCommand = escapeshellarg($imageBinary).' '.escapeshellarg($pageDecoder.':').escapeshellarg($pdfPath).escapeshellarg('[0]').' '.escapeshellarg($pagePath);
-    list ($splitMayRun, $probeCommand) = sandboxCommand($probeCommand, $pdfPath, $pagePath, FALSE, 'tesseract', $policyFolder, $policyVariables);
-    if (!$splitMayRun) errorEntry('Bubblewrap is missing or non functional, so this OCR operation cannot be isolated!', 15012, FALSE);
+    list ($splitMayRun, $probeCommand) = sandboxCommand($probeCommand, $pdfPath, '', FALSE, 'tesseract', $policyFolder, $policyVariables);
+    if (!$splitMayRun) errorEntry('Bubblewrap is missing or non functional, so this OCR operation cannot be isolated! '.answerSandboxRefusal(15012), 15012, FALSE);
     else {
-      list ($pagesWereCounted, $pageCount, $countNotice) = readPdfPageCount($pdfPath, $pageTextPath);
+      list ($pagesWereCounted, $pageCount, $countNotice) = readPdfPageCount($pdfPath);
       if (!$pagesWereCounted) errorEntry('The pages of a PDF could not be counted, so it was not read page by page! '.$countNotice, 15018, FALSE);
       else if ($pageCount > $pageLimit) errorEntry('A PDF of '.$pageCount.' pages holds more than the '.$pageLimit.' pages one scan may hold here, so none was read!', 15019, FALSE);
       else {
@@ -128,7 +157,7 @@ function readScanPages($workFolder, $pdfPath, $textPath, $imageBinary, $tesserac
           list ($toolMayRun, $toolOutput, $exitStatus) = runOcrTool($splitCommand, $pdfPath, $pagePath, $pagePath, 'IM-1', $policyFolder, $policyVariables);
           if (!$toolMayRun) {
             $pagesWereRead = FALSE;
-            errorEntry('Bubblewrap is missing or non functional, so this OCR operation cannot be isolated!', 15012, FALSE);
+            errorEntry('Bubblewrap is missing or non functional, so this OCR operation cannot be isolated! '.answerSandboxRefusal(15012), 15012, FALSE);
             break; }
           list ($pageIsUsable, $pageNotice) = pipelineOutputIsUsable($pagePath);
           if ($pageIsUsable && (int)$exitStatus !== 0) {
@@ -144,7 +173,7 @@ function readScanPages($workFolder, $pdfPath, $textPath, $imageBinary, $tesserac
           list ($toolMayRun, $toolOutput, $exitStatus) = runOcrTool($readCommand, $pagePath, $pagePrefix, $pageTextPath, 'T-1', '', array());
           if (!$toolMayRun) {
             $pagesWereRead = FALSE;
-            errorEntry('Bubblewrap is missing or non functional, so this OCR operation cannot be isolated!', 15012, FALSE);
+            errorEntry('Bubblewrap is missing or non functional, so this OCR operation cannot be isolated! '.answerSandboxRefusal(15012), 15012, FALSE);
             break; }
           // / The text file is the verdict on this page, not the image it was read from. It is read only where it is a plain file.
           $pageWasRead = FALSE;
@@ -197,16 +226,18 @@ function readScanPages($workFolder, $pdfPath, $textPath, $imageBinary, $tesserac
 // / the tools are handed a copy of it named document, so nothing a user named reaches their commands. Until then every file's tools wrote
 // / in one folder, & the pages of a scan were found there by their names, so a scan read the pages of an earlier PDF of its name.
 // / Purple_Team HOLD-0009 & NCR-0051.
+// / Each run of a tool writes in a folder of its own inside that one, from HRConvert2 v4.5.1, as runOcrTool() & runOcrOffice() say, & the finished file is
+// / placed in the session by the Engine's placeSessionFile(). Until then LibreOffice wrote it in the session itself.
 function ocrFiles($PDFWorkSelected, $UserFilename, $UserExtension, $Method) {
   // / Set variables.
   global $Verbose, $VirusScan, $Lol, $Lolol, $DirSep, $EnableMemoryProtection;
-  $documentConverted = $OperationSuccessful = $OperationErrors = $virusFound = $skip = $variableIsSanitized = FALSE;
+  $OperationSuccessful = $OperationErrors = $virusFound = $skip = $variableIsSanitized = FALSE;
   $fileIsVerified = $scanComplete = $documentEngineStarted = $toolMayRun = $anyFileSucceeded = $loopCheck = FALSE;
-  $ocrToolsAreValid = $methodIsAutomatic = $textIsUsable = $textWasRead = $textHasWords = $folderWasMade = $inputWasStaged = $textRouteRan = $pdfIsUsable = $scanWasRead = $scanFailed = $textWasPlaced = FALSE;
+  $ocrToolsAreValid = $methodIsAutomatic = $textIsUsable = $textWasRead = $textHasWords = $folderWasMade = $inputWasStaged = $textRouteRan = $pdfIsUsable = $scanWasRead = $scanFailed = $fileWasPlaced = $nameWasRefused = FALSE;
   $tesseractBinary = $pdftotextBinary = $imageBinary = $ghostscriptBinary = FALSE;
   $clean = $copy = TRUE;
   $returnData = $file = $pathname = $oldPathname = $oldExtension = $inputExtension = $newPathname = $verifiedFilename = '';
-  $workFolder = $workInput = $workText = $workPrefix = $workPdf = '';
+  $workFolder = $workInput = $workText = $workPrefix = $workPdf = $workFinished = $placedName = '';
   $ocrCommand = $policyFolder = $textNotice = $pageText = $stageNotice = $pdfNotice = '';
   $policyVariables = array();
   $documentEnginePID = $exitStatus = 0;
@@ -239,8 +270,8 @@ function ocrFiles($PDFWorkSelected, $UserFilename, $UserExtension, $Method) {
   if (!is_array($PDFWorkSelected)) $PDFWorkSelected = array($PDFWorkSelected);
   // / Iterate through the array of input files.
   foreach ($PDFWorkSelected as $file) {
-    $loopCheck = $methodIsAutomatic = $textIsUsable = $folderWasMade = $inputWasStaged = $textRouteRan = $scanWasRead = FALSE;
-    $workFolder = $workInput = $workText = $workPrefix = $workPdf = $stageNotice = '';
+    $loopCheck = $methodIsAutomatic = $textIsUsable = $folderWasMade = $inputWasStaged = $textRouteRan = $scanWasRead = $fileWasPlaced = FALSE;
+    $workFolder = $workInput = $workText = $workPrefix = $workPdf = $workFinished = $stageNotice = '';
     $Method = $requestedMethod;
     // / Make sure the file is sanitized before processing it.
     list ($file, $variableIsSanitized) = sanitize($file, TRUE);
@@ -279,6 +310,8 @@ function ocrFiles($PDFWorkSelected, $UserFilename, $UserExtension, $Method) {
       $workText = $workFolder.$DirSep.'document.txt';
       $workPrefix = $workFolder.$DirSep.'document';
       $workPdf = $workFolder.$DirSep.'document.pdf';
+      // / The finished file has a name no user can give one, so it is never taken for one of the files above.
+      $workFinished = $workFolder.$DirSep.'.finished';
       if ($folderWasMade) list ($inputWasStaged, $stageNotice) = copyFileWithoutFollowing($pathname, $workInput, 0666 & ~umask());
       if (!$folderWasMade or !$inputWasStaged) {
         $OperationErrors = TRUE;
@@ -307,7 +340,7 @@ function ocrFiles($PDFWorkSelected, $UserFilename, $UserExtension, $Method) {
               list ($toolMayRun, $returnData, $exitStatus) = runOcrTool($ocrCommand, $workInput, $workText, $workText, 'PTT-1', '', array());
               if (!$toolMayRun) {
                 $OperationErrors = TRUE;
-                errorEntry('Bubblewrap is missing or non functional, so this OCR operation cannot be isolated!', 15012, FALSE); }
+                errorEntry('Bubblewrap is missing or non functional, so this OCR operation cannot be isolated! '.answerSandboxRefusal(15012), 15012, FALSE); }
               else {
                 // / Check if the conversion was successful and retry with method 2 if required.
                 list ($textIsUsable, $textNotice) = pipelineOutputIsUsable($workText);
@@ -341,7 +374,7 @@ function ocrFiles($PDFWorkSelected, $UserFilename, $UserExtension, $Method) {
             errorEntry('Could not verify the Document Conversion Engine!', 15007, FALSE); }
           else {
             // / Perform the conversion with LibreOffice, sandboxed, one process per file.
-            list ($documentConverted, $returnData) = convertWithLibreOffice($pathname, $newPathname, 'pdf');
+            $returnData = runOcrOffice($pathname, basename($newPathname), 'pdf', $workFinished);
             // / Log the output of the operation to the logfile, if it is not blank.
             if ($Verbose && trim($returnData) !== '') logEntry('The converter (U-1) returned the following: '.$Lol.'  '.str_replace($Lol, $Lol.'  ', str_replace($Lolol, $Lol, str_replace($Lolol, $Lol, trim($returnData))))); } }
         // / Code to convert an image to text.
@@ -357,7 +390,7 @@ function ocrFiles($PDFWorkSelected, $UserFilename, $UserExtension, $Method) {
             list ($toolMayRun, $returnData, $exitStatus) = runOcrTool($ocrCommand, $workInput, $workPrefix, $workText, 'T-3', '', array());
             if (!$toolMayRun) {
               $OperationErrors = TRUE;
-              errorEntry('Bubblewrap is missing or non functional, so this OCR operation cannot be isolated!', 15012, FALSE); } }
+              errorEntry('Bubblewrap is missing or non functional, so this OCR operation cannot be isolated! '.answerSandboxRefusal(15012), 15012, FALSE); } }
           // / An image Tesseract could not read is converted to PDF & read by pdftotext instead.
           if (!file_exists($workText) && !is_link($workText)) {
             // / The following code verifies that the Document Conversion Engine is installed & usable.
@@ -371,7 +404,7 @@ function ocrFiles($PDFWorkSelected, $UserFilename, $UserExtension, $Method) {
             else {
               if ($Verbose) logEntry('Tesseract produced nothing. Converting the image to PDF instead.');
               // / Perform the conversion with LibreOffice, sandboxed, one process per file.
-              list ($documentConverted, $returnData) = convertWithLibreOffice($workInput, $workPdf, 'pdf');
+              $returnData = runOcrOffice($workInput, basename($workPdf), 'pdf', $workPdf);
               // / Log the output of the operation to the logfile, if it is not blank.
               if ($Verbose && trim($returnData) !== '') logEntry('The converter (U-2) returned the following: '.$Lol.'  '.str_replace($Lol, $Lol.'  ', str_replace($Lolol, $Lol, str_replace($Lolol, $Lol, trim($returnData)))));
               // / Perform the conversion using PDFTOTEXT. What LibreOffice left is handed to it only where it is a plain file, from v5.1.7.
@@ -384,7 +417,7 @@ function ocrFiles($PDFWorkSelected, $UserFilename, $UserExtension, $Method) {
                 list ($toolMayRun, $returnData, $exitStatus) = runOcrTool($ocrCommand, $workPdf, $workText, $workText, 'PTT-2', '', array());
                 if (!$toolMayRun) {
                   $OperationErrors = TRUE;
-                  errorEntry('Bubblewrap is missing or non functional, so this OCR operation cannot be isolated!', 15012, FALSE); } } } }
+                  errorEntry('Bubblewrap is missing or non functional, so this OCR operation cannot be isolated! '.answerSandboxRefusal(15012), 15012, FALSE); } } } }
           if ($Verbose && file_exists($workText)) logEntry('Created an intermediate file at '.$workText.'.');
           if (!file_exists($workText) && !is_link($workText)) {
             $OperationErrors = TRUE;
@@ -398,11 +431,8 @@ function ocrFiles($PDFWorkSelected, $UserFilename, $UserExtension, $Method) {
             if (!$textIsUsable) {
               $OperationErrors = TRUE;
               warningEntry('The text OCR read was refused. '.$textNotice); } }
-          // / If the output file is a txt file it is placed as it is. The kernel's copyFileWithoutFollowing() copies it, from v5.1.7, on one
-          // / filesystem & on two, & where it could not be, error 15011 says no file was made.
-          if ($textIsUsable && $UserExtension === 'txt') {
-            list ($textWasPlaced, $textNotice) = copyFileWithoutFollowing($workText, $newPathname, 0666 & ~umask());
-            if ($Verbose) logEntry($textWasPlaced ? 'Placed the text at '.$newPathname.'.' : 'The text could not be placed. '.$textNotice); }
+          // / If the output file is a txt file it is finished as it is.
+          if ($textIsUsable && $UserExtension === 'txt') @rename($workText, $workFinished);
           // / If the output file is not a txt file it is converted with LibreOffice.
           else if ($textIsUsable) {
             // / The following code verifies that the Document Conversion Engine is installed & usable.
@@ -412,17 +442,23 @@ function ocrFiles($PDFWorkSelected, $UserFilename, $UserExtension, $Method) {
               errorEntry('Could not verify the Document Conversion Engine!', 15010, FALSE); }
             else {
               // / Perform the conversion with LibreOffice, sandboxed, one process per file.
-              list ($documentConverted, $returnData) = convertWithLibreOffice($workText, $newPathname, $UserExtension);
+              $returnData = runOcrOffice($workText, basename($newPathname), $UserExtension, $workFinished);
               // / Log the output of the operation to the logfile, if it is not blank.
               if ($Verbose && trim($returnData) !== '') logEntry('The converter (U-3) returned the following: '.$Lol.'  '.str_replace($Lol, $Lol.'  ', str_replace($Lolol, $Lol, str_replace($Lolol, $Lol, trim($returnData))))); } } } }
+      // / The finished file is given its name in the session, or the next free one.
+      if ($folderWasMade && file_exists($workFinished)) {
+        // / The values before them are shredded first, as redeclare() would, because a list() cannot pass through redeclare().
+        purgeSensitiveMemory($EnableMemoryProtection, $fileWasPlaced, $placedName, $nameWasRefused);
+        list ($fileWasPlaced, $placedName, $nameWasRefused) = placeSessionFile($workFinished, $verifiedFilename); }
       // / The folder is taken away whatever happened in it, so nothing a tool left outlives the file it read.
       if ($folderWasMade) removeWorkFolder($workFolder);
       // / Error handler for if the output file does not exist.
-      if (file_exists($newPathname)) {
+      if ($fileWasPlaced) {
         $loopCheck = TRUE;
+        if ($Verbose) logEntry('Placed what OCR made of '.$file.' as '.$placedName.'.');
         // / A pipeline never prints, because the core decides what the interface receives.
         // / A stray warning printed here would be read by the interface as another output filename.
-        array_push($OutputFilenames, $verifiedFilename); }
+        array_push($OutputFilenames, $placedName); }
       else errorEntry('Could not create a file at '.$newPathname.'!', 15011, FALSE); }
     // / Record that at least one file in this request succeeded.
     // / $loopCheck is reset on every iteration, so without this the result would reflect
@@ -432,8 +468,8 @@ function ocrFiles($PDFWorkSelected, $UserFilename, $UserExtension, $Method) {
   if ($anyFileSucceeded) $OperationSuccessful = TRUE;
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $exitStatus, $file, $pathname, $oldPathname, $oldExtension, $inputExtension, $newPathname, $doc1array, $img1array, $pdf1array, $clean, $copy, $skip, $allowedOCR, $variableIsSanitized, $loopCheck, $anyFileSucceeded, $ocrCommand, $toolMayRun, $fileIsVerified, $scanComplete, $virusFound, $documentEngineStarted, $documentEnginePID, $returnData,
-    $ocrToolsAreValid, $tesseractBinary, $pdftotextBinary, $imageBinary, $ghostscriptBinary, $policyFolder, $policyVariables, $PDFWorkSelected, $UserFilename, $UserExtension, $Method, $documentConverted, $verifiedFilename, $methodIsAutomatic, $textIsUsable, $textWasRead, $textHasWords,
-    $folderWasMade, $inputWasStaged, $textRouteRan, $pdfIsUsable, $scanWasRead, $scanFailed, $textWasPlaced, $workFolder, $workInput, $workText, $workPrefix, $workPdf, $textNotice, $pageText, $stageNotice, $pdfNotice, $requestedMethod);
+    $ocrToolsAreValid, $tesseractBinary, $pdftotextBinary, $imageBinary, $ghostscriptBinary, $policyFolder, $policyVariables, $PDFWorkSelected, $UserFilename, $UserExtension, $Method, $verifiedFilename, $methodIsAutomatic, $textIsUsable, $textWasRead, $textHasWords,
+    $folderWasMade, $inputWasStaged, $textRouteRan, $pdfIsUsable, $scanWasRead, $scanFailed, $fileWasPlaced, $placedName, $nameWasRefused, $workFolder, $workInput, $workText, $workPrefix, $workPdf, $workFinished, $textNotice, $pageText, $stageNotice, $pdfNotice, $requestedMethod);
   return array($OperationSuccessful, $OperationErrors, $OutputFilenames); }
 // / -----------------------------------------------------------------------------------
 

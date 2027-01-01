@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.1.7.
+// / v5.1.7ur.
 // / The Markup pipeline's converter. pipelineCore.php loads it only to dispatch a Markup conversion.
 // / Error block 48000 through 48005 belongs to this pipeline.
 // / Pandoc & XeLaTeX come from verifiedToolPath().
@@ -100,6 +100,7 @@ function convertMarkup($pathname, $newPathname, $extension) {
   $commandOutput = $pandocEnvironment = array();
   $exitStatus = -1;
   $stopper = $timeoutSeconds = 0;
+  $limitSetting = '';
   $sleepTime = $SleepTimer;
   list ($pandocReader, $pandocWriter) = markupFormatNames(pathinfo((string)$pathname, PATHINFO_EXTENSION), $extension);
   // / Locate & verify Pandoc. A path is returned only when both succeeded.
@@ -125,7 +126,7 @@ function convertMarkup($pathname, $newPathname, $extension) {
     list ($commandMayRun, $pandocCommand) = sandboxCommand($pandocCommand, $pathname, $newPathname, FALSE, 'pandoc', '', $pandocEnvironment);
     if (!$commandMayRun) {
       $ConversionErrors = TRUE;
-      errorEntry('Bubblewrap is missing or non functional, so this markup conversion cannot be isolated!', 48002, FALSE); }
+      errorEntry('Bubblewrap is missing or non functional, so this markup conversion cannot be isolated! '.answerSandboxRefusal(48002), 48002, FALSE); }
     else {
       if ($Verbose) logEntry('Converting a markup document.');
       // / Attempt the conversion, & stop at the first attempt that leaves a file. From v5.1.7 a converter that ran to its end
@@ -147,8 +148,8 @@ function convertMarkup($pathname, $newPathname, $extension) {
       if ($Verbose && trim(implode($Lol, $commandOutput)) !== '') logEntry('Pandoc returned the following: '.$Lol.'  '.implode($Lol.'  ', array_slice($commandOutput, 0, 40)));
       if ($timedOut) {
         $ConversionErrors = TRUE;
-        list (, $timeoutSeconds) = resolveConversionRuntime('pandoc');
-        errorEntry('The markup converter was stopped after '.$timeoutSeconds.' seconds, as --Maximum Per Conversion Runtime-- allows!', 48005, FALSE); }
+        list ($timeoutSeconds, $limitSetting) = lastCommandLimit();
+        errorEntry('The markup converter was stopped after '.$timeoutSeconds.' seconds, as '.$limitSetting.' allows!', 48005, FALSE); }
       // / Every attempt was made & none left a file. Why Pandoc stopped is said with the failure.
       else if (!file_exists($newPathname)) {
         $ConversionErrors = TRUE;
@@ -157,7 +158,7 @@ function convertMarkup($pathname, $newPathname, $extension) {
       // / The output file is the only verdict on whether the conversion produced anything.
       if (!$timedOut && file_exists($newPathname)) $ConversionSuccess = TRUE; } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $commandMayRun, $timedOut, $pandocBinary, $latexBinary, $pandocReader, $pandocWriter, $writerOptions, $pandocCommand, $firstError, $commandOutput, $pandocEnvironment, $exitStatus, $stopper, $sleepTime, $timeoutSeconds, $pathname);
+  purgeSensitiveMemory($EnableMemoryProtection, $commandMayRun, $timedOut, $pandocBinary, $latexBinary, $pandocReader, $pandocWriter, $writerOptions, $pandocCommand, $firstError, $commandOutput, $pandocEnvironment, $exitStatus, $stopper, $sleepTime, $timeoutSeconds, $limitSetting, $pathname);
   return array($ConversionSuccess, $ConversionErrors, $newPathname, $extension, $OutputFilename, $WorkerPID); }
 // / -----------------------------------------------------------------------------------
 

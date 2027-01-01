@@ -1,0 +1,18 @@
+# / -----------------------------------------------------------------------------------
+# / COPYRIGHT INFORMATION ...
+# / HRConvert2, Copyright on 12/30/2026 by Justin Grimes, www.github.com/zelon88
+# /
+# / LICENSE INFORMATION ...
+# / This project is protected by the GNU GPLv3 Open-Source license.
+# / https://www.gnu.org/licenses/gpl-3.0.html
+# /
+# / FILE INFORMATION ...
+# / v4.5.1.
+# / This file names what Docker leaves out when it builds the HRConvert2 image from this folder.
+# / Git's own folder holds the repository's history, & a checkout may keep the token it was made with there. GitHub's folder
+# / holds the workflow that builds the image. No release needs either, & every layer of an image can be read by whoever pulls it.
+# / Until v4.5.1 there was no such file, so the image held both, Purple_Team NCR-0104.
+# / Documentation/Build/hrconvert2-test-layers.py says whether an image holds either.
+# / -----------------------------------------------------------------------------------
+.git
+.github

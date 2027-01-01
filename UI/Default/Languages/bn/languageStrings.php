@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / FILE INFORMATION ...
-// / v3.8.3.
+// / v4.5.1.
 // / This file contains language specific GUI related text for performing file conversions.
 // /
 // / HARDWARE REQUIREMENTS ...
@@ -30,7 +30,7 @@
 $LanguageStringsLoaded = TRUE;
 // / The version of this language pack for compatibility checking.
 // / Compatibility check takes place in convertCore.php, buildGui() function.
-$LanguageVersion = 'v4.5.0';
+$LanguageVersion = 'v4.5.1';
 $LanguageVersion = ltrim($LanguageVersion, 'vV');
 // / Set the reading direction for text on the page.
 $GUIDirection = 'ltr';
@@ -704,6 +704,20 @@ $Gui2Text266 = 'এই সার্ভার একটি ছবির জন্
 $Gui2Text267 = 'এই সার্ভার যত বড় ফাইল আনে, {file} তার চেয়ে বড়, তাই শুধু এর প্রথম অংশটি রাখা হয়েছে।';
 // / '{file} is no longer here or could not be used, so it was left out.'
 $Gui2Text268 = '{file} আর এখানে নেই বা ব্যবহার করা যায়নি, তাই এটি বাদ দেওয়া হয়েছে।';
+// / What a step takes from an earlier one that passes its files on, as a scan does, & the words before the files a workflow ended over, from v4.5.1.
+// / 'the files step {step} passed on'
+$Gui2Text269 = 'ধাপ {step} যে ফাইলগুলো পাঠিয়েছে';
+// / 'Infected: '
+$Gui2Text270 = 'সংক্রমিত: ';
+// / What a page says where this server could build no sandbox, from v4.5.1, in a container & anywhere else. {errors} is the number of each error its log has for it.
+// / README.md, Bubblewrap & what is in braces stay as they are.
+// / 'This server could not build the sandbox its tools run in, so this was refused. Its administrator must start the container as README.md says. Error {errors}.'
+$Gui2Text271 = 'এই সার্ভার তার টুলগুলো যে স্যান্ডবক্সে চলে তা তৈরি করতে পারেনি, তাই এটি প্রত্যাখ্যান করা হয়েছে। প্রশাসককে README.md-এ যেভাবে বলা আছে সেভাবে কন্টেইনারটি চালু করতে হবে। ত্রুটি {errors}।';
+// / 'This server could not build the sandbox its tools run in, so this was refused. Its administrator must install or repair Bubblewrap as README.md says. Error {errors}.'
+$Gui2Text272 = 'এই সার্ভার তার টুলগুলো যে স্যান্ডবক্সে চলে তা তৈরি করতে পারেনি, তাই এটি প্রত্যাখ্যান করা হয়েছে। প্রশাসককে README.md-এ যেভাবে বলা আছে সেভাবে Bubblewrap ইনস্টল বা মেরামত করতে হবে। ত্রুটি {errors}।';
+// / The words before the files no scanner gave an answer on, which a workflow went on without, from v4.5.1.
+// / 'Not scanned, so not passed on: '
+$Gui2Text273 = 'স্ক্যান করা যায়নি, তাই পাঠানো হয়নি: ';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

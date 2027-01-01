@@ -193,6 +193,11 @@ if (in_array('verifyFile', array_merge($engineHolds, $coreHolds), TRUE)) {
   liftFunctions($kernelFile, array('identifyRunningAccount', 'pathIsTrustedByRoot', 'folderIsHeldForRoot', 'openFileWithoutFollowing', 'temporaryPathBeside', 'copyFileWithoutFollowing'), array('rename', 'unlink'));
   if ($engineHolds !== array()) liftFunctions($engineFile, $engineHolds, array('unlink'));
   if ($coreHolds !== array()) liftFunctions($entryFile, $coreHolds, array('unlink'));
+  // A name is taken as well where a file still being made holds it, from HRConvert2 v4.5.1, which the tree's own functions say.
+  $ConvertLoc = makeFolder(scratchPath('data'), 0700);
+  $SesHash = 'day';
+  $PermissionLevels = 0755;
+  liftToolFolders($tree);
   $ConvertDir = makeFolder(scratchPath('session'), 0700).'/';
   $ConvertTempDir = makeFolder(scratchPath('staged'), 0700).'/';
   $Allowed = array('png', 'gif', 'gz', 'zip', 'txt', 'js');

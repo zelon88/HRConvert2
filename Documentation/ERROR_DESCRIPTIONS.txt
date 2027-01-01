@@ -998,8 +998,7 @@ ERROR DESCRIPTION
   In that reply Complete is false, & Records holds every file that was identified.
   The user asked to identify a file that does not exist, or one deleted for exceeding the --File Deletion Age Threshold-- specified in config.php.
   The user submitted a request that was incorrect, malformed, or corrupt.
-  The Identify pipeline could not create a folder to work in. ERROR 37000 precedes this one.
-  A report was asked for & could not be written. ERROR 37001, 37002 or 37003 precedes this one.
+  A report was asked for & could not be written. ERROR 37000, 37002 or 37003 precedes this one.
   No Identify pipeline could be reached. ERROR 34006 precedes this one.
   The device where data is stored has an insufficient amount of storage space available.
   A missing tool does not cause this error. The file is still identified by its size, its date & its hashes, & a note names the tool.
@@ -1190,6 +1189,12 @@ ERROR DESCRIPTION
   <REASON> is what the user is shown. Fetching is turned off by --Allow User URL Download--, the session has fetched as many files as
   --URL Downloads Per Session-- allows, or the fetch was refused or failed. WARNINGS ABOUT FETCHING A URL FOR A USER lists those.
   A fetch that is refused because this server is busy does not end here. It is answered as every operation refused for its budget is.
+  WHERE NO SANDBOX COULD BE BUILT curl was not run, & from v4.5.1 <REASON> says so & what puts it right.
+  THE FIX is what <REASON> ends with. In a container it is to start the container as README.md says, & anywhere else to install or repair Bubblewrap, as README.md says.
+  Run  php convertCore.php -v  to see whether a sandbox can be built here, & read error 8002 for what stops one.
+  A WORKAROUND COMPROMISES THE HOST'S SECURITY. The generic sandbox profile leaves this to --Require Sandbox--, or in a container to
+  --Require Sandbox On Docker--, & each ships TRUE. With the one that applies set to FALSE in config.php curl runs without a sandbox. A file
+  crafted to take over a converter then runs with everything the application can reach, every user's files, its settings & data, & the network.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -1448,6 +1453,55 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-507, <SESSION_IDENTIFIER>: ClamAV could not be sandboxed, so <FILE> was not scanned! <FIX>
+
+FILE
+  Resources/Pipelines/ClamAV/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.5.1. ClamAV unpacks & parses a file a stranger wrote, so it runs in the sandbox, & no sandbox could be built. The file was NOT scanned.
+  A file no scanner answered on is no clean one. An upload whose scan this refused is not kept, & 505 & 6003 follow. A conversion's ends with 5002.
+  Until v4.5.1 the log gave it no number.
+  THE FIX is what <FIX> says. In a container it is to start the container as README.md says, & anywhere else to install or repair Bubblewrap, as README.md says.
+  Run  php convertCore.php -v  to see whether a sandbox can be built here, & read error 8002 for what stops one.
+  A WORKAROUND COMPROMISES THE HOST'S SECURITY. The clamav sandbox profile leaves this to --Require Sandbox--, or in a container to
+  --Require Sandbox On Docker--, & each ships TRUE. With the one that applies set to FALSE in config.php ClamAV runs without a sandbox. A file
+  crafted to take over a converter then runs with everything the application can reach, every user's files, its settings & data, & the network.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-508, <SESSION_IDENTIFIER>: ScanCore could not be sandboxed, so <FILE> was not scanned! <FIX>
+
+FILE
+  Resources/Pipelines/ScanCore/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.5.1. ScanCore reads a file a stranger wrote, so it runs in the sandbox, & no sandbox could be built. The file was NOT scanned.
+  What follows it is what follows 507, which is the same of ClamAV. Until v4.5.1 the log gave it no number.
+  THE FIX is what <FIX> says. In a container it is to start the container as README.md says, & anywhere else to install or repair Bubblewrap, as README.md says.
+  Run  php convertCore.php -v  to see whether a sandbox can be built here, & read error 8002 for what stops one.
+  A WORKAROUND COMPROMISES THE HOST'S SECURITY. The scancore sandbox profile leaves this to --Require Sandbox--, or in a container to
+  --Require Sandbox On Docker--, & each ships TRUE. With the one that applies set to FALSE in config.php ScanCore runs without a sandbox. A file
+  crafted to take over a converter then runs with everything the application can reach, every user's files, its settings & data, & the network.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
   ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-1000, <SESSION_IDENTIFIER>: The specified Data Storage Directory does not exist at <FILE_PATH>!
 
 FILE
@@ -1589,7 +1643,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-2004, <SESSION_IDENTIFIER>: A document conversion was refused because no sandbox could be built!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-2004, <SESSION_IDENTIFIER>: A document conversion was refused because no sandbox could be built! <FIX>
 
 FILE
   /Resources/Pipelines/Shared/libreOffice.php
@@ -1608,24 +1662,21 @@ ERROR DESCRIPTION
   It also draws an image a document names by a relative or an absolute path on this server, &
   nothing passed to it stops that. The sandbox removes the network namespace & shows LibreOffice
   none of this server's files but the document, which is what stops both.
-  From v4.2.7 the libreoffice sandbox profile sets RequireSandbox, so --Require Sandbox-- &
-  --Require Sandbox On Docker-- do not decide this. Until then it occurred only where the one that
-  applies was TRUE, & setting it to FALSE ran documents unprotected.
-  From v5.1.7 the shared LibreOffice module refuses a conversion no sandbox was built for itself, whatever
-  the application's profile says, so an application whose libreoffice profile sets no RequireSandbox is
-  refused too. Until then it ran LibreOffice unsandboxed there, limited & with a private profile.
-  A WARNING!!! above it, from the sandbox, names the profile. Install bubblewrap, or repair it.
-  Run  php convertCore.php -v  as root & read the Sandbox line.
+  THE FIX is what <FIX> says. In a container it is to start the container as README.md says, & anywhere else to install or repair Bubblewrap, as README.md says.
+  Run  php convertCore.php -v  to see whether a sandbox can be built here, & read error 8002 for what stops one.
+  NO SETTING RELEASES IT. The libreoffice sandbox profile requires a sandbox, from v4.2.7, so a document is refused wherever none can be built, whatever
+  --Require Sandbox-- & --Require Sandbox On Docker-- say.
+  From v5.1.7 the shared LibreOffice module refuses a conversion no sandbox was built for itself as well, whatever the application's profile says.
+  A WARNING!!! above it, from the sandbox, names the profile.
   This error is not fatal but the file that causes it will be skipped.
   From v4.2.8 the Document pipeline does not try a refused conversion again, so this is written once & 7001 does not follow it.
-  Until then it was written once for each attempt --File Operation Retry Count-- allows, & 7001 followed.
   An XPS conversion that cannot be sandboxed raises 2005 instead.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-2005, <SESSION_IDENTIFIER>: An XPS conversion was refused because no sandbox could be built!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-2005, <SESSION_IDENTIFIER>: An XPS conversion was refused because no sandbox could be built! <FIX>
 
 FILE
   Resources/Pipelines/Document/pipeline.php
@@ -1637,17 +1688,15 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  Bubblewrap is missing or non functional & sandboxing is required by config.php.
-  Outside a container this error only occurs if --Require Sandbox-- is set to TRUE in config.php.
-  In a container it only occurs if --Require Sandbox On Docker-- is set to TRUE, & --Require Sandbox-- is not read.
-  An XPS or OXPS file is converted by xpstopdf, which parses a document format from an untrusted upload.
+  Bubblewrap is missing or non functional, & an XPS file is never converted without it.
+  An XPS or OXPS file is converted by xpstopdf, which reads a ZIP of XML, fonts & images in C from an untrusted upload.
   The sandbox removes the network namespace, which is what stops a linked resource being fetched.
-  This error was previously reported as 2004 & was separated so the two conversions can be told apart.
+  THE FIX is what <FIX> says. In a container it is to start the container as README.md says, & anywhere else to install or repair Bubblewrap, as README.md says.
+  Run  php convertCore.php -v  to see whether a sandbox can be built here, & read error 8002 for what stops one.
+  NO SETTING RELEASES IT. The gxps sandbox profile requires a sandbox, from v4.4.0, so an XPS conversion is refused wherever none can be built, whatever
+  --Require Sandbox-- & --Require Sandbox On Docker-- say.
   ERROR 2004 is the same condition raised for every other document conversion.
-  From v4.4.0 xpstopdf runs under the gxps profile, which sets RequireSandbox, so it is refused wherever no sandbox
-  can be built, & --Require Sandbox-- & --Require Sandbox On Docker-- do not decide it. A WARNING!!! above it, from the
-  sandbox, names the profile. Install bubblewrap, or repair it. Until then Poppler's profile ran it, & setting the
-  relevant setting to FALSE ran it unprotected.
+  A WARNING!!! above it, from the sandbox, names the profile.
   This error is not fatal but the file that causes it will be skipped.
   From v4.2.8 the Document pipeline does not try a refused conversion again, so this is written once & 7001 does not follow it.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -1968,6 +2017,28 @@ ERROR DESCRIPTION
   A bootable disk image is made by the Archive pipeline, from an archive that already holds a bootloader. See
   ABOUT_CREATING_BOOTABLE_ISO_IMAGES.txt. Until v4.1.6 every bootable format was offered for archiving a file, & each failed
   with error 4004 instead.
+  ERROR 20 follows this one, because nothing was archived.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-4007, <SESSION_IDENTIFIER>: Could not place the archive <FILE_NAME> in the session!
+
+FILE
+  /Resources/Pipelines/Archiver/pipeline.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.5.1. An archive is made in a folder of its own, one file after another, & is given its name in the session once it holds every
+  file. This one was made, & it could not be. It goes with the folder it was made in.
+  The web server account needs read & write access to the session folder. The device where data is stored may have no space left.
+  With --Enhanced Logging Verbosity-- on, the entry above this one may say why.
   ERROR 20 follows this one, because nothing was archived.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -2401,7 +2472,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-8002, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this image conversion cannot be isolated!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-8002, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this image conversion cannot be isolated! <FIX>
 
 FILE
   Resources/Pipelines/Image/pipeline.php
@@ -2420,25 +2491,25 @@ ERROR DESCRIPTION
   policy file is a blocklist & has been bypassed.
   HRConvert2 therefore runs the conversion inside a bubblewrap namespace that can see only
   the two directories the conversion needs, & refuses rather than running without one.
-  Bubblewrap requires unprivileged user namespaces, which several situations prevent.
-  The bubblewrap package may not be installed.
+  THE FIX is what <FIX> says. In a container it is to start the container as README.md says, & anywhere else to install or repair Bubblewrap, as README.md says.
+  NO SETTING RELEASES IT. The imagemagick sandbox profile requires a sandbox, from v4.3.1, so an image conversion is refused wherever none can be built, whatever
+  --Require Sandbox-- & --Require Sandbox On Docker-- say.
+  WHAT STOPS A SANDBOX, for every error that names this one. Bubblewrap requires unprivileged user namespaces, which several situations prevent.
+  In a container it is how the container was started. Docker blocks what the sandbox requires unless it is given --security-opt seccomp=unconfined &
+  --security-opt apparmor=unconfined, & an Ubuntu host needs a profile of its own as well. README.md gives the commands & says what they cost, &
+  ABOUT_NETWORK_ISOLATION.txt says what each takes away. Nothing done inside the container builds one, & no capability does.
+  Anywhere else it is one of these.
+  The bubblewrap package may not be installed. --setup --install-depends, run as root, installs it.
   Ubuntu 23.10 & later set kernel.apparmor_restrict_unprivileged_userns to 1, which blocks
   bubblewrap unless it runs under an AppArmor profile that permits a user namespace.
-  From v4.0.5 every sandbox runs HRConvert2's own copy of bubblewrap, at
+  From v4.0.5 every sandbox runs HRConvert2's own copy of bubblewrap there, at
   /usr/local/libexec/hrconvert2/bwrap, which the hrconvert2-bwrap profile -fp writes is attached
   to. --setup --install-depends & --update-depends install the copy, & -v says where it is
   missing or cannot be run. Where bubblewrap refuses a sandbox twice, -fp lifts the restriction,
   unless --Allow Unprivileged Namespaces-- is FALSE. It never lifts it for an attempt cut short,
   or to cover a copy that is missing or cannot be run.
-  A container blocks what the sandbox requires unless it was started with the options that
-  --Require Sandbox On Docker-- in config.php names. See --Require Sandbox-- there as well.
-  From v4.2.7 a sandbox profile that sets RequireSandbox is refused whatever those settings say.
-  The libreoffice, calibre, inkscape, resvg, dia, pymeshlab & ffmpeg profiles set it, because each
-  tool reads a file an upload names by its path, & -v names them beside Sandbox required.
-  The pymeshlab profile took the meshlab profile's place from v4.3.7, & the assimp profile sets it too, from v4.3.2.
-  From v4.3.1 the imagemagick, tesseract & mat2 profiles set it too, so an image conversion is
-  refused here whatever those settings say. Until v4.3.1 it ran without a sandbox where they allowed.
-  Run  php convertCore.php -v  to confirm whether this server has a working sandbox, & how.
+  Another kernel setting, as kernel.unprivileged_userns_clone, or a hardened kernel may refuse every user namespace.
+  Run  php convertCore.php -v  to confirm whether this server has a working sandbox, how, & which errors a refusal is logged as.
   Documentation/Build/diagnose-bwrap.sh probes it the way HRConvert2 does, & changes nothing.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -2689,7 +2760,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9003, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this model conversion cannot be isolated!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9003, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this model conversion cannot be isolated! <FIX>
 
 FILE
   Resources/Pipelines/Model/pipeline.php
@@ -2703,15 +2774,13 @@ LOGGED
 ERROR DESCRIPTION
   A 3D model conversion was refused because the server could not build a sandbox for it.
   Assimp parses complex binary scene formats & carries a CVE history, & trimesh, from v4.4.6, reads a model's buffers from the
-  paths a glTF names. Neither offers a native restriction on what it may read, so the sandbox is the only
+  paths a glTF names. Assimp reads a glTF's buffer from wherever the glTF names it as well, & writes it into the model it makes.
+  Neither offers a native restriction on what it may read, so the sandbox is the only
   boundary available & the conversion is refused rather than run without one.
-  Assimp reads a glTF's buffer from wherever the glTF names it & writes it into the model it makes. The assimp sandbox profile,
-  from v4.3.2, & the trimesh profile, from v4.4.6, both set RequireSandbox, so --Require Sandbox-- & --Require Sandbox On Docker--
-  do not decide this. PyMeshLab ran under the pymeshlab profile from v4.3.7 until v4.4.6. Until v4.3.7 MeshLab ran under the meshlab
-  profile, which set it from v4.2.7, & until v4.3.2 Assimp did too.
-  See error 8002 for the full list of reasons a sandbox may be unavailable & how to fix it.
-  Run  php convertCore.php -v  to confirm whether this server has a working sandbox.
-
+  THE FIX is what <FIX> says. In a container it is to start the container as README.md says, & anywhere else to install or repair Bubblewrap, as README.md says.
+  Run  php convertCore.php -v  to see whether a sandbox can be built here, & read error 8002 for what stops one.
+  NO SETTING RELEASES IT. The assimp & trimesh sandbox profiles each require a sandbox, so a model conversion is refused wherever none can be built, whatever
+  --Require Sandbox-- & --Require Sandbox On Docker-- say.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -2931,7 +3000,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9103, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this Blender conversion cannot be isolated!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9103, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this Blender conversion cannot be isolated! <FIX>
 
 FILE
   Resources/Pipelines/ModelBlender/pipeline.php
@@ -2943,13 +3012,15 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  From v4.4.8. The blender sandbox profile sets RequireSandbox, so Blender never runs without a sandbox, whatever --Require
-  Sandbox-- & --Require Sandbox On Docker-- say, because a scene names other files by a path & Blender's readers of obj & ply are
-  C++. Nothing was run.
+  From v4.4.8. A scene names other files by a path & Blender's readers of obj & ply are C++, so Blender never runs without a sandbox, & the
+  server could not build one. Nothing was run.
+  THE FIX is what <FIX> says. In a container it is to start the container as README.md says, & anywhere else to install or repair Bubblewrap, as README.md says.
+  Run  php convertCore.php -v  to see whether a sandbox can be built here, & read error 8002 for what stops one.
   In Docker, start the container with  --security-opt seccomp=unconfined --security-opt apparmor=unconfined  so it can build the
-  sandbox. An Ubuntu host needs a profile of its own as well. ABOUT_NETWORK_ISOLATION.txt has both. Until v4.5.0 this said
-  --cap-add SYS_ADMIN, which never builds one. Run  php convertCore.php -v  to see whether the sandbox works. On a server that is no
-  container, -fp repairs it.
+  sandbox. An Ubuntu host needs a profile of its own as well. README.md & ABOUT_NETWORK_ISOLATION.txt have both. Until v4.5.0 this said
+  --cap-add SYS_ADMIN, which never builds one.
+  NO SETTING RELEASES IT. The blender sandbox profile requires a sandbox, so a Blender conversion is refused wherever none can be built, whatever
+  --Require Sandbox-- & --Require Sandbox On Docker-- say.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -3140,7 +3211,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9205, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so no picture can be drawn in isolation!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-9205, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so no picture can be drawn in isolation! <FIX>
 
 FILE
   Resources/Pipelines/Preview/pipeline.php
@@ -3152,12 +3223,14 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  From v4.4.8. The blender sandbox profile sets RequireSandbox, so Blender never runs without a sandbox, whatever the settings
-  say. Nothing was run.
+  From v4.4.8. Blender never runs without a sandbox, & the server could not build one. Nothing was run.
+  THE FIX is what <FIX> says. In a container it is to start the container as README.md says, & anywhere else to install or repair Bubblewrap, as README.md says.
+  Run  php convertCore.php -v  to see whether a sandbox can be built here, & read error 8002 for what stops one.
   In Docker, start the container with  --security-opt seccomp=unconfined --security-opt apparmor=unconfined  so it can build the
-  sandbox. An Ubuntu host needs a profile of its own as well. ABOUT_NETWORK_ISOLATION.txt has both. Until v4.5.0 this said
-  --cap-add SYS_ADMIN, which never builds one. Run  php convertCore.php -v  to see whether the sandbox works. On a server that is no
-  container, -fp repairs it.
+  sandbox. An Ubuntu host needs a profile of its own as well. README.md & ABOUT_NETWORK_ISOLATION.txt have both. Until v4.5.0 this said
+  --cap-add SYS_ADMIN, which never builds one.
+  NO SETTING RELEASES IT. The blender sandbox profile requires a sandbox, so a picture of a model is refused wherever none can be built, whatever
+  --Require Sandbox-- & --Require Sandbox On Docker-- say.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -3251,7 +3324,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-10001, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this drawing conversion cannot be isolated!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-10001, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this drawing conversion cannot be isolated! <FIX>
 
 FILE
   Resources/Pipelines/Drawing/pipeline.php
@@ -3264,15 +3337,14 @@ LOGGED
 
 ERROR DESCRIPTION
   A technical drawing conversion was refused because a sandbox could not be built for it.
-  Dia parses diagram formats & offers no native restriction on what it may read.
-  It draws an image a diagram names by a relative or an absolute path. From v4.2.7 the dia
-  sandbox profile sets RequireSandbox, so --Require Sandbox-- & --Require Sandbox On Docker-- do
-  not decide this.
-  See error 8002 for the full list of reasons a sandbox may be unavailable & how to fix it.
+  Dia parses diagram formats & offers no native restriction on what it may read. It draws an image a diagram names by a relative or an absolute path.
+  THE FIX is what <FIX> says. In a container it is to start the container as README.md says, & anywhere else to install or repair Bubblewrap, as README.md says.
+  Run  php convertCore.php -v  to see whether a sandbox can be built here, & read error 8002 for what stops one.
+  NO SETTING RELEASES IT. The dia sandbox profile requires a sandbox, from v4.2.7, so a drawing conversion is refused wherever none can be built, whatever
+  --Require Sandbox-- & --Require Sandbox On Docker-- say.
   NOTE. Dia is a GTK application. If a drawing conversion fails INSIDE a working sandbox
   rather than being refused by this error, the cause is usually a display requirement.
   The sandbox provides a private /tmp, so an X socket outside it is not visible.
-  Run  php convertCore.php -v  to confirm whether this server has a working sandbox.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -3362,7 +3434,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-11002, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this video conversion cannot be isolated!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-11002, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this video conversion cannot be isolated! <FIX>
 
 FILE
   Resources/Pipelines/Video/pipeline.php
@@ -3379,10 +3451,10 @@ ERROR DESCRIPTION
   surfaces in the application, & its decoders have a long CVE history.
   A video conversion needs no network access, so the sandbox unshares it entirely.
   FFMPEG reads a DASH manifest whatever the upload is called, & opens each file it names.
-  From v4.2.7 the ffmpeg sandbox profile sets RequireSandbox, so --Require Sandbox-- &
-  --Require Sandbox On Docker-- do not decide this.
-  See error 8002 for the full list of reasons a sandbox may be unavailable & how to fix it.
-  Run  php convertCore.php -v  to confirm whether this server has a working sandbox.
+  THE FIX is what <FIX> says. In a container it is to start the container as README.md says, & anywhere else to install or repair Bubblewrap, as README.md says.
+  Run  php convertCore.php -v  to see whether a sandbox can be built here, & read error 8002 for what stops one.
+  NO SETTING RELEASES IT. The ffmpeg sandbox profile requires a sandbox, from v4.2.7, so a video conversion is refused wherever none can be built, whatever
+  --Require Sandbox-- & --Require Sandbox On Docker-- say.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -3437,7 +3509,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-12002, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this audio conversion cannot be isolated!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-12002, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this audio conversion cannot be isolated! <FIX>
 
 FILE
   Resources/Pipelines/Audio/pipeline.php
@@ -3453,10 +3525,10 @@ ERROR DESCRIPTION
   FFMPEG parses untrusted container & codec data & its decoders have a long CVE history.
   An audio conversion needs no network access, so the sandbox unshares it entirely.
   FFMPEG reads a DASH manifest whatever the upload is called, & opens each file it names.
-  From v4.2.7 the ffmpeg sandbox profile sets RequireSandbox, so --Require Sandbox-- &
-  --Require Sandbox On Docker-- do not decide this.
-  See error 8002 for the full list of reasons a sandbox may be unavailable & how to fix it.
-  Run  php convertCore.php -v  to confirm whether this server has a working sandbox.
+  THE FIX is what <FIX> says. In a container it is to start the container as README.md says, & anywhere else to install or repair Bubblewrap, as README.md says.
+  Run  php convertCore.php -v  to see whether a sandbox can be built here, & read error 8002 for what stops one.
+  NO SETTING RELEASES IT. The ffmpeg sandbox profile requires a sandbox, from v4.2.7, so an audio conversion is refused wherever none can be built, whatever
+  --Require Sandbox-- & --Require Sandbox On Docker-- say.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -3613,7 +3685,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-13006, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this archive operation cannot be isolated!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-13006, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this archive operation cannot be isolated! <FIX>
 
 FILE
   Resources/Pipelines/Archive/pipeline.php
@@ -3627,14 +3699,15 @@ LOGGED
 
 ERROR DESCRIPTION
   An archive operation was refused because the server could not build a sandbox for it.
-  This error covers three separate operations.
-  Extracting a source archive during a format conversion.
-  Re-archiving the extracted files into the requested output format.
-  Archiving a single file the user selected, which is a different operation entirely.
+  This error covers two separate operations. One is packing the extracted files into the format a conversion was asked for, & the other is packing the
+  files a user selected into an archive. Extracting one raises 39001.
   An archive utility parses attacker supplied structure & has historically been a source of
   path traversal, decompression bomb & memory corruption issues.
-  See error 8002 for the full list of reasons a sandbox may be unavailable & how to fix it.
-  Run  php convertCore.php -v  to confirm whether this server has a working sandbox.
+  THE FIX is what <FIX> says. In a container it is to start the container as README.md says, & anywhere else to install or repair Bubblewrap, as README.md says.
+  Run  php convertCore.php -v  to see whether a sandbox can be built here, & read error 8002 for what stops one.
+  A WORKAROUND COMPROMISES THE HOST'S SECURITY. The archive sandbox profile leaves this to --Require Sandbox--, or in a container to
+  --Require Sandbox On Docker--, & each ships TRUE. With the one that applies set to FALSE in config.php the archive utility runs without a sandbox. A file
+  crafted to take over a converter then runs with everything the application can reach, every user's files, its settings & data, & the network.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -4020,7 +4093,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-13109, <SESSION_IDENTIFIER>: Could not place the bootable image <FILE_NAME> in the session!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-13109, <SESSION_IDENTIFIER>: Could not move the bootable image <FILE_NAME> out of the folder it was made in!
 
 FILE
   Resources/Pipelines/Archive/pipeline.php
@@ -4032,10 +4105,11 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  From v4.4.9. A bootable image is made in a folder of the conversion's own & then given its name in the session. This one was made, & it
-  could not be. It goes with the folder it was made in.
-  The web server account needs read & write access to the session folder. The device where data is stored may have no space left.
-  With --Enhanced Logging Verbosity-- on, the entry above this one may say why.
+  From v4.4.9. A bootable image is made in a folder of its own, beside what it is made of. What was left there is a link, or it could not be
+  moved to where the conversion's result is looked for. It goes with the folder it was made in.
+  Until v4.5.1 the image was given its name in the session here, & this said that it could not be. Error 34014 says so now, of any
+  conversion's result.
+  The web server account needs read & write access to the data location.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -4533,7 +4607,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-15012, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this OCR operation cannot be isolated!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-15012, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this OCR operation cannot be isolated! <FIX>
 
 FILE
   Resources/Pipelines/OCR/pipeline.php
@@ -4546,19 +4620,16 @@ LOGGED
 
 ERROR DESCRIPTION
   An OCR operation was refused because the server could not build a sandbox for it.
-  This error covers pdftotext & Tesseract. Neither offers a native restriction on what it
-  may read, so the sandbox is the only boundary available.
+  This error covers pdftotext, Tesseract & the step of ImageMagick's that draws a PDF's pages for the advanced method. None offers a native
+  restriction on what it may read, so the sandbox is the only boundary available. After it nothing more is attempted for that file.
   A PDF is a container format that can reference external resources & embed fonts, scripts
   and images, so a PDF parser is a considerably larger attack surface than it appears.
-  See error 8002 for the full list of reasons a sandbox may be unavailable & how to fix it.
-  The ImageMagick step of the advanced OCR method, which splits a PDF into pages, raises this error
-  too, from v4.3.1, & nothing after it is attempted for that file. Until v4.3.1 it ran without a
-  sandbox under the policy the OCR pipeline carries, with a warning, even where config.php required
-  one. The tesseract profile sets RequireSandbox from v4.3.1, so --Require Sandbox-- & --Require
-  Sandbox On Docker-- do not decide this.
+  THE FIX is what <FIX> says. In a container it is to start the container as README.md says, & anywhere else to install or repair Bubblewrap, as README.md says.
+  Run  php convertCore.php -v  to see whether a sandbox can be built here, & read error 8002 for what stops one.
+  NO SETTING RELEASES IT. The tesseract sandbox profile requires a sandbox, from v4.3.1, so an OCR operation is refused wherever none can be built, whatever
+  --Require Sandbox-- & --Require Sandbox On Docker-- say.
   NOTE. A document is turned into a PDF first by LibreOffice, in a sandbox of its own, & a
   refusal there is error 2004.
-  Run  php convertCore.php -v  to confirm whether this server has a working sandbox.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -5069,6 +5140,8 @@ WARNINGS ABOUT SCANNING FILES FOR A USER
   The Scan pipeline raises these, from /Resources/Pipelines/Scan/pipeline.php.
     WARNING!!! <SCANNER> could not scan <FILE_NAME> for a user.
       The scanner reached no verdict on that file. The report says the file could not be scanned, & never that it is clean.
+      Where a workflow asked for the scan, its status names the file under NotScanned & its next step is not given it, unless another
+      scanner gave an answer on it, from HRConvert2 v4.5.1.
       The scanner's own warning, or -v, says why. A scan that reached no verdict on any file still gives its report, whose last line says
       that the scan did not run.
     WARNING!!! A user asked for a scan of a file & no verdict was reached. <ADDITIONAL_DATA>
@@ -5095,6 +5168,12 @@ WARNINGS ABOUT SCANNING FILES FOR A USER
       every file is named so, which can mean the PHP zlib extension is missing, without which ScanCore reads no compressed member.
       From v4.3.8 ScanCore v2.0.0 writes Incomplete for a file it could not open or inspect as well, & error 640 for one it could
       not finish inspecting, & PHP Zlib is declared, so -v names it where it is missing.
+      From HRConvert2 v4.5.1 it is raised for a file ClamAV stopped reading at one of its limits too, after ClamAV's own warning, which
+      names the limit. Until then the report said of such a file that it could not be scanned.
+      From HRConvert2 v4.5.1 it is raised for an encrypted archive of a kind ClamAV reads, & for an archive ScanCore scanned of any other kind
+      HRConvert2 opens than a zip, a gzip & a tar. The report says which it is, in words such as  ScanCore cannot read inside a 7z archive.
+      Nothing is wrong with the server. A user who wants ScanCore to read what is in one converts it to a zip & scans that, as
+      ABOUT_WORKFLOWS.txt says.
     WARNING!!! A scan was asked to write a report under a name that is not a plain text file's name, so it was written as <FILE_NAME>.
       From v4.1.6. The report is always a txt file, & a name for it that is not one is replaced rather than trusted.
       The core names every report User_Consolidated_Virus_Scan_Report.txt, so this means something other than the core
@@ -5104,13 +5183,16 @@ WARNINGS ABOUT SCANNING FILES FOR A USER
       From v4.4.9. Each scanner's log in the session's folder, & the report, must be a plain file, & what follows says what was
       wrong. The storage may be full, or the web server account may not be able to write there. The scan's result still reaches
       the user, & the report is short of what could not be written or read. One that cannot be begun ends with 16000 to 16003,
-      20000 or 20001.
+      20000 or 20001. A log is written in a folder of the scan's own & given its name in the session once the scan is over, from v4.5.1.
+    WARNING!!! The scanner's log <FILE_NAME> could not be placed in the session. The report a user reads holds what it says.
+      From v4.5.1. The web server account needs read & write access to the session folder, & the storage may be full.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
   ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-21000, <SESSION_IDENTIFIER>: The stream converter failed to launch!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-21000, <SESSION_IDENTIFIER>: The stream converter failed to launch! <FIX>
 
 FILE
   Resources/Pipelines/Stream/pipeline.php
@@ -5126,19 +5208,22 @@ ERROR DESCRIPTION
   A backgrounded process cannot time out during the request, so that condition no longer exists here.
   A stream that runs too long is now terminated by the stream supervisor after --Stream Duration Timeout--.
   This error means the FFMPEG process was never started at all and no process identifier was returned.
-  FFMPEG may not be installed, or may not be reachable on the system path used by the web server user.
-  The web server user may not have permission to spawn background processes on this system.
-  The shell used by PHP may not support the background operator or the process identifier echo.
   This error occurs only after the stream file has already passed full inspection.
-  It also follows the WARNING!!! that the stream converter was not launched, because no sandbox
-  could be built. From v4.2.7 the ffmpeg sandbox profile sets RequireSandbox, so that happens
-  wherever no sandbox can be built, whatever --Require Sandbox-- & --Require Sandbox On Docker-- say.
+  The first form is a process the server could not start. FFMPEG may not be installed, or may not be reachable on the system path used by the web server
+  user. That user may not have permission to spawn background processes. The shell used by PHP may not support the background operator or the echo of a
+  process identifier. A tool given a folder that is not its own is not run either, & the WARNING!!! above it says so.
+  The second form, from v4.5.1, is a stream refused because no sandbox could be built, after the WARNING!!! that the stream converter was not launched.
+  THE FIX is what <FIX> says. In a container it is to start the container as README.md says, & anywhere else to install or repair Bubblewrap, as README.md says.
+  Run  php convertCore.php -v  to see whether a sandbox can be built here, & read error 8002 for what stops one.
+  NO SETTING RELEASES IT. The ffmpeg sandbox profile requires a sandbox, from v4.2.7, so a stream is refused wherever none can be built, whatever
+  --Require Sandbox-- & --Require Sandbox On Docker-- say.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
   ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-21001, <SESSION_IDENTIFIER>: Stream inspection denied this file. <ADDITIONAL_DATA>.
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-21001, <SESSION_IDENTIFIER>: Stream inspection denied this file. <ADDITIONAL_DATA>. <FIX>
 
 FILE
   Resources/Pipelines/Stream/pipeline.php
@@ -5168,6 +5253,12 @@ ERROR DESCRIPTION
   A relative reference in an uploaded playlist cannot be resolved, because an upload has no source URL to inherit from.
   Playlists downloaded from a content delivery network commonly use relative references and must be edited to use absolute URLs.
   Consult the Verbose log entries immediately preceding this error for the layer and file involved.
+  The second form, from v4.5.1, is a file that names another playlist, which curl could not be run to fetch because no sandbox could be built.
+  THE FIX is what <FIX> says. In a container it is to start the container as README.md says, & anywhere else to install or repair Bubblewrap, as README.md says.
+  Run  php convertCore.php -v  to see whether a sandbox can be built here, & read error 8002 for what stops one.
+  NO SETTING RELEASES A STREAM. The ffmpeg sandbox profile requires a sandbox, so FFMPEG is refused after the inspection, with error 21000, whatever
+  --Require Sandbox-- & --Require Sandbox On Docker-- say. The generic profile curl runs under leaves it to them, so with the one that applies set to
+  FALSE in config.php curl alone runs without a sandbox, which compromises the host's security as error 39 says & converts nothing.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -5223,7 +5314,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-22001, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this subtitle conversion cannot be isolated!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-22001, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this subtitle conversion cannot be isolated! <FIX>
 
 FILE
   Resources/Pipelines/Subtitle/pipeline.php
@@ -5239,10 +5330,10 @@ ERROR DESCRIPTION
   FFMPEG performs subtitle conversions & parses untrusted text & binary subtitle formats.
   A subtitle conversion needs no network access, so the sandbox unshares it entirely.
   FFMPEG reads a DASH manifest whatever the upload is called, & opens each file it names.
-  From v4.2.7 the ffmpeg sandbox profile sets RequireSandbox, so --Require Sandbox-- &
-  --Require Sandbox On Docker-- do not decide this.
-  See error 8002 for the full list of reasons a sandbox may be unavailable & how to fix it.
-  Run  php convertCore.php -v  to confirm whether this server has a working sandbox.
+  THE FIX is what <FIX> says. In a container it is to start the container as README.md says, & anywhere else to install or repair Bubblewrap, as README.md says.
+  Run  php convertCore.php -v  to see whether a sandbox can be built here, & read error 8002 for what stops one.
+  NO SETTING RELEASES IT. The ffmpeg sandbox profile requires a sandbox, from v4.2.7, so a subtitle conversion is refused wherever none can be built, whatever
+  --Require Sandbox-- & --Require Sandbox On Docker-- say.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -5567,7 +5658,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-25002, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this SVG conversion cannot be isolated!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-25002, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this SVG conversion cannot be isolated! <FIX>
 
 FILE
   Resources/Pipelines/SVG/pipeline.php
@@ -5582,14 +5673,14 @@ ERROR DESCRIPTION
   An SVG conversion was refused because the server could not build a sandbox for it.
   Inkscape parses SVG, which is XML & can reference external entities, remote images &
   embedded scripts. An SVG parser is a considerably larger attack surface than it appears.
-  Inkscape offers no native restriction on what it may read, so the sandbox is the only
-  boundary available & the conversion is refused rather than run without one.
   Inkscape & Resvg each draw an image an SVG names by a relative or an absolute path, & Inkscape
-  a shape from another SVG it names. From v4.2.7 the inkscape & resvg sandbox profiles set
-  RequireSandbox, so --Require Sandbox-- & --Require Sandbox On Docker-- do not decide this.
+  a shape from another SVG it names. Neither offers a native restriction on what it may read, so the sandbox is the only
+  boundary available & the conversion is refused rather than run without one.
+  THE FIX is what <FIX> says. In a container it is to start the container as README.md says, & anywhere else to install or repair Bubblewrap, as README.md says.
+  Run  php convertCore.php -v  to see whether a sandbox can be built here, & read error 8002 for what stops one.
+  NO SETTING RELEASES IT. The inkscape & resvg sandbox profiles each require a sandbox, from v4.2.7, so an SVG conversion is refused wherever none can be built, whatever
+  --Require Sandbox-- & --Require Sandbox On Docker-- say.
   Resvg is asked first where it is installed, & is refused with a WARNING!!! from the sandbox.
-  See error 8002 for the full list of reasons a sandbox may be unavailable & how to fix it.
-  Run  php convertCore.php -v  to confirm whether this server has a working sandbox.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -5814,7 +5905,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-27007, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so OpenSCAD renders cannot be isolated!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-27007, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so OpenSCAD renders cannot be isolated! <FIX>
 
 FILE
   Resources/Pipelines/Scad/pipeline.php
@@ -5834,9 +5925,13 @@ ERROR DESCRIPTION
   A block comment closed part way through a line is inert to the filter & live code to OpenSCAD.
   A statement whose name & opening bracket sit on different lines matches no filter pattern at all.
   Both were confirmed working bypasses, so filtering is no longer treated as a boundary.
-  Scad conversions are now refused outright when the sandbox cannot be created.
   There is deliberately no fallback to filtering alone, because filtering alone does not hold.
-  Install bubblewrap on the server with 'apt install bubblewrap' to resolve this error.
+  THE FIX is what <FIX> says. In a container it is to start the container as README.md says, & anywhere else to install or repair Bubblewrap, as README.md says.
+  Run  php convertCore.php -v  to see whether a sandbox can be built here, & read error 8002 for what stops one.
+  NO SETTING RELEASES IT. The Scad pipeline builds that sandbox itself & renders nothing without it, so a Scad conversion is refused wherever none can be built, whatever
+  --Require Sandbox-- & --Require Sandbox On Docker-- say.
+  No setting has ever released it. From v4.5.1 the contract's $EngineOwnSandboxes names the openscad profile, so -v names it as well.
+  Install bubblewrap on a server that lacks it with 'apt install bubblewrap'.
   Bubblewrap may also be installed but non functional on this system.
   Unprivileged user namespaces can be disabled at the kernel level on some hardened systems.
   Check the setting by running 'sysctl kernel.unprivileged_userns_clone' on the server.
@@ -5970,7 +6065,8 @@ ERROR DESCRIPTION
   Complete the update, or replace both files from the same release.
   The two files are checked against each other before anything else is verified, because every
   later check assumes the core & the release it belongs to are actually the same release.
-  Keep config.php & the secret when reinstalling the complete release over the installation.
+  Reinstalling the complete release over the installation, with -fp run from it, keeps config.php & the secret, from v4.5.1. Until then it
+  put the release's own config.php in place of the one in use, so keep a copy where an older release is installed.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -6227,6 +6323,31 @@ ERROR DESCRIPTION
   The loader in the hosted location refuses with this number & a shorter sentence on the command line, & a
   browser is told only that the application is unavailable.
   The message is not logged, because it is raised before a logfile exists, & it is printed instead.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-28011, <SESSION_IDENTIFIER>: This release is not installed, & the settings of the installation it is to replace could not be read, so it serves nobody! Run  php <ENTRY_POINT> -v  on the server to see why.
+
+FILE
+  Resources/Kernel/kernel.php
+
+FATAL
+  YES
+
+LOGGED
+  NO
+
+ERROR DESCRIPTION
+  From v4.5.1. A release was unpacked over the hosted location & no -fp has installed it, so the web server runs it as it is. Its own config.php
+  is the one it shipped with, which has no accounts & lets anybody in. So until it is installed it takes the settings of the installation it is
+  to replace, & where those cannot be read it answers nobody rather than open a server its administrator closed.
+  Only a browser is refused. A command goes on, & says why in a warning of its own.
+  Run  php <ENTRY_POINT> -v  as root, or  sudo php <ENTRY_POINT> -fp , which names the config.php it could not read & what stopped it. A file
+  of the installation that belongs to another account, or a config.php PHP cannot load, does this. Give the installation back to root with -fp
+  run in Application in the data location, put the config.php right, & run -fp in the hosted location again.
+  The message is not logged, because it is raised before a logfile exists.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -6806,7 +6927,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-30002, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this e-book conversion cannot be isolated!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-30002, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this e-book conversion cannot be isolated! <FIX>
 
 FILE
   Resources/Pipelines/Ebook/pipeline.php
@@ -6823,10 +6944,11 @@ ERROR DESCRIPTION
   reading one is exactly the case a sandbox exists for. The conversion is refused rather than
   run unprotected.
   Calibre copies into the book it writes any file an EPUB's manifest names, wherever it is on
-  this server, & nothing passed to it stops that. From v4.2.7 the calibre sandbox profile sets
-  RequireSandbox, so --Require Sandbox-- & --Require Sandbox On Docker-- do not decide this.
-  Until then setting the one that applies to FALSE allowed this conversion, & was not advised.
-  Run -v & read the Bubblewrap line. Run --setup --install-depends as root to install it.
+  this server, & nothing passed to it stops that.
+  THE FIX is what <FIX> says. In a container it is to start the container as README.md says, & anywhere else to install or repair Bubblewrap, as README.md says.
+  Run  php convertCore.php -v  to see whether a sandbox can be built here, & read error 8002 for what stops one.
+  NO SETTING RELEASES IT. The calibre sandbox profile requires a sandbox, from v4.2.7, so an e-book conversion is refused wherever none can be built, whatever
+  --Require Sandbox-- & --Require Sandbox On Docker-- say.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -8583,9 +8705,11 @@ ERROR DESCRIPTION
     The converter left <FILE_NAME> empty, so the conversion failed & the empty file was removed!
     The converter left <FILE_NAME> as something other than a file, so the conversion failed!
     The converter reported success & left nothing at <FILE_NAME>, so the conversion failed!
+    It was left outside the folder the pipeline was handed.
+  The last is a fault in the pipeline, from v4.5.1. A pipeline writes what it makes in the folder it was handed, & the Engine places it.
   Until v4.3.1 the sentence alone was the message. The message names the pipeline whose result was refused from then.
   A converter that fails part way can leave an empty file, as ImageMagick does for an icon it cannot write, & Calibre writes a folder for OEB.
-  An empty file is removed. A folder or a link is left for the sweep, which removes the session it is in.
+  Whatever it is goes with the folder it was made in, from v4.5.1. Until then a folder or a link was left in the session for the sweep.
   A pipeline that reports success & leaves nothing at all is named too, so the failure is never silent.
   Where another installed pipeline could still convert the file, this is a warning instead, & that pipeline is tried next.
   The warning names the pipeline as well, & is in WARNINGS ABOUT PIPELINES.
@@ -8635,6 +8759,8 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
+  RETIRED AT v4.5.1. This number is no longer raised. Each pipeline that tries a conversion writes in a folder of its own, which goes with
+  whatever is in it, so nothing one leaves is beside the user's files or where the next one looks.
   From v4.4.9. A pipeline failed, & what it wrote beside the user's files could not be removed, so the conversion ends there.
   Every converter decides success by whether a file is at the path it was handed, so a pipeline handed a path that still held what
   another left could report a success that never happened. Nothing a failed attempt wrote is ever taken for a result, so no other
@@ -8647,9 +8773,54 @@ ERROR DESCRIPTION
 
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-34013, <SESSION_IDENTIFIER>: No folder could be made for the <PIPELINE> pipeline to write in, so <FILE_NAME> was not converted!
+
+FILE
+  Resources/Engine/Cores/pipelineCore.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.5.1. A pipeline is handed a folder made for its attempt alone, beside the session's own folder, & its tool may write there & nowhere
+  else. None could be made, so the pipeline was not run. No other is tried, because its folder would be in the same place.
+  A warning above this one names the folder it was to go in, which is a day's folder in Sessions in the data location. Only the web
+  server account may write there. The device where data is stored may be full, or have no inodes left. -fp gives each managed location
+  its owner & mode. See Documentation/ABOUT_MANAGED_LOCATIONS.txt.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-34014, <SESSION_IDENTIFIER>: What the <PIPELINE> pipeline made could not be placed in the session, so <FILE_NAME> was not converted!
+
+FILE
+  Resources/Engine/Cores/pipelineCore.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v4.5.1. A pipeline makes its file in a folder of its own, & the Engine gives it its name in the session once it is whole. This one
+  was made, & it could not be, so it went with the folder it was made in. No other pipeline is tried, because its file would meet the same.
+  A gltf keeps its buffer in a file beside it & names it, as a shape does its icon, so the two are placed together or neither is. Something
+  took that file's name as the other was made. Ask again, & it is given another.
+  The web server account needs read & write access to the session folder. The device where data is stored may have no space left.
+  With --Enhanced Logging Verbosity-- on, the entry above this one may say why.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR NUMBER RESERVATION
-  34013 through 34019 are reserved for the Pipeline Core and are currently unused.
-  34009 is the core's, as 34005 is, & 34010 & 34011 are the Pipeline Core's. All three are documented above.
+  34015 through 34019 are reserved for the Pipeline Core and are currently unused.
+  34009 is the core's, as 34005 is, & 34010 through 34014 are the Pipeline Core's. All are documented above.
   34007 & 34008 are its scanner errors & are documented above, with the rest of the block.
   The Gate Core raises no numbered error, & 53000 is not reserved for it.
   A conversion pipeline carries its own error block and keeps the numbers it had before it became a component.
@@ -8739,9 +8910,8 @@ WARNINGS ABOUT PIPELINES
     WARNING!!! The <FAMILY> pipeline dispatcher was called for <FILE_TYPE> to <FILE_TYPE>, which no installed pipeline claims.
     WARNING!!! The <PIPELINE> pipeline could not complete a <FILE_TYPE> to <FILE_TYPE> conversion. Falling back to the next implementation.
       Where more than one installed pipeline converts a pair, the next is tried when one fails, & each is named as it fails.
-      From v4.4.9 what the failed attempt left beside the user's files has been removed by then, & a gltf's buffers with it, & the
-      next pipeline is handed the path & the format asked for. Where what it left cannot be removed, 34012 is raised instead, & no
-      other pipeline is tried. Where the next pipeline converts the file, the user is told a second choice made it.
+      Each writes in a folder of its own, from v4.5.1, so what the failed attempt left is gone by then & was never beside the user's files.
+      Where the next pipeline converts the file, the user is told a second choice made it.
     WARNING!!! The time every attempt at the <FAMILY> conversion of <FILE_TYPE> to <FILE_TYPE> shares ran out, so the <PIPELINE> pipeline & any after it were not tried. --Maximum Fallback Runtime-- sets how long the attempts at one conversion may take together.
       From v4.4.9. Where two or more pipelines can convert a pair here, every attempt at the conversion shares a window of time,
       --Maximum Fallback Runtime-- times the type's --Maximum Per Conversion Runtime--, & each pipeline's turn is an even share of what
@@ -8938,7 +9108,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-37000, <SESSION_IDENTIFIER>: The Identify pipeline could not create a folder to work in, so no file was identified!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-37000, <SESSION_IDENTIFIER>: The Identify pipeline could not create a folder to write its report in, so there is none!
 
 FILE
   Resources/Pipelines/Identify/pipeline.php
@@ -8950,11 +9120,11 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  Every tool that reads a file for Identify may write only into a folder made for the request, beside the session's from v4.4.9, which is removed when the request ends.
-  That folder could not be made, so no tool was run & no file was read.
+  A report is written in a folder of its own beside the session's, & given its name in the session once it is whole, from v4.5.1. That folder could not be made.
+  Until then this said that no file was identified, because each tool that reads one was given that folder to write in. None is given one now.
   Sessions are kept in Sessions in the data location, which only the web server account may write. -fp gives each managed location its owner & mode. See Documentation/ABOUT_MANAGED_LOCATIONS.txt.
   The device where data is stored has no space left.
-  This error is not fatal on its own. No file was identified, so ERROR 31 follows & that error is fatal.
+  This error is not fatal on its own. The files were identified & the reply still describes them, but ERROR 31 follows because the report asked for was not written.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -8972,6 +9142,7 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
+  RETIRED AT v4.5.1. This number is no longer raised. The Engine gives the report its name in the session, & 37002 says where it could not.
   A report was asked for under a name the session already holds, & so was every numbered name after it.
   A report is never written over a file a user already has. A taken name is given _1, then _2, as every conversion output is, up to _1000.
   A session holding a thousand copies of one name is not normal use. The session is being filled on purpose, or a script is asking for reports in a loop.
@@ -8982,7 +9153,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-37002, <SESSION_IDENTIFIER>: The Identify report could not be created!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-37002, <SESSION_IDENTIFIER>: The Identify report could not be placed in the session!
 
 FILE
   Resources/Pipelines/Identify/pipeline.php
@@ -8994,9 +9165,8 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  A free name was found for the report & the file could not be created under it.
-  The report is given its name only where nothing has it, so a name taken in the moment between choosing it & writing it fails here rather than being followed or replaced.
-  Two requests for the same report name at the same moment can reach this. Ask again & the next free name is used.
+  The report was written, & the Engine could not give it its name in the session. It goes with the folder it was written in.
+  A name that is taken is passed over for the next free one, from v4.5.1, up to _1000. Until then a name taken as the report was written ended here.
   The web server account cannot write to the session folder. -fp gives each managed location its owner & mode. See Documentation/ABOUT_MANAGED_LOCATIONS.txt.
   The device where data is stored has no space left, or no inodes left.
   This error is not fatal on its own. The files were identified & the reply still describes them, but ERROR 31 follows because the report asked for was not written.
@@ -9005,7 +9175,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-37003, <SESSION_IDENTIFIER>: The Identify report could not be written in full, so it was removed!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-37003, <SESSION_IDENTIFIER>: The Identify report could not be written in full, so it was removed! <ADDITIONAL_DATA>
 
 FILE
   Resources/Pipelines/Identify/pipeline.php
@@ -9017,7 +9187,7 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  The report was created & fewer bytes were written into it than it holds, so the part that was written was deleted.
+  The report was created & fewer bytes were written into it than it holds, so the part that was written was deleted. What follows says why, from v4.5.1.
   A report that stops partway could be read as a complete one, so none is left rather than part of one.
   The device where data is stored filled while the report was being written.
   This error is not fatal on its own. The files were identified & the reply still describes them, but ERROR 31 follows because the report asked for was not written.
@@ -9026,8 +9196,8 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-37004, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so no tool could read the files being identified!
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-37004, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so not every tool could read the files being identified!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-37004, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so no tool could read the files being identified! <FIX>
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-37004, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so not every tool could read the files being identified! <FIX>
 
 FILE
   Resources/Pipelines/Identify/pipeline.php
@@ -9040,18 +9210,19 @@ LOGGED
 
 ERROR DESCRIPTION
   Every tool Identify runs on a file runs inside the sandbox, & the sandbox could not be built.
-  The first form says config.php requires a sandbox, so no tool was run.
-  The setting is --Require Sandbox--, or --Require Sandbox On Docker-- in a container.
-  Each file was still read by PHP, so its size, its date & its hashes are reported, & a note on each says no tool read it.
-  The type, the character set & every detail a tool reads are missing from what is reported.
-  The second form is from v4.2.7. config.php does not require a sandbox, so the tools ran unprotected, except FFprobe, which runs
-  under the ffmpeg sandbox profile. That profile sets RequireSandbox & is never run without one, so the details of an audio or a
-  video file were not read, & a note on each such file says so. Neither setting changes that. From v4.3.1 ImageMagick, which
-  reads an image's details under the imagemagick profile, is never run without one either.
+  The first form says no tool was run at all. Each file was still read by PHP, so its size, its date & its hashes are reported, & a note on each says no
+  tool read it. The type, the character set & every detail a tool reads are missing from what is reported.
+  The second form, from v4.2.7, says some tools were run without a sandbox, as a setting lets them be, & the others were not. A note on each file whose
+  details were not read says so.
   This is logged once for the whole selection rather than once for every tool & every file.
   A WARNING!!! above it, from the sandbox, says why the sandbox could not be built.
-  Run  php convertCore.php -v  as root & read the Sandbox line. Bubblewrap is a required dependency.
-  Turning either setting off would let every other tool read the files unprotected. Repair the sandbox instead.
+  THE FIX is what <FIX> says. In a container it is to start the container as README.md says, & anywhere else to install or repair Bubblewrap, as README.md says.
+  Run  php convertCore.php -v  to see whether a sandbox can be built here, & read error 8002 for what stops one.
+  NO SETTING RELEASES ALL OF IT. The ffmpeg & imagemagick sandbox profiles each require a sandbox, so the details of an audio file, a video file & a
+  picture, which FFprobe & ImageMagick read, are never read without one, whatever --Require Sandbox-- & --Require Sandbox On Docker-- say.
+  A WORKAROUND COMPROMISES THE HOST'S SECURITY. The generic, archive & poppler sandbox profiles leave this to --Require Sandbox--, or in a container to
+  --Require Sandbox On Docker--, & each ships TRUE. With the one that applies set to FALSE in config.php every other tool runs without a sandbox. A file
+  crafted to take over a converter then runs with everything the application can reach, every user's files, its settings & data, & the network.
   This error is not fatal. Every file that was hashed is still in the reply.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -9322,7 +9493,9 @@ WARNINGS ABOUT WORKFLOWS
     WARNING!!! The folder running workflows are counted in could not be locked, so the limit on running workflows is not applied to this one.
     WARNING!!! A workflow was asked to stop & the request could not be recorded.
     WARNING!!! The <OPERATION> operation reported a file that is not in the session, so the workflow does not pass it on.
-    WARNING!!! Detached worker <PROCESS_IDENTIFIER> was killed before it finished, so the workflow goes on without its output.
+    WARNING!!! A detached worker the <OPERATION> operation started was killed before it finished, so the workflow goes on with as much as it had made.
+      A stream ran for longer than --Stream Duration Timeout-- allows. What it had made by then is in the session, & the next step is given
+      it. Until v4.5.1 this named the process, & said the workflow went on without its output, though it went on with it then too.
     WARNING!!! A workflow worker was refused. <REASON>
     WARNING!!! Workflow job <JOB_ID> did not run step <STEP_NUMBER>, <OPERATION>, because an earlier step had errors. The files it would have deleted are kept.
       From v4.1.8. A step that deletes files does not run once an earlier step of the same workflow has had errors, because the
@@ -9333,8 +9506,9 @@ WARNINGS ABOUT WORKFLOWS
   The core raises these, from convertCore.php.
     WARNING!!! A workflow was requested & the Workflow Core is unavailable.
     WARNING!!! A workflow was requested & workflows are disabled.
-    WARNING!!! A workflow's virus scan report could not be kept beside the files it scanned. <ADDITIONAL_DATA>
-      What follows, from v4.4.9, says why the report could not be copied there. The files were scanned, & the workflow has their verdicts.
+    WARNING!!! A workflow's virus scan report could not be kept beside the files it scanned.
+      The Engine could not give it a name in the session. The files were scanned, & the workflow has their verdicts. Until v4.5.1 what followed
+      said why, & now an entry before this one may, with --Enhanced Logging Verbosity-- on.
     WARNING!!! A request carried <INPUT> as something other than text, & it was refused.
       From v4.1.5. streamBaseURL, userURLDownload, workflowDocument & workflowCheck are read as text, & so is
       workflowPreviewDocument from v4.1.8, & workflowStage & workflowStageDescriptions from v4.2.2. A list sent in place of one
@@ -9373,7 +9547,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-39001, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so <ARCHIVE_NAME> could not be extracted in isolation!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-39001, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so <ARCHIVE_NAME> could not be extracted in isolation! <FIX>
 
 FILE
   Resources/Pipelines/Shared/archiveExtraction.php
@@ -9385,11 +9559,14 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  An archive is listed & extracted only inside the sandbox, & no sandbox could be built while one is required.
-  Outside a container this error only occurs if --Require Sandbox-- is set to TRUE in config.php.
-  In a container it only occurs if --Require Sandbox On Docker-- is set to TRUE, & --Require Sandbox-- is not read.
-  Nothing was written. Run  php convertCore.php -v  & read the Sandbox line.
+  An archive is listed & extracted only inside the sandbox, & no sandbox could be built. Nothing was written.
   An archive is a file a stranger wrote for 7-Zip to parse, which is the case the sandbox exists for.
+  Converting one archive into another begins with this, so a conversion of an archive is refused with it too.
+  THE FIX is what <FIX> says. In a container it is to start the container as README.md says, & anywhere else to install or repair Bubblewrap, as README.md says.
+  Run  php convertCore.php -v  to see whether a sandbox can be built here, & read error 8002 for what stops one.
+  A WORKAROUND COMPROMISES THE HOST'S SECURITY. The archive sandbox profile leaves this to --Require Sandbox--, or in a container to
+  --Require Sandbox On Docker--, & each ships TRUE. With the one that applies set to FALSE in config.php 7-Zip runs without a sandbox. A file
+  crafted to take over a converter then runs with everything the application can reach, every user's files, its settings & data, & the network.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -9801,7 +9978,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-41006, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so metadata cannot be stripped in isolation!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-41006, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so metadata cannot be stripped in isolation! <FIX>
 
 FILE
   Resources/Pipelines/Metadata/pipeline.php
@@ -9814,11 +9991,10 @@ LOGGED
 
 ERROR DESCRIPTION
   mat2 runs in the sandbox, & so does FFMPEG, which strips a video, a WAV & an AIFF, & the sandbox could not be built.
-  From v4.3.1 the mat2 & ffmpeg sandbox profiles both set RequireSandbox, so --Require Sandbox-- & --Require Sandbox On
-  Docker-- do not decide this, & neither tool is run without a sandbox, wherever it runs. Until v4.3.1 mat2 ran without one
-  where the settings allowed, & ran FFMPEG on a video, a WAV or an AIFF without one too, though the ffmpeg profile was never run
-  without one.
-  Run  php convertCore.php -v  to see what is wrong with Bubblewrap.
+  THE FIX is what <FIX> says. In a container it is to start the container as README.md says, & anywhere else to install or repair Bubblewrap, as README.md says.
+  Run  php convertCore.php -v  to see whether a sandbox can be built here, & read error 8002 for what stops one.
+  NO SETTING RELEASES IT. The mat2 & ffmpeg sandbox profiles each require a sandbox, from v4.3.1, so stripping a file's metadata is refused wherever none can be built, whatever
+  --Require Sandbox-- & --Require Sandbox On Docker-- say.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -9994,7 +10170,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-42005, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so PDFs cannot be merged or split in isolation!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-42005, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so PDFs cannot be merged or split in isolation! <FIX>
 
 FILE
   Resources/Pipelines/PDF/pipeline.php
@@ -10006,8 +10182,12 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  PDFUnite, PDFSeparate & PDFInfo run in the sandbox, & the sandbox could not be built while --Require Sandbox-- is on.
-  Run  php convertCore.php -v  to see what is wrong with Bubblewrap.
+  PDFUnite, PDFSeparate & PDFInfo each parse a PDF a stranger wrote, so each runs in the sandbox, & no sandbox could be built. Nothing was merged or split.
+  THE FIX is what <FIX> says. In a container it is to start the container as README.md says, & anywhere else to install or repair Bubblewrap, as README.md says.
+  Run  php convertCore.php -v  to see whether a sandbox can be built here, & read error 8002 for what stops one.
+  A WORKAROUND COMPROMISES THE HOST'S SECURITY. The poppler sandbox profile leaves this to --Require Sandbox--, or in a container to
+  --Require Sandbox On Docker--, & each ships TRUE. With the one that applies set to FALSE in config.php each of them runs without a sandbox. A file
+  crafted to take over a converter then runs with everything the application can reach, every user's files, its settings & data, & the network.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -10501,7 +10681,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-44002, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this data conversion cannot be isolated!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-44002, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this data conversion cannot be isolated! <FIX>
 
 FILE
   Resources/Pipelines/Data/pipeline.php
@@ -10516,8 +10696,11 @@ ERROR DESCRIPTION
   From v4.2.5. A data conversion was refused because the server could not build a sandbox for it.
   Dasel & yq parse what a stranger uploaded, & a parser is a larger attack surface than it appears. Neither offers a native restriction
   on what it may read, so the sandbox is the only boundary available, & the conversion is refused rather than run without one.
-  See error 8002 for the full list of reasons a sandbox may be unavailable & how to fix it.
-  Run  php convertCore.php -v  to confirm whether this server has a working sandbox.
+  THE FIX is what <FIX> says. In a container it is to start the container as README.md says, & anywhere else to install or repair Bubblewrap, as README.md says.
+  Run  php convertCore.php -v  to see whether a sandbox can be built here, & read error 8002 for what stops one.
+  A WORKAROUND COMPROMISES THE HOST'S SECURITY. The dasel & yq sandbox profiles leave this to --Require Sandbox--, or in a container to
+  --Require Sandbox On Docker--, & each ships TRUE. With the one that applies set to FALSE in config.php each of them runs without a sandbox. A file
+  crafted to take over a converter then runs with everything the application can reach, every user's files, its settings & data, & the network.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -10674,7 +10857,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-45002, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this LaTeX document cannot be typeset in isolation!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-45002, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this LaTeX document cannot be typeset in isolation! <FIX>
 
 FILE
   Resources/Pipelines/LaTeX/pipeline.php
@@ -10689,8 +10872,11 @@ ERROR DESCRIPTION
   From v4.2.5. A LaTeX document was refused because the server could not build a sandbox for it.
   TeX is a programming language, so a document is a program. The pipeline sets TeX paranoid & refuses it a shell whether or not a sandbox
   is built, & the sandbox is still the only thing that keeps what TeX can read to TeX's own files.
-  See error 8002 for the full list of reasons a sandbox may be unavailable & how to fix it.
-  Run  php convertCore.php -v  to confirm whether this server has a working sandbox.
+  THE FIX is what <FIX> says. In a container it is to start the container as README.md says, & anywhere else to install or repair Bubblewrap, as README.md says.
+  Run  php convertCore.php -v  to see whether a sandbox can be built here, & read error 8002 for what stops one.
+  A WORKAROUND COMPROMISES THE HOST'S SECURITY. The xelatex sandbox profile leaves this to --Require Sandbox--, or in a container to
+  --Require Sandbox On Docker--, & each ships TRUE. With the one that applies set to FALSE in config.php XeLaTeX runs without a sandbox. A file
+  crafted to take over a converter then runs with everything the application can reach, every user's files, its settings & data, & the network.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -10734,7 +10920,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-45005, <SESSION_IDENTIFIER>: The LaTeX typesetter was stopped after <SECONDS> seconds, as --Maximum Per Conversion Runtime-- allows!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-45005, <SESSION_IDENTIFIER>: The LaTeX typesetter was stopped after <SECONDS> seconds, as <SETTING> allows!
 
 FILE
   Resources/Pipelines/LaTeX/pipeline.php
@@ -10750,6 +10936,8 @@ ERROR DESCRIPTION
   Per Conversion Runtime--, & $LaTeXConversionTimeout is retired.
   A document can loop for ever, so the limit is what one upload can cost. A document that ran out of time is not typeset again.
   A long real document needs a higher limit. Raise LaTeX's in config.php.
+  From v4.5.1 the message names the setting that ended it. That is --Maximum Expected Runtime-- where the listener gives an operation
+  less than LaTeX's limit, & raising that one is what gives it longer.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -10802,7 +10990,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-46002, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this image cannot be traced in isolation!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-46002, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this image cannot be traced in isolation! <FIX>
 
 FILE
   Resources/Pipelines/Trace/pipeline.php
@@ -10815,11 +11003,15 @@ LOGGED
 
 ERROR DESCRIPTION
   From v4.2.5. A trace was refused because the server could not build a sandbox for ImageMagick or for Potrace.
-  From v4.3.1 the imagemagick profile sets RequireSandbox, so the settings never let ImageMagick run without one.
   Both read an image a stranger uploaded, & neither offers a native restriction on what it may read, so the sandbox is the only boundary
   available, & the trace is refused rather than run without one.
-  See error 8002 for the full list of reasons a sandbox may be unavailable & how to fix it.
-  Run  php convertCore.php -v  to confirm whether this server has a working sandbox.
+  THE FIX is what <FIX> says. In a container it is to start the container as README.md says, & anywhere else to install or repair Bubblewrap, as README.md says.
+  Run  php convertCore.php -v  to see whether a sandbox can be built here, & read error 8002 for what stops one.
+  NO SETTING RELEASES IT for any image but a bmp, a pbm, a pgm, a ppm or a pnm. ImageMagick makes the bitmap Potrace reads of every other, & the
+  imagemagick sandbox profile requires a sandbox, from v4.3.1, whatever --Require Sandbox-- & --Require Sandbox On Docker-- say.
+  A WORKAROUND COMPROMISES THE HOST'S SECURITY. The potrace sandbox profile leaves those five, which Potrace reads itself, to --Require Sandbox--, or in a container to
+  --Require Sandbox On Docker--, & each ships TRUE. With the one that applies set to FALSE in config.php Potrace runs without a sandbox. A file
+  crafted to take over a converter then runs with everything the application can reach, every user's files, its settings & data, & the network.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -10956,7 +11148,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-47002, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this email conversion cannot be isolated!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-47002, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this email conversion cannot be isolated! <FIX>
 
 FILE
   Resources/Pipelines/Email/pipeline.php
@@ -10971,8 +11163,11 @@ ERROR DESCRIPTION
   From v4.2.5. An email conversion was refused because the server could not build a sandbox for it.
   An Outlook message is a compound file of tables that point at each other, & msgconvert offers no native restriction on what it may
   read, so the sandbox is the only boundary available, & the conversion is refused rather than run without one.
-  See error 8002 for the full list of reasons a sandbox may be unavailable & how to fix it.
-  Run  php convertCore.php -v  to confirm whether this server has a working sandbox.
+  THE FIX is what <FIX> says. In a container it is to start the container as README.md says, & anywhere else to install or repair Bubblewrap, as README.md says.
+  Run  php convertCore.php -v  to see whether a sandbox can be built here, & read error 8002 for what stops one.
+  A WORKAROUND COMPROMISES THE HOST'S SECURITY. The msgconvert sandbox profile leaves this to --Require Sandbox--, or in a container to
+  --Require Sandbox On Docker--, & each ships TRUE. With the one that applies set to FALSE in config.php msgconvert runs without a sandbox. A file
+  crafted to take over a converter then runs with everything the application can reach, every user's files, its settings & data, & the network.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -10997,7 +11192,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-47004, <SESSION_IDENTIFIER>: The email converter was stopped after <SECONDS> seconds, as --Maximum Per Conversion Runtime-- allows!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-47004, <SESSION_IDENTIFIER>: The email converter was stopped after <SECONDS> seconds, as <SETTING> allows!
 
 FILE
   Resources/Pipelines/Email/pipeline.php
@@ -11012,6 +11207,8 @@ ERROR DESCRIPTION
   From v4.2.5. A message whose tables point at each other in a loop can keep msgconvert reading for ever, so it is stopped at its time limit.
   From v4.3.5 the limit is Email's in --Maximum Per Conversion Runtime--, 120 seconds as shipped. It was the pipeline's own 120 seconds.
   A real message takes well under a second. The message is not converted again, because it would run out of time again.
+  From v4.5.1 the message names the setting that ended it. That is --Maximum Expected Runtime-- where the listener gives an operation
+  less than Email's limit, & raising that one is what gives it longer.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -11068,7 +11265,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-48002, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this markup conversion cannot be isolated!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-48002, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this markup conversion cannot be isolated! <FIX>
 
 FILE
   Resources/Pipelines/Markup/pipeline.php
@@ -11083,8 +11280,11 @@ ERROR DESCRIPTION
   From v4.2.5. A markup conversion was refused because the server could not build a sandbox for it.
   Pandoc runs with --sandbox, which keeps it to the one document whether or not a sandbox is built, & a PDF is typeset by XeLaTeX, which
   is a programming language. The sandbox is what keeps both from the rest of the server.
-  See error 8002 for the full list of reasons a sandbox may be unavailable & how to fix it.
-  Run  php convertCore.php -v  to confirm whether this server has a working sandbox.
+  THE FIX is what <FIX> says. In a container it is to start the container as README.md says, & anywhere else to install or repair Bubblewrap, as README.md says.
+  Run  php convertCore.php -v  to see whether a sandbox can be built here, & read error 8002 for what stops one.
+  A WORKAROUND COMPROMISES THE HOST'S SECURITY. The pandoc sandbox profile leaves this to --Require Sandbox--, or in a container to
+  --Require Sandbox On Docker--, & each ships TRUE. With the one that applies set to FALSE in config.php Pandoc, & XeLaTeX for a PDF, run without a sandbox. A file
+  crafted to take over a converter then runs with everything the application can reach, every user's files, its settings & data, & the network.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -11128,7 +11328,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-48005, <SESSION_IDENTIFIER>: The markup converter was stopped after <SECONDS> seconds, as --Maximum Per Conversion Runtime-- allows!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-48005, <SESSION_IDENTIFIER>: The markup converter was stopped after <SECONDS> seconds, as <SETTING> allows!
 
 FILE
   Resources/Pipelines/Markup/pipeline.php
@@ -11144,6 +11344,8 @@ ERROR DESCRIPTION
   Runtime--, & $MarkupConversionTimeout is retired. The Pandoc manual says a reader can take pathologically long over some documents,
   & a PDF is typeset within the same time. A document that ran out of time is not converted again.
   A long real document needs a higher limit. Raise Markup's in config.php.
+  From v4.5.1 the message names the setting that ended it. That is --Maximum Expected Runtime-- where the listener gives an operation
+  less than Markup's limit, & raising that one is what gives it longer.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -11157,13 +11359,10 @@ ERROR NUMBER RESERVATION
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 WARNINGS ABOUT THE CONVERSIONS ADDED IN V4.2.5
   A warning carries no error number & never halts anything. Each says what happened & what was done about it.
-  The work folder shared module raises these, from Resources/Pipelines/Shared/workFolder.php.
+  The work folder shared module raises this, from Resources/Pipelines/Shared/workFolder.php.
     WARNING!!! A command could not be started in the work folder <FOLDER_NAME>. PHP may have proc_open disabled.
       A LaTeX pass or an image reduction was not run, & the error of the pipeline that asked follows. PHP's disable_functions setting is the
       usual cause. These pipelines need proc_open, as every pipeline needs shell_exec or exec.
-    WARNING!!! The work folder <FOLDER_NAME> could not be removed, & the sweep will take it away later.
-      A conversion's own folder, whose name begins with a dot, was left beside the staged file, or from v4.4.9 beside the session's own folder,
-      where the Archive, Extractor, Identify, Metadata, OCR, PDF, Preview & Scad pipelines work. The sweep removes it as it removes a session.
   The LaTeX pipeline raises these, from Resources/Pipelines/LaTeX/pipeline.php, from v4.4.9.
     WARNING!!! TeX's log was not read, so why it stopped is not known. <ADDITIONAL_DATA>
       From v4.5.0. The log is read only where it is a plain file with one name, & what follows says what it was. Error 45000 follows
@@ -11236,7 +11435,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-49002, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this graph cannot be isolated!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-49002, <SESSION_IDENTIFIER>: Bubblewrap is missing or non functional, so this graph cannot be isolated! <FIX>
 
 FILE
   Resources/Pipelines/Graph/pipeline.php
@@ -11250,8 +11449,12 @@ LOGGED
 ERROR DESCRIPTION
   From v4.2.6. A graph conversion was refused because the server could not build a sandbox for it.
   Graphviz reads no image or shape file a graph names whether or not a sandbox is built, & the sandbox is what keeps it from the rest of the
-  server. See error 8002 for the full list of reasons a sandbox may be unavailable & how to fix it.
-  Run  php convertCore.php -v  to confirm whether this server has a working sandbox.
+  server.
+  THE FIX is what <FIX> says. In a container it is to start the container as README.md says, & anywhere else to install or repair Bubblewrap, as README.md says.
+  Run  php convertCore.php -v  to see whether a sandbox can be built here, & read error 8002 for what stops one.
+  A WORKAROUND COMPROMISES THE HOST'S SECURITY. The graphviz sandbox profile leaves this to --Require Sandbox--, or in a container to
+  --Require Sandbox On Docker--, & each ships TRUE. With the one that applies set to FALSE in config.php Graphviz runs without a sandbox. A file
+  crafted to take over a converter then runs with everything the application can reach, every user's files, its settings & data, & the network.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -11276,7 +11479,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-49004, <SESSION_IDENTIFIER>: The graph converter was stopped after <SECONDS> seconds, as --Maximum Per Conversion Runtime-- allows!
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-49004, <SESSION_IDENTIFIER>: The graph converter was stopped after <SECONDS> seconds, as <SETTING> allows!
 
 FILE
   Resources/Pipelines/Graph/pipeline.php
@@ -11292,6 +11495,8 @@ ERROR DESCRIPTION
   Conversion Runtime--, & $GraphConversionTimeout is retired. A layout engine can take a very long time over a large graph. A graph
   that ran out of time is not converted again.
   A large real graph needs a higher limit. Raise Graph's in config.php.
+  From v4.5.1 the message names the setting that ended it. That is --Maximum Expected Runtime-- where the listener gives an operation
+  less than Graph's limit, & raising that one is what gives it longer.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -12067,31 +12272,46 @@ WARNINGS ABOUT THE CONVERSIONS ADDED IN V4.2.6
 WARNINGS ABOUT THE SANDBOX & REFUSED FORMATS
   A warning carries no error number & never halts anything. Each says what happened & what was done about it.
   The Engine raises these, from sandboxCommand() in Resources/Engine/engine.php. Until v4.2.7 none of them was documented here.
-    WARNING!!! Bubblewrap is unavailable & the <PROFILE> sandbox profile is never run without it, so a conversion was refused. Its tool reads files an upload names, & only a sandbox stops that.
-      From v4.2.7. The profile sets RequireSandbox, because its tool follows a path an upload names & nothing passed with its command
-      stops it, so --Require Sandbox-- & --Require Sandbox On Docker-- do not decide it. The libreoffice, calibre, inkscape, resvg, dia,
-      pymeshlab & ffmpeg profiles set it, & -v names them beside Sandbox required. The error of the pipeline that asked follows.
-      The pymeshlab profile took the meshlab profile's place from v4.3.7, & the assimp profile sets it too, from v4.3.2.
-      From v4.3.1 the imagemagick, tesseract & mat2 profiles set it too, though a policy or a command stops what each would read,
-      because ImageMagick's & Tesseract's approval records ask for a sandbox always. The warning's last sentence is the Engine's,
-      & gives the reason the first seven were traced for. From v4.4.0 the gxps profile sets it too, which xpstopdf runs under,
-      because it reads a ZIP of XML, fonts & images in C. It was traced, & reads no file an upload names.
-    WARNING!!! Bubblewrap is unavailable & sandboxing is required, so a conversion was refused. Install bubblewrap, or set <SETTING> to FALSE in config.php to run conversions unprotected.
-      No sandbox could be built & config.php requires one, so the conversion was not run. <SETTING> is $RequireSandbox, or
-      $RequireSandboxOnDocker in a container. Setting it to FALSE runs every conversion unprotected but those whose profile sets
-      RequireSandbox, & is not advised. The error of the pipeline that asked follows.
-    WARNING!!! Bubblewrap is unavailable & sandboxing is not required, so a conversion will run unprotected.
-      No sandbox could be built, & the conversion ran without one, as config.php allows. --Throw Sandbox Warning-- set to FALSE
-      silences this. Run -v as root & read the Sandbox line.
+    WARNING!!! No sandbox could be built & the <PROFILE> sandbox profile is never run without it, so a tool was not run. <FIX>
+      The profile sets RequireSandbox, so no setting decides this. Its tool follows a path an upload names or runs code one carries, &
+      nothing passed with its command stops it, or, as ImageMagick, Tesseract, mat2 & xpstopdf, its approval record or its history
+      asks for a sandbox always. -v names every such profile beside Sandbox required. The error of the pipeline that asked follows, &
+      its entry in this file says what puts it right. <FIX> says it too. In a container it is to start the container as README.md
+      says, & anywhere else to install or repair Bubblewrap, as README.md says.
+    WARNING!!! No sandbox could be built & every tool is required to run in one, so a tool was not run. <FIX>
+      --Require Sandbox-- is TRUE, or --Require Sandbox On Docker-- in a container, as each ships from v4.5.1. The error of the
+      pipeline that asked follows. Its entry in this file says what the setting would release, & what that exposes. Until v4.5.1
+      this warning told an administrator to set the one that applies to FALSE, which is no fix. Purple_Team MN-0027.
+    WARNING!!! No sandbox could be built & a setting lets a tool run without one, so one runs unprotected. <COST> <FIX>
+      An administrator turned --Require Sandbox-- off, or --Require Sandbox On Docker-- in a container, & no sandbox could be built, so
+      the tool ran without one. THAT COMPROMISES THE HOST'S SECURITY, as <COST> says. A file crafted to take over a converter runs with
+      everything the application can reach, every user's files, its settings & data, & the network. --Throw Sandbox Warning-- set to
+      FALSE silences this. Run -v as root & read the Sandbox line.
     WARNING!!! The Engine's own <FILES> for a sandbox could not be read from <FOLDER>, so a sandbox shows the host's in place of each.
       From v4.3.0, & from sandboxIdentityFlags(). A sandbox shows the passwd, group & machine-id in Resources/Engine/Sandbox in place of
       the host's, & runs its tool as the account they name. <FILES> names those missing or unreadable, & the host's is shown in place
       of each, as before v4.3.0, so the conversion still runs. Restore the folder from the release this installation came from. -v's
       Sandbox identity line says what a tool sees.
+  The Engine raises these of the folder it gives each run of a tool to write in, from Resources/Engine/engine.php, from v4.5.1. A tool may write in
+  that folder & in nothing else of the server's. It is new for each run, & goes when the run ends. ABOUT_PIPELINE_COMPONENTS.txt says how a
+  pipeline asks for one.
+    WARNING!!! A tool was not run, because the folder it was to write in is not one of its own. It was <FOLDER>, & <REASON>. A pipeline has its tools write in a folder makeToolFolder() made for that run, & nowhere else.
+      A fault in a pipeline, & never in a file or a setting. <REASON> is that the Engine did not make the folder for that run, as it did not
+      make the session's own or one every conversion shares, that an earlier run was handed it, that it holds the folder of another run, or
+      that it is not there as a folder any more. The error of the pipeline follows, & may say that no sandbox could be built. Report it
+      to whoever wrote the pipeline.
+    WARNING!!! A folder for <PURPOSE> was not made, because a tool may write in the folder it was to go in.
+      A fault in a pipeline too. A tool could put something else in the place of a folder made where it may write.
+    WARNING!!! A folder for <PURPOSE> could not be made in <FOLDER>, so what was to be made in it was not.
+      The data location may be full, or not writable by the web server's account. The error of whatever asked for it follows.
+    WARNING!!! No new folder could be made in the place of <FOLDER_NAME>, so nothing more is run in it.
+      A tool is given a new folder before it is asked again, & this one could not be. The reason is in the warning before it.
+    WARNING!!! The work folder <FOLDER_NAME> could not be removed, & the sweep will take it away later.
+      Something in it could not be deleted, or still ran. The sweep takes it a minute after nothing works in it, from v4.5.1, & until then took
+      it as it took a session.
   The Stream pipeline raises this, from Resources/Pipelines/Stream/pipeline.php.
-    WARNING!!! The stream converter was not launched, because no sandbox could be built.
-      The sandbox refused the stream, & 21000 follows. From v4.2.7 the ffmpeg sandbox profile sets RequireSandbox, so a stream is
-      refused wherever no sandbox can be built.
+    WARNING!!! The stream converter was not launched, because FFMPEG was not allowed to run. The warning above says why.
+      No sandbox could be built, or the folder it was to write in was not one of its own, & 21000 follows.
   The core raises these, from withoutRefusedFormats() in convertCore.php.
     WARNING!!! --<SETTING>-- in config.php lists <FORMAT>, which this application refuses to handle, so it is not offered. Take it out of the setting.
     WARNING!!! --<SETTING>-- in config.php lists <FORMATS>, which this application refuses to handle, so they are not offered. Take them out of the setting.
@@ -12318,6 +12538,10 @@ WARNINGS ABOUT THE COMMAND LINE
 WARNINGS ABOUT THE CONFIGURATION
   A warning carries no error number & never halts anything. Each says what happened & what was done about it.
   The kernel raises these, from Resources/Kernel/kernel.php, as it boots.
+    WARNING!!! This release is not installed, & the settings of the installation it is to replace could not be read, so its own are used & it cannot be installed. <ADDITIONAL_DATA>
+      From v4.5.1. A command was run from a release unpacked over a server & not installed yet. Such a release takes the settings of the
+      installation it is to replace, & what follows says why they could not be read, such as a file another account could have changed.
+      A browser is refused with 28011 meanwhile. Put right what is named, & run  sudo php <ENTRY_POINT> -fp  again.
     WARNING!!! The configured installation directory does not contain <ENTRY_POINT>, so <FOLDER> is being used instead. Set --Installation Directory-- in Resources/config.php to the real path.
       --Installation Directory-- names the folder the web server serves, which holds a loader named after the entry point. It is empty
       or names a folder without one, & the application is not the installed copy in Application in the data location, so the folder
@@ -12597,6 +12821,18 @@ WARNINGS ABOUT DATA LOCATIONS
     WARNING!!! The <LOCATION> location at <FOLDER> was not swept, because the account sweeping could not be identified.
       Only what the account sweeping owns is swept, & an account whose ID cannot be read cannot tell what it owns, so the
       sweep leaves everything. The kernel halts such a process with 28010 as it starts, so a sweep should never see this.
+    WARNING!!! The <LOCATION> location at <FOLDER> was not swept, because the account sweeping cannot read it.
+      From v4.5.1. The location is there & cannot be listed by the account that sweeps it. Until then the request that swept it ended
+      with a fatal error. Run  sudo php <entry point> -fp , which gives it back.
+    WARNING!!! The sweep could not take away everything in <FOLDER>. The account sweeping can neither open nor remove <NUMBER> of what is in it<NAMES>. The rest is gone, & this is tried again once that folder is as old again.
+      From v4.5.1. An expired session held a file or a folder another account made, or one made immutable, so it was left & everything
+      else in the session was removed. Until then every request ended with a fatal error while such a folder was there, Purple_Team
+      NCR-0102. The session's folder counts as new from now on, so this is said once each --File Deletion Age Threshold-- & not by every
+      request. Look at what it names, & remove it as root.
+    WARNING!!! A sweep has had the folder at <FOLDER> for a minute, so this goes on without holding it.
+      From v4.5.1. Whatever works in a session holds its folder, so that no sweep takes it, & waits for a sweep that has it to finish.
+      This one did not finish in a minute, as on a data location that hardly answers, so the request went on rather than wait longer. If
+      the session was one the sweep was removing, its files are gone & the visitor starts another.
     WARNING!!! Could not fully clean the temporary location. Some expired sessions may remain & will be retried next request. Serving this request anyway.
     WARNING!!! Could not fully clean the data location. Some expired sessions may remain & will be retried next request. Serving this request anyway.
       A web request sweeps expired sessions before it is served, & this sweep could not remove all of them. A session it missed is
@@ -12630,8 +12866,9 @@ WARNINGS ABOUT THE LISTENER
     WARNING!!! The socket folder <FOLDER> was created & could not be given to <ACCOUNT>. <ADDITIONAL_DATA>
       Sockets is the web server account's, 0700. It was missing, belongs to another account or could not be written, so no manager
       can listen. -fp gives it to that account. Root never changes its mode by name, because that account could swap it for a link.
-    WARNING!!! The listener is starting into a degraded environment. The sandbox is unavailable & conversions requiring it will be refused. Run the -fp argument as root.
-      The checks the listener runs as it starts found no sandbox it can build. -v says what is missing.
+    WARNING!!! The listener is starting into a degraded environment. The sandbox is unavailable, so everything that must run in one will be refused. <FIX>
+      The checks the listener runs as it starts found no sandbox it can build. -v says what is missing, & which errors a refusal is logged as.
+      <FIX> is to start the container as README.md says, in one, & anywhere else to install or repair Bubblewrap, as README.md says.
     WARNING!!! <NUMBER> manager process(es) survived a stop instruction & a kill signal.
       -k asked each manager to stop, signalled what remained, & checked several times, & these were still running. The listener is not
       stopped. Find them with ps & end them as root.
@@ -12668,6 +12905,8 @@ WARNINGS ABOUT RESOURCE BUDGETS
     WARNING!!! A runtime extension was refused. This worker may be reaped.
       A conversion still working asked for more time, & the listener refused, because it had asked as often as --Maximum Runtime
       Extensions-- allows or would run past --Maximum Expected Runtime--. The Worker Manager may end it once its time is up.
+      From HRConvert2 v4.5.1 each command asks for its own time as it is about to run, which is no extension & is never refused. A listener
+      that an earlier release started reads it as one, so start the listener again after an update.
     WARNING!!! A budget token could not be released. The reaper will reclaim it.
       A finished operation could not hand its budget back, because the listener did not confirm it. The listener takes it back once the
       operation's runtime is over, so other work waits longer than it needs to meanwhile.
@@ -12749,11 +12988,16 @@ WARNINGS ABOUT PER CONVERSION TIME LIMITS
       the default, & says so, until it is corrected. A default that cannot be read is replaced by 600, which configuration cannot change.
     WARNING!!! timeout is not installed, so this conversion runs with no time limit. coreutils provides timeout.
       The conversion runs without a time limit, because a limit never refuses a conversion. Install coreutils.
-    WARNING!!! A converter ran out of time & was stopped. --Maximum Per Conversion Runtime-- sets how long each type of conversion may run.
-    WARNING!!! A converter ran out of time & was stopped, & what it left at <FILE_NAME> was removed. --Maximum Per Conversion Runtime-- sets how long each type of conversion may run.
+    WARNING!!! A converter ran out of time & was stopped. <SETTING_THAT_ENDED_IT>
+    WARNING!!! A converter ran out of time & was stopped, & what it left at <FILE_NAME> was removed. <SETTING_THAT_ENDED_IT>
       A converter ran for as long as its type's time limit allows, & timeout stopped it. It is not asked again, because it would run out of
       time again, & the pipeline's own error follows. A file it had begun is not the result, so it was removed. A crafted file can loop a
       converter for ever, & a large real file may need more time than the limit. Raise that type's figure for the second.
+      The last sentence says which setting ended it, from v4.5.1, & is one of these.
+        --Maximum Per Conversion Runtime-- sets how long each type of conversion may run.
+        --Maximum Expected Runtime-- gives it less than --Maximum Per Conversion Runtime-- allows its type. Raise the first to the longest time any type is allowed.
+      The second is said where the listener gives an operation less than its type's limit. An installation v4.5.0 or an earlier release
+      filled may keep --Maximum Expected Runtime-- at 900, which is less than Video, Archive, OCR & Scan are allowed. It ships at 7200.
     WARNING!!! Every attempt at this conversion shares one window of time, & that converter's turn in it may be what ran out. --Maximum Fallback Runtime-- sets how long the window is.
       From v4.4.9. It follows one of the two above where two or more pipelines can convert the pair, & every attempt at the conversion
       shares a window of time. A converter there is given no more than its pipeline's turn in the window has left, which may be less
@@ -12790,11 +13034,12 @@ WARNINGS ABOUT BUILDING A SANDBOX
       reason, & then what answers it. That is -fp, which installs the AppArmor profile an unprivileged user namespace needs,
       --setup --update-depends, which installs the application's own bubblewrap, or -v run as root, which says why its own could not
       start. In a container it is the options the container is started with, from v4.5.0, because nothing inside one can change them.
-      Until then a tool that needs a sandbox is refused, & one that may run without runs without.
+      Until then every tool that is required to run in a sandbox is refused, which is every one as this application ships.
       From v4.5.0 one that was refused a /proc of its own is asked again for a sandbox that shares the /proc here, read only. Where the
       second attempt failed for a reason of its own that is named too, after  sharing the /proc here .
-    WARNING!!! A stream download was not attempted, because no sandbox could be built.
-      A stream's first bytes are fetched with curl inside a sandbox, & none could be built, so nothing was fetched.
+    WARNING!!! A download was not attempted, because curl was not allowed to run. The warning above says why.
+      A stream's first bytes, & a file a user gives an address for, are fetched with curl inside a sandbox. None could be built, or the folder curl
+      was to write in was not one of its own, so nothing was fetched. 21001 follows for a stream & 39 for a file.
     WARNING!!! A sandbox's scratch folders could not be held to the <NUMBER>M its conversion is allowed, because this bubblewrap cannot give a tmpfs a size, no mount could be made around the sandbox & no resource scope can be made. Bubblewrap 0.7.0 or later can.
       From v4.4.9. What a tool writes in its sandbox's /tmp, /run & /dev/shm is memory, & is held to the memory its conversion's type
       is allowed. Bubblewrap 0.7.0 & later does it. With an older one unshare & mount do it, which util-linux provides, & a resource
@@ -13005,6 +13250,31 @@ WARNINGS ABOUT INSTALLING THE APPLICATION
     WARNING!!! The running tree holds no <ENTRY_POINT>, so it was not installed.
       The staged copy could not be made, an entry could not be copied, as what follows says, or the copy lacks the entry point. The
       staged copy is removed & the installation is unchanged. A full disk or a read only mount does the first two.
+    WARNING!!! The settings of the installation it was to replace could not be read, so nothing was installed. <ADDITIONAL_DATA> Look at that file, give it back to root with -fp run in that installation, & run this again.
+    WARNING!!! The settings of the installation it was to replace could not be kept, so nothing was installed. <ADDITIONAL_DATA>
+      From v4.5.1 a release installed over an installation is given its settings, as an update gives them, & the config.php the release came
+      with is used only where there is no installation. What follows says what stopped that, such as a config.php another account could
+      have changed, one PHP cannot load, or one that sets who may sign in or visit by more than a line of its own. Nothing was installed,
+      so the installation goes on as it was. Put right what is named, & run the command again.
+    WARNING!!! The config.php an earlier install put aside in <FOLDER> could not be kept, so nothing was installed. <ADDITIONAL_DATA> Move it out of there by hand, & run this again.
+      An install before v4.5.1 replaced the settings & left the administrator's own only in the backup location, which this install was
+      about to empty. It keeps that file first, as <data location>/Engine/config-<date>.php, & could not. Nothing was installed.
+    WARNING!!! The config.php of the installation it was to replace could not be kept, so nothing was installed. <ADDITIONAL_DATA>
+      From v4.5.1. A container was started with a config.php its administrator had changed & mounted over the image's, which is the one
+      used. The one on the volume is kept first, in Engine as above, & could not be. Nothing was installed, so the container runs the
+      release from the web root, with the mounted file. What follows says what stopped it, as a full or read only volume does.
+    WARNING!!! The config.php mounted at <FILE_PATH> was changed, & could not be used, so the settings are as they were. <ADDITIONAL_DATA>
+      From v4.5.1. A container was started again after its mounted config.php was changed on the host, & the change was not taken.
+      What follows says why: another account than root may write the file, PHP cannot load it, or the volume could not be written. The
+      server runs with the settings it had. Put right what is named, & start the container again.
+    WARNING!!! <FILE_PATH> was changed before the release it came with was installed, & was not used, because the settings of the installation were kept.
+      Somebody edited the config.php of a release before installing it over an installation, or built an image with one of their own. The
+      settings of the installation are kept, from v4.5.1, so what was changed there is not in force. Change them with --config, or in the
+      installation's own config.php, which -v names. One mounted over a container image's & changed is used instead, & this is not said.
+    WARNING!!! <FOLDER> is served from the installation at <FOLDER>, & this release's config.php names <FOLDER> as its data location, so nothing was installed. To replace that installation set --Data Storage Directory-- in <FILE_PATH> to <FOLDER>. To install a second one set --Installation Directory-- there to a folder of its own.
+      From v4.5.1. The release was unpacked where another installation is served, & its own config.php names another data location, so
+      installing it would have left that installation's settings, accounts & sessions behind & served the hosted location afresh. The
+      message says what to set for either thing an administrator may have meant.
     WARNING!!! What an earlier installation or update left at <FOLDER> could not be removed, so the installation at <FOLDER> was not moved aside. <ADDITIONAL_DATA>
       An installation the backup cannot hold waits at Application.old until the new one is in place, & an update moves the one it
       replaces to the same name, so a run of either that stopped part way can leave one there. It is removed before the installation
@@ -13087,6 +13357,10 @@ WARNINGS ABOUT UPDATING
       The new release did not pass -v once it was in place, so the installation it replaced is put back. 29017 or 29018 after it says
       whether that worked.
     WARNING!!! The previous installation was not preserved, because the backup location at <FOLDER> sits where another account could replace it. <ADDITIONAL_DATA> The update itself is unaffected.
+    WARNING!!! The previous installation was not preserved, because the config.php an earlier one left in <FOLDER> could not be kept. <ADDITIONAL_DATA> Move it out of there by hand. The update itself is unaffected.
+      From v4.5.1. The backup location holds a config.php that is neither in force nor kept elsewhere, as an install before v4.5.1 left an
+      administrator's there. It is kept as <data location>/Engine/config-<date>.php before the backup is replaced. It could not be, so the
+      backup was left as it is, & the installation this update replaced was discarded.
     WARNING!!! Could not preserve the previous installation at <FOLDER>. It will be discarded.
       The installation the update replaces is kept for restoring by hand, & could not be kept there, so it is removed once the new
       release is in place. What follows the first names what is in the way.
@@ -13409,7 +13683,7 @@ WARNINGS ABOUT THE RESOURCE MANAGER
     WARNING!!! The <TYPE> data location at <FOLDER> does not exist & was not swept.
       The Resource Manager sweeps expired sessions from every data location on the schedule --Storage Cleanup Interval-- sets. A location
       could not be swept whole, & the next sweep tries again. One that does not exist is often a mount that is not there.
-    WARNING!!! The operating environment has degraded. The sandbox is unavailable & conversions requiring it will be refused. Run the -fp argument as root.
+    WARNING!!! The operating environment has degraded. The sandbox is unavailable, so everything that must run in one will be refused. <FIX>
     WARNING!!! The bootstrap script reported <STATE>. <ADDITIONAL_DATA>
     WARNING!!! The data location is inside the document root, so its sessions, caches & logs could be fetched. Move it outside the document root. The -v argument names it.
     WARNING!!! The <LOCATION> directory is EXPOSED. Uploaded files are served as renderable documents rather than as downloads. Run the -fp argument as root & apply the rules in the server configuration. See Documentation/ABOUT_DATA_DIRECTORY_PROTECTION.txt.
@@ -13642,6 +13916,10 @@ WARNINGS ABOUT STREAMS, OPENSCAD, VIDEO & ARCHIVES
       server's own network, content that is not what its extension says, a file that is not a plain one or could not be read, a base
       address that is refused & a walk that is refused are each said, & the stream is not converted. A refusal may be an ordinary file whose
       addresses are relative.
+    WARNING!!! What detached worker <PROCESS_IDENTIFIER> was making was not placed in the session as <FILE_NAME>. <ADDITIONAL_DATA>
+      The Engine raises this, from Resources/Engine/engine.php, from v4.5.1. A stream is converted after the page has been answered, & is given
+      its name in the session once it has ended. What follows says what it left, as error 34010 does, or that it could not be given a
+      name. Nothing of it is in the session.
     WARNING!!! An OpenSCAD file reference survived sanitization. <NUMBER> call(s) remain & <NUMBER> resolved include(s) were expected. The source will not be rendered.
     WARNING!!! OpenSCAD Sanitization removed <NUMBER> file reference(s) across <NUMBER> uploaded source file(s) in this session. Resolved: <NUMBER>.
     WARNING!!! The OpenSCAD render could not open <NUMBER> include file(s). The model may be incomplete.

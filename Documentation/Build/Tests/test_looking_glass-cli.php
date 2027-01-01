@@ -1,5 +1,5 @@
 <?php
-// HRProprietary Engine v5.1.8. The suite of the looking glass, from v5.1.8. It installs the application, starts its listener, runs jobs on it &
+// HRProprietary Engine v5.1.8ur. The suite of the looking glass, from v5.1.8. It installs the application, starts its listener, runs jobs on it &
 // watches it with --status --watch, as root & as the web server account, on a terminal & off one. Purple_Team WO-0017.
 //
 //   bash Documentation/Build/Tests/assemble-example.sh /path/to/a/new/folder
@@ -155,9 +155,9 @@ function signalProcess($processId, $signalName) {
   return TRUE; }
 
 // Begins a job, as a request does, & says which pipeline it runs. Gives back its token, or an empty string where it was refused.
-function beginJob($pipelineName, $expectedRuntime = 30) {
+function beginJob($pipelineName, $conversionCost = 1) {
   global $BudgetToken, $BudgetTokenIsReleased;
-  list ($budgetWasApproved, $BudgetToken) = job\requestConversionBudget(1, $expectedRuntime);
+  list ($budgetWasApproved, $BudgetToken) = job\requestConversionBudget($conversionCost, 30);
   $BudgetTokenIsReleased = FALSE;
   if ($budgetWasApproved && $pipelineName !== '') job\nameRunningJob($pipelineName);
   return $budgetWasApproved ? $BudgetToken : ''; }
@@ -328,6 +328,7 @@ if ($hasListener) {
   $strangeToken = beginJob('Video');
   $strangeReply = job\sendManagerMessage(buildManagerSocketPath('request-manager'), array('RequestType' => 'release', 'BudgetToken' => $strangeToken, 'Outcomes' => array('Done' => 'glassmark', 'Failed' => -4, 'FellBack' => 2.5, 'GateRefused' => 5000000, 'glassmark' => 1)), 'worker', 6);
   check('3.4 a count that is not a whole number from 0 to a million is left out', field(field($strangeReply, 1), 'Approved') === TRUE && array_diff_assoc(array('Done' => '4', 'Failed' => '3', 'Fell back' => '1', 'Gate refused' => '4'), pairsIn(plainFrame('root')[1])) === array());
+  // It asks for more than the whole budget. Until HRConvert2 v4.5.1 one that asked for too long a time was refused as well.
   $refusedToken = beginJob('Video', 100000);
   check('3.5 a job the budget refuses is counted as deferred', $refusedToken === '' && field(pairsIn(plainFrame('root')[1]), 'Deferred') === '1');
   // Two workers of the web server account's, one that outlives its second & one that has ended by itself.

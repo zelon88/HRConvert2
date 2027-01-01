@@ -1,5 +1,5 @@
 <?php
-// HRProprietary Engine, from v5.1.0. The suite of the Gate Core, which judges what a file holds before the pipeline that
+// HRProprietary Engine, from v5.1.0ur. The suite of the Gate Core, which judges what a file holds before the pipeline that
 // will read it opens it, & of the Pipeline Core's side of the gate.
 //
 //   sudo bash Documentation/Build/Tests/contained.sh php Documentation/Build/Tests/test_gate-cli.php
@@ -357,12 +357,20 @@ setHooks(array());
 liftFunctionsInto('Dispatch', $tree.'/Resources/Engine/Cores/pipelineCore.php', array('runConversion'), array('unlink'));
 // The dispatcher asks these of its own Pipeline Core from v5.1.8, & each is lifted exactly as the tree has it. Nothing here claims a pair
 // by its declaration, so no window opens, & every candidate here succeeds or is never handed the file, so nothing is ever removed.
-liftFunctionsInto('Dispatch', $tree.'/Resources/Engine/Cores/pipelineCore.php', array('readDeclaredPair', 'openConversionWindow', 'beginWindowTurn', 'listFolderNames', 'removeFailedAttempt', 'removeAttemptPath', 'gltfBufferNames'), array('unlink', 'rmdir'));
+$dispatchFile = $tree.'/Resources/Engine/Cores/pipelineCore.php';
+liftFunctionsInto('Dispatch', $dispatchFile, functionsHeld($dispatchFile, array('readDeclaredPair', 'openConversionWindow', 'beginWindowTurn', 'listFolderNames', 'removeFailedAttempt', 'removeAttemptPath', 'gltfBufferNames')), array('unlink', 'rmdir'));
+// From HRConvert2 v4.5.1 each candidate writes in a folder of its own, & what it made is placed in the session after it. test_tool_folders-cli.php &
+// test_fallback-cli.php hold both, so here the folders are the tree's own & a file counts as placed.
+$ConvertLoc = makeFolder(scratchPath('data'), 0755);
+$SesHash = 'day';
+$PermissionLevels = 0755;
+liftToolFolders($tree);
 liftFunctionsInto('Dispatch', $tree.'/Resources/Kernel/kernel.php', array('getExtension'), array());
 eval('namespace Dispatch;
   function resolvePipelineCandidates($family, $inputExtension, $outputExtension) { global $DispatchCandidates; return array(TRUE, $DispatchCandidates); }
   function loadPipelineCore($folderName) { return array(TRUE, "Dispatch\\\\recordInput"); }
   function pipelineOutputIsUsable($outputPath) { return array(TRUE, ""); }
+  function placeConvertedFile($finishedPath, $outputName) { return array(TRUE, $outputName); }
   function recordInput($inputPath, $outputPath, $extension, $height, $width, $rotate, $bitrate) {
     global $DispatchHanded;
     $DispatchHanded[] = array($inputPath, (is_file($inputPath) ? file_get_contents($inputPath) : NULL));

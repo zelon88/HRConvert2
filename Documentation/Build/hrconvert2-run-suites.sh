@@ -12,7 +12,7 @@
 # / on a server for users of any web browser without authentication.
 # /
 # / File Information ...
-# / v4.5.0.
+# / v4.5.1.
 # / This file runs every suite a release of HRConvert2 is tested with, from the root of the tree it is in, & reports each
 # / suite's count. It was the HRConvert2 chat's own runner until v4.4.4, when Purple_Team NCR-0010 asked for it here.
 # /
@@ -35,8 +35,9 @@
 # /
 # / A suite passes when it exits 0 & its last count line reports no failure. The run exits 0 only when every suite it ran
 # / passed in every round, 1 when any failed, & 2 when it could not start.
-# / test_listener & test_looking_glass want a quiet machine. Each waits up to five minutes for one, & where none came it ends with
-# / 75, having tested nothing. That is reported as BUSY, & the run as failed, because the suite is still to be run.
+# / test_listener & test_looking_glass want a quiet machine, & so do test_scans & test_budgets, from v4.5.1. Each waits up to five minutes
+# / for one, & where none came it ends with 75, having tested nothing. That is reported as BUSY, & the run as failed, because the suite is
+# / still to be run.
 # / This script removes nothing & changes nothing in the tree. It writes only its own log folder.
 # /
 # / Hardware Requirements ...

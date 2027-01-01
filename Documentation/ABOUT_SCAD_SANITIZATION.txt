@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 This application is designed to provide a web-interface for converting file formats on a server for users of any web browser without authentication.
 
 FILE INFORMATION ...
-v3.9.8.
+v4.5.1.
 This plain text file describes how an uploaded OpenSCAD source is stripped of its file references before it is rendered.
 
 HARDWARE REQUIREMENTS ...
@@ -183,9 +183,9 @@ THIS IS THE LAYER THAT IS RELIED ON, & THAT IS A DELIBERATE CHOICE.
 Every conversion dependency parses a file a stranger uploaded & most of them have a history of
 memory corruption bugs. An operator cannot wait for an otherwise reputable upstream to patch
 something that may have been reachable for a decade, & no amount of filtering inside this
-application fixes somebody else's parser. So the trust goes to the sandbox. --Require Sandbox--
-refuses every conversion that depends on one when no sandbox is available rather than running it
-unprotected, & that refusal is the architecture stating its own priority out loud.
+application fixes somebody else's parser. So the trust goes to the sandbox. The Scad pipeline builds
+its own & renders nothing without it, so a render is refused wherever none can be built, whatever the
+settings say, & that refusal is the architecture stating its own priority out loud.
 
 WHAT IT COVERED WHEN THE FILTER WAS BYPASSED.
 Measured rather than assumed during the second advisory. With the filter bypassed the renderer
@@ -205,12 +205,13 @@ reach. The two layers are maintained independently & neither is allowed to assum
 The sanitizer is a convenience, so an operator who does not want it in the path has several ways
 to say so. Each of these lives in Resources/config.php & is documented there.
 
-  --Require Sandbox--               Refuse every conversion that needs a sandbox when none is
-                                    available, rather than running it unprotected. TRUE by
-                                    default on bare metal. This is the setting that matters.
-  --Require Sandbox On Docker--     The container equivalent. A container cannot build a sandbox
-                                    at all unless it was started with the right options.
-  --Throw Sandbox Warning--         Whether each unprotected conversion writes a warning.
+  --Require Sandbox--               Not one of them. A render is refused where no sandbox can be
+                                    built whatever this says. For other tools it decides, & ships
+                                    TRUE. Turned off it has them run without one, so a file crafted
+                                    to take over a converter runs with everything the application can
+                                    reach, every user's files, its settings & data, & the network.
+  --Require Sandbox On Docker--     The same in a container, & TRUE as well from v4.5.1. A container
+                                    cannot build a sandbox unless it was started as README.md says.
   --Allowed Conversion Types--      Remove 'Scad' from the list & the format is gone, & the UI
                                     stops offering it. This is the per format off switch.
   --Allow SCAD Include Resolution-- Whether an include or use may resolve to another source the

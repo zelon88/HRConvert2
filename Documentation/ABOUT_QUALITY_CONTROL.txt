@@ -614,7 +614,12 @@ Purple_Team's TR-HRConvert2 registers each, & says how it was seen to fail.
                                  server where every visitor must sign in, so run that part alone with
                                  --Allow Anonymous Visitors-- FALSE. Its Part 2 holds each page of both
                                  interfaces to engine-headers.txt, where accounts are on.
-                                   sudo python3 Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.5.0
+                                 From v4.5.1 its Part 10 runs workflows that scan, on one file & on three, with a
+                                 flagged one or an encrypted one among them, & prints how each ended & what each
+                                 step took, kept & made. --every-scan has it run every one with every scanner,
+                                 which takes long with ClamAV's own signatures. What a slow group does is
+                                 test_scans-cli.php's, among the Engine's suites.
+                                   sudo python3 Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.5.1
   hrconvert2-test-dropin.py      Tests a drop in against the release it was cut for, & the upgrade it makes.
   hrconvert2-test-signin.py      Tests signing in, in a real browser, with accounts on: the trade, a page
                                  left as its key is traded, & frames, & from v4.4.7 a sign out & a save
@@ -634,6 +639,35 @@ Purple_Team's TR-HRConvert2 registers each, & says how it was seen to fail.
                                  passes, & one without FFMPEG, one whose every command refuses & one that
                                  cannot build its sandbox do not. The host is prepared & the image started as
                                  README.md says to on Ubuntu.
+  hrconvert2-test-container.py   Replaces containers as an administrator does, from v4.5.1, on volumes it makes: one an
+                                 earlier image filled & whose server was closed to visitors, the same again, & one
+                                 whose settings an earlier replacement had lost. The settings, accounts, files &
+                                 secrets must be kept & no visitor let in. It starts the image without README.md's
+                                 options as well, where every conversion must be refused & say why. The workflow runs
+                                 it on each architecture's image before any is published. It needs Docker & both
+                                 images, & says so where it has none. It holds a start to writing no error, with
+                                 resource awareness on & off, & a config.php mounted over the image's to being used
+                                 where its administrator changed it.
+                                   python3 -I -B Documentation/Build/hrconvert2-test-container.py --image=hrconvert2:test --earlier=zelon88/hrconvert2:v4.5.0
+  hrconvert2-test-layers.py      Lists every layer of a Docker image, from v4.5.1, & fails where one holds the
+                                 repository's .git or .github, or a credential the build used, or where the web root
+                                 holds anything but the release's tree. It looks at the folder an image is built from
+                                 as well, which needs no Docker. It never prints a credential. The workflow runs it
+                                 on that folder before each build, on each image it tests before any is published, &
+                                 on an earlier image that holds all three.
+                                   python3 -I -B Documentation/Build/hrconvert2-test-layers.py --image=hrconvert2:test
+  hrconvert2-test-refusals-cli.php
+                                 Reads every message that says something was refused for want of a sandbox, from
+                                 v4.5.1, every entry of ERROR_DESCRIPTIONS.txt for one, the errors the contract
+                                 lists for each sandbox profile, the language packs & the documents. Each must name
+                                 the one fix, & only an entry a setting, as a workaround & with what it exposes.
+                                 --list prints what it read.
+  hrconvert2-test-languages-cli.php
+                                 Reads every language pack of both interfaces as text, from v4.5.1, & loads none. A
+                                 pack may hold text in single quotes & the few statements each begins with, & whatever
+                                 else is in one fails, because it could run. Each must have every string the English
+                                 one has & keep what the page fills in, & the German ones must read as issue #191
+                                 corrected them. --before=TREE holds those to an earlier tree's as well.
   hrconvert2-test-config-cli.php Holds the config.php a release ships to the one the Engine writes, from v4.5.0.
   hrconvert2-test-requests-cli.php
                                  Holds what the core makes of a request, from v4.5.0: every input it acts on is
@@ -657,6 +691,7 @@ its own, to make a blend & to ask whether NumPy imports, & on the installation's
 that blend & an x3d of its own, with Python's shell calls replaced by a recorder that runs nothing.
 From v4.5.0, where --Virus Scanning-- is on, it writes the harmless text every scanner knows into a
 picture it uploaded itself, in its own session's folder, as a scanner that learned of a file later finds it.
+From v4.5.1, where a user may scan their own files, it uploads a file that holds that text as well.
 From v4.4.9 it reads the Preview program from its Preview pipeline as well, & runs it on an obj of
 its own with Freestyle turned on & with what it draws printed in its place, & reads the blender
 profile from its convertCore.php. It runs NumPy's version command as the installation's manifest
@@ -670,7 +705,8 @@ uploads nothing signed in. The drop in test's second part upgrades the installat
 the route INSTALLATION_INSTRUCTIONS gives from v4.4.6, & a fault planted in an installation is
 planted in its files until it is taken out, so run both only on an installation kept for testing.
 From v4.4.6 the planter keeps what each run printed, with the fault & with it taken out, in a
-folder of its own in /tmp.
+folder of its own in /tmp. The container test makes, stops & removes only the containers & volumes it
+named itself, & changes no image.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

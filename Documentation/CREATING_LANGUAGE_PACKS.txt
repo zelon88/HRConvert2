@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 This application is designed to provide a web-interface for converting file formats on a server for users of any web browser without authentication.
 
 FILE INFORMATION ...
-v3.7.0.
+v4.5.1.
 This plain text file describes the process for creating, formatting, and installing additional language packs into HRConvert2.
 
 HARDWARE REQUIREMENTS ...
@@ -113,6 +113,11 @@ The modular design of HRConvert2 is designed to make modifications easily transl
 If you are maintaining a branch of HRConvert2 and are focusing on a single language pack you can build your logic directly into the GUI pages themselves.
 Any language pack files that are not needed can be left blank after the opening PHP tag.
 To translate HRConvert2 into a new language, copy an existing language pack and translate the 'Languages/<LANGUAGE_CODE>/languageStrings.php' file into the desired language.
+A LANGUAGE PACK IS A PHP FILE THE APPLICATION RUNS. Read one that somebody else sent before you use it, & write every text in single quotes, because
+one in double quotes can run code. From v4.5.1 this reads every pack of a tree as text & runs none. It names whatever in a pack is not plain text, every
+string one lacks & every placeholder one lost:
+  php Documentation/Build/hrconvert2-test-languages-cli.php
+Run it from the root of the tree the pack was put in, before that tree is installed or served.
 To install a new language pack, place a folder named after a 2 digit ISO 639-1 language code into the 'Languages' subdirectory of the installation location.
 To enable or disable a language pack, update the --Supported Languages-- section of the config.php file.
 GUIs can utilize the icons and scripts in the default Resources directory or include their own.
@@ -228,6 +233,13 @@ fills in, so $Gui2Text263 is written to read correctly in that place, in whateve
 From v4.5.0 a pack carries $Gui2Text264 through $Gui2Text268, what the page tells a user where a file was refused, was
 not kept whole or was left out. Each carries {file}, the file's name, & $Gui2Text265 carries {limit} as well, a number from 127 up,
 so it is written to read correctly with one.
+From v4.5.1 a pack carries $Gui2Text269 through $Gui2Text273. $Gui2Text269 names the files a step passed on, as a virus scan
+passes on each file it scanned & did not find infected, & carries {step}, as $Gui2Text170 does. It stands where $Gui2Text170
+would, after $Gui2Text168 & among a preview's files, so the two are written alike. $Gui2Text270 is followed by the names of
+infected files. $Gui2Text271 & $Gui2Text272 say that this server could build no sandbox, so what a user asked for was refused, &
+what its administrator does about it, in a container & anywhere else. Each carries {errors}, one number or several with
+commas between them, & README.md & Bubblewrap are names, which stay as they are. $Gui2Text273 is followed by the names of files
+no scanner gave an answer on, which a workflow did not pass on. $Gui2Text240 is of those not scanned in full, so say the two apart.
 From v4.2.2 a pack carries $Gui2Text230 through $Gui2Text237, the staging box an administrator's page is offered.
 $Gui2Text234 is followed by the line root runs, so it ends where that line reads correctly after it. $Gui2Text235
 carries {name}, the name of the workflow an install takes the place of. root is the name of an account, & is never

@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 The HRProprietary Engine provides a coherent application environment. It is bundled with an application rather than installed beside one.
 
 FILE INFORMATION ...
-v3.8.3.
+v3.8.3ur.
 This plain text file describes resource rate limiting, how it works, and how to make use of it.
 
 HARDWARE REQUIREMENTS ...
@@ -170,9 +170,9 @@ worse than an honest uniform one. An administrator needing finer control has the
 ceiling table.
 
 An operation requests a budget before it begins, declaring a cost & an expected runtime. The
-request is refused when the runtime exceeds --Maximum Expected Runtime--, when the tracked worker
-count has reached --Maximum Concurrent Workers--, or when the remaining budget is smaller than
-the cost requested.
+request is refused when the tracked worker count has reached --Maximum Concurrent Workers--, or
+when the remaining budget is smaller than the cost requested. From HRConvert2 v4.5.1 it is never
+refused for its time. One that asks for more than --Maximum Expected Runtime-- is given that.
 
 EVERY REQUEST IS REFUSED WHILE 1% OR LESS OF THE USER NAMESPACES ARE FREE.
 Every sandbox is a user namespace, & the kernel refuses a new one once the web server account
@@ -251,11 +251,42 @@ until that manager keeps a quota for each owner.
 The Resource Manager scans its registry every --Worker Reap Interval-- seconds.
 
 A tracked worker is stale when its process no longer exists, which means it never sent its
-completion message, or when it has outlived its expected runtime plus --Worker Stale Grace
+completion message, or when it has outlived the time it was given plus --Worker Stale Grace
 Period--. A stale worker is handed to the Worker Manager to be ended & its budget is reclaimed.
 
-A conversion that needs longer may request an extension. An extension is granted up to
---Maximum Runtime Extensions-- times & never beyond --Maximum Expected Runtime--.
+EACH COMMAND AN OPERATION RUNS HAS A TIME OF ITS OWN, from HRConvert2 v4.5.1.
+An operation is given --Default Expected Runtime-- as it begins, for what it does itself. Before a
+command it asks the listener for as long as that command may take, which is its type's figure in
+--Maximum Per Conversion Runtime--. It asks as the command is built, again as it is run, because a
+pipeline may build several before it runs the first, & again before one is run a second time. Once
+the command has ended the operation has --Default Expected Runtime-- again, where less was left. A
+file taken into a session's work, or placed in the session, is given a second for each MiB of it
+where that is longer. So the listener ends no operation while the command it runs is within its
+type's figure, however many commands or attempts it makes & however many files its step holds. It
+still ends one that hangs between two commands.
+renewOperationBudget() asks. It is not an extension & is not counted as one. It is still one budget,
+so the job costs the server what it did, & the looking glass still tells how long it has run in all.
+Where the listener gives no answer the command has its type's figure, as it has without a listener.
+
+NO MORE IS GIVEN AT ONCE THAN --Maximum Expected Runtime--, which ships at 7200, as long as Video is
+allowed. Where an administrator's is less than a type's figure, a command of that type is limited to
+it & the grace period by its own timeout. So it is the command that ends, & what ran it says so,
+clears up after it & goes on. A worker the listener ends does none of that, & leaves its command
+running with nobody to wait for it.
+AN INSTALLATION v4.5.0 OR AN EARLIER RELEASE FILLED MAY KEEP 900, which was the default until then. Any
+one command is stopped after 16 minutes there, though Video, Archive, OCR & Scan are allowed more. Raise it
+in config.php to the longest time any type is allowed, & restart the listener, because a running one goes
+by what it read as it started.
+
+Until HRConvert2 v4.5.1 an operation had --Default Expected Runtime-- & the grace period in all, three
+minutes as shipped, & the listener ended it then whatever --Maximum Per Conversion Runtime-- allowed.
+A scan of a group, which is a scan for each file, was among them. Purple_Team NCR-0094 & NCR-0096.
+
+A worker may ask for more time on top of what it has. Such an extension is granted up to --Maximum
+Runtime Extensions-- times & never beyond --Maximum Expected Runtime--. Nothing here asks for one.
+
+NO SWEEP TAKES A SESSION WHILE AN OPERATION WORKS IN IT, however long it runs, from HRConvert2 v4.5.1.
+See --About What The Sweep Leaves-- in ABOUT_MANAGED_LOCATIONS.
 
 The grace period exists because a conversion that is merely slow must not be reaped. Keep it
 generous. A reaped conversion is a lost conversion.
@@ -566,13 +597,15 @@ The time limit, a ceiling or a crash can stop a converter part way through its f
 not the result. pipelineRetryIsDue() removes what such an attempt left before it decides whether
 to ask again, so a part is never offered, & a converter a ceiling killed is asked again rather than
 having its part kept. A pipeline that runs a command another way asks discardInterruptedOutput()
-itself. A converter the time limit stopped is warned of, naming --Maximum Per Conversion Runtime--,
-because only the operator can give a type more time, & --Maximum Fallback Runtime-- as well where a
-window was open.
+itself. A converter the time limit stopped is warned of, naming the setting that ended it, because
+only the operator can give a type more time, & --Maximum Fallback Runtime-- as well where a window
+was open.
 
-WITH RESOURCE AWARENESS ON, the listener also reaps a worker that outlives --Default Expected
-Runtime-- plus --Worker Stale Grace Period--. The reaper ends the worker, & the time limit still
-ends any command that worker left running.
+WITH RESOURCE AWARENESS ON, the listener also reaps a worker that outlives the time it was given. From
+HRConvert2 v4.5.1 each command is given its type's figure, so its own limit ends it before the
+listener would. A --Maximum Expected Runtime-- that is less than that figure holds a command of the
+type to it & --Worker Stale Grace Period--, & so it does one whose type has no limit. See --About
+Worker Lifecycle--.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

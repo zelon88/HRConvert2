@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 This application is designed to provide a web-interface for converting file formats on a server for users of any web browser without authentication.
 
 FILE INFORMATION ...
-v4.2.5.
+v4.5.1.
 This plain text file records every change HRConvert2 makes to its copy of the HRProprietary Engine, so the copies other applications carry can be reconciled with it.
 
 HARDWARE REQUIREMENTS ...
@@ -2320,4 +2320,369 @@ as canon's copies do.
 --Still HRConvert2's--
 
 What this section names, & nothing older. Canon's v5.2.1 holds what every section above lists, in its own words or in HRConvert2's.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--v4.5.1--
+
+WHERE A TOOL MAY WRITE, HOW LONG THE LISTENER LETS EACH COMMAND TAKE, WHAT A SWEEP LEAVES, WHAT A SCAN SAYS & WHAT COMES AFTER ONE, WHAT A SERVER THAT
+CAN BUILD NO SANDBOX DOES & SAYS, & WHAT AN INSTALL KEEPS OF THE INSTALLATION IT REPLACES, PURPLE_TEAM WO-0026. WHAT THE v4.5.0 SECTION NAMES IS STILL
+AHEAD OF CANON, & THESE ARE WITH IT. NO SETTING IS NEW. EACH CHANGE IS BACKWARD COMPATIBLE BUT THREE. A PIPELINE THAT HANDS A TOOL A FOLDER THE ENGINE DID
+NOT MAKE FOR THAT RUN IS REFUSED. A CONTAINER WHOSE config.php IS THIS RELEASE'S OWN REFUSES WHAT RUNS A TOOL WHERE IT CAN BUILD NO SANDBOX. A RELEASE'S
+OWN config.php IS NOT INSTALLED OVER AN INSTALLATION'S.
+
+  Resources/Kernel/kernel.php                           v5.2.1ur  a release that is not installed runs with the installation's settings, & which
+                                                                  config.php is one an administrator mounted
+  Resources/Engine/engine.php                           v5.2.1ur  the folders tools write in, how a file joins a session, streams, the time each command
+                                                                  is given, what holds a folder, the sweep, & what is said where no sandbox can be built
+  Resources/Engine/Cores/setupCore.php                  v5.1.8ur  an install keeps the installation's settings, & what an earlier one put aside, & uses a
+                                                                  config.php an administrator mounted
+  Resources/Engine/config-template.php                  v5.2.1ur  the comments of twelve more settings, --Require Sandbox On Docker--'s default, TRUE, &
+                                                                  --Maximum Expected Runtime--'s, 7200
+  Resources/Engine/Managers/resourceManager.php         v5.1.8ur  the listener's half of the time a command is given, & one warning
+  Resources/Engine/Managers/authenticationManager.php   v5.1.7ur  a signed in user's files are swept as a session is
+  Resources/Engine/Cores/workflowCore.php               v5.2.1ur  an operation that passes its files on, one that is stopped, a stream placed before
+                                                                  the next step, what a step was refused with, files no scanner answered on, & a worker
+                                                                  that holds its session
+  Resources/Engine/Cores/pipelineCore.php               v5.1.8ur  a folder for each attempt at a conversion, a time for each command, & what a scanner
+                                                                  says it read in part
+  Resources/Pipelines/Archive/pipeline.php              v5.1.8ur  a folder for each run
+  Resources/Pipelines/Archiver/pipeline.php             v5.1.8ur  the same, & an archive placed once it is whole
+  Resources/Pipelines/ClamAV/pipeline.php               v4.3.1ur  that it read a file in part, & that an archive is encrypted
+  Resources/Pipelines/Data/pipeline.php                 v5.1.7ur  no folder for a tool that writes nothing, & a time for each command as it is run
+  Resources/Pipelines/Drawing/pipeline.php              v5.1.8ur  a free name for the icon of a shape
+  Resources/Pipelines/Extractor/pipeline.php            v5.1.8ur  a folder for each run
+  Resources/Pipelines/Identify/pipeline.php             v5.1.7ur  no folder for a tool that writes nothing, & a report placed once it is whole
+  Resources/Pipelines/Image/pipeline.php                v5.1.8ur  one call, as the shared module takes it
+  Resources/Pipelines/LaTeX/pipeline.php                v5.1.7ur  a folder for each pass
+  Resources/Pipelines/Model/pipeline.php                v5.1.8ur  a folder for each of two tools
+  Resources/Pipelines/ModelBlender/pipeline.php         v5.1.7ur  a folder for each run
+  Resources/Pipelines/OCR/pipeline.php                  v5.1.8ur  a folder for each run, & a result placed once it is whole
+  Resources/Pipelines/PDF/pipeline.php                  v5.1.8ur  no folder for a tool that writes nothing
+  Resources/Pipelines/Preview/pipeline.php              v5.1.8ur  a folder for each run
+  Resources/Pipelines/SVG/pipeline.php                  v5.1.8ur  a new folder for Inkscape after Resvg
+  Resources/Pipelines/Scad/pipeline.php                 v5.2.1ur  the folder its own sandbox binds is handed by the Engine, & the seconds a render had
+  Resources/Pipelines/Scan/pipeline.php                 v5.1.8ur  which files passed, which no scanner answered on, & a scan that is told to end
+  Resources/Pipelines/ScanCore/pipeline.php             v5.1.8ur  a folder for each scan's log, & an archive ScanCore cannot read inside is never clean
+  Resources/Pipelines/ScanCore/pipelineConfig.php       v5.1.8ur  the shared module that makes it
+  Resources/Pipelines/Shared/archiveExtraction.php      v5.1.7ur  no folder for a listing, a time for each command as it is run, & 7-Zip left no handle
+  Resources/Pipelines/Shared/imageMagickDecoders.php    v5.1.8ur  no folder for a count of pages
+  Resources/Pipelines/Shared/workFolder.php             v5.1.7ur  a work folder the Engine makes
+  Resources/Pipelines/Stream/pipeline.php               v5.1.8ur  a comment
+  Resources/Pipelines/Trace/pipeline.php                v5.1.7ur  a folder for each of two tools
+  Resources/Pipelines/Audio/pipeline.php                v5.1.8ur, Document v5.1.8ur, Ebook v5.1.8ur, Email v5.1.7ur, Graph v5.1.7ur, Markup v5.1.7ur,
+    Metadata v5.1.8ur, Subtitle v5.1.8ur, Video v5.1.8ur & Shared/libreOffice.php v5.1.7ur, how the error of a refusal ends. So do those of every pipeline
+    above that runs a tool. Email, Graph, LaTeX & Markup name the setting that ended a tool as well
+  Documentation/Build/Tests/test_scans-cli.php          new, from HRConvert2 v4.5.1
+  Documentation/Build/Tests/test_tool_folders-cli.php   new, from HRConvert2 v4.5.1
+  Documentation/Build/Tests/test_no_sandbox-cli.php     new, from HRConvert2 v4.5.1
+  Documentation/Build/Tests/test_reinstall-cli.php      new, from HRConvert2 v4.5.1
+  Documentation/Build/Tests/test_sweeps-cli.php         new, from HRConvert2 v4.5.1
+  Documentation/Build/Tests/test_budgets-cli.php        new, from HRConvert2 v4.5.1
+  Documentation/Build/Tests/test_scanners-cli.php       new, from HRConvert2 v4.5.1
+  Documentation/Build/Tests/testtools-cli.php           new, from HRConvert2 v4.5.1, what five of these suites share
+  Documentation/Build/Tests/test_updater-cli.php        v5.1.8ur  Part 6, a config.php an earlier install put aside
+  Documentation/Build/Tests/testlib-cli.php             no stamp  liftToolFolders() & liftSandboxRefusals()
+  Documentation/Build/Tests/test_approvals-cli.php      v5.1.0ur, test_container v5.2.1ur, test_fallback v5.1.8ur, test_folders v5.1.7ur, test_gate v5.1.0ur,
+    test_identity v4.3.3ur, test_limits v5.0.0ur, test_outputs v5.1.7ur, test_pipeline_output v5.1.7ur, test_sandbox_root v5.1.6ur, test_session_files
+    v5.1.7ur & test_sessions v5.2.1ur, where they lift or look for a folder, or lift what says why a tool was refused
+  Documentation/Build/Tests/test_administration-cli.php v5.1.7ur, test_kernel v4.3.1ur & test_looking_glass v5.1.8ur, where they lift what holds a folder or
+    asks for a command's time, or have a job refused, which none is for its time any more
+  Documentation/Build/Tests/README.txt                  no stamp  the new suites' lines
+  Documentation/ABOUT_WORKFLOWS.txt                     v4.1.4ur  what a scan hands on, & what a status names, NotScanned among them
+  Documentation/ABOUT_AUTHENTICATION.txt                v4.2.0ur  a user's files are left while anything works in their folder
+  Documentation/ABOUT_ENGINE_CONTRACT.txt               v3.8.9ur  $EngineSandboxRefusals, $EngineOwnSandboxes, the one fix a refusal names, & how
+                                                                  $EngineSettingDefaults is written
+  Documentation/ABOUT_MANAGED_LOCATIONS.txt             v4.0.1ur  what an install & a container's start keep, & what the sweep leaves
+  Documentation/ABOUT_COMMAND_LINE_ARGUMENTS.txt        v3.7.8ur  the same, of -fp, --install-complete & -c
+  Documentation/ABOUT_NETWORK_ISOLATION.txt             v3.9.0ur  what each of the two settings costs where it is turned off
+  Documentation/ABOUT_PIPELINE_COMPONENTS.txt           v3.8.8ur  contracts 4j to 4q & 5d, what Scan finds, where a scanner writes, & which of the Pipeline
+                                                                  Core's error numbers are free
+  Documentation/ABOUT_MANAGERS.txt                      v3.8.8ur  who keeps a detached worker
+  Documentation/CREATING_CONVERSION_PIPELINES.txt       v3.8.8ur  where a new pipeline's tool may write, how its refusal ends, & how its command is
+                                                                  given its time
+  Documentation/ABOUT_RESOURCE_RATE_LIMITING.txt        v3.8.3ur  the time each command is given, & what an older figure shortens
+  Documentation/ABOUT_QUALITY_CONTROL.txt               v3.9.0ur  HRConvert2's own tools
+  Documentation/ERROR_DESCRIPTIONS.txt                  v3.9.7ur  when a refused extension & a failed scan are met, 507, 508, 4007, 28011, 34013 & 34014,
+                                                                  which are new, 34012 & 37001, which are retired, the warnings of a folder, of the sweep, of
+                                                                  a time limit & of a mounted config.php, what each of 30 refusals is put right by & whether a
+                                                                  setting releases it, & 28001
+
+ScanCore's own source, Resources/Pipelines/ScanCore/ScanCore, is canon's v5.2.1's to the byte.
+
+--A folder for each run of a tool--
+
+WHAT CHANGED. makeToolFolder() makes a folder for one run of one tool, handToolFolder() hands it to that run, once, & removeToolFolder() takes it away
+with whatever is in it. renewToolFolder() puts a new one at the same path, with what the names given it last name in it, for a command that names the
+folder & runs again. sandboxCommand() asks handToolFolder() for the folder its output path is in & refuses the command where the answer is no, on a host
+that can build no sandbox as well. The Engine knows a folder by having made it, so the session's, a shared one, one an earlier run was handed & one that
+holds another run's are each refused, & a warning says which it was. An empty output path mounts nothing a tool may write.
+noteToolFolder() holds a lock on each folder. What is left of them as a process ends goes by removeToolFoldersLeft(), & what a killed one left by
+sweepToolFolders(), which cleanDataLocation() asks, once toolFolderIsHeld() finds nobody holding the lock & no process that was started with the folder's
+name, & a minute has passed. toolFolderProcesses() & endToolFolderProcesses() find those processes & end them.
+runConversion() hands each pipeline a path in such a folder in the place of one in the session, judges what it leaves there & gives it to
+placeConvertedFile(). pipelineAttemptIsDue() & pipelineRetryIsDue() renew the folder before each attempt after the first. Where no folder can be made
+34013 says so, & no pipeline is tried. removeFailedAttempt(), removeAttemptPath() & listFolderNames() are gone, because a failed attempt goes with its
+folder, & so is 34012.
+A pipeline that runs more than one tool asks for a folder for each, inside the one makeSessionWorkFolder() gives it, & moves what the first made out as
+a plain file. One whose tool writes nothing passes an empty path. Audio, Document, Ebook, Email, Graph, Markup, Subtitle & Video did not change for it.
+watchArchiveExtraction() opens the file it unwraps a compressed tar into with e, so 7-Zip is left no handle on it, as the locks above are opened.
+
+WHY. Purple_Team NCR-0073, whose correction item 3 this is, by WO-0026 items 2 & 3. A converter that a crafted file took over could change every file of
+its user's session where 16 pipelines had it write: Archive, Archiver, Audio, Document, Drawing, Ebook, Email, Graph, Image, Markup, OCR, Stream, Subtitle,
+SVG, Trace & Video. LaTeX, Data, Model, Extractor, PDF, Preview & Identify gave two runs one folder, so the second found what the first had left.
+A 7-Zip that was taken over could write in the file a compressed tar is unwrapped into, past the size that is counted there. Canon's leaves it that too.
+
+WHAT SHOWS IT. test_tool_folders-cli.php. Its Parts 2 & 3 name those 16, & the runs that shared a folder, on v4.5.0. Its Part 5 plants the pipelines the
+Engine must refuse. Every stand-in looks for a file or a folder it was left a handle on, & 1.2 asks that of a program left three. test_fallback-cli.php's
+Part 6, for the dispatcher. F182 to F187, F191, F192 & F235 of hrconvert2-faults.txt.
+
+HOW TO TAKE IT. Take engine.php, the Pipeline Core, the shared modules & the library together. A pipeline of an application's own that has its tool write
+beside its input, in the session or in a folder it made itself is refused until it asks makeToolFolder(), as contracts 4m to 4p say. A suite that lifts
+sandboxCommand() or a pipeline lifts what makes a folder too, by liftToolFolders(). E46 & E47 of engine-faults.txt name text this takes out, & F41 & F42
+plant the same faults in what took its place.
+
+--A file joins a session once it is finished--
+
+WHAT CHANGED. Whatever a tool made is given its name in the session by placeSessionFile(), & by nothing else. Its third argument, FALSE where it is left
+out, says that a file has the name asked for or none. placeConvertedFile() is the Pipeline Core's use of it. Two kinds of output keep a file beside them &
+name it, a gltf its buffers & a shape of Dia's its icon. outputCompanionNames() says which, & each is placed first, under the name the output has for it.
+findCompanionName() finds that name free before the tool runs. 34014 says that a result could not be placed, & no other pipeline is tried after it.
+outputNameIsTaken() is the one question whether a name is free, for verifyFile(), findFreeOutputName() & placeSessionFile(). It says yes as well of a name
+holdSessionName() holds for a stream that is still being written. A listing leaves out a name that begins with a dot, as a copy being placed has.
+The Archiver places an archive once the last file is in it, & Identify & OCR what they wrote, from folders beside the session's.
+
+WHY. Purple_Team NCR-0073 & WO-0026 item 2. A file still being made was in the session's list, & could be downloaded in part or named in the next request.
+An archive operation that ended part way left the archive as far as it got. Dia wrote a shape's icon over a picture of the user's that had its name.
+
+WHAT SHOWS IT. test_tool_folders-cli.php's Part 2 looks at the session as each tool writes. test_fallback-cli.php's 6.4 to 6.13. test_session_files-cli.php's
+Part 5, whose 5.21a looks where Identify writes. test_outputs-cli.php's 2.3 & 2.3c. Part 11 of hrconvert2-test-e2e.py, with the tools themselves.
+F41, F55, F87, F100, F112, F114 & F188.
+
+HOW TO TAKE IT. With the entry above. An application's own core that writes a tool's result into the session hands it to placeSessionFile() instead, as
+HRConvert2's invokeScanOperation() does with a workflow's scan report, & one that looks for a free name itself asks outputNameIsTaken(), as its rename does.
+
+--Every stream is waited for--
+
+WHAT CHANGED. runConversion() keeps each process a pipeline hands back in $DetachedWorkers, with the folder it writes in, the name its file is to have, what
+holds that name & when it began, where an application's core kept the last one alone in $StreamPID & $StreamOutputPath, which are gone.
+finishDetachedWorkers() looks at each in turn until it ends, & finishDetachedWorker() places what it made & takes its folder away as it does. A web
+request asks it once its visitor has been answered, & a workflow before its next step, which is given the names the files were placed under. waitForStream()
+takes two more arguments, when the process began & how many seconds to watch it, & behaves as it did where they are left out. A stream whose request ends
+before that is ended with it. waitForHeldName() is what an application asks before it looks for a file a user names: it answers at once of any name but a
+running stream's, & of that once the file is there.
+
+WHY. The same two. A stream is placed once it is finished, so something has to wait for each. Until now a request that began several streams watched the
+last alone, & one that halted once it had begun one left it running until its own limit.
+
+WHAT SHOWS IT. test_tool_folders-cli.php's Part 4. F188, F189 & F190.
+
+HOW TO TAKE IT. With the two above. An application's convert() sets $WaitForStream where the sixth value is not 0, & keeps nothing more. Its
+downloadFiles() asks waitForHeldName() before verifyFile(), because PHP-FPM ends the answer that names a stream's file before the stream is over.
+
+--A folder for each scan's log--
+
+WHAT CHANGED. scanWithScanCore() has makeWorkFolder() make a folder for each path it scans, in the folder the application maps to
+ScannerScratchFolder, & hands ScanCore a log in it, so that folder is the sandbox's only writable mount. removeWorkFolder() takes it away once
+the scan has ended, however it ended, & with it any other log ScanCore began there. The pipeline declares workFolder.php. Its messages & its
+command are as they were, but for one skip, where no folder can be made, & so are its answers but of an archive, which has a section below.
+
+WHY. Purple_Team NCR-0090. The log was made in ScannerScratchFolder itself, which HRConvert2 maps to the session's temporary folder. The work
+folders of the session's conversions are made there too, so a ScanCore that a hostile file had taken over could put something else in the
+place of one. ClamAV's pipeline has had a folder of its own.
+
+WHAT SHOWS IT. test_scans-cli.php's Part 2, & test_session_files-cli.php's 5.34 & 5.35, of a scan that ends as it should & of one that does not.
+F171 & F172.
+
+HOW TO TAKE IT. Take the pipeline & its declaration. An application that carries ScanCore carries workFolder.php then, & its contract pins it.
+HRConvert2's does already.
+
+--Every command has a time of its own--
+
+WHAT CHANGED. An operation asks the listener for the time each command may take, just before it runs it. renewOperationBudget() asks: for so many seconds from
+now, where fewer are left, or for all that may be given at once, --Maximum Expected Runtime--, where a command may take longer or has no limit. It returns
+the seconds the listener lets the operation run on, with --Worker Stale Grace Period--, or 0 where nothing holds it, as in an operation without a budget.
+limitCommand() asks through budgetCommandRuntime() as it builds a command, & holds a command that may take longer than that to what was given, by its own
+timeout, so it is the command that ends then & not its worker. renewCommandTime() asks again as a command is run, because the Data pipeline builds all of its
+commands before it runs the first. runPipelineCommand(), runInWorkFolder(), dataRunCommand(), identifyRunCommand(), runArchiveListing() &
+watchArchiveExtraction() call it, & renewToolFolder() asks before a command is run a second time. runVirusScan() asks for --Default Expected Runtime-- once a
+scan has ended, & runPipelineCommand() once any command has. verifyFile() & placeSessionFile() ask for copyingRuntime(), a second for each MiB of a file.
+describeRuntimeLimit() & lastCommandLimit() say which setting ended a command, for the log.
+The message is the runtime extension's with CountFromNow in it, which requestRuntimeExtension() takes as a third argument, FALSE where it is left out.
+renewTrackedWorker() is the Resource Manager's answer: the worker's expected runtime becomes what it has run & what it asked, & never less than it was. Its
+start & its extensions are as they were, so findStaleWorkers() & the looking glass did not change. evaluateBudgetRequest() refuses nothing for its time any
+more, & registerTrackedWorker() gives what asks for too much what may be given. No answer from the listener counts as time granted, as it always has.
+--Maximum Expected Runtime-- ships at 7200, as Video is allowed, where it was 900. The words of six settings say how they bound each other.
+
+WHY. Purple_Team NCR-0094 & NCR-0096. A worker was ended once it outlived --Default Expected Runtime-- & --Worker Stale Grace Period--, three minutes as
+shipped, whatever --Maximum Per Conversion Runtime-- allowed the command it ran. So a video, an archive, OCR or a scan of a group was ended part way, a
+workflow ended as interrupted, & the command ran on with nobody to wait for it, because a worker that is ended clears nothing up.
+
+WHAT SHOWS IT. test_budgets-cli.php: thousands of operations of commands chosen at random against the listener's own answers, then a conversion of every kind, an
+archive, OCR, a scan & a workflow's steps with the listener running, each made to take nearly as long as its type is allowed, & Part 6 with the figures as
+shipped. test_scans-cli.php's Parts 3, 5 & 7, & its 4.12.
+
+HOW TO TAKE IT. Take the functions above, the pipelines & shared modules that call renewCommandTime(), the manager's branch, & the template's words & figure
+together. A listener that was not started again reads the message as an extension, & ends a worker as before. An installation keeps the figure its config.php
+has, so each application tells its administrators to raise a 900. A pipeline of an application's own that runs a command itself calls renewCommandTime()
+before it, or has what is left of the time it was built with.
+
+--A folder is held while something works in it--
+
+WHAT CHANGED. holdFolder() holds a folder by a lock on an empty file beside it, which folderHoldPath() names, .held- & the folder's whole name. Those who work in
+a folder share its lock, & a sweep asks for it alone & waits for nobody. letGoOfFolder() lets go, & the kernel does as a process ends. holdSessionFolders()
+holds both folders of a session, for prepareWebRequest() & for a workflow's worker, & waits a minute at most for a sweep that has one. noteToolFolder() holds a
+tool's folder the same way, where it held a lock on the folder itself, which servers that share a data location never saw.
+sweepSession() is the part of cleanDataLocation() that takes one session: once it is old enough & nobody holds it, & its age is read again then.
+openFolderTree() opens what the account sweeping made & closed, & namesLeftIn() names what it could not take, once in each --File Deletion Age Threshold--.
+The Authentication Manager's expireAccountFiles() holds a signed in user's folder alone in the same way while it removes what is too old in it, & leaves it for
+the next sweep where something works there. Every place a sweep, a listing or verifyRequiredDirs() reads a folder carries on where it is gone or cannot
+be read. An age of 0, which only -c now asks for, takes a session that is held as well.
+Where a filesystem takes no such lock nothing is known to be held, & a folder's age decides alone, as it did.
+
+WHY. Purple_Team NCR-0095, NCR-0100 & NCR-0102. Requests that swept one expired session at once found files & folders another had just removed, & ended with a
+fatal error. An upload into a session that was being swept was lost. A folder the sweep could not open ended every request. A session was swept by its age while
+a conversion or a workflow still ran in it, which the times above made reachable as shipped.
+
+WHAT SHOWS IT. test_sweeps-cli.php, over HTTP, with many requests at once & with an operation that runs longer than the threshold. Part 6 of test_budgets-cli.php.
+
+HOW TO TAKE IT. Take engine.php, the Workflow Core & the Authentication Manager together. An application's own core that works in a session outside a web request
+calls holdSessionFolders() first, & one that makes a folder a sweep may find beside its sessions calls holdFolder(). A listing of a day's folder now holds names
+that begin .held-, so a reader of one leaves out a name that begins with a dot, as cleanDataLocation() does.
+
+--An operation that passes its files on--
+
+WHAT CHANGED. An operation's entry may say Passes, TRUE. The steps after it take the files it names in Passed, of those it was handed, & not what
+it made, which is still in Produced. Kept counts them. A preview & the builder's list say Passes. What it takes is known to a preview where its
+inputs are, & a step that takes what it passed once those files were consumed is refused, as one that takes the files themselves is.
+What an operation found may hold Infected as well, & the status names those files beside Suspicious & Incomplete. workflowMustEnd() is new: an
+operation that works through many files in one call asks it before each, & where it answers stopped or runtime ends there & answers the word as
+its Halt. A Halt of stopped ends a workflow as stopped. filesFoundBy() reads each of the lists, where two lines did.
+In the Scan pipeline, userScanWithScanner() returns the files it reached a verdict on, those it gave no answer on & why it ended early, as its last three
+values, & what scanSelection() finds holds Infected, Passed, NotScanned & Ended. A file no scanner gave an answer on is in NotScanned, which the status has
+too, & the Workflow Core passes none of those on, whatever Passed says. Where one scanner answered & another did not, the answer decides. One a scanner named
+infected before it failed is reported as infected, where the report said that it could not be scanned.
+A scanner's verdict may hold ReadInPart, which cleanScanVerdicts() keeps, TRUE where the scanner read some of the path before a limit of its own
+stopped it. ClamAV's pipeline says it. Its scan is still one that did not complete, so an upload is answered as before, & the Scan pipeline reports the
+file as one not scanned in full, which passes, where it said that no verdict was reached.
+ClamAV's pipeline has it name an encrypted archive, by --alert-encrypted-archive, & reports one as incomplete, as ScanCore's reports an encrypted zip, so what
+passes, what is kept & what is converted is the same whichever of the two ran. ClamAV reads no rar without libclamunrar, & calls one clean there still. What
+ScanCore cannot read has the next section. ClamAV names one thing in a file & no more, so where that is encryption alone runClamAV() runs it once more without
+the option, & what it says then decides. So a file it called infected before it still does.
+
+WHY. Purple_Team NCR-0094 & NCR-0097. A step after a scan was given the scan's report & none of the files, a group's infected file was not named, & a stop
+waited for a whole group. ClamAV alone called an encrypted zip clean, where ScanCore said that it could not read it, & any other encrypted archive too.
+
+WHAT SHOWS IT. test_scans-cli.php's Parts 4 & 6, & test_scanners-cli.php, with ClamAV & ScanCore themselves.
+
+HOW TO TAKE IT. Take the core, both pipelines & the documents. No operation passes its files on until its application says so, & HRConvert2's entry for
+Scan does, in applicationOperations(). Its invokeScanOperation() & userVirusScan() hand the lists over. An interface that draws the Workflows
+panel hands it three more words, as CREATING_GUIS.txt says. A workflow that scans & then deletes what the scan handed on deleted the report until now, &
+deletes the files scanned from here, which the preview & the page name first.
+
+--What ScanCore cannot read inside--
+
+WHAT CHANGED. unopenedArchiveKind(), in ScanCore's pipeline, knows each kind of archive HRConvert2 opens & ScanCore cannot, by the bytes it begins with or has
+at one place, & never by its name. unopenedArchiveLines() asks it of each file ScanCore was handed, & of each below it where that is a folder, & writes a line
+for each it knows, 100 at most, as ScanCore's own Incomplete line is written, which says what it is & to convert it to a zip. A verdict of clean is then
+incomplete. Infected & suspicious stay as they are, with the line beside them. A file whose first bytes cannot be read has a line too. ScanCore's source, its
+command & its log are as they were. An archive inside one ScanCore opens, & one that unpacks itself, are still not named, because only ScanCore sees the first
+& the second is a program.
+
+WHY. Purple_Team NCR-0097. ScanCore opens a zip, a gzip & a tar, & says of a bzip2 that it is not read. It read any other archive as one file & said nothing of
+what was inside, so an infected file in a 7z, a rar or an iso was called clean, encrypted or not.
+
+WHAT SHOWS IT. test_session_files-cli.php's 5.36 to 5.40, for each kind & for what only begins like one. test_scanners-cli.php, with ScanCore itself: one
+archive of every kind HRConvert2 opens, & a workflow that makes a zip of one & finds what was in it. F236 to F238.
+
+HOW TO TAKE IT. Take the pipeline. Nothing else calls either function, & every answer it gives is of a kind it gave before, so nothing that reads one changes.
+A user's file that was clean until now is named as not scanned in full where it is such an archive, by every application that scans by this pipeline. An
+application that opens a kind no mark here knows adds its mark. The day ScanCore opens one of them, or says itself that it does not, its mark goes.
+
+--A server that can build no sandbox--
+
+WHAT CHANGED. --Require Sandbox On Docker-- ships TRUE, as --Require Sandbox-- has. An installation keeps what its config.php sets, so a container v4.5.0
+filled keeps FALSE. The comments of both say what turning one off costs, & those of --Throw Sandbox Warning-- & --Allow Unprivileged Namespaces-- no longer
+offer it as a way out.
+describeSandboxFix() is the one sentence every refusal ends with: in a container describeContainerSandbox()'s, which names README.md & the options, &
+anywhere else that Bubblewrap is installed or repaired as README.md says. describeSandboxCost() is what is said wherever a tool may run without one.
+sandboxCommand()'s warnings use both, & never name a setting. sandboxWasRefused() says whether the last command was refused for that.
+A pipeline ends the error it raises there with answerSandboxRefusal(NUMBER), which gives the sentence & keeps the number. takeSandboxRefusals() hands the
+numbers over once, to an entry point, which tells its page, or to the Workflow Core, whose status holds them in RefusedAs, beside InContainer.
+The contract's $EngineSandboxRefusals lists, for each sandbox profile, the errors its tool is refused with. sandboxRefusalNumbers() gathers those that are
+refused as the settings stand, & -v prints them beside Sandbox required, & the fix beside Sandbox. Its $EngineOwnSandboxes names a profile whose pipeline
+builds a sandbox of its own & refuses by itself, & sandboxRequiredProfiles() names it with those that set RequireSandbox. No profile holds either, because a
+dependency is approved under its profile. The environment check, the listener's two warnings, -fp & a fetch end with the same sentence.
+Every entry of ERROR_DESCRIPTIONS.txt for such a refusal says the fix & then one of three things: that no setting releases it, that one does & what that
+exposes, or which part of it one releases.
+
+WHY. Purple_Team WO-0026 & MN-0027. A container started without its options ran what it could without a sandbox, with one warning in a log, & the warning for
+one that refused named the setting that turns the refusal off as if that were a fix.
+
+WHAT SHOWS IT. test_no_sandbox-cli.php asks for everything a tool is run for on a server & in a container where none can be built, & holds each error's entry
+to what the code did. hrconvert2-test-refusals-cli.php, HRConvert2's own, reads every message, entry & document. test_container-cli.php's Part 4 as before.
+
+HOW TO TAKE IT. Take engine.php, the two Engine files that warn, the template, every pipeline that runs a tool & ERROR_DESCRIPTIONS.txt together. Each
+application sets both lists in its contract, calls takeSandboxRefusals() where it answers a page, & gives its page the words.
+HRConvert2 writes a line of kind no-sandbox-container or no-sandbox for its interfaces, as ABOUT_REST_API.txt says. Its README.md must say how a container is
+started, because the sentence sends an administrator there. An application whose container cannot build a sandbox as it is documented fixes that first.
+E192 & E193 of engine-faults.txt name text this takes out. HRConvert2's own list plants the same two faults in what took its place.
+
+--What an install keeps--
+
+WHAT CHANGED. Where there is an installation, installApplicationTree() gives a release that installation's settings before it is put in place.
+keepInstalledConfig() does it by mergeConfigFile(), the rule -u keeps them by, so a value is kept, a setting the release adds takes its default, & a list that
+is not as the release ships it goes back & is named. treesHoldOneRelease() finds the release that is installed already, whose config.php goes across whole, as
+one a release did not bring does. PHP then loads both files. Where either cannot be loaded, or $EnableAuthentication, $AllowAnonymousVisitors or
+$AllowRegistration reads otherwise than it did, nothing is installed. loadConfigSettings() has root load a file no other account could have changed.
+adoptInstalledSettings(), in the kernel, has a release that is not installed run with those settings from the first request, because one unpacked over the
+hosted location is served from there until -fp ends. installationServedFrom() finds the installation by the loader or the web server's configuration, &
+installationInDataLocation() where an install was stopped half way. A browser is refused with 28011 where the settings cannot be read, & a command warns.
+$InstalledConfigFile & $InstalledConfigNotice say what was found, to -v, --config, --install-complete & -fp, which leaves such a release whole.
+keepSetAsideConfig() keeps a config.php that is only in Last-Installed-Version before anything replaces that folder, as config-<date & time>.php in the
+Engine's folder of the data location, root's & 0600, & describeSetAsideConfig() says what it sets otherwise. An update asks it as well.
+handOverToApplication() prints what was done. It does not install a release whose config.php names another data location than the one that is served.
+completeCarriedConfig() is the part of updateApplication() that has a release add the settings it needs, for both. removeHostedCopies() takes away the
+config.php a release brought where it is the one that release ships, which configIsTheReleases() says.
+A config.php an administrator mounted over a container image's & changed is used in the place of the installation's, as every release has used it.
+configIsTheAdministrators(), in the kernel, says which is one: in a container alone, where fileIsMountedOver() finds the file mounted &
+configHoldsTheDefaults() finds a statement in it that is not the release's default, as assignedStatements() reads both without running either. The kernel names
+it in $MountedConfigFile & adopts no other. installApplicationTree() installs the release with it & keeps the one it replaces, & mountedConfigNote() notes its
+sum, so that takeMountedConfig() finds, as a container is started again, whether it was changed on the host since, & gives the installation it then.
+
+WHY. Purple_Team NCR-0098 & NCR-0101. An install put the release's own config.php in place, so installing a whole release over a server, & replacing a
+container, which installs one, turned authentication off & let anybody in & register. The administrator's file was left in Last-Installed-Version, & the
+next install or update removed it.
+
+WHAT SHOWS IT. test_reinstall-cli.php, on a server & with a mounted file, & test_updater-cli.php's Part 6. hrconvert2-test-container.py, HRConvert2's own,
+with Docker itself.
+
+HOW TO TAKE IT. Take the kernel & the Setup Core together, & the lines of engine.php that read the three globals. installApplicationTree() returns four values
+now. An application whose release ships no config.php, as HRCloud3's, meets none of the merge, & has the rest. A container's start needs no change, because
+it runs -fp. An application's $EngineSettingDefaults must give each default as one string of PHP, as HRConvert2's does, or a mounted config.php that sets
+nothing of its own is taken for its administrator's. E6 of engine-faults.txt names text this moves, & HRConvert2's own list plants the same fault where it is now.
+
+--The suites--
+
+WHAT CHANGED. test_scans-cli.php is new, & holds the three that are about scans in an installation it makes, with a stand-in where ScanCore was.
+test_session_files-cli.php's 5.34 & 5.35 hold that nothing is left where a scanner works, 5.36 to 5.40 what ScanCore cannot read inside, & its stand-in for
+userVirusScan() answers with eleven values. test_outputs-cli.php's Tesseract leaves its link a folder above the one it is given, where OCR writes the text.
+test_tool_folders-cli.php is new, & holds the first three in an installation it makes, with a stand-in for every tool. It fails where a pipeline that runs a
+tool has no request in it, so one that is added is given one. liftToolFolders() of testlib-cli.php lifts what makes a folder, & says whether the tree has it.
+Twelve suites ask it, or look for a folder where one is now, & each still runs on a tree from before.
+test_no_sandbox-cli.php is new, & asks for the same with a Bubblewrap that refuses. What it shares with test_tool_folders-cli.php is in testtools-cli.php,
+& test_scanners-cli.php, test_sweeps-cli.php & test_budgets-cli.php take it from there too.
+test_fallback-cli.php's 8.4 is new, & holds a pair no pipeline converts to the family's last, REL-HRConvert2-v4.5.0 finding 4, which its 8.3 could not see.
+test_reinstall-cli.php is new, & installs one release over another. test_sweeps-cli.php, test_budgets-cli.php & test_scanners-cli.php are new, & hold the
+two sections on time & on what holds a folder, & what the scanners themselves say. liftBudgetRequests() & liftFolderHolds() of testlib-cli.php lift what those
+two sections add, for every suite that lifts what calls it. liftSandboxRefusals() lifts what says why a tool was refused, for the six suites that lift
+sandboxCommand() or a pipeline that ends its error so.
+
+WHY. No suite ran a workflow, & the stand-ins for a scanner stood in for its sandbox as well. None ran every pipeline's tool where it could be seen what the
+tool could reach.
+
+HOW TO TAKE IT. Copy them & the README's lines. test_scans-cli.php holds an application that takes no request to scan a file, or none to run a
+workflow, to that alone, & test_tool_folders-cli.php & test_no_sandbox-cli.php one that takes none to convert a file. test_reinstall-cli.php does the same with
+one that ships no config.php. test_budgets-cli.php runs with the figures as shipped where HRP_SHIPPED_FIGURES is 1, which takes about 20 minutes, & with every
+time cut short where it is not.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

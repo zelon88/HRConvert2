@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.1.8.
+// / v5.1.8ur.
 // / The Preview pipeline, from v5.1.7. pipelineCore.php loads it only to dispatch a Preview operation.
 // / Error block 9200 through 9219 belongs to this pipeline.
 // / It declares the Blender shared module, which Pipeline Core loads before it.
@@ -138,7 +138,7 @@ PYTHON;
 // / The gate judges the copy first, where the pipeline names a program for its format, & Blender reads what the gate passed or the copy
 // / it wrote. A model the gate refused, or could not judge, is not drawn, & the Gate Core has said why.
 // / Where Workbench draws nothing, as where Mesa is missing, Cycles draws the picture instead, with a warning, because a subsystem that
-// / can fall back falls back before it errors.
+// / can fall back falls back before it errors. It is given a new folder to write in, from HRConvert2 v4.5.1.
 // / Blender runs through runPipelineCommand(), so a picture a run the time limit stopped or a signal ended left is removed by
 // / discardInterruptedOutput() before it can be placed.
 // / The folder is one makeSessionWorkFolder() makes beside the session's & removeWorkFolder() takes away, from v5.1.7, whatever happened in it.
@@ -148,14 +148,14 @@ function previewOneModel($blenderBinary, $verifiedCopy, $fileExtension, $picture
   $PictureWasPlaced = $PreviewErrors = FALSE;
   $PlacedName = '';
   $stagingFolder = $inFolder = $outFolder = $stagedInput = $readPath = $pictureOutput = $previewCommand = $returnData = $toolSaid = $gateOutcome = $gateFolder = $usedRenderer = '';
-  $folderWasMade = $foldersAreMade = $sandboxIsAvailable = $nameWasRefused = $inputIsReady = FALSE;
+  $folderWasMade = $outWasMade = $foldersAreMade = $sandboxIsAvailable = $nameWasRefused = $inputIsReady = FALSE;
   $exitStatus = 0;
   list ($folderWasMade, $stagingFolder) = makeSessionWorkFolder('preview');
   $inFolder = $stagingFolder.$DirSep.'in';
-  $outFolder = $stagingFolder.$DirSep.'out';
+  if ($folderWasMade) list ($outWasMade, $outFolder) = makeToolFolder($stagingFolder, 'out');
   $stagedInput = $inFolder.$DirSep.'input.'.$fileExtension;
   $pictureOutput = $outFolder.$DirSep.'picture.'.$pictureFormat;
-  $foldersAreMade = ($folderWasMade && @mkdir($inFolder, 0700) && @mkdir($outFolder, 0700));
+  $foldersAreMade = ($outWasMade && @mkdir($inFolder, 0700));
   if (!$foldersAreMade or !copyFileWithoutFollowing((string)$verifiedCopy, $stagedInput, 0666 & ~umask())[0]) {
     $PreviewErrors = TRUE;
     errorEntry('A folder to draw '.$pictureName.' in could not be made, so no picture was drawn!', 9204, FALSE); }
@@ -166,12 +166,14 @@ function previewOneModel($blenderBinary, $verifiedCopy, $fileExtension, $picture
   // / Workbench is asked first where it was asked for, & Cycles where Workbench drew nothing.
   foreach (($rendererName === 'workbench' ? array('workbench', 'cycles') : array('cycles')) as $usedRenderer) {
     if (!$inputIsReady or is_file($pictureOutput)) break;
-    if ($usedRenderer === 'cycles' && $rendererName === 'workbench') warningEntry('Workbench drew no picture of '.$pictureName.', so Cycles drew it instead.');
+    if ($usedRenderer === 'cycles' && $rendererName === 'workbench') {
+      if (!renewToolFolder($outFolder)) break;
+      warningEntry('Workbench drew no picture of '.$pictureName.', so Cycles drew it instead.'); }
     $previewCommand = buildBlenderCommand($blenderBinary, blenderSceneProgram().PHP_EOL.blenderPreviewProgram(), array($readPath, $pictureOutput, $usedRenderer, $pictureFormat));
     list ($sandboxIsAvailable, $previewCommand) = sandboxCommand($previewCommand, $readPath, $pictureOutput, FALSE, 'blender');
     if (!$sandboxIsAvailable) {
       $PreviewErrors = TRUE;
-      errorEntry('Bubblewrap is missing or non functional, so no picture can be drawn in isolation!', 9205, FALSE);
+      errorEntry('Bubblewrap is missing or non functional, so no picture can be drawn in isolation! '.answerSandboxRefusal(9205), 9205, FALSE);
       break; }
     list ($returnData, $exitStatus) = runPipelineCommand($previewCommand);
     discardInterruptedOutput($pictureOutput, $exitStatus);
@@ -194,7 +196,7 @@ function previewOneModel($blenderBinary, $verifiedCopy, $fileExtension, $picture
   if ($gateFolder !== '') removeGateFolder($gateFolder);
   if ($folderWasMade) removeWorkFolder($stagingFolder);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $stagingFolder, $inFolder, $outFolder, $stagedInput, $readPath, $pictureOutput, $previewCommand, $returnData, $toolSaid, $gateOutcome, $gateFolder, $usedRenderer, $folderWasMade, $foldersAreMade, $sandboxIsAvailable, $nameWasRefused, $inputIsReady, $exitStatus, $blenderBinary, $verifiedCopy, $fileExtension, $pictureName, $pictureFormat, $rendererName);
+  purgeSensitiveMemory($EnableMemoryProtection, $stagingFolder, $inFolder, $outFolder, $stagedInput, $readPath, $pictureOutput, $previewCommand, $returnData, $toolSaid, $gateOutcome, $gateFolder, $usedRenderer, $folderWasMade, $outWasMade, $foldersAreMade, $sandboxIsAvailable, $nameWasRefused, $inputIsReady, $exitStatus, $blenderBinary, $verifiedCopy, $fileExtension, $pictureName, $pictureFormat, $rendererName);
   return array($PictureWasPlaced, $PlacedName, $PreviewErrors); }
 // / -----------------------------------------------------------------------------------
 

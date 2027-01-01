@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v4.5.0.
+// / v4.5.1.
 // / This file tests what the core makes of a request, without a web server.
 // /
 // / Part 1  Every input the core acts on is in the one list of requests that are answered without a page. The core draws a page for a
@@ -207,9 +207,9 @@ if (lift('Resources/Engine/engine.php', 'takeFilesLeftOut') && lift($core, 'left
 else check('4.3 the core has a line that names a file an operation left out', FALSE);
 // / An interface tells its user nothing of a kind its page has no words for, so each page that lists files has words for each a reply may hold.
 foreach ((array)glob('UI/*/convertGui2.php') as $pagePath) {
-  preg_match('/\'refusalText\' => array\((.*?)\)\)\); \?>/', (string)@file_get_contents($pagePath), $wordsFound);
+  preg_match('/\'refusalText\' => array\((.*?)\)\)\); \?>/s', (string)@file_get_contents($pagePath), $wordsFound);
   preg_match_all('/\'([a-z-]+)\' => \$Gui2Text[0-9]+/', $wordsFound[1] ?? '', $kindsFound);
-  check('4.5 '.$pagePath.' has words for each', array_diff(array('infected', 'too-many', 'too-large', 'cut-short', 'left-out'), $kindsFound[1]) === array(), implode(', ', $kindsFound[1])); }
+  check('4.5 '.$pagePath.' has words for each', array_diff(array('infected', 'too-many', 'too-large', 'cut-short', 'left-out', 'no-sandbox-container', 'no-sandbox'), $kindsFound[1]) === array(), implode(', ', $kindsFound[1])); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

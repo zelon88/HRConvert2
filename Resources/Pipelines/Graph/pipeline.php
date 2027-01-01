@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.1.7.
+// / v5.1.7ur.
 // / The Graph pipeline's converter. pipelineCore.php loads it only to dispatch a Graph conversion.
 // / Error block 49000 through 49004 belongs to this pipeline.
 // / Graphviz comes from verifiedToolPath().
@@ -88,6 +88,7 @@ function convertGraph($pathname, $newPathname, $extension) {
   $commandOutput = $graphvizEnvironment = array();
   $exitStatus = -1;
   $stopper = $timeoutSeconds = 0;
+  $limitSetting = '';
   $sleepTime = $SleepTimer;
   $graphvizFormat = graphFormatName(pathinfo((string)$pathname, PATHINFO_EXTENSION), $extension);
   // / Locate & verify Graphviz. A path is returned only when both succeeded.
@@ -105,7 +106,7 @@ function convertGraph($pathname, $newPathname, $extension) {
     list ($commandMayRun, $graphvizCommand) = sandboxCommand($graphvizCommand, $pathname, $newPathname, FALSE, 'graphviz', '', $graphvizEnvironment);
     if (!$commandMayRun) {
       $ConversionErrors = TRUE;
-      errorEntry('Bubblewrap is missing or non functional, so this graph cannot be isolated!', 49002, FALSE); }
+      errorEntry('Bubblewrap is missing or non functional, so this graph cannot be isolated! '.answerSandboxRefusal(49002), 49002, FALSE); }
     else {
       if ($Verbose) logEntry('Drawing a graph.');
       // / Attempt the conversion, & stop at the first attempt that leaves a file. From v5.1.7 a converter that ran to its end
@@ -130,8 +131,8 @@ function convertGraph($pathname, $newPathname, $extension) {
       if ($fileWasRefused) warningEntry('A graph named an image or a shape file, which was left out, because the Graph pipeline reads no file but the graph.');
       if ($timedOut) {
         $ConversionErrors = TRUE;
-        list (, $timeoutSeconds) = resolveConversionRuntime('graphviz');
-        errorEntry('The graph converter was stopped after '.$timeoutSeconds.' seconds, as --Maximum Per Conversion Runtime-- allows!', 49004, FALSE); }
+        list ($timeoutSeconds, $limitSetting) = lastCommandLimit();
+        errorEntry('The graph converter was stopped after '.$timeoutSeconds.' seconds, as '.$limitSetting.' allows!', 49004, FALSE); }
       // / Every attempt was made & none left a file. Why Graphviz stopped is said with the failure.
       else if (!file_exists($newPathname)) {
         $ConversionErrors = TRUE;
@@ -140,7 +141,7 @@ function convertGraph($pathname, $newPathname, $extension) {
       // / The output file is the only verdict on whether the conversion produced anything.
       if (!$timedOut && file_exists($newPathname)) $ConversionSuccess = TRUE; } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $commandMayRun, $timedOut, $fileWasRefused, $graphvizBinary, $graphvizFormat, $graphvizCommand, $firstError, $outputLine, $commandOutput, $graphvizEnvironment, $exitStatus, $stopper, $sleepTime, $timeoutSeconds, $pathname);
+  purgeSensitiveMemory($EnableMemoryProtection, $commandMayRun, $timedOut, $fileWasRefused, $graphvizBinary, $graphvizFormat, $graphvizCommand, $firstError, $outputLine, $commandOutput, $graphvizEnvironment, $exitStatus, $stopper, $sleepTime, $timeoutSeconds, $limitSetting, $pathname);
   return array($ConversionSuccess, $ConversionErrors, $newPathname, $extension, $OutputFilename, $WorkerPID); }
 // / -----------------------------------------------------------------------------------
 

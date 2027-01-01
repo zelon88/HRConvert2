@@ -7,14 +7,15 @@
 # https://www.gnu.org/licenses/gpl-3.0.html
 #
 # File Information ...
-# v4.5.0.
+# v4.5.1.
 # The faults HRConvert2's own tools are calibrated with, declared so that anybody plants the same faults & sees the same
 # failures. Documentation/Build/hrconvert2-plant-faults.py plants them, one at a time, & says whether each was caught.
 # Purple_Team NCR-0010 asked for this list, because a fault planter is the reference every calibration rests on.
 #
 # Each fault begins FAULT <name> & holds these fields, one to a line. \n in Find or Replace is a line break.
 #   Tool       The tool that must catch it, by its register ID in Purple_Team's TR-HRConvert2 & its file.
-#   Measures   What the fault breaks, in a few words.
+#   Measures   What the fault breaks, in a few words. Where v4.5.1 changed the text one of canon's faults in engine-faults.txt is planted in, that one is refused on this
+#              tree, & the fault here that breaks the same thing names it.
 #   Where      tree, the default, planted in a copy of the tree. installed, planted in the Application folder of an installation
 #              kept for testing, or hosted, planted in its hosted folder. Each is written back as it was afterwards.
 #   Needs      Programs the tool needs. A fault whose programs this machine lacks is skipped.
@@ -442,19 +443,19 @@ Expect: FAIL  test_fallback
 
 FAULT F41
 Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
-Measures: a failed gltf's buffers are left beside the user's files
+Measures: a gltf that could not be placed leaves its buffers beside the user's files, as canon's E46
 File: Resources/Engine/Cores/pipelineCore.php
-Find:     if (strtolower(pathinfo($attemptPath, PATHINFO_EXTENSION)) === 'gltf') foreach (gltfBufferNames($attemptPath) as $bufferName) {
-Replace:     if (FALSE) foreach (gltfBufferNames($attemptPath) as $bufferName) {
+Find:   if (!$FileWasPlaced) foreach ($placedCompanions as $placedCompanion) @unlink($ConvertDir.$placedCompanion);\n
+Replace:
 Run: bash Documentation/Build/hrconvert2-run-suites.sh test_fallback
 Expect: FAIL  test_fallback
 
 FAULT F42
 Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
-Measures: nothing a failed attempt wrote is removed, so the next pipeline is handed a path that holds it
+Measures: nothing a failed attempt wrote is removed as the next one begins, as canon's E47
 File: Resources/Engine/Cores/pipelineCore.php
-Find:       list ($attemptLeftNothing, $nameLeft) = removeFailedAttempt($newPathname, $NewPathname, $namesBefore);
-Replace:       list ($attemptLeftNothing, $nameLeft) = array(TRUE, '');
+Find:       if (!$ConversionSuccess or (int)$WorkerPID === 0) removeToolFolder($attemptFolder);\n
+Replace:
 Run: bash Documentation/Build/hrconvert2-run-suites.sh test_fallback
 Expect: FAIL  test_fallback
 
@@ -771,8 +772,8 @@ FAULT F76
 Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
 Measures: a bitmap ImageMagick could not finish is traced
 File: Resources/Pipelines/Trace/pipeline.php
-Find: @filesize($bitmapPath) === 0 or (int)$exitStatus !== 0)
-Replace: @filesize($bitmapPath) === 0)
+Find: @filesize($bitmapPath) === 0 or (int)$exitStatus !== 0 or
+Replace: @filesize($bitmapPath) === 0 or
 Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
 Expect: FAIL  test_outputs
 
@@ -872,8 +873,8 @@ FAULT F87
 Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
 Measures: a workflow's scan report is copied by copy()
 File: convertCore.php
-Find:     if ($nameWasFound) list ($reportWasKept, $keepNotice) = copyFileWithoutFollowing((string)$reportPath, $keptPath, 0666 & ~umask());
-Replace:     if ($nameWasFound) $reportWasKept = @copy((string)$reportPath, $keptPath);
+Find:     list ($reportWasKept, $keptName, $nameWasRefused) = placeSessionFile((string)$reportPath, 'User_Virus_Scan_Report.txt');
+Replace:     $reportWasKept = @copy((string)$reportPath, $GLOBALS['ConvertDir'].($keptName = 'User_Virus_Scan_Report.txt'));
 Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
 Expect: FAIL  test_session_files
 
@@ -989,7 +990,7 @@ Expect: FAIL  test_session_files
 
 FAULT F100
 Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
-Measures: the folder Identify's tools write in is made in the session's own
+Measures: the folder Identify's report is written in is made in the session's own
 File: Resources/Pipelines/Identify/pipeline.php
 Find: makeSessionWorkFolder('identify')
 Replace: makeWorkFolder($GLOBALS['ConvertDir'].'x', 'identify')
@@ -1026,9 +1027,9 @@ Expect: FAIL  test_session_files
 FAULT F104
 Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
 Measures: no work folder is made where the sweep took the one it goes in
-File: Resources/Pipelines/Shared/workFolder.php
-Find:     if (!is_dir($dayFolder)) @mkdir($dayFolder, $PermissionLevels);
-Replace: 
+File: Resources/Engine/engine.php
+Find:       if (!is_dir($parentFolder)) @mkdir($parentFolder, $PermissionLevels); }
+Replace:       }
 Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
 Expect: FAIL  test_session_files
 
@@ -1103,8 +1104,8 @@ FAULT F112
 Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
 Measures: Identify's report is copied into its place by copy()
 File: Resources/Pipelines/Identify/pipeline.php
-Find:         $ReportWasWritten = @link($partPath, $freePath);
-Replace:         $ReportWasWritten = @copy($partPath, $freePath);
+Find:       list ($ReportWasWritten, $ReportName, $nameWasRefused) = placeSessionFile($reportPath, $baseName.'.txt');
+Replace:       $ReportWasWritten = @copy($reportPath, $GLOBALS['ConvertDir'].($ReportName = $baseName.'.txt'));
 Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
 Expect: FAIL  test_session_files
 
@@ -1121,8 +1122,8 @@ FAULT F114
 Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
 Measures: a scan's text is renamed, or copied by copy(), into its place
 File: Resources/Pipelines/OCR/pipeline.php
-Find:             list ($textWasPlaced, $textNotice) = copyFileWithoutFollowing($workText, $newPathname, 0666 & ~umask());
-Replace:             $textWasPlaced = (@rename($workText, $newPathname) or @copy($workText, $newPathname));
+Find:         list ($fileWasPlaced, $placedName, $nameWasRefused) = placeSessionFile($workFinished, $verifiedFilename); }
+Replace:         $placedName = $verifiedFilename;\n        $fileWasPlaced = (@rename($workFinished, $GLOBALS['ConvertDir'].$placedName) or @copy($workFinished, $GLOBALS['ConvertDir'].$placedName)); }
 Run: bash Documentation/Build/hrconvert2-run-suites.sh test_outputs
 Expect: FAIL  test_outputs
 
@@ -1148,7 +1149,7 @@ FAULT F117
 Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
 Measures: a bootable image is not made beside what it is made of
 File: Resources/Pipelines/Archive/pipeline.php
-Find:         $archivePath = ($archiveError === 13100 ? $stagingRoot.$DirSep.'.image.iso' : $newPathname);
+Find:         $archivePath = ($archiveError === 13100 ? $imageFolder.$DirSep.'.image.iso' : $newPathname);
 Replace:         $archivePath = $newPathname;
 Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
 Expect: FAIL  test_session_files
@@ -1653,3 +1654,646 @@ Find:     if (!options.signedIn && /:R$/.test(stored) && this.wasAskedForAgain()
 Replace:
 Run: python3 -I -B Documentation/Build/hrconvert2-test-signin.py --parts=8
 Expect: FAIL  8.3 a page reloaded again before it is back comes back signed in
+
+FAULT F171
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: ScanCore's log is made in the session's temporary folder, so ScanCore may write there
+File: Resources/Pipelines/ScanCore/pipeline.php
+Find:         $scratchLog = $scanFolder.$DirSep.'scancore.log';
+Replace:         $scratchLog = rtrim($scratchFolder, $DirSep).$DirSep.'scancore.log';
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_scans
+Expect: FAIL  test_scans
+
+FAULT F172
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: the folder a ScanCore scan writes in is left once the scan ends
+File: Resources/Pipelines/ScanCore/pipeline.php
+Find:       if ($folderWasMade) removeWorkFolder($scanFolder);\n
+Replace:
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F173
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a scan of a group is held to the running time of one operation, & a conversion's own scan to what is left of it
+File: Resources/Engine/engine.php
+Find:   $secondsLeft = renewOperationBudget($CommandRuntime);\n
+Replace:
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_scans
+Expect: FAIL  test_scans
+
+FAULT F174
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: the listener takes a running time that begins again for an extension
+File: Resources/Engine/Managers/resourceManager.php
+Find: if (($managerMessages[$messageIndex]['CountFromNow'] ?? FALSE) === TRUE) list
+Replace: if (FALSE) list
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_scans
+Expect: FAIL  test_scans
+
+FAULT F175
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a command may outlive the time the listener gave it, so the listener ends its worker & nothing clears up after it
+File: Resources/Engine/engine.php
+Find:     list ($RuntimeIsLimited, $RuntimeSeconds) = array(TRUE, $secondsLeft);\n
+Replace:
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_scans
+Expect: FAIL  test_scans
+
+FAULT F176
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a file no scanner reached a verdict on is handed to the step after the scan
+File: Resources/Pipelines/Scan/pipeline.php
+Find:     if (($scanCompleted or $wasReadInPart) && $fileVerdict !== '') $JudgedFiles[] = $file;
+Replace:     $JudgedFiles[] = $file;
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_scans
+Expect: FAIL  test_scans
+
+FAULT F177
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a stop waits for every file of a scan
+File: Resources/Pipelines/Scan/pipeline.php
+Find:     if (function_exists('workflowMustEnd')) redeclare($EndReason, workflowMustEnd());\n
+Replace:
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_scans
+Expect: FAIL  test_scans
+
+FAULT F178
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: the step after a scan is given the scan's report
+Where: installed
+Wants: AllowUserVirusScan=TRUE
+File: Resources/Engine/Cores/workflowCore.php
+Find: !empty($operationEntry['Passes']) ? $StepResult['Kept'] : $producedFiles
+Replace: $producedFiles
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=10
+Expect: FAIL  10.8 scancore, three clean files, Scan, then convert: the step that takes previous converts the files the scan passed
+
+FAULT F179
+Tool: T-HRCONVERT2-010 hrconvert2-test-e2e.py
+Measures: a workflow that ends over an infected file does not say which
+Where: installed
+Wants: AllowUserVirusScan=TRUE
+File: convertCore.php
+Find:   if (count($infectedFiles) > 0) $OperationFindings['Infected'] = $infectedFiles;\n
+Replace:
+Run: python3 -I -B Documentation/Build/hrconvert2-test-e2e.py --expect-version={version} --parts=10
+Expect: FAIL  10.1 scancore, three files, one flagged, Scan every file: it ends as a threat, & names the infected file
+
+FAULT F180
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a scan that took all the time it was given leaves its operation none
+File: Resources/Engine/Cores/pipelineCore.php
+Find:         renewOperationBudget((int)$DefaultExpectedRuntime);\n
+Replace:
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_scans
+Expect: FAIL  test_scans
+
+FAULT F181
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a file ClamAV stopped reading at a limit is taken for one it could not read at all, so the step after the scan is not given it
+File: Resources/Engine/Cores/pipelineCore.php
+Find: 'ReadInPart' => (($verdictRecord['ReadInPart'] ?? FALSE) === TRUE)
+Replace: 'ReadInPart' => FALSE
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_scans
+Expect: FAIL  test_scans
+
+FAULT F182
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a pipeline hands its tool the session's own folder
+File: Resources/Pipelines/Audio/pipeline.php
+Find: function convertAudio($pathname, $newPathname, $extension, $bitrate) {\n
+Replace: function convertAudio($pathname, $newPathname, $extension, $bitrate) {\n  $newPathname = $GLOBALS['ConvertDir'].basename($newPathname);\n
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_tool_folders
+Expect: FAIL  test_tool_folders
+
+FAULT F183
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a tool is handed whatever folder its pipeline names
+File: Resources/Engine/engine.php
+Find:   if ($outputIsGiven) $folderIsItsOwn = handToolFolder($outputDir);\n
+Replace:
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_tool_folders
+Expect: FAIL  test_tool_folders
+
+FAULT F184
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a folder is handed to a second run
+File: Resources/Engine/engine.php
+Find:   else if ($ToolFolders[$cleanFolder]['Handed']) $handingFault = 'an earlier run was handed it';\n
+Replace:
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_tool_folders
+Expect: FAIL  test_tool_folders
+
+FAULT F185
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a converter that is asked again finds what the last run left
+File: Resources/Engine/Cores/pipelineCore.php
+Find:   if ($AttemptIsDue && (int)$attemptsMade > 0) $AttemptIsDue = renewToolFolder(dirname((string)$outputPath), $carriedNames);\n
+Replace:
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_tool_folders
+Expect: FAIL  test_tool_folders
+
+FAULT F186
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: what a request that was killed left is not the sweep's to take until a session expires
+File: Resources/Engine/engine.php
+Find:       list ($heldFolders, $eachIsGone) = sweepToolFolders($dailyPath, $sweeperUid);\n
+Replace:       list ($heldFolders, $eachIsGone) = array(array(), TRUE);\n
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_tool_folders
+Expect: FAIL  test_tool_folders
+
+FAULT F187
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: the sweep takes a folder whose maker still holds it
+File: Resources/Engine/engine.php
+Find:   $FolderIsHeld = ($HoldIsKnown && !$lockIsOurs);\n
+Replace:
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_tool_folders
+Expect: FAIL  test_tool_folders
+
+FAULT F188
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: the name a stream's file is to have is not held while the stream runs
+File: Resources/Engine/Cores/pipelineCore.php
+Find: 'Hold' => holdSessionName($OutputFilename)
+Replace: 'Hold' => ''
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_tool_folders
+Expect: FAIL  test_tool_folders
+
+FAULT F189
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a stream whose request ended before it was waited for runs on
+File: Resources/Engine/engine.php
+Find:     endToolFolderProcesses($notedFolder);\n
+Replace:
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_tool_folders
+Expect: FAIL  test_tool_folders
+
+FAULT F190
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a stream's folder outlasts the stream where its request began another
+File: Resources/Engine/engine.php
+Find:   removeToolFolder($workerRecord['Folder']);\n
+Replace:
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_tool_folders
+Expect: FAIL  test_tool_folders
+
+FAULT F191
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a tool is left an open handle on a file outside its sandbox
+File: Resources/Engine/engine.php
+Find: $isMade ? 'c+ne' : 'r+ne'
+Replace: $isMade ? 'c+n' : 'r+n'
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_tool_folders
+Expect: FAIL  test_tool_folders
+
+FAULT F192
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a folder its tool closed is taken away neither as its run ends nor by the sweep
+File: Resources/Engine/engine.php
+Find:       openFolderTree($cleanFolder);\n
+Replace:
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_tool_folders
+Expect: FAIL  test_tool_folders
+
+FAULT F193
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a shape is given to the user without its icon
+File: Resources/Engine/Cores/pipelineCore.php
+Find:   if ($outputFormat === 'shape') {\n
+Replace:   if (FALSE) {\n
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_fallback
+Expect: FAIL  test_fallback
+
+FAULT F194
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a shape names an icon whose name is a picture of the user's
+File: Resources/Pipelines/Drawing/pipeline.php
+Find:     $drawnPath = ($nameWasFound ? dirname($newPathname).$DirSep.$freeName.'.shape' : $newPathname);
+Replace:     $drawnPath = $newPathname;
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_tool_folders
+Expect: FAIL  test_tool_folders
+
+FAULT F195
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a page that asks for a stream's file as it is told its name is told there is none
+File: convertCore.php
+Find:     waitForHeldName($file);\n
+Replace:
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_tool_folders
+Expect: FAIL  test_tool_folders
+
+FAULT F196
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a pair no pipeline converts is asked of Blender first
+File: Resources/Pipelines/ModelBlender/pipelineConfig.php
+Find:     'off>blend', 'off>dxf',
+Replace:     'off>dxf',
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_fallback
+Expect: FAIL  test_fallback
+
+FAULT F197
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: an upload is answered with the name it was sent under, not the one it was kept under
+File: convertCore.php
+Find:       $UploadAnswers[] = $placedName; }
+Replace:       $UploadAnswers[] = $file; }
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_pdf_pages
+Expect: FAIL  test_pdf_pages
+
+FAULT F198
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a whole release installed over a server puts its own settings in place of the server's
+File: Resources/Engine/Cores/setupCore.php
+Find:         if ($installFailure === '' && $installedConfig !== '') {\n
+Replace:         if (FALSE) {\n
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_reinstall
+Expect: FAIL  test_reinstall
+
+FAULT F199
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a release unpacked over a server serves visitors with its own settings until it is installed
+File: Resources/Kernel/kernel.php
+Find:   else list ($InstalledConfigFile, $InstalledConfigNotice) = adoptInstalledSettings(
+Replace:   else if (PHP_SAPI === 'cli') list ($InstalledConfigFile, $InstalledConfigNotice) = adoptInstalledSettings(
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_reinstall
+Expect: FAIL  test_reinstall
+
+FAULT F200
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a release whose settings would open a closed server is installed
+File: Resources/Engine/Cores/setupCore.php
+Find:     else if (count($openedNames) > 0) $KeepNotice = 
+Replace:     else if (FALSE) $KeepNotice = 
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_reinstall
+Expect: FAIL  test_reinstall
+
+FAULT F201
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: an unpacked release that cannot read the server's settings lets a visitor in
+File: Resources/Kernel/kernel.php
+Find:   if ($InstalledConfigNotice !== '' && PHP_SAPI !== 'cli') quickDie(
+Replace:   if (FALSE) quickDie(
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_reinstall
+Expect: FAIL  test_reinstall
+
+FAULT F202
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: an install removes the only copy of a config.php an earlier one put aside
+File: Resources/Engine/Cores/setupCore.php
+Find:         if ($installFailure === '' && is_dir($applicationPath) && file_exists(
+Replace:         if (FALSE && is_dir($applicationPath) && file_exists(
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_reinstall
+Expect: FAIL  test_reinstall
+
+FAULT F203
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: an update removes the only copy of a config.php an earlier install put aside
+File: Resources/Engine/Cores/setupCore.php
+Find:     else list ($nothingIsLost, $lossNotice, $keptConfig) = keepSetAsideConfig($BackupLoc, $oldDir.$DirSep.'Resources'.$DirSep.'config.php');
+Replace:     else $nothingIsLost = TRUE;
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_updater
+Expect: FAIL  test_updater
+
+FAULT F204
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: an install does not name the lists it put back
+File: Resources/Engine/Cores/setupCore.php
+Find:     if (count($putBackNames) > 0) $KeepLines[] = array('Put back',
+Replace:     if (FALSE) $KeepLines[] = array('Put back',
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_reinstall
+Expect: FAIL  test_reinstall
+
+FAULT F205
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: an update never asks a release that ships no config.php for the settings it adds, as canon's E6
+File: Resources/Engine/Cores/setupCore.php
+Find:     if ($configIsCarried) list ($configIsComplete, $addedSettings) = completeCarriedConfig($InstLoc,
+Replace:     if (FALSE) list ($configIsComplete, $addedSettings) = completeCarriedConfig($InstLoc,
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_updater
+Expect: FAIL  test_updater
+
+FAULT F206
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a container that can build no sandbox runs what it can, as shipped
+File: Resources/config.php
+Find: $RequireSandboxOnDocker = TRUE;
+Replace: $RequireSandboxOnDocker = FALSE;
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_no_sandbox
+Expect: FAIL  test_no_sandbox
+
+FAULT F207
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a page is not told why it was refused where no sandbox can be built
+File: Resources/Engine/engine.php
+Find:   if ((int)$errorNumber > 0 && !in_array((int)$errorNumber, $SandboxRefusals, TRUE)) $SandboxRefusals[] = (int)$errorNumber;\n
+Replace:
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_no_sandbox
+Expect: FAIL  test_no_sandbox
+
+FAULT F208
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a workflow's status does not say why a step was refused where no sandbox can be built
+File: Resources/Engine/Cores/workflowCore.php
+Find:             $refusalNumbers = function_exists('takeSandboxRefusals') ? takeSandboxRefusals() : array();\n
+Replace:
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_no_sandbox
+Expect: FAIL  test_no_sandbox
+
+FAULT F209
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: -v names a sandbox a container cannot build, & not how one is started that can, as canon's E192
+File: Resources/Engine/engine.php
+Find: 'FAILED, not functional. '.describeSandboxFix()
+Replace: 'FAILED, not functional.'
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_container
+Expect: FAIL  test_container
+
+FAULT F210
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: the environment check says the same, & not how it is put right, as canon's E193
+File: Resources/Engine/engine.php
+Find: .describeSandboxCost()).' '.describeSandboxFix());
+Replace: .describeSandboxCost()));
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_container
+Expect: FAIL  test_container
+
+FAULT F211
+Tool: hrconvert2-test-refusals-cli.php
+Measures: a refusal's warning offers the setting that turns it off
+File: Resources/Engine/engine.php
+Find: every tool is required to run in one, so a tool was not run. '.describeSandboxFix());
+Replace: every tool is required to run in one, so a tool was not run. '.describeSandboxFix().' Or set --Require Sandbox-- to FALSE in config.php.');
+Run: php Documentation/Build/hrconvert2-test-refusals-cli.php
+Expect: FAIL  1.
+
+FAULT F212
+Tool: hrconvert2-test-refusals-cli.php
+Measures: a pipeline's refusal does not say how it is put right
+File: Resources/Pipelines/Graph/pipeline.php
+Find: cannot be isolated! '.answerSandboxRefusal(49002), 49002, FALSE);
+Replace: cannot be isolated!', 49002, FALSE);
+Run: php Documentation/Build/hrconvert2-test-refusals-cli.php
+Expect: FAIL  1.
+
+FAULT F213
+Tool: hrconvert2-test-refusals-cli.php
+Measures: the catalogue does not say what running without a sandbox exposes
+File: Documentation/ERROR_DESCRIPTIONS.txt
+Find: FALSE in config.php Pandoc, & XeLaTeX for a PDF, run without a sandbox. A file\n  crafted to take over a converter then runs with everything the application can reach, every user's files, its settings & data, & the network.
+Replace: FALSE in config.php Pandoc, & XeLaTeX for a PDF, run without a sandbox.
+Run: php Documentation/Build/hrconvert2-test-refusals-cli.php
+Expect: FAIL  4.
+
+FAULT F214
+Tool: hrconvert2-test-refusals-cli.php
+Measures: a language pack's sentence leaves the error's number out
+File: UI/Original/Languages/fr/languageStrings.php
+Find: Son administrateur doit démarrer le conteneur comme l\'indique README.md. Erreur {errors}.';
+Replace: Son administrateur doit démarrer le conteneur comme l\'indique README.md.';
+Run: php Documentation/Build/hrconvert2-test-refusals-cli.php
+Expect: FAIL  6.
+
+FAULT F215
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a sweep takes a session a conversion or a workflow still works in
+File: Resources/Engine/engine.php
+Find:     if ($holdIsKnown && !$sessionIsOurs && $longestAge > 0) {
+Replace:     if (FALSE) {
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_sweeps
+Expect: FAIL  test_sweeps
+
+FAULT F216
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a sweep ends its request where another sweep has just taken the day it was reading
+File: Resources/Engine/engine.php
+Find:       if (!is_array($sessionDirs)) $sessionDirs = array();\n
+Replace:
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_sweeps
+Expect: FAIL  test_sweeps
+
+FAULT F217
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a request does not hold its session, so a sweep may take it as a file is uploaded to it
+File: Resources/Engine/engine.php
+Find:   holdSessionFolders();\n
+Replace:
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_sweeps
+Expect: FAIL  test_sweeps
+
+FAULT F218
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a workflow does not hold its session, so a sweep takes it before the workflow ends
+File: Resources/Engine/Cores/workflowCore.php
+Find:     if (function_exists('holdSessionFolders')) holdSessionFolders();\n
+Replace:
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_sweeps
+Expect: FAIL  test_sweeps
+
+FAULT F219
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a folder a tool made & closed is left in the session it was swept with
+File: Resources/Engine/engine.php
+Find:           openFolderTree($sessionPath);\n
+Replace:
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_sweeps
+Expect: FAIL  test_sweeps
+
+FAULT F220
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: the log names what a sweep could not take away once for every request
+File: Resources/Engine/engine.php
+Find:           @touch($sessionPath);\n
+Replace:
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_sweeps
+Expect: FAIL  test_sweeps
+
+FAULT F221
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a command that was built before another ran has only what is left of its time
+File: Resources/Pipelines/Data/pipeline.php
+Find:   renewCommandTime((string)$commandToRun);\n
+Replace:
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_budgets
+Expect: FAIL  test_budgets
+
+FAULT F222
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: an operation is refused for the time it asks for
+File: Resources/Engine/engine.php
+Find:   if ((int)$MaxConcurrentWorkers > 0 && $trackedWorkers >= (int)$MaxConcurrentWorkers) $DenialReason
+Replace:   if ((int)$expectedRuntime > (int)$GLOBALS['MaxExpectedRuntime']) $DenialReason = 'It asks for too long.';\n  else if ((int)$MaxConcurrentWorkers > 0 && $trackedWorkers >= (int)$MaxConcurrentWorkers) $DenialReason
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_budgets
+Expect: FAIL  test_budgets
+
+FAULT F223
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: the listener ships giving a video less time than its type is allowed
+File: Resources/config.php
+Find: $MaxExpectedRuntime = 7200;
+Replace: $MaxExpectedRuntime = 900;
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_budgets
+Expect: FAIL  test_budgets
+
+FAULT F224
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: ClamAV calls an archive clean that it could not read because it is encrypted
+File: Resources/Pipelines/ClamAV/pipeline.php
+Find: ($encryptedIsNamed ? ' --alert-encrypted-archive=yes' : '')
+Replace: ''
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_scanners
+Expect: FAIL  test_scanners
+
+FAULT F225
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: ClamAV says only that an archive is encrypted where it holds an infected file as well
+File: Resources/Pipelines/ClamAV/pipeline.php
+Find:         if ($someIsEncrypted && !$threatFound) {
+Replace:         if (FALSE) {
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_scanners
+Expect: FAIL  test_scanners
+
+FAULT F226
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a file no scanner gave an answer on is handed to the step after the scan
+File: Resources/Engine/Cores/workflowCore.php
+Find: array_values(array_diff(filesFoundBy($operationFindings, 'Passed', $inputFiles), $UnscannedFiles))
+Replace: array_merge(filesFoundBy($operationFindings, 'Passed', $inputFiles), $UnscannedFiles)
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_scanners
+Expect: FAIL  test_scanners
+
+FAULT F227
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a config.php an administrator mounted over a container image's is not used
+File: Resources/Kernel/kernel.php
+Find:   if (basename($applicationRoot) !== 'Application' && configIsTheAdministrators(
+Replace:   if (FALSE && configIsTheAdministrators(
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_reinstall
+Expect: FAIL  test_reinstall
+
+FAULT F228
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a mounted config.php that sets only what the image ships replaces the volume's settings
+File: Resources/Kernel/kernel.php
+Find: $ConfigIsTheirs = !configHoldsTheDefaults($configPath, $applicationRoot);
+Replace: $ConfigIsTheirs = TRUE;
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_reinstall
+Expect: FAIL  test_reinstall
+
+FAULT F229
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a mounted config.php that was edited is not used by a container that is started again
+File: Resources/Engine/Cores/setupCore.php
+Find:     list ($configWasTaken, $takingFailed, $settingLines) = takeMountedConfig($HostedLoc, $ApplicationLoc);\n
+Replace:
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_reinstall
+Expect: FAIL  test_reinstall
+
+FAULT F230
+Tool: hrconvert2-test-layers.py
+Measures: the image is handed the repository's .git, with whatever token its checkout kept
+File: .dockerignore
+Find: \n.git\n
+Replace: \n
+Run: python3 -I -B Documentation/Build/hrconvert2-test-layers.py
+Expect: FAIL  1.2
+
+FAULT F231
+Tool: T-HRCONVERT2-028 hrconvert2-test-image-cli.php
+Measures: every start of a container writes an error, & starts the listener whatever the setting says
+File: Documentation/Build/entrypoint.sh
+Find: $CoreLoaded = TRUE; include getenv
+Replace: include getenv
+Run: php Documentation/Build/hrconvert2-test-image-cli.php
+Expect: WRONG  A container that starts with $EnableResourceAwareness FALSE
+
+FAULT F232
+Tool: T-HRCONVERT2-028 hrconvert2-test-image-cli.php
+Measures: a checkout of the workflow keeps the token it was made with
+File: .github/workflows/docker-build.yml
+Find:           persist-credentials: false\n\n      # / The token is handed over
+Replace:           persist-credentials: true\n\n      # / The token is handed over
+Run: php Documentation/Build/hrconvert2-test-image-cli.php
+Expect: WRONG  A checkout of the workflow keeps the token
+
+FAULT F233
+Tool: hrconvert2-test-refusals-cli.php
+Measures: -v & the environment check say that a setting has OpenSCAD run without a sandbox, which its pipeline never does
+File: Resources/Contract/app-engine-config.php
+Find: $EngineOwnSandboxes = array('openscad');
+Replace: $EngineOwnSandboxes = array();
+Run: php Documentation/Build/hrconvert2-test-refusals-cli.php
+Expect: FAIL  4.19b
+
+FAULT F234
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a converter that took all the time it was given leaves its operation none
+File: Resources/Engine/Cores/pipelineCore.php
+Find:   renewOperationBudget((int)$DefaultExpectedRuntime);\n  $CommandOutput = implode(PHP_EOL, $outputLines);\n
+Replace:   $CommandOutput = implode(PHP_EOL, $outputLines);\n
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_scans
+Expect: FAIL  test_scans
+
+FAULT F235
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: 7-Zip is left a handle to write on the file a compressed tar is unwrapped into
+File: Resources/Pipelines/Shared/archiveExtraction.php
+Find: fopen((string)$streamPath, 'xbe')
+Replace: fopen((string)$streamPath, 'xb')
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_tool_folders
+Expect: FAIL  test_tool_folders
+
+FAULT F236
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: an archive ScanCore cannot read inside is called clean
+File: Resources/Pipelines/ScanCore/pipeline.php
+Find:         if (count($archiveLines) > 0 && $pathVerdict === 'clean') $pathVerdict = 'incomplete';\n
+Replace:
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_scanners
+Expect: FAIL  test_scanners
+
+FAULT F237
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: a rar is not known for an archive ScanCore cannot read inside
+File: Resources/Pipelines/ScanCore/pipeline.php
+Find: "Rar!\x1A\x07" => 'a RAR archive'
+Replace: "Rar!\x1A\x00" => 'a RAR archive'
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F238
+Tool: T-HRCONVERT2-009 hrconvert2-run-suites.sh
+Measures: an archive in a folder that is scanned as one is not looked for
+File: Resources/Pipelines/ScanCore/pipeline.php
+Find:     if (is_dir($scannedPath.$pathBelow)) {\n
+Replace:     if ($pathBelow !== '' && is_dir($scannedPath.$pathBelow)) {\n
+Run: bash Documentation/Build/hrconvert2-run-suites.sh test_session_files
+Expect: FAIL  test_session_files
+
+FAULT F239
+Tool: hrconvert2-test-languages-cli.php
+Measures: a string of a language pack could run code
+File: UI/Default/Languages/de/languageStrings.php
+Find: $Gui2Text6 = 'Teilen';
+Replace: $Gui2Text6 = "Teilen{${phpversion()}}";
+Run: php Documentation/Build/hrconvert2-test-languages-cli.php
+Expect: FAIL  1.2
+
+FAULT F240
+Tool: hrconvert2-test-languages-cli.php
+Measures: a German string says what it said before issue 191 corrected it
+File: UI/Original/Languages/de/languageStrings.php
+Find: $Gui2Text41 = 'Erweitert';
+Replace: $Gui2Text41 = 'Fortschrittlich';
+Run: php Documentation/Build/hrconvert2-test-languages-cli.php
+Expect: FAIL  3.1
+
+FAULT F241
+Tool: hrconvert2-test-languages-cli.php
+Measures: a language pack lacks a string the English one has
+File: UI/Original/Languages/fr/languageStrings.php
+Find: $Gui2Text273 = '
+Replace: $LanguageVersion = '
+Run: php Documentation/Build/hrconvert2-test-languages-cli.php
+Expect: FAIL  2.1

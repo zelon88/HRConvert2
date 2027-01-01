@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.1.7.
+// / v5.1.7ur.
 // / The ModelBlender pipeline's converter, from v5.1.7. pipelineCore.php loads it only to dispatch a Model conversion it declares.
 // / Error block 9100 through 9119 belongs to this pipeline.
 // / It serves the Model family beside the Model pipeline, & is asked first for what it declares, which is every pair that reads x3d,
@@ -84,24 +84,24 @@ PYTHON;
 
 // / -----------------------------------------------------------------------------------
 // / A function to make the folders one Blender conversion runs in, from v5.1.7.
-// / Accepts the staged input's path. Returns whether all three were made, the work folder & the in & out folders inside it, in that order.
-// / makeWorkFolder() makes the work folder beside the staged input, new & private to the account running the conversion. in holds the
+// / Accepts nothing. Returns whether all three were made, the work folder & the in & out folders inside it, in that order.
+// / makeSessionWorkFolder() makes the work folder beside the session's own, new & private to the account running the conversion. in holds the
 // / copy of the upload Blender reads, & out what it writes. Blender is shown the folder it reads, read only, & the one it writes, & so it
-// / never sees the user's own folder.
+// / never sees the user's own folder. makeToolFolder() makes out, from HRConvert2 v4.5.1, because one run of Blender is handed it.
 // / A work folder whose inner folders were not both made is still named, so the caller takes it away.
-function makeBlenderWorkFolders($pathname) {
+function makeBlenderWorkFolders() {
   // / Set variables.
   global $DirSep, $EnableMemoryProtection;
   $FoldersAreMade = FALSE;
   $WorkFolder = $InFolder = $OutFolder = '';
-  $folderWasMade = FALSE;
-  list ($folderWasMade, $WorkFolder) = makeWorkFolder($pathname, 'blender');
+  $folderWasMade = $outWasMade = FALSE;
+  list ($folderWasMade, $WorkFolder) = makeSessionWorkFolder('blender');
   if ($folderWasMade) {
     $InFolder = $WorkFolder.$DirSep.'in';
-    $OutFolder = $WorkFolder.$DirSep.'out';
-    $FoldersAreMade = (@mkdir($InFolder, 0700) && @mkdir($OutFolder, 0700)); }
+    list ($outWasMade, $OutFolder) = makeToolFolder($WorkFolder, 'out');
+    $FoldersAreMade = ($outWasMade && @mkdir($InFolder, 0700)); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $folderWasMade, $pathname);
+  purgeSensitiveMemory($EnableMemoryProtection, $folderWasMade, $outWasMade);
   return array($FoldersAreMade, $WorkFolder, $InFolder, $OutFolder); }
 // / -----------------------------------------------------------------------------------
 
@@ -109,9 +109,10 @@ function makeBlenderWorkFolders($pathname) {
 // / A function to move what Blender wrote out of the folder it was written in, from v5.1.7.
 // / Accepts the path Blender wrote & the path the core chose for the output, in that order.
 // / Returns whether the output was placed & why it was not, in that order.
-// / Only the output leaves, & a gltf's buffer with it, under the name the gltf gives it, which was chosen free before Blender ran.
-// / The buffer takes its name by a link, which fails rather than replaces a name taken since, so nothing of the user's is written over.
-// / Each must be a plain file, because a link placed in the user's folder would be followed when it is downloaded. Whatever else Blender
+// / Only the output leaves, & a gltf's buffer with it, under the name the gltf gives it, which was free in the session before Blender ran.
+// / Both go in the folder the core handed this pipeline, from HRConvert2 v4.5.1, & the core places them in the session.
+// / The buffer takes its name by a link, which fails rather than replaces.
+// / Each must be a plain file, because a link would be followed when it is downloaded. Whatever else Blender
 // / wrote goes with its folder, as anything an exploited reader wrote would.
 // / The output is copied out by the kernel's copyFileWithoutFollowing(), from v5.1.7, on one filesystem & on two. It takes its name once it
 // / is whole, in the place of whatever has the name, & the work folder goes with the copy Blender left.
@@ -168,7 +169,7 @@ function convertModelsWithBlender($pathname, $newPathname, $extension) {
   $ConversionSuccess = $ConversionErrors = $blenderBinary = $numpyPath = $commandMayRun = FALSE;
   $foldersAreMade = $inputIsStaged = $outputIsPlaced = $nameWasFound = $routeIsReady = FALSE;
   $returnData = $inputExt = $outputExt = $blenderCommand = $numpyStatus = $numpyOutput = $blenderStatus = $blenderOutput = $toolSaid = '';
-  $workFolder = $inFolder = $outFolder = $stagedInput = $workOutput = $workName = $bufferPath = $freePath = $freeName = $placementReason = '';
+  $workFolder = $inFolder = $outFolder = $stagedInput = $workOutput = $workName = $freeName = $placementReason = '';
   $blenderReads = $blenderWrites = array();
   $stopper = $exitStatus = 0;
   $sleepTime = $SleepTimer;
@@ -202,26 +203,23 @@ function convertModelsWithBlender($pathname, $newPathname, $extension) {
   // / The upload is staged in a folder of the conversion's own, as the gate passed it.
   if ($routeIsReady) {
     if ($Verbose) logEntry('Converting a model with Blender.');
-    list ($foldersAreMade, $workFolder, $inFolder, $outFolder) = makeBlenderWorkFolders($pathname);
+    list ($foldersAreMade, $workFolder, $inFolder, $outFolder) = makeBlenderWorkFolders();
     $stagedInput = $inFolder.$DirSep.basename($pathname);
     if ($foldersAreMade) $inputIsStaged = (@link($pathname, $stagedInput) or @copy($pathname, $stagedInput));
     if (!$inputIsStaged) {
       $routeIsReady = FALSE;
       $ConversionErrors = TRUE;
       errorEntry('Could not stage '.basename((string)$pathname).' for conversion!', 9106, FALSE); } }
-  // / A gltf's buffer is written beside it under the gltf's own name, & the gltf names it so. The core chose a free name for the gltf,
-  // / & one is chosen for its buffer here, before Blender runs, so the gltf names the buffer it is placed beside.
+  // / A gltf's buffer is written beside it under the gltf's own name, & the gltf names it so. The core chose a name free in the session for the gltf,
+  // / & the Engine's findCompanionName() finds one for its buffer here, before Blender runs, so the gltf names the buffer it is placed beside.
   $workName = basename($newPathname);
   if ($routeIsReady && $outputExt === 'gltf') {
-    $bufferPath = dirname($newPathname).$DirSep.pathinfo($newPathname, PATHINFO_FILENAME).'.bin';
-    clearstatcache(TRUE, $bufferPath);
-    if (file_exists($bufferPath) or is_link($bufferPath)) {
-      list ($nameWasFound, $freePath, $freeName) = findFreeOutputName(dirname($newPathname).$DirSep, pathinfo($newPathname, PATHINFO_FILENAME), 'bin');
-      if ($nameWasFound) $workName = pathinfo($freeName, PATHINFO_FILENAME).'.gltf';
-      else {
-        $routeIsReady = FALSE;
-        $ConversionErrors = TRUE;
-        errorEntry('Could not stage '.basename((string)$pathname).' for conversion!', 9106, FALSE); } } }
+    list ($nameWasFound, $freeName) = findCompanionName(pathinfo($newPathname, PATHINFO_FILENAME), 'bin');
+    if ($nameWasFound) $workName = $freeName.'.gltf';
+    else {
+      $routeIsReady = FALSE;
+      $ConversionErrors = TRUE;
+      errorEntry('Could not stage '.basename((string)$pathname).' for conversion!', 9106, FALSE); } }
   $workOutput = $outFolder.$DirSep.$workName;
   if ($routeIsReady && $Verbose) logEntry('Blender converts '.$inputExt.' to '.$outputExt.'.');
   // / Attempt the conversion, & stop at the first attempt that leaves a file. A run that ended & left none is not asked again, because it
@@ -233,7 +231,7 @@ function convertModelsWithBlender($pathname, $newPathname, $extension) {
     list ($commandMayRun, $blenderCommand) = sandboxCommand($blenderCommand, $stagedInput, $workOutput, FALSE, 'blender');
     if (!$commandMayRun) {
       $ConversionErrors = TRUE;
-      errorEntry('Bubblewrap is missing or non functional, so this Blender conversion cannot be isolated!', 9103, FALSE);
+      errorEntry('Bubblewrap is missing or non functional, so this Blender conversion cannot be isolated! '.answerSandboxRefusal(9103), 9103, FALSE);
       break; }
     list ($returnData, $exitStatus) = runPipelineCommand($blenderCommand);
     // / What a run the time limit stopped or a signal ended left is taken away by pipelineRetryIsDue(), before an attempt is made again.
@@ -257,7 +255,7 @@ function convertModelsWithBlender($pathname, $newPathname, $extension) {
   // / The output file is the only verdict on whether the conversion produced anything.
   if ($outputIsPlaced && file_exists($newPathname)) $ConversionSuccess = TRUE;
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $blenderBinary, $numpyPath, $commandMayRun, $foldersAreMade, $inputIsStaged, $outputIsPlaced, $nameWasFound, $routeIsReady, $returnData, $inputExt, $outputExt, $blenderCommand, $numpyStatus, $numpyOutput, $blenderStatus, $blenderOutput, $toolSaid, $workFolder, $inFolder, $outFolder, $stagedInput, $workOutput, $workName, $bufferPath, $freePath, $freeName, $placementReason, $blenderReads, $blenderWrites, $stopper, $exitStatus, $sleepTime, $pathname);
+  purgeSensitiveMemory($EnableMemoryProtection, $blenderBinary, $numpyPath, $commandMayRun, $foldersAreMade, $inputIsStaged, $outputIsPlaced, $nameWasFound, $routeIsReady, $returnData, $inputExt, $outputExt, $blenderCommand, $numpyStatus, $numpyOutput, $blenderStatus, $blenderOutput, $toolSaid, $workFolder, $inFolder, $outFolder, $stagedInput, $workOutput, $workName, $freeName, $placementReason, $blenderReads, $blenderWrites, $stopper, $exitStatus, $sleepTime, $pathname);
   return array($ConversionSuccess, $ConversionErrors, $newPathname, $extension, $OutputFilename, $WorkerPID); }
 // / -----------------------------------------------------------------------------------
 

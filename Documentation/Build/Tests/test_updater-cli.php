@@ -13,6 +13,8 @@
 // One needs a setting the installation has never had. The network is the one thing made up: a curl of this suite's, found first on the PATH,
 // answers for GitHub & keeps each address it was asked for. The commands are the application's own, & what config.php sets is PHP's answer.
 //
+// Part 6, from HRConvert2 v4.5.1, is the config.php an earlier install put aside, which an update keeps before it replaces the backup that holds it.
+//
 // It removes nothing itself. What an update removes, & the installation, are memory that is gone when the contained run ends.
 
 if (PHP_SAPI !== 'cli') { if (!headers_sent()) http_response_code(404); die(); }
@@ -189,5 +191,18 @@ $mergedSettings = settingsOf($configFile);
 check('5.1 a release that brings a config.php has the settings merged into its own, & each array & setting it put back or dropped is named', $status === 0 && strpos($said, 'Merging configuration ...') !== FALSE && installationNow()[1] === '99.9.12'
   && field($mergedSettings, 'DeleteThreshold') === 45 && field($mergedSettings, 'UpdateSourceRepository') === 'made-up/application' && !array_key_exists('Ours', (array)field($mergedSettings, 'MaximumPerConversionResources'))
   && strpos($said, '  $MaximumPerConversionResources') !== FALSE && strpos($said, '  $SettingOfOurs') !== FALSE && strpos($said, 'was kept as it was') === FALSE && !phpComplained($said), $said);
+
+
+// Part 6. A config.php an install before HRConvert2 v4.5.1 put aside, which is in the backup alone, where an update used to remove it. Purple_Team NCR-0101.
+$backupConfig = dirname($installed).'/Last-Installed-Version/Resources/config.php';
+$asideText = swapText((string)file_get_contents($configFile), '$DeleteThreshold = 45;', '$DeleteThreshold = 44; // In the backup alone.');
+if (!is_file($backupConfig) or file_put_contents($backupConfig, $asideText) !== strlen($asideText)) testStop('The backup\'s config.php could not be written.');
+$beforeText = (string)file_get_contents($configFile);
+$copiesBefore = (array)glob(dirname($installed).'/Engine/config-*.php');
+list ($status, $said) = application($installed, array('-u=v99.9.13'), '', makeRelease('v99.9.13', 'known', 'nothing'));
+$copiesMade = array_values(array_diff((array)glob(dirname($installed).'/Engine/config-*.php'), $copiesBefore));
+check('6.1 an update keeps a config.php an earlier install put aside, whole & as root\'s alone, before it replaces the backup that held it, & names it', $status === 0 && installationNow()[1] === '99.9.13' && count($copiesMade) === 1 && (string)@file_get_contents($copiesMade[0]) === $asideText
+  && fileowner($copiesMade[0]) === 0 && (fileperms($copiesMade[0]) & 07777) === 0600 && strpos($said, 'is kept as '.$copiesMade[0].'.') !== FALSE && strpos($said, '$DeleteThreshold') !== FALSE && !phpComplained($said), json_encode($copiesMade).' '.$said);
+check('6.2 & the backup holds the installation it replaced, as before', (string)@file_get_contents($backupConfig) === $beforeText && (string)file_get_contents($configFile) === $beforeText, $said);
 
 finish('test_updater');

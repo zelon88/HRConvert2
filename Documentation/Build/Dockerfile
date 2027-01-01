@@ -11,7 +11,7 @@
 # on a server for users of any web browser without authentication.
 #
 # FILE INFORMATION ...
-# v4.5.0.
+# v4.5.1.
 # This file contains the Docker build file for the project.
 #
 # Build this from the repository root, not from this directory.
@@ -27,16 +27,22 @@
 # against exists only in the fork's pull refs & not in the repository a clone reaches.
 # Uncommitted work was never tested either, & the build needed the network to reach
 # GitHub halfway through. The context is copied instead, so the image contains exactly
-# what the build was handed. Keep .dockerignore beside this file's repository root.
+# what the build was handed.
+#
+# .git & .github ARE LEFT OUT, FROM v4.5.1. .dockerignore at the repository root names both, so Docker hands
+# the build neither & no layer holds them. A checkout may keep the token it was made with in .git, & whoever
+# pulls an image can read every layer of it. Until then there was no such file, & the image held both.
+# Keep it at the root of whatever this is built from. Purple_Team NCR-0104.
 #
 # BOTH OPTIONS ARE REQUIRED FOR THE SANDBOX.
 # HRConvert2 runs its file converters inside a bubblewrap sandbox, & Docker's own seccomp
 # profile & its AppArmor profile each refuse one. The options take those two off the container
-# & leave Docker's cover over /proc & /sys. Without them the sandbox is unavailable, so documents, e-books, SVG, drawings, models,
-# audio, video, subtitles, streams, images, OCR, traces & Strip Metadata are refused, &
-# every other conversion runs unprotected with a warning, which is not recommended for
-# anything public facing. --Require Sandbox On Docker-- set to TRUE in config.php refuses
-# those too.
+# & leave Docker's cover over /proc & /sys. Without them the sandbox is unavailable, so every
+# conversion & every scan that runs a tool is refused, from v4.5.1, & the page, the log & -v each
+# say why & how to start the container. --Require Sandbox On Docker-- in config.php decides
+# that, & ships TRUE. An image built with it FALSE has a few tools run without a sandbox, & a
+# file crafted to take over a converter runs with everything the application can reach there,
+# every user's files, its settings & data, & the network.
 # The options give the container no capability, & no process that converts or serves a user's
 # file holds one. Until v4.5.0 this said --cap-add SYS_ADMIN, with which no container builds the sandbox.
 # A container makes no copy of bubblewrap & writes no AppArmor profile. The host's kernel
@@ -105,8 +111,11 @@ COPY Resources/Engine ./Resources/Engine
 # / Without them every one of those builds fails here, & the full install below builds them again after the rest of the source.
 COPY Documentation/Build ./Documentation/Build
 
+# / Every run of the core as root makes an install secret where there is none, & NO INSTALL SECRET SHIPS below says why each
+# / step that runs it takes that away again itself.
 RUN php ./convertCore.php --setup --install-depends -y \
-    || echo "Dependency installation reported problems. The image will still build & -v will report what is missing."
+    || echo "Dependency installation reported problems. The image will still build & -v will report what is missing."; \
+    rm -f /DATA/HRConvert2/Secrets/*-secret.php /DATA/HRConvert2/*-secret.php /DATA/HRConvert2/secret.php
 
 # / The rest of the source. Everything after this layer rebuilds on any source change,
 # / which is why the expensive step above is not one of them.
@@ -132,22 +141,24 @@ RUN mkdir -p /DATA/HRConvert2
 # / -y answers the confirmation, because a build has nobody to ask.
 # / The listener service unit is not installed. A container has no systemd & the entrypoint
 # / starts the listener directly when the configuration asks for one.
-RUN php ./convertCore.php --setup --install-complete -y \
-    || echo "Setup reported problems. The image will still build & -v will report what is missing."
-
-# / Report what the image actually ended up with. This output is part of the build log &
+# / -v reports what the image actually ended up with. This output is part of the build log &
 # / is the record of what this image can convert.
-RUN php ./convertCore.php -v || true
-
-# / NO INSTALL SECRET SHIPS IN THE IMAGE. The two runs above create one, because every root run
-# / does, & until v4.0.1 it stayed in this layer. Every container started from the published
+# /
+# / NO INSTALL SECRET SHIPS IN THE IMAGE. Every root run creates one where there is none, & until
+# / v4.0.1 it stayed in this layer. Every container started from the published
 # / image without a volume of its own was seeded with the same secret, & anyone could read it
 # / from the image. The entrypoint's -fp creates a fresh one, in the container's own volume,
 # / the first time the container starts. A container from an older image keeps the shared one
 # / until  php convertCore.php --rotate-secret -y  is run inside it once.
 # / The secret is kept in Secrets from v4.0.4, with a copy carrying the same key at the top of
 # / the data location, so both places are emptied. The Secrets folder itself stays, with its role.
-RUN rm -f /DATA/HRConvert2/Secrets/*-secret.php /DATA/HRConvert2/*-secret.php /DATA/HRConvert2/secret.php
+# / Each step that runs the core removes its own, from v4.5.1. Until then a later step removed it, & what a later step
+# / removes is still in the layer of the one that made it, where anyone could read it. No container used that one.
+# / Purple_Team NCR-0104.
+RUN php ./convertCore.php --setup --install-complete -y \
+    || echo "Setup reported problems. The image will still build & -v will report what is missing."; \
+    php ./convertCore.php -v; \
+    rm -f /DATA/HRConvert2/Secrets/*-secret.php /DATA/HRConvert2/*-secret.php /DATA/HRConvert2/secret.php
 
 # / THE IMAGE KEEPS THE RELEASE IN THE WEB ROOT, & THE ENTRYPOINT INSTALLS IT.
 # / Since v4.0.1 -fp installs the application into Application in the data location & leaves
@@ -156,8 +167,10 @@ RUN rm -f /DATA/HRConvert2/Secrets/*-secret.php /DATA/HRConvert2/*-secret.php /D
 # / image's copy, so its loader would run the release that volume already held. So the release
 # / is copied into the web root again, the copy setup installed is removed, & the entrypoint's
 # / -fp installs this image's release into whatever volume the container starts with.
+# / The protection file setup wrote in DATA goes too, from v4.5.1, so the web root holds the release & nothing else. The entrypoint's
+# / -fp writes it again, & Apache's own configuration protects DATA besides.
 COPY . .
-RUN rm -rf /DATA/HRConvert2/Application /DATA/HRConvert2/Last-Installed-Version
+RUN rm -rf /DATA/HRConvert2/Application /DATA/HRConvert2/Last-Installed-Version && rm -f ./DATA/.htaccess
 
 # / The container serves the application from the web root it was copied into.
 RUN a2enmod rewrite headers || true

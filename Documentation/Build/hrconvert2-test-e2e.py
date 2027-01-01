@@ -11,19 +11,21 @@
 # / on a server for users of any web browser without authentication.
 # /
 # / File Information ...
-# / v4.5.0.
+# / v4.5.1.
 # / This file tests an installed HRConvert2 end to end: its command line as an operator types it, & its page & conversions over
 # / HTTP as a browser sends them. It was the HRConvert2 chat's end to end runner, one per release, until v4.4.4, when Purple_Team
 # / NCR-0010 asked for it here, & it holds what every release is checked for.
 # /
 # / Usage, as root, on the machine the installation is on:
-# /   sudo python3 Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.5.0 [--url=URL] [--hosted=FOLDER] [--data=FOLDER] [--parts=1,2,3,4,5,6,7,8]
+# /   sudo python3 Documentation/Build/hrconvert2-test-e2e.py --expect-version=4.5.1 [--url=URL] [--hosted=FOLDER] [--data=FOLDER] [--parts=1,2,3,4,5,6,7,8,10,11] [--every-scan]
 # /
 # /   --expect-version=V  The version -v must name. Required, so a run is never held to whatever happens to be installed.
 # /   --url=URL           The installation's page. http://localhost/HRProprietary/HRConvert2/convertCore.php by default.
 # /   --hosted=FOLDER     The hosted installation, where convertCore.php is run. /var/www/html/HRProprietary/HRConvert2 by default.
 # /   --data=FOLDER       The data location, where a conversion's output is found. /DATA/HRConvert2 by default.
 # /   --parts=LIST        Runs only the parts named.
+# /   --every-scan        Has Part 10 run every workflow on every group of files with every scanner. Without it, it does that with ScanCore alone, &
+# /                       runs each group once with each other scanner, because ClamAV reads its signatures again for every file.
 # /
 # / Part 1  The command line. -v names the version & counts its failures truly, -h is one table by section & --help-all adds every
 # /         option of --setup, --config & --pipeline, an option typed alone names its command, & --pipeline verifies every pin.
@@ -91,14 +93,31 @@
 # /         where -v does not report ImageMagick ready, & a format is where config.php does not offer it.
 # / Part 9  A server where every visitor must sign in, from v4.5.0, over HTTP. An upload, a conversion, a download, a deletion & a question
 # /         about workflows that sign nobody in are each refused in one line, & nothing of the upload is kept. NCR-0078. It is skipped but
-# /         where config.php turns accounts on & anonymous visitors off. Parts 2 to 8 need a session of a visitor who signs nobody in, so
+# /         where config.php turns accounts on & anonymous visitors off. Parts 2 to 8, 10 & 11 need a session of a visitor who signs nobody in, so
 # /         on such a server ask for Parts 1 & 9 alone.
+# / Part 10 Workflows that scan, from v4.5.1, over HTTP as a page sends them. The library's Scan every file & Scan, then identify, & one that
+# /         scans & then converts, are each run on one clean file, on three clean files of different kinds, on three with one the scanners are
+# /         made to flag & on three with a zip ScanCore cannot read in full, with every scanner the server offers. For each run a line says how the workflow
+# /         ended & why, & what each step took, kept & made, whether or not a check failed. Each ends as its scan found, with each infected file named.
+# /         The step after a scan is given the files the scan passed, & not its report, whether it takes previous or the scan by its number.
+# /         Each interface has words for both. Purple_Team NCR-0094. It is skipped where config.php has user scans, workflows or their builder off, or
+# /         no scanner is offered.
+# /         What a slow scan of a group does is test_scans-cli.php's to say, where a stand-in takes the time.
+# / Part 11 Every kind, from v4.5.1, over HTTP as Part 2. One file for each conversion pipeline & one request for each operation that runs a tool, a
+# /         stream among them, each gives the kind of file asked for, whole & under the name v4.5.0 gave it, & one asked for twice is given the next
+# /         free name. The session's folder is looked at every few milliseconds as each runs. Nothing is seen in it but what is finished, & no folder a
+# /         tool wrote in is left beside it, after a conversion that finished, a stream that ended or one that failed. Purple_Team WO-0026 & NCR-0073.
+# /         A request whose tools -v does not report ready is said to be skipped. test_tool_folders-cli.php holds the same with a stand-in for each
+# /         tool, which waits to be looked at & tries to reach what is not its own.
+# /
+# / Where the listener runs it refuses a conversion once the machine is busy, as this keeps it, & a check of one it refused fails. So on a machine of
+# / few processors stop it first, with  convertCore.php -k , & ask for Part 10 once more by itself with it, because it gives each scan its time.
 # /
 # / It writes only the files it uploads, in a new folder of its own in /tmp, & what the installation makes of them in a session of
 # / its own, which the installation's sweep takes away. It changes no setting & no file of the installation, but one it uploaded itself:
 # / Part 7 writes the harmless text every scanner knows into a picture of its own there, as a scanner that learned of a file after it was
-# / uploaded would find it. It reads the model lists, the picture lists, the settings Part 7 goes by & what an image is allowed from the
-# / installation's config.php, the accounts a sandbox shows from its Engine, the part of Blender's program that reads a scene from its Shared/blender.php & the
+# / uploaded would find it, & Part 10 uploads a file that holds that text. It reads the model lists, the picture lists, the settings Parts 7 & 10 go
+# / by & what an image is allowed from the installation's config.php, two workflows from its library, the accounts a sandbox shows from its Engine, the part of Blender's program that reads a scene from its Shared/blender.php & the
 # / part that draws one from its Preview pipeline, the blender sandbox profile from its convertCore.php, NumPy's version command from its
 # / manifest, which it runs with a module no host has in NumPy's place, & what its log gained while Part 3 ran. It runs this machine's blender, as root & outside any sandbox: on a fixed program of its own,
 # / to write the blend with a script into that folder & to ask whether NumPy imports, & on the installation's own program, to read
@@ -132,7 +151,8 @@ URL = 'http://localhost/HRProprietary/HRConvert2/convertCore.php'
 HOSTED = '/var/www/html/HRProprietary/HRConvert2'
 DATA = '/DATA/HRConvert2'
 EXPECTED_VERSION = ''
-PARTS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
+PARTS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11']
+EVERY_SCAN = False
 for argument in sys.argv[1:]:
   if argument in ('--help', '-h'):
     print_usage()
@@ -142,6 +162,7 @@ for argument in sys.argv[1:]:
   elif argument.startswith('--data='): DATA = argument[7:].rstrip('/')
   elif argument.startswith('--expect-version='): EXPECTED_VERSION = argument[17:].lstrip('vV')
   elif argument.startswith('--parts='): PARTS = [part.strip() for part in argument[8:].split(',') if part.strip()]
+  elif argument == '--every-scan': EVERY_SCAN = True
   else:
     print('Unrecognized argument: ' + argument)
     print_usage()
@@ -1853,6 +1874,117 @@ def part_nine():
 # / -----------------------------------------------------------------------------------
 
 # / -----------------------------------------------------------------------------------
+# / Asks about workflows as a page does, from v4.5.1. Gives what the reply holds under Workflow, or nothing where it holds none.
+def asked_workflow(tokens, fields):
+  for line in asked(tokens, fields):
+    if not line.startswith('{"Workflow"'): continue
+    try: return json.loads(line)['Workflow']
+    except (KeyError, ValueError): return {}
+  return {}
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Runs a workflow on files the session holds & waits for it to end, an hour at most, from v4.5.1. Gives the status it ended with.
+# / An answer that cannot be read is asked for again, four times in a row, as the page asks again.
+def workflow_run(tokens, fields, names):
+  started = asked_workflow(tokens, fields + [('workflowFiles[]', name) for name in names])
+  if started.get('Started') is not True: return {'State': 'refused', 'Reason': str(started.get('Reason', '')), 'Problems': started.get('Problems')}
+  status, unread, ends = {}, 0, time.time() + 3600
+  while time.time() < ends and unread < 5:
+    status = asked_workflow(tokens, [('workflowStatus', '1')])
+    unread = unread + 1 if status == {} else 0
+    if status != {} and status.get('State') not in ('starting', 'running'): break
+    time.sleep(1)
+  return status
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Part 10. Workflows that scan, from v4.5.1. NCR-0094.
+def part_ten(report):
+  settings = settings_of('AllowUserVirusScan', 'AllowUserIdentify', 'EnableWorkflows', 'EnableWorkflowBuilder', 'SupportedGuis')
+  if any(settings.get(name) is not True for name in ('AllowUserVirusScan', 'EnableWorkflows', 'EnableWorkflowBuilder')):
+    print('SKIP  10 Workflows that scan: config.php has user scans, workflows or their builder off on this installation.', flush=True)
+    return
+  offered = {entry.get('Name'): entry for entry in asked_workflow(new_session(), [('workflowOperations', '1')]).get('Operations') or []}
+  scanners = [choice for option in offered.get('Scan', {}).get('Options', []) if option.get('Name') == 'Scanner' for choice in option.get('Choices', [])]
+  if scanners == []:
+    print('SKIP  10 Workflows that scan: this server offers no scanner.', flush=True)
+    return
+  def write(name, content):
+    path = os.path.join(WORK, RUN + '-' + name)
+    open(path, 'wb').write(content)
+    return path
+  # / A zip whose one member says it is encrypted, which is all a scanner needs to be told to know that it cannot read it. No password opens it.
+  packed = io.BytesIO()
+  with zipfile.ZipFile(packed, 'w') as archive: archive.writestr('inside.txt', 'a member nothing can read\n')
+  locked = bytearray(packed.getvalue())
+  locked[6] |= 1
+  locked[locked.index(b'PK\x01\x02') + 8] |= 1
+  paths = [write('letter.txt', b'Dear reader,\nnothing in this letter is harmful.\n'), write('table.csv', b'name,count\napples,3\npears,4\n'), write('picture.png', png_picture(24, 24, lambda column, row: (200, 40, 40, 255))),
+    # / The text every scanner knows, written here in two halves, so no scanner takes this file for one.
+    write('flagged.txt', b'X5O!P%@AP[4\\PZX54(P^)7CC)7}$' + b'EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*'), write('locked.zip', bytes(locked))]
+  # / Each interface hands the Workflows panel words of its own for the files a scan passed on, & for those it found infected.
+  tokens = new_session()
+  for interface in settings['SupportedGuis'] or []:
+    page = curl(['--data-urlencode', 'Token1=' + tokens[0], '--data-urlencode', 'Token2=' + tokens[1], URL + '?gui=' + interface + '&showFiles=1'])
+    try: words = json.JSONDecoder().raw_decode(page, page.index('HRC2.startWorkflows(') + 20)[0]['text']
+    except (KeyError, ValueError): words = {}
+    check('10.10 the Workflows panel of ' + interface + ' is told what to call the files a scan passed on, & those it found infected', '{step}' in words.get('stepPassed', '') and words.get('stepPassed') != words.get('stepFiles') and words.get('infected', '') != '', words)
+  letter, table, picture, flagged, sealed = [os.path.basename(path) for path in paths]
+  groups = [('one clean file', [letter]), ('three clean files', [letter, table, picture]), ('three files, one flagged', [letter, flagged, table]), ('three files, one encrypted', [letter, sealed, table])]
+  identify = settings.get('AllowUserIdentify') is True and 'Identify' in offered
+  # / What makes a pdf of each of those here. Where nothing does, the file is one the step after the scan leaves out.
+  makes_pdf = {name: name.rsplit('.', 1)[0] + '.pdf' for name in (letter, table, flagged) if reported_ready(report, 'LibreOffice, documents') and not reported_not_offered(report, 'Document')}
+  if reported_ready(report, 'ImageMagick, images') and not reported_not_offered(report, 'Image'): makes_pdf[picture] = RUN + '-picture.pdf'
+  if makes_pdf == {}: print('SKIP  10 a workflow that scans & then converts: -v reports neither LibreOffice nor ImageMagick ready on this installation.', flush=True)
+  if not identify: print('SKIP  10 a workflow that scans & then identifies: a file is not identified on this installation.', flush=True)
+  # / The library's two are read from the installation, so what runs is what it holds, with the scanner named in place of its own.
+  def library(name, scanner):
+    document = json.load(open(application_folder() + '/Resources/Workflows/' + name + '-workflow.json', encoding='utf-8'))
+    for step in document['Steps']:
+      if step['Operation'] == 'Scan': step['Options'] = {'Scanner': scanner}
+    return [('workflowDocument', json.dumps(document))] if scanner != 'all' else [('workflowRun', name)]
+  def converting(scanner):
+    steps = [{'Operation': 'Scan', 'Options': {'Scanner': scanner}}, {'Operation': 'Convert', 'Input': 'previous', 'Options': {'Extension': 'pdf'}}]
+    if identify: steps += [{'Operation': 'Identify', 'Input': source, 'Options': {'Report': True, 'Filename': name}} for source, name in (('step 1', 'Passed'), ('selection', 'Selected'))]
+    return [('workflowDocument', json.dumps({'Format': 'HRProprietary Workflow', 'Version': 1, 'Name': 'Scan, then convert', 'Steps': steps}))]
+  workflows = [('Scan every file', lambda scanner: library('scan-every-file', scanner))] + ([('Scan, then identify', lambda scanner: library('scan-and-identify', scanner))] if identify else []) + ([('Scan, then convert', converting)] if makes_pdf != {} else [])
+  scan_report = 'User_Virus_Scan_Report.txt'
+  for scanner in scanners:
+    for group_number, (group, names) in enumerate(groups):
+      for workflow_number, (workflow, fields_of) in enumerate(workflows):
+        # / Each group is run once with a scanner that is slow, & each workflow is among those.
+        if scanner != 'scancore' and not EVERY_SCAN and workflow_number != (group_number + 2) % len(workflows): continue
+        tokens = new_session()
+        asked(tokens, [], [('file[]', path, os.path.basename(path)) for path in paths if os.path.basename(path) in names])
+        began = time.time()
+        status = workflow_run(tokens, fields_of(scanner), [] if workflow == 'Scan every file' else names)
+        steps, produced = status.get('Steps') or [], status.get('Produced') or []
+        named = {kind: status.get(kind) or [] for kind in ('Infected', 'Suspicious', 'Incomplete', 'NotScanned')}
+        label = '%s, %s, %s' % (scanner, group, workflow)
+        print('RUN   10 %s: %s%s in %d s. %s. Produced %s.%s' % (label, status.get('State'), ', ' + status['Reason'] if status.get('Reason') else '', time.time() - began,
+          '; '.join('%s %s, Inputs %s, Kept %s, Produced %s%s%s' % (step.get('Operation'), step.get('State'), step.get('Inputs'), step.get('Kept'), step.get('Produced'), ', left out %s' % step['Skipped'] if step.get('Skipped') else '', ', with errors' if step.get('Errors') else '') for step in steps),
+          ', '.join(produced) or 'nothing', ''.join(' %s %s.' % (kind, ', '.join(held)) for kind, held in named.items() if held)), flush=True)
+        scan = next((step for step in steps if step.get('Operation') == 'Scan'), {})
+        after = steps[steps.index(scan) + 1:] if scan else []
+        if flagged in names:
+          check('10.1 %s: it ends as a threat, & names the infected file' % label, status.get('State') == 'failed' and status.get('Reason') == 'threat' and named['Infected'] == [flagged], (status.get('State'), status.get('Reason'), named['Infected']))
+          check('10.2 %s: it scanned every file, no later step ran & nothing was made but the report' % label, (scan.get('State'), scan.get('Inputs')) == ('failed', len(names)) and [step.get('State') for step in after] == ['waiting'] * len(after) and produced == [scan_report], (steps, produced))
+          continue
+        check('10.3 %s: it finishes, & no file is called infected' % label, status.get('State') == 'finished' and named['Infected'] == [] and scan.get('Inputs') == len(names), (status.get('State'), status.get('Reason'), named, scan))
+        # / Until v4.5.1 ClamAV alone said that an encrypted zip is clean, Purple_Team NCR-0097.
+        if sealed in names: check('10.4 %s: the zip nothing can read is named under Incomplete' % label, (named['Incomplete'], named['NotScanned']) == ([sealed], []), named)
+        else: check('10.5 %s: nothing is named that was read in full & found clean' % label, (named['Suspicious'], named['Incomplete'], named['NotScanned']) == ([], [], []), named)
+        check('10.6 %s: the scan passed every file, & its report is kept & named' % label, (scan.get('Kept'), scan.get('Produced')) == (len(names), 1) and scan_report in produced and len(held_as(scan_report)) > 0, (scan, produced))
+        if workflow == 'Scan, then identify': check('10.7 %s: every file is identified' % label, [step.get('Inputs') for step in after] == [len(names)] and 'Identify_Report.txt' in produced, (after, produced))
+        if workflow == 'Scan, then convert':
+          wanted = [makes_pdf[name] for name in names if name in makes_pdf]
+          check('10.8 %s: the step that takes previous converts the files the scan passed, & not the scan\'s report' % label, [name for name in produced if name.endswith('.pdf')] == wanted and [step.get('Inputs') for step in after[:1]] == [len(wanted)], (after[:1], produced))
+          if identify: check('10.9 %s: the step that takes step 1 is given those too, & the one that takes the selection the files selected' % label, [step.get('Inputs') for step in after[1:]] == [len(names)] * 2
+            and all(all(name in told for name in names) and scan_report not in told for told in (b''.join(held_as(report_name)[-1:]).decode('utf-8', 'replace') for report_name in ('Passed.txt', 'Selected.txt'))), (after[1:], produced))
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
 # / Writes a png of one colour, however large, a row at a time, from v4.5.0.
 def write_plain_picture(path, wide, high):
   def chunk(kind, body): return struct.pack('>I', len(body)) + kind + body + struct.pack('>I', zlib.crc32(kind + body) & 0xffffffff)
@@ -1860,6 +1992,211 @@ def write_plain_picture(path, wide, high):
   for _ in range(high): packed.append(packer.compress(row))
   packed.append(packer.flush())
   open(path, 'wb').write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', wide, high, 8, 2, 0, 0, 0)) + chunk(b'IDAT', b''.join(packed)) + chunk(b'IEND', b''))
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Writes a film of a second & a half as an AVI that holds each picture as it is, from v4.5.1, so nothing is needed to write one.
+def write_film(path, wide=64, high=48, pictures=12):
+  rows = [bytes(value for x in range(wide) for value in ((x * 4 + number * 20) % 256, (y * 5) % 256, 128)) for number in range(pictures) for y in range(high)]
+  frames = [b''.join(rows[number * high:(number + 1) * high]) for number in range(pictures)]
+  size = wide * high * 3
+  def chunk(name, body): return name + struct.pack('<I', len(body)) + body + (b'\0' if len(body) % 2 else b'')
+  def listed(name, body): return chunk(b'LIST', name + body)
+  main = struct.pack('<14I', 125000, size * 8, 0, 0x10, pictures, 0, 1, size, wide, high, 0, 0, 0, 0)
+  stream = b'vidsDIB ' + struct.pack('<IHHIIIIIIIIhhhh', 0, 0, 0, 0, 1, 8, 0, pictures, size, 0xffffffff, 0, 0, 0, wide, high)
+  picture = struct.pack('<IiiHHIIiiII', 40, wide, high, 1, 24, 0, size, 0, 0, 0, 0)
+  index = b''.join(b'00db' + struct.pack('<III', 0x10, 4 + number * (size + 8), size) for number in range(pictures))
+  open(path, 'wb').write(chunk(b'RIFF', b'AVI ' + listed(b'hdrl', chunk(b'avih', main) + listed(b'strl', chunk(b'strh', stream) + chunk(b'strf', picture))) + listed(b'movi', b''.join(chunk(b'00db', frame) for frame in frames)) + chunk(b'idx1', index)))
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Writes a page of XPS that holds one square, from v4.5.1.
+def write_xps(path):
+  head = '<?xml version="1.0" encoding="utf-8"?>'
+  form, kin = 'http://schemas.microsoft.com/xps/2005/06', 'http://schemas.openxmlformats.org/package/2006'
+  with zipfile.ZipFile(path, 'w') as packed:
+    packed.writestr('[Content_Types].xml', head + '<Types xmlns="' + kin + '/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="fdseq" ContentType="application/vnd.ms-package.xps-fixeddocumentsequence+xml"/>'
+      + '<Default Extension="fdoc" ContentType="application/vnd.ms-package.xps-fixeddocument+xml"/><Default Extension="fpage" ContentType="application/vnd.ms-package.xps-fixedpage+xml"/></Types>')
+    packed.writestr('_rels/.rels', head + '<Relationships xmlns="' + kin + '/relationships"><Relationship Id="R1" Type="' + form + '/fixedrepresentation" Target="/pages.fdseq"/></Relationships>')
+    packed.writestr('pages.fdseq', head + '<FixedDocumentSequence xmlns="' + form + '"><DocumentReference Source="/one/pages.fdoc"/></FixedDocumentSequence>')
+    packed.writestr('one/pages.fdoc', head + '<FixedDocument xmlns="' + form + '"><PageContent Source="/one/first.fpage"/></FixedDocument>')
+    packed.writestr('one/first.fpage', head + '<FixedPage xmlns="' + form + '" Width="200" Height="200" xml:lang="en-US"><Path Fill="#FF204080" Data="M 20,20 L 180,20 180,180 20,180 Z"/></FixedPage>')
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Writes a letter as Outlook keeps one, from v4.5.1, with the Perl module msgconvert reads one with. Says whether there is one.
+def write_letter(path):
+  program = 'use OLE::Storage_Lite; use Encode; sub u { Encode::encode("UTF-16LE", $_[0]) } sub f { OLE::Storage_Lite::PPS::File->new(u($_[0]), $_[1]) } my @when = (0, 0, 0, 1, 0, 100);' \
+    + ' OLE::Storage_Lite::PPS::Root->new(\\@when, \\@when, [f("__properties_version1.0", "\\0" x 32), f("__substg1.0_0037001F", u("Hello from the end to end test")), f("__substg1.0_1000001F", u("A letter of one line.\\r\\n"))])->save($ARGV[0]);'
+  try: subprocess.run(['perl', '-e', program, path], capture_output=True, timeout=60)
+  except OSError: return False
+  return os.path.isfile(path) and os.path.getsize(path) > 0
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Looks at a session's folder every few milliseconds while something is asked for, from v4.5.1, & for up to half a minute after, until every name it is
+# / to give is there & the folder it was made in is not, because a stream is given its name after the page has been answered. Gives what the asking
+# / gave, each name that was not there before with every kind & size it was seen at, & each folder it left.
+def watched(folder, names, work):
+  before, folders, seen, done = set(os.listdir(folder)), set(work_folders(folder)), {}, threading.Event()
+  def look_once():
+    for name in set(os.listdir(folder)) - before:
+      try: status = os.lstat(os.path.join(folder, name))
+      except OSError: continue
+      seen.setdefault(name, set()).add((status.st_mode & 0o170000, status.st_size))
+  def look():
+    while not done.is_set():
+      look_once()
+      time.sleep(0.002)
+  watcher = threading.Thread(target=look, daemon=True)
+  watcher.start()
+  try:
+    given = work()
+    ends = time.time() + 30
+    while time.time() < ends and (not set(names) <= set(os.listdir(folder)) or set(work_folders(folder)) - folders != set()): time.sleep(0.05)
+  finally:
+    done.set()
+    watcher.join()
+  look_once()
+  return given, seen, sorted(set(work_folders(folder)) - folders)
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Names every folder a tool may have been given that is in a session's folder, in the one it is staged in or beside it, from v4.5.1.
+def work_folders(folder):
+  staged = os.path.join(HOSTED, 'DATA', os.path.basename(os.path.dirname(folder)), os.path.basename(folder))
+  found = []
+  for place in (folder, staged, os.path.dirname(folder)):
+    for name in os.listdir(place) if os.path.isdir(place) else []:
+      if name.startswith('.') and not name.startswith('.workflow-') and os.path.isdir(os.path.join(place, name)): found.append(os.path.join(place, name))
+  return found
+# / -----------------------------------------------------------------------------------
+
+# / -----------------------------------------------------------------------------------
+# / Part 11. Every kind, from v4.5.1. WO-0026 & NCR-0073.
+def part_eleven(report):
+  tokens = new_session()
+  held = write_inputs()
+  def holds(name, contents, how='w'):
+    held[name] = os.path.join(WORK, 'every.' + name)
+    open(held[name], how).write(contents)
+  holds('csv', 'name,count\nletters,3\n')
+  holds('gv', 'graph { a -- b }\n')
+  holds('md', '# A heading\n\nA line of words.\n')
+  holds('tex', '\\documentclass{article}\\begin{document}\\tableofcontents\\section{One}Words.\\end{document}\n')
+  holds('json', '{"name": "letters", "count": 3}\n')
+  holds('svg', '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect x="5" y="5" width="30" height="30" fill="#204080"/></svg>\n')
+  holds('scad', 'cube([1, 2, 3]);\n')
+  holds('x3d', '<?xml version="1.0"?><X3D version="3.0"><Scene><Shape><IndexedFaceSet coordIndex="0 2 1 -1 0 1 3 -1 0 3 2 -1 1 2 3 -1"><Coordinate point="0 0 0 1 0 0 0 1 0 0 0 1"/></IndexedFaceSet></Shape></Scene></X3D>\n')
+  holds('dia', '<?xml version="1.0" encoding="UTF-8"?><dia:diagram xmlns:dia="http://www.lysator.liu.se/~alla/dia/"><dia:layer name="Background" visible="true"><dia:object type="Standard - Box" version="0" id="O0"><dia:attribute name="obj_pos"><dia:point val="1,1"/></dia:attribute>'
+    + '<dia:attribute name="elem_corner"><dia:point val="1,1"/></dia:attribute><dia:attribute name="elem_width"><dia:real val="4"/></dia:attribute><dia:attribute name="elem_height"><dia:real val="2"/></dia:attribute></dia:object></dia:layer></dia:diagram>\n')
+  held['avi'], held['xps'], held['pdf'], held['zip'], held['msg'] = [os.path.join(WORK, 'every.' + kind) for kind in ('avi', 'xps', 'pdf', 'zip', 'msg')]
+  write_film(held['avi'])
+  write_xps(held['xps'])
+  write_pdf(held['pdf'], ['ONE', 'TWO'], False)
+  with zipfile.ZipFile(held['zip'], 'w') as packed: packed.writestr(RUN + '-packed.txt', b'packed\n')
+  letter_is_written = write_letter(held['msg'])
+  for path in held.values():
+    if os.path.isfile(path): upload(tokens, path)
+  found = outputs_named(os.path.basename(held['csv']))
+  found = [path for path in found if path.startswith(DATA + '/Sessions/')]
+  if len(found) == 0:
+    check('11.1 a session holds the files each kind is made of', False, found)
+    return
+  folder = os.path.dirname(max(found, key=os.path.getmtime))
+  check('11.1 a session holds the files each kind is made of', all(os.path.isfile(os.path.join(folder, os.path.basename(path))) for path in held.values() if os.path.isfile(path)), os.listdir(folder))
+  def begins(*starts): return lambda data: any(data.startswith(start) for start in starts)
+  def says(word): return lambda data: word in data
+  packed, letters = begins(b'PK\x03\x04'), lambda data: len(data.strip()) > 0
+  def convert_to(source, family, extension): return [('convertSelected', os.path.basename(held[source])), ('conversionFamily', family), ('extension', extension), ('userconvertfilename', RUN + '-every')]
+  def named(field, *sources): return [(field + '[]', os.path.basename(held[source])) for source in sources]
+  every, media = RUN + '-every.', 'FFMPEG, media & streams'
+  # / Each is what it is called, what -v must report ready, what a page sends, & each name it gives with what says the file is of its kind.
+  requests = [
+    ('a wav as an mp3, by Audio', [media], convert_to('sound', 'Audio', 'mp3'), {every + 'mp3': begins(b'ID3', b'\xff')}),
+    ('an avi as an mp4, by Video', [media], convert_to('avi', 'Video', 'mp4'), {every + 'mp4': lambda data: data[4:8] == b'ftyp'}),
+    ('an avi as a ts, by Video', [media], convert_to('avi', 'Video', 'ts'), {every + 'ts': begins(b'G')}),
+    ('that ts as an mp4, by Stream', [media], None, {RUN + '-streamed.mp4': lambda data: data[4:8] == b'ftyp'}),
+    ('an srt as a vtt, by Subtitle', [media], convert_to('subtitle', 'Subtitle', 'vtt'), {every + 'vtt': begins(b'WEBVTT')}),
+    ('a txt as a pdf, by Document', ['LibreOffice, documents'], convert_to('document', 'Document', 'pdf'), {every + 'pdf': begins(b'%PDF-')}),
+    ('a csv as an xlsx, by Document', ['LibreOffice, documents'], convert_to('csv', 'Document', 'xlsx'), {every + 'xlsx': packed}),
+    ('an xps as a pdf, by Document', ['GXPS Utils, XPS'], convert_to('xps', 'Document', 'pdf'), {every + 'pdf': begins(b'%PDF-')}),
+    ('a png as a webp, by Image', ['ImageMagick, images'], convert_to('picture', 'Image', 'webp'), {every + 'webp': lambda data: data[:4] == b'RIFF' and data[8:12] == b'WEBP'}),
+    ('a pdf as a gif, by Image', ['ImageMagick, images', 'Ghostscript, PDF pages', 'PDFInfo, PDF pages'], convert_to('pdf', 'Image', 'gif'), {every + 'gif': begins(b'GIF8')}),
+    ('an svg as a png, by Vector Graphic', ['Inkscape, SVG'], convert_to('svg', 'SVG', 'png'), {every + 'png': begins(b'\x89PNG')}),
+    ('an svg as an eps, by Vector Graphic', ['Inkscape, SVG'], convert_to('svg', 'SVG', 'eps'), {every + 'eps': begins(b'%!PS')}),
+    ('a png as an svg, by Traced Image', ['Potrace, tracing', 'ImageMagick, images'], convert_to('picture', 'Trace', 'svg'), {every + 'svg': says(b'<svg')}),
+    ('a dia as an svg, by Drawing', ['Dia, drawings'], convert_to('dia', 'Drawing', 'svg'), {every + 'svg': says(b'<svg')}),
+    ('a dia as a shape & its icon, by Drawing', ['Dia, drawings'], convert_to('dia', 'Drawing', 'shape'), {every + 'shape': says(('<icon>' + RUN + '-every.png</icon>').encode()), every + 'png': begins(b'\x89PNG')}),
+    ('a gv as an svg, by Graph', ['Graphviz, graphs'], convert_to('gv', 'Graph', 'svg'), {every + 'svg': says(b'<svg')}),
+    ('an md as an rst, by Markup', ['Pandoc, markup'], convert_to('md', 'Markup', 'rst'), {every + 'rst': says(b'A heading')}),
+    ('a tex as a pdf, by LaTeX', ['XeLaTeX, LaTeX'], convert_to('tex', 'LaTeX', 'pdf'), {every + 'pdf': begins(b'%PDF-')}),
+    ('a json as a yaml, by Data File', ['Dasel, data'], convert_to('json', 'Data', 'yaml'), {every + 'yaml': says(b'letters')}),
+    ('a json as an xml, by Data File', ['Dasel, data', 'yq, XML data'], convert_to('json', 'Data', 'xml'), {every + 'xml': says(b'<name>letters</name>')}),
+    ('a msg as an eml, by Email', ['msgconvert, email'], convert_to('msg', 'Email', 'eml'), {every + 'eml': says(b'Hello from the end to end test')}),
+    ('a txt as an epub, by E-Book', ['Calibre, e-books'], convert_to('document', 'Ebook', 'epub'), {every + 'epub': packed}),
+    ('an obj as a glb, by 3D Model', ['Assimp, models'], convert_to('model', 'Model', 'glb'), {every + 'glb': begins(b'glTF')}),
+    ('an obj as a gltf & its buffer, by 3D Model', ['Assimp, models'], convert_to('model', 'Model', 'gltf'), {every + 'gltf': says((RUN + '-every.bin').encode()), every + 'bin': letters}),
+    ('an stl as a ply, by 3D Model', ['3D models'], convert_to('model in stl', 'Model', 'ply'), {every + 'ply': begins(b'ply')}),
+    ('an x3d as a blend, by Blender', ['Blender, scenes & previews'], convert_to('x3d', 'Model', 'blend'), {every + 'blend': begins(b'BLENDER', b'\x28\xb5\x2f\xfd', b'\x1f\x8b')}),
+    ('a scad as an stl, by OpenSCAD', ['OpenSCAD, scad'], convert_to('scad', 'Scad', 'stl'), {every + 'stl': begins(b'solid')}),
+    ('a zip as a 7z, by Archive', ['7-Zip, all extraction'], convert_to('zip', 'Archive', '7z'), {every + '7z': begins(b'7z\xbc\xaf\x27\x1c')}),
+    ('a zip as a tgz, by Archive', ['7-Zip, all extraction', 'Tar, archives'], convert_to('zip', 'Archive', 'tgz'), {every + 'tgz': begins(b'\x1f\x8b')}),
+    ('a zip as an iso, by Archive', ['7-Zip, all extraction', 'Mkisofs, iso'], convert_to('zip', 'Archive', 'iso'), {every + 'iso': lambda data: data[32769:32774] == b'CD001'}),
+    ('a zip as a rar, by Archive', ['7-Zip, all extraction', 'Rar, archives'], convert_to('zip', 'Archive', 'rar'), {every + 'rar': begins(b'Rar!')}),
+    ('two files packed as a zip', ['Zip, archives'], named('filesToArchive', 'csv', 'md') + [('archextension', 'zip'), ('userfilename', RUN + '-packed-up')], {RUN + '-packed-up.zip': packed}),
+    ('two files packed as a 7z', ['7-Zip, all extraction'], named('filesToArchive', 'csv', 'md') + [('archextension', '7z'), ('userfilename', RUN + '-packed-up')], {RUN + '-packed-up.7z': begins(b'7z\xbc\xaf\x27\x1c')}),
+    ('a zip unpacked', ['7-Zip, all extraction'], named('filesToExtract', 'zip'), {RUN + '-packed.txt': says(b'packed')}),
+    ('a pdf that holds its text read as a txt', ['Tesseract, OCR', 'Pdftotext, OCR'], named('pdfworkSelected', 'pdf') + [('pdfextension', 'txt'), ('userpdfconvertfilename', RUN + '-read'), ('method', '1')], {RUN + '-read.txt': says(b'ONE')}),
+    ('a pdf read page by page as a docx', ['OCR', 'LibreOffice, documents'], named('pdfworkSelected', 'pdf') + [('pdfextension', 'docx'), ('userpdfconvertfilename', RUN + '-read'), ('method', '2')], {RUN + '-read.docx': packed}),
+    ('two pdfs joined', ['PDFUnite, merging'], named('filesToMerge', 'pdf', 'pdf') + [('userfilename', RUN + '-joined')], {RUN + '-joined.pdf': begins(b'%PDF-')}),
+    ('a pdf split', ['PDFSeparate, splitting'], named('filesToSplit', 'pdf'), {'every-1.pdf': begins(b'%PDF-'), 'every-2.pdf': begins(b'%PDF-')}),
+    ('a png with its metadata taken out', ['MAT2, metadata'], named('filesToStrip', 'picture'), {'e2e_1.png': begins(b'\x89PNG')}),
+    ('a picture of an obj', ['Blender, scenes & previews'], named('filesToPreview', 'model') + [('extension', 'jpg'), ('method', 'workbench'), ('userfilename', RUN + '-drawn')], {RUN + '-drawn.jpg': begins(b'\xff\xd8\xff')}),
+    ('a report of what three files are', ['File, identification'], named('filesToIdentify', 'picture', 'pdf', 'zip') + [('identifyreport', '1'), ('identifyfilename', RUN + '-facts')], {RUN + '-facts.txt': says(b'e2e.png')})]
+  for number, (label, needed, fields, expected) in enumerate(requests, 2):
+    lacking = [name for name in needed if not reported_ready(report, name)]
+    if lacking != [] or (label.startswith('a msg') and not letter_is_written):
+      print('SKIP  11.%d %s: -v does not report %s ready on this installation.' % (number, label, ' & '.join(lacking) if lacking != [] else 'what writes a letter'), flush=True)
+      continue
+    if fields is None:
+      # / The Stream pipeline reads what Video has just made, which is taken out of the session & uploaded under a name of its own.
+      made = outputs_named(RUN + '-streaming.ts')
+      if made == []:
+        print('SKIP  11.%d %s: there is no ts for it to read.' % (number, label), flush=True)
+        continue
+      fields = [('convertSelected', RUN + '-streaming.ts'), ('conversionFamily', 'Stream'), ('extension', 'mp4'), ('userconvertfilename', RUN + '-streamed')]
+    lines, seen, left = watched(folder, expected, lambda: asked(tokens, fields))
+    gained = {}
+    for name in seen:
+      path = os.path.join(folder, name)
+      if os.path.isfile(path) and not os.path.islink(path): gained[name] = open(path, 'rb').read()
+    check('11.%d %s: it is given as %s, & each file is of its kind' % (number, label, ' & '.join(sorted(expected))), sorted(gained) == sorted(expected) and all(looks_right(gained[name]) for name, looks_right in expected.items()), (sorted(gained), lines[-3:]))
+    check('11.%da & nothing was seen in the session but each of them, finished' % number, sorted(seen) == sorted(expected) and all(seen[name] == {(0o100000, len(gained.get(name, b'')))} for name in seen), {name: sorted(at)[:4] for name, at in seen.items()})
+    check('11.%db & no folder a tool wrote in is left' % number, left == [], left)
+    if label.startswith('an avi as a ts') and every + 'ts' in gained:
+      open(os.path.join(WORK, RUN + '-streaming.ts'), 'wb').write(gained[every + 'ts'])
+      upload(tokens, os.path.join(WORK, RUN + '-streaming.ts'))
+    # / The next kind of one format is asked for by the same name, so what this one made is put out of its way.
+    asked(tokens, [('filesToDelete[]', name) for name in gained])
+  if not reported_ready(report, media): return
+  # / The same asked for twice is given the next free name, & the first is left as it was.
+  for _ in range(2): lines, seen, left = watched(folder, [], lambda: asked(tokens, convert_to('sound', 'Audio', 'mp3')))
+  check('11.%d a file asked for twice is given the next free name' % (len(requests) + 2), sorted(seen) == [every[:-1] + '_1.mp3'] and os.path.isfile(os.path.join(folder, every + 'mp3')), (sorted(seen), lines[-3:]))
+  # / A film that is no film fails, & leaves nothing.
+  open(os.path.join(WORK, 'broken.avi'), 'wb').write(random.Random(451).randbytes(4096))
+  upload(tokens, os.path.join(WORK, 'broken.avi'))
+  lines, seen, left = watched(folder, [], lambda: asked(tokens, [('convertSelected', 'broken.avi'), ('conversionFamily', 'Video'), ('extension', 'mp4'), ('userconvertfilename', RUN + '-broken')]))
+  check('11.%d one that cannot be converted gives no file, & leaves none & no folder' % (len(requests) + 3), any('Failed' in line for line in lines) and not os.path.lexists(os.path.join(folder, RUN + '-broken.mp4')) and left == [], (lines[-3:], sorted(seen), left))
+  if not reported_ready(report, 'Dia, drawings'): return
+  # / A shape's icon is a png. Where a picture of the user's has the name it would have, the shape names another & the picture is left as it was.
+  picture = os.path.join(folder, os.path.basename(held['picture']))
+  stem = os.path.splitext(os.path.basename(picture))[0]
+  as_it_was = open(picture, 'rb').read()
+  lines, seen, left = watched(folder, [], lambda: asked(tokens, [('convertSelected', os.path.basename(held['dia'])), ('conversionFamily', 'Drawing'), ('extension', 'shape'), ('userconvertfilename', stem)]))
+  drawn = open(os.path.join(folder, stem + '.shape'), 'rb').read() if os.path.isfile(os.path.join(folder, stem + '.shape')) else b''
+  check('11.%d a shape whose icon would have the name of a picture of the user\'s names another, & the picture is left as it was' % (len(requests) + 4),
+    sorted(seen) == [stem + '.shape', stem + '_1.png'] and ('<icon>' + stem + '_1.png</icon>').encode() in drawn and open(picture, 'rb').read() == as_it_was, (sorted(seen), drawn[:300], lines[-3:]))
 # / -----------------------------------------------------------------------------------
 
 # / -----------------------------------------------------------------------------------
@@ -1875,6 +2212,8 @@ if '6' in PARTS: part_six(version_report)
 if '7' in PARTS: part_seven(version_report)
 if '8' in PARTS: part_eight(version_report)
 if '9' in PARTS: part_nine()
+if '10' in PARTS: part_ten(version_report)
+if '11' in PARTS: part_eleven(version_report)
 print('hrconvert2-test-e2e: %d checks, %d passed, %d failed.' % (CHECKS, CHECKS - FAILURES, FAILURES), flush=True)
 print('Its uploads are in ' + WORK + '.', flush=True)
 sys.exit(0 if FAILURES == 0 else 1)

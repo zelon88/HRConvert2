@@ -11,7 +11,7 @@ This application is designed to provide a web-interface for converting file form
 on a server for users of any web browser without authentication.
 
 FILE INFORMATION ...
-v3.7.9.
+v4.5.1.
 This file contains a walkthrough guide for installing HRConvert2.
 
 HARDWARE REQUIREMENTS ...
@@ -95,7 +95,9 @@ after it, because continuing produces an installation that looks finished & is n
      Environment Manager's units again wherever they are installed.
 
   4  CONFIGURATION
-     Walks config.php section by section. With -y it keeps the shipped defaults instead.
+     Walks config.php section by section. With -y it keeps what is there instead, which is the
+     shipped defaults on a new server. Where HRConvert2 is installed already it walks that
+     installation's settings, from v4.5.1, because installing a release keeps them.
 
   5  LISTENER SERVICE
      Installs & enables hrconvert2-listener, if resource awareness is enabled.
@@ -136,10 +138,12 @@ There are three ways to obtain HRConvert2.
        crafted file took over could read the names & command lines of the programs in the
        container. ABOUT_NETWORK_ISOLATION.txt says all that it could read & could not.
        Until v4.5.0 this said --cap-add SYS_ADMIN, with which no container builds the sandbox.
-       Without them documents, e-books, SVG, drawings, models, audio, video, subtitles,
-       streams, images, OCR, traces & Strip Metadata are refused, & every other conversion
-       runs unprotected with a warning, or is refused too where --Require Sandbox On Docker--
-       is TRUE. No process that converts or serves a user's file holds a capability.
+       WITHOUT THEM EVERY CONVERSION & EVERY SCAN THAT RUNS A TOOL IS REFUSED, from v4.5.1.
+       The page, the log & -v each say why & how to start the container, & keep the error's
+       number. Nothing done inside the container changes it. No process that converts or
+       serves a user's file holds a capability.
+       --Require Sandbox On Docker-- in config.php is what refuses them, & it ships TRUE. What
+       turning it off costs is under WHEN SOMETHING IS WRONG below, at Conversions refuse.
     d. ON AN UBUNTU HOST, 24.04 OR LATER, the host refuses the sandbox as well, whatever
        options the container is started with, until it is told to allow it. Do this once,
        on the host, as root;
@@ -156,7 +160,9 @@ There are three ways to obtain HRConvert2.
        the sandbox needs, & every other program on the host is restricted as before.
     e. Run  'docker exec <container> php /var/www/html/HRProprietary/HRConvert2/convertCore.php -v'
        & read the line  Sandbox, Docker . It says whether the sandbox works.
-    f. This guide does not otherwise apply to that option.
+    f. TO UPDATE, replace the container with one started the same way on the same volume. The
+       volume keeps its settings, accounts, sessions & workflows. See UPDATING below.
+    g. This guide does not otherwise apply to that option.
 
   Option 2. Clone the repository. This is the supported route & the rest of this guide.
     a. Run  'sudo git clone https://github.com/zelon88/HRConvert2 /opt/HRConvert2'
@@ -432,6 +438,34 @@ on a desktop is most of the desktop, & on a server running HRConvert2 includes C
 Tar is the Engine's now & part of the operating system, so --install-depends never installs it &
 --uninstall-depends never removes it.
 
+THE v4.5.1 DROP IN NEEDS NO REPAIR OVER v4.5.0. It adds no setting & removes none, & config.php stays
+v4.2.8. Over an older release, run what the notes below ask for as well. Run -fp, as after any drop in,
+& then RESTART A LISTENER THAT IS RUNNING, as the drop in steps below say, because the Resource Manager
+changed. Until it is started again it still ends a conversion, a scan or a workflow after about three minutes.
+RAISE --Maximum Expected Runtime-- TO 7200 WHERE config.php SAYS 900, which it shipped at until now, & then
+restart the listener. No update changes it. At 900 any one command is stopped after 16 minutes, as for a long
+video, a large archive or a long scan, where --Maximum Per Conversion Runtime-- allows each more. UPDATING below
+says how.
+A WORKFLOW'S STEP AFTER A SCAN TAKES THE FILES THE SCAN PASSED, where it took the scan's report until now.
+READ ANY WORKFLOW YOU INSTALLED THAT SCANS & THEN DELETES. Where its Delete step takes previous, or the
+scan by its number, it deleted the report, & from v4.5.1 it deletes the files that were scanned. The page
+names them before it asks. No workflow in the shipped library deletes.
+A SCAN BY SCANCORE NAMES A 7z, A rar, AN iso & THE LIKE AS NOT SCANNED IN FULL, where it called each clean
+until now, because it reads inside a zip, a gzip & a tar alone. Nothing is refused for it. ABOUT_WORKFLOWS
+says how to have what is in one scanned.
+CHECK THAT config.php HOLDS WHAT YOU SET, IF A CONTAINER WAS EVER REPLACED OR A WHOLE RELEASE EVER
+INSTALLED OVER THIS SERVER BEFORE v4.5.1. Either put the release's own settings in place of yours, with
+accounts off & the page open to anyone. Look in Last-Installed-Version BEFORE updating by -u, because an
+update by an older release empties it. UPDATING below says where your own is & how to put it back. From
+v4.5.1 every way of installing a release keeps the settings.
+--Require Sandbox On Docker-- SHIPS TRUE, & NO UPDATE CHANGES IT WHERE A config.php SAYS FALSE. So a
+container whose volume an older image filled goes on running some tools without a sandbox where it can
+build none, which compromises the host's security, until it is started with the two options  Option 1
+gives above, or the setting is set TRUE. UPDATING below says how.
+Both interfaces are v4.5.1, & the core requires that version exactly, so move a GUI of your own to
+v4.5.1, as CREATING_GUIS says. Every language pack is v4.5.1, & a pack of your own still runs, with a
+warning, on the baseline pack's words for the five it lacks.
+
 THE v4.5.0 DROP IN NEEDS NO REPAIR OVER v4.4.9. It adds no setting & removes none, & config.php stays
 v4.2.8. Over an older release, run what the notes below ask for as well. Run -fp, as after any drop in,
 because PHP's own time limit is written anew, & then RESTART A LISTENER THAT IS RUNNING, as the drop in
@@ -668,14 +702,30 @@ it is offered on the next page loaded.
 DO NOT HAND THE INSTALLATION TO THE WEB SERVER USER WITH chown. Root runs that code. A
 command run as root no longer leaves a logfile or a secret the web server user cannot use.
 
-  Conversions refuse & the log names bubblewrap.
-    The sandbox cannot create a namespace. -fp reports which of the three causes it is.
-    Kernel restriction, missing AppArmor permission, or a namespace budget of zero.
+  Conversions refuse & the log names bubblewrap, or says no sandbox could be built.
+    IN A CONTAINER start it again with the options  Option 1  of STEP 1 gives. Nothing done
+    inside a container builds one. On any other server INSTALL OR REPAIR BUBBLEWRAP;
+      sudo php convertCore.php --setup --install-depends
+      sudo php convertCore.php -fp
+      sudo php convertCore.php -v
+    The first installs what is missing, the second the AppArmor profile a restricting kernel
+    needs, & the third says whether a sandbox can be built, & with which errors everything
+    that runs a tool is refused until one can. ERROR_DESCRIPTIONS.txt describes each error.
+    Where bubblewrap is there & cannot create a namespace, -fp reports which of the three
+    causes it is. Kernel restriction, missing AppArmor permission, or a namespace budget of zero.
     On Ubuntu 23.10 & later every sandbox runs /usr/local/libexec/hrconvert2/bwrap, which the
     hrconvert2-bwrap AppArmor profile is attached to, & -v says so beside Sandbox, Bubblewrap.
     Where -fp reports the bubblewrap copy MISSING, UNSAFE, NOT RUNNABLE, ORPHANED or BEHIND, its
     line names the command to run, which is 'sudo php convertCore.php --setup --update-depends',
     or --install-depends where bubblewrap itself has gone, & anything to correct first.
+    TWO SETTINGS DECIDE THAT EVERYTHING IS REFUSED THERE, & turning one off is no fix.
+    --Require Sandbox-- decides on a server & --Require Sandbox On Docker-- in a container, &
+    both ship TRUE. TURNING ONE OFF COMPROMISES THE HOST'S SECURITY. Where no sandbox can be
+    built the tools it releases run without one, & a folder of its own then holds a tool back
+    from nothing: a file crafted to take over a converter runs with everything the
+    application can reach, every user's files, its settings & data, & the network. The sandbox
+    profile of most tools requires a sandbox whatever either says. -v names those tools, & each
+    error's entry in ERROR_DESCRIPTIONS.txt says which of the two it is.
 
   Root refuses to run anything & names error 28008.
     Something in the installation, or a folder above it, can be changed by an account other
@@ -762,8 +812,58 @@ the core requires. With nothing missing & the stamp current it says so, writes n
 Until it has run, every other command refuses with error 28000, which names the settings that are
 missing.
 
-Do not update by running the installer again from a new clone. It installs that clone's
-config.php in place of the one in use, which is then kept only in Last-Installed-Version.
+A WHOLE RELEASE INSTALLED OVER THE SERVER KEEPS ITS SETTINGS TOO, FROM v4.5.1. That is one unpacked
+over the hosted location & installed by -fp there, or the installer run again from a new clone. Each
+setting is kept, a setting the release adds is added at its default, & a list goes back to the new
+release's where -u would put it back. -fp prints a line for each of the three. The release's own
+config.php is used only on a server that has no installation. Installing the release a server runs
+already changes nothing in config.php.
+
+A CONTAINER IS UPDATED BY REPLACING IT, with the new image, on the volume it had. It keeps the same
+things the same way, & its log holds what -fp prints. Accounts, their files, sessions, workflows &
+the install secret stay on the volume as they were. Where a config.php of yours is mounted over the
+image's, that one is used & not the volume's, as it has always been, so change what is said below in it,
+on the host. DOCKER_BUILD_INSTRUCTIONS.txt says more in its NOTES.
+
+UNTIL v4.5.1 EITHER PUT THE RELEASE'S OWN SETTINGS IN PLACE OF YOURS. That is NCR-0098 & NCR-0101. A
+server or a container whose accounts were on, & closed to visitors & to registration, came up without
+accounts & open to anyone. After any replaced container, or any whole release installed over a server,
+before v4.5.1;
+  1. Run  'sudo php convertCore.php --config --view'  & check that it holds what you set.
+  2. Where it does not, find your own. The installation replaced last is kept in
+     Last-Installed-Version in the data location, & its settings are in
+     Last-Installed-Version/Resources/config.php. DO THIS BEFORE UPDATING BY -u, because an update
+     run by a release older than v4.5.1 empties that folder.
+  3. The first -fp of v4.5.1, or the first start of its image, keeps a config.php it finds there, when it
+     is about to replace that folder, as Engine/config-<date & time>.php in the data location, which root
+     alone reads. It names the file, & each setting it holds that differs from the one in force.
+  4. Set again what is missing with  'sudo php convertCore.php --config', or in config.php itself, or copy
+     the file over Application/Resources/config.php as root & run --config --repair & -fp.
+
+WHAT AN UPDATE DOES TO --Require Sandbox On Docker--, which ships TRUE from v4.5.1. Nothing, where a
+config.php sets it. -u, a whole release installed by -fp, a new image on a volume an older container filled
+& a drop in each keep what the installation holds. So where v4.5.0 or an older release wrote config.php it
+stays FALSE, unless it was changed, & a container that can build no sandbox goes on running some tools
+without one. Start it with the two options of STEP 1. To have everything refused where none can be built,
+as a new installation does;
+  1. Set  $RequireSandboxOnDocker = TRUE;  in Application/Resources/config.php in the data location, or
+     answer TRUE at Require Sandbox On Docker in  'php convertCore.php --config'.
+  2. In a container run each command with docker exec, as root, such as
+     docker exec -it <container> php /var/www/html/HRProprietary/HRConvert2/convertCore.php --config
+  3. Run -v. It says YES beside Sandbox required.
+
+WHAT AN UPDATE DOES TO --Maximum Expected Runtime--, which ships at 7200 from v4.5.1 & at 900 until then.
+Nothing, where a config.php sets it, whichever way the server or the container is updated. From v4.5.1 the
+listener lets every command take all of its type's time in --Maximum Per Conversion Runtime--, & no more at
+once than this setting & --Worker Stale Grace Period--. So where it stays at 900 any one command is stopped
+after 16 minutes, though Video is allowed two hours, Archive & Scan one, & OCR half of one. The log says which
+setting stopped it. That is still more than an operation had in all until now, about three minutes. To give
+each all of its time;
+  1. Set  $MaxExpectedRuntime = 7200;  in Application/Resources/config.php in the data location, or answer
+     7200 at --Maximum Expected Runtime-- in  'php convertCore.php --config'. It should be no less than the
+     largest figure in --Maximum Per Conversion Runtime--.
+  2. Restart the listener, because a running one goes by what it read as it started. On a server that is
+     sudo systemctl restart hrconvert2-listener , & for a container  docker restart <container> .
 -----------------------------------------------------------------------------------
 
 

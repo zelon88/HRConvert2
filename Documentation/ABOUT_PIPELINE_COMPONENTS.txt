@@ -111,6 +111,25 @@ it knows & no more than 100 lines of 2000 bytes each, so a scanner returning thr
 ScanCore & ClamAV return them, & Scan writes their lines into the user's report. A file a scanner gives no
 verdict is reported there as one that was not scanned, from HRConvert2 v4.5.0, & never as clean, so a
 scanner returning three values finds a threat & clears nothing.
+SCAN SAYS WHICH FILES PASSED, from HRConvert2 v4.5.1. What it found holds Infected, the files a scanner found
+infected, & Passed, the files at least one scanner reached a verdict on & none found infected, which a
+workflow's next step takes. A scan that did not complete reached no verdict, whatever it says of the
+file, & a file no scanner reached one on is named in NotScanned & not in Passed. A threat it had already
+named still counts, & so does what it read before a limit of its own stopped it. A scanner says so with
+ReadInPart, TRUE, beside its verdict of incomplete, as ClamAV does, & the file is then one not scanned in
+full, which goes on. So is an encrypted archive of a kind the scanner reads. ClamAV names one from HRConvert2
+v4.5.1, & until then called it clean.
+So is an archive of a kind the scanner cannot open, because a file is clean only where all of it was read.
+ScanCore opens a zip, a gzip & a tar, & says nothing of most others, so its pipeline knows each other kind
+HRConvert2 opens by its first bytes & names it, from HRConvert2 v4.5.1. Until then one was clean. ClamAV's
+does not say so of a rar, which ClamAV opens only where libclamunrar is installed. A scanner pipeline of your
+own names what its scanner cannot open.
+EVERY SCAN HAS A RUNNING TIME OF ITS OWN, from HRConvert2 v4.5.1, whichever operation asked for it, as every
+command has. See 4q & ABOUT_RESOURCE_RATE_LIMITING.
+SCAN asks workflowMustEnd() before each file, where a workflow runs it, & ends there when told to.
+EACH SCANNER WRITES ONLY IN A FOLDER MADE FOR THAT SCAN, ScanCore from HRConvert2 v4.5.1, which
+goes when the scan ends, however it ended. Until then ScanCore's log was made in the application's temporary
+folder, so the scanner could write there, where other work folders are made. Purple_Team NCR-0090.
 From v4.2.3 ScanCore v1.9 is bundled, & its Incomplete lines & its errors 600 & 610 make a file incomplete.
 From v4.3.8 ScanCore v2.0.0 is bundled, which holds what a caller reads still from one release to the next.
 Both kinds are verified, pinned, ordered & loaded identically. ONLY DISPATCH DIFFERS.
@@ -405,11 +424,15 @@ because it opens a document named by its name & nothing else. removeWorkFolder()
 folder away through the Engine's cleanFiles(), held to the folder that holds it. The module
 raises no error. A pipeline that cannot have a folder raises its own, because it knows what the
 folder was for.
+ScanCore takes one for its log, from HRConvert2 v4.5.1, in the folder the application gives scanners.
 makeSessionWorkFolder() makes one beside the session's own folder, from v4.4.9, for a pipeline that
 works on a session's files where they are: Archive, Extractor, Identify, Metadata, OCR, PDF, Preview &
 Scad. OCR takes one for each file it reads, so no scan reads another's pages, & Scad one for each
 render. The folder both are in holds the sessions of one day. It is on the disk they are on, so a
 result is given its name in the session without being copied, & the sweep takes what is old in it.
+From HRConvert2 v4.5.1 each folder is made & taken away by the Engine's makeToolFolder() &
+removeToolFolder(), which this module asks. A pipeline works in the one it asks for here, & no tool of
+its own writes in it. Each run of a tool has another, inside it or beside it, as contract 4m says.
 
 ffmpegDemuxers.php is the fourth module, from v4.3.0. The Video, Audio, Subtitle, Stream & Identify
 pipelines each run FFMPEG or FFprobe on a file a stranger gave. ffmpegDemuxerWhitelist() names the
@@ -446,9 +469,9 @@ Contracts 1 through 3 are unchanged & still live in CREATING_CONVERSION_PIPELINE
     4j. A reported success is held to what the pipeline left, from v4.0.6. Pipeline Core's
         runConversion asks pipelineOutputIsUsable() whenever a pipeline reports success with
         no worker. A result is a file with something in it. A plain text format may be empty,
-        because a document or an image with no text in it converts to an empty one. An empty
-        file is removed, anything that is not a file is left for the sweep, & a success that
-        left nothing is named too. Each is a warning while another pipeline can still try the
+        because a document or an image with no text in it converts to an empty one. A success that
+        left nothing is named too. Whatever was left goes with the folder the pipeline was handed, from
+        HRConvert2 v4.5.1. Until then an empty file was removed & anything else was left for the sweep. Each is a warning while another pipeline can still try the
         pair, & error 34010 once none can. Until v4.0.6 anything at the path was offered, an
         empty icon & a folder included. A file that opens may still not be the whole result, as
         where a tool ran out of memory or room, so a pipeline takes its tool's exit status as well
@@ -471,13 +494,47 @@ Contracts 1 through 3 are unchanged & still live in CREATING_CONVERSION_PIPELINE
         The LaTeX & OCR pipelines do, & the shared LibreOffice module copies its input so, from
         v4.5.0, as the Model pipeline's placeModelOutput() holds what it places. A converter writes
         in a folder a file it reads can reach, so a name it leaves is not trusted to be what it says.
+    4m. A TOOL WRITES IN A FOLDER MADE FOR THAT RUN, & NOWHERE ELSE, from HRConvert2 v4.5.1.
+        sandboxCommand() gives a tool the folder its output path is in, & refuses the command where
+        makeToolFolder() did not make that folder for that run. The session's own folder, one every
+        conversion shares, one an earlier run was handed & one that holds another run's are each refused,
+        with or without a sandbox, & a warning says which it was. A tool that writes no file is given an
+        empty output path, & no folder at all.
+        A tool that a crafted file took over can then reach nothing of the user's but what it was given to
+        read, & what it makes cannot be changed by the tool after it. Purple_Team WO-0026 & NCR-0073.
+        Where no sandbox is built a folder of its own holds nothing back.
+    4n. The path a conversion pipeline is handed is in such a folder, so one that runs one tool has
+        nothing to ask for. One that runs a second asks makeToolFolder() for another, & moves what the
+        first made out of its own as a plain file. A loop that asks pipelineRetryIsDue() is given a new
+        folder at the same path before each attempt after the first, with what the names given last name in
+        it again, as mkisofs finds what it makes an image of.
+    4o. A pipeline names no file in a session. What a conversion pipeline returns is placed by the
+        dispatcher, & an operation pipeline hands each file it made to placeSessionFile(), which writes over
+        nothing & gives the next free name where one is taken. So a file is in the session once it is
+        finished, & not before. removeToolFolder() takes a folder away with whatever is left in it, & what a
+        pipeline did not take away goes as the request ends. What a request that was killed left is the
+        sweep's, a minute after nothing works in it.
+    4p. Whatever else a tool wrote beside its output goes with the folder, but for a file the output keeps there
+        & names, as a gltf its buffers & a shape its icon. outputCompanionNames() says which, & a format that
+        needs one is added there. A pipeline that makes one asks findCompanionName() for a name that is free in
+        the session before its tool runs, because the output names that file & is written first. The Drawing
+        pipeline is the example.
+    4q. A COMMAND IS GIVEN ALL OF ITS TYPE'S TIME, from HRConvert2 v4.5.1, however many the operation runs,
+        & no more at once than --Maximum Expected Runtime--.
+        limitCommand() asks the listener for it as the command is built, & runPipelineCommand() & the shared
+        module's runInWorkFolder() ask again as they run one. A pipeline that runs a command itself needs
+        nothing more where it builds the command & runs it at once. One that builds it earlier, or runs it
+        more than once, calls renewCommandTime() with the command just before it does. Without that the
+        listener may end the pipeline's worker while the command is still within its time.
 
   5. A NON-ZERO $WorkerPID MEANS THE CORE MUST STAY ALIVE AFTER SERVING THE USER.
 
     5a. This is the documented pathway for any dependency that outlives the request.
     5b. Streaming is the reference implementation. It is not the only permitted one.
     5c. The core derives $WaitForStream from $WorkerPID being greater than zero.
-    5d. The core derives $StreamOutputPath from the returned $NewPathname.
+    5d. The Pipeline Core keeps the worker in $DetachedWorkers, with the folder it writes in, the path
+        returned as $NewPathname & the name its file is to have, from HRConvert2 v4.5.1. Until then the core
+        kept $StreamPID & $StreamOutputPath, which held one worker.
     5e. $StreamWatchTimeout in config.php bounds supervision for EVERY such pipeline.
     5f. That variable keeps its name. Its comment describes the general case now.
     5g. Nothing may print after the connection closes. The user has already been served.
@@ -614,8 +671,8 @@ conversion. Inside the namespace the pipeline's policy.xml covers each one that 
 So the policy in force is exactly the pipeline's, & the host's file is never touched. A path
 reached through a link is not covered, & the policy is still read first.
 
-Outside a sandbox, where --Require Sandbox-- permits one, the same variable has ImageMagick
-read the pipeline's policy before the host's. Its resource ceilings hold. A rule in the host's
+Outside a sandbox, which no HRConvert2 profile that runs ImageMagick permits from v4.3.1, the same
+variable has ImageMagick read the pipeline's policy before the host's. Its resource ceilings hold. A rule in the host's
 own policy that names the same coder decides it, so a host that refuses PDF refuses it there
 although the pipeline grants it, & one that grants MVG, SVG or PostScript back grants it there.
 The variable goes through env, so per conversion limits may still put nice or systemd-run in
@@ -679,10 +736,11 @@ nobody is watching.
   usual file_exists test on the output path would fail. A launched worker IS the success.
   Do not sleep. Do not poll. Do not wait for the first byte. Return.
 
-  TWO. convert() RECORDS IT.
-  A non-zero sixth value sets $WaitForStream, $StreamPID & $StreamOutputPath. The pipeline
-  does not touch those three & must not. They are set in one place, inside the branch that
-  already knows the conversion was permitted.
+  TWO. THE DISPATCHER RECORDS IT.
+  A non-zero sixth value has runConversion() keep the worker in $DetachedWorkers, from HRConvert2
+  v4.5.1, & hold the name its file is to have, so nothing else in the session takes it. convert()
+  sets $WaitForStream. The pipeline does not touch either & must not. Until then convert() set
+  $StreamPID & $StreamOutputPath, & the file the worker wrote held the name itself.
 
   THREE. convertFiles() DOES NOT JUDGE THE OUTPUT.
   Every other conversion is judged by whether its output file exists. A detached worker has
@@ -698,6 +756,10 @@ nobody is watching.
   it if it outlives that. waitForStream() KNOWS A PROCESS ID & AN OUTPUT PATH & NOTHING
   ELSE. It is entirely generic. It has never been specific to streaming & every detached
   worker pipeline uses it unchanged.
+  finishDetachedWorkers() asks it, from HRConvert2 v4.5.1, of every worker the request began. As each ends,
+  what it made is given its name in the session & its folder is taken away, so the file is there once it
+  is whole & not before. One that was terminated is placed as far as it got. A workflow's step waits so too.
+  Where the request ends before that, as at a halt, whatever the worker runs is ended with it.
 
 --What a pipeline author actually has to do--
 
@@ -713,8 +775,10 @@ The other three pieces are already written & are not yours to touch.
   existed makes the core wait the full timeout for nothing. A PID belonging to something
   else makes it terminate a process that was never yours to kill.
 
-  ONE WORKER PER REQUEST. The core supervises a single PID. A pipeline needing several must
-  launch a supervisor of its own & return THAT process, not the first of the children.
+  ONE WORKER PER CONVERSION. The sixth value is a single PID. A pipeline needing several must
+  launch a supervisor of its own & return THAT process, not the first of the children. A request
+  that converts several files may have one for each, from HRConvert2 v4.5.1. Until then the last
+  one alone was supervised.
 
   THE TIMEOUT IS AN ADMINISTRATOR'S SETTING & NOT A SUGGESTION. $StreamWatchTimeout bounds
   every detached worker on the installation. Do not read it, do not extend it, & do not
@@ -731,9 +795,8 @@ The other three pieces are already written & are not yours to touch.
 
 --The names are historical & are staying that way--
 
-$WaitForStream, $StreamPID, $StreamOutputPath, $StreamWatchTimeout & waitForStream() all
-carry streaming in their names because streaming was the first and for a long time the only
-user of this path. They were NOT renamed when the path became general.
+$WaitForStream, $StreamWatchTimeout & waitForStream() all carry streaming in their names
+because streaming was the first and for a long time the only user of this path. They were NOT renamed when the path became general.
 An administrator's config.php names $StreamWatchTimeout. Renaming it would silently reset
 that setting to a default on every installation in the world the next time they updated,
 & a supervision window quietly changing length is not the kind of surprise this project
@@ -914,7 +977,8 @@ A CODE AUDIT IS NOT A BLOCK RESERVATION AUDIT. Check the document, not only the 
   34006  OCR was requested & no OCR pipeline is installed.
   34007  A virus scan was requested & no scanner was named or configured.
   34008  A named scanner was requested & no pipeline provides it.
-  34009 through 34019 are reserved & unused.
+  34009 through 34014 are described in ERROR_DESCRIPTIONS.txt, & 34012 is retired.
+  34015 through 34019 are reserved & unused.
 
 31000 WAS PROPOSED FOR THIS BLOCK & IS NOT FREE. The shipping core already calls 31008
 through 31016 from the Core Manager command line paths. Check any block against the code &

@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 This application is designed to provide a web-interface for converting file formats on a server for users of any web browser without authentication.
 
 FILE INFORMATION ...
-v3.7.4.
+v4.5.1.
 This plain text file describes the REST API, how it works, and how to make use of it.
 
 HARDWARE REQUIREMENTS ...
@@ -238,6 +238,9 @@ The following is a list of supported POST inputs, organized into sections based 
           An address is relative to that of convertCore.php, & its last part is written as an address is.
           A file that is gone, or could not be prepared, is named in a line of markup after them. Where no file
           could be, the reply ends with error 19.
+          The reply to a Stream Conversion names its file as the stream begins, & the file is in the session once the
+          stream has ended, from v4.5.1. A download that names it before then is answered once it is there. One
+          request waits so, for as long as --Stream Duration Timeout-- allows, & any other is told there is no file.
       filesToDelete
           String or JSON Array.
           This input is used at any time to delete user files.
@@ -295,6 +298,14 @@ The following is a list of supported POST inputs, organized into sections based 
             too-large    A conversion. The file takes more memory than an image is allowed.
             cut-short    A fetch. The file is larger than the NUMBER of bytes this server fetches, & the first part
                          of it was kept.
+            no-sandbox-container
+                         Anything a tool was to do, from v4.5.1. This server is a container that can build no sandbox, so
+                         the tool was not run. NAME is no file's, but the number of each error the server's log has for
+                         it, with a comma & a space between two. Whoever runs the server starts the container as
+                         README.md says. ERROR_DESCRIPTIONS.txt describes each error.
+            no-sandbox   The same on a server that is no container, whose administrator installs or repairs Bubblewrap.
+                         An upload that could not be scanned for it, an identification & a scan are answered with this
+                         line as well. A fetch says it in error 39.
 
   Image Conversions
       height
@@ -441,7 +452,9 @@ The following is a list of supported POST inputs, organized into sections based 
           are not read by the core.
           The reply to a scan names nothing. What it found is in User_Consolidated_Virus_Scan_Report.txt, which it
           writes in the session. A file the scanner gave no verdict is said there to be one that was not scanned, &
-          never one that is clean.
+          never one that is clean. An encrypted archive of a kind its scanner reads is said there to be one that was
+          not scanned in full, & so, from v4.5.1, is one ScanCore scanned of any other kind HRConvert2 opens than a
+          zip, a gzip & a tar. ABOUT_WORKFLOWS says which kinds each reads, & how to have one read as a zip.
           Requires --User Virus Scanning-- in config.php. When it is off, the reply is the sentence
           Scanning files is disabled on this server.  from v4.5.0. Until then it was empty.
 
@@ -552,13 +565,14 @@ The following is a list of supported POST inputs, organized into sections based 
           Names the files each step would take were the workflow run now on the files named in
           workflowFiles[], & runs nothing. It takes no budget, starts no worker & keeps nothing.
           {"Workflow":{"Previewed":true,"Reason":"","Steps":[{"Operation":"Convert","From":["selection"],
-            "Known":true,"Takes":["notes.docx"],"Keeps":["alpha.pdf"],"LeftOut":1,"Unknown":[],"Consumes":""}, ...]}}
+            "Known":true,"Takes":["notes.docx"],"Keeps":["alpha.pdf"],"LeftOut":1,"Unknown":[],"Consumes":"","Passes":false}, ...]}}
           Reason is what a run would be refused for now, files or nothing, & is empty when it would start.
           A preview that is not made says disabled, unknown or files, & Previewed is false.
           Known is false for a step taking what an operation makes, which is not known until it runs, &
           Unknown names those references. Consumes is deleted for a step that deletes what it takes.
           Keeps names the files a step would pass on unchanged, from v4.2.3, such as a pdf a conversion to pdf
           is handed. They are not in Takes.
+          Passes is true for a step that hands on the files it took & not what it made, as a Scan does, from v4.5.1.
           ABOUT_WORKFLOWS.txt describes every key.
       workflowPreviewDocument
           String. A workflow a page built, as JSON text, as workflowDocument sends one.
@@ -574,11 +588,19 @@ The following is a list of supported POST inputs, organized into sections based 
           Reports this session's workflow.
           {"Workflow":{"Available":true,"State":"running","Reason":"","JobId":"...","WorkflowId":"...","Name":"...",
             "StepCount":2,"StepNumber":1,"Operation":"Convert","FilesDone":1,"FilesTotal":3,"Waiting":false,
-            "Steps":[...],"Produced":["notes.pdf"],"Suspicious":[],"Incomplete":[],"Elapsed":4,"Document":"{...}"}}
+            "Steps":[...],"Produced":["notes.pdf"],"Infected":[],"Suspicious":[],"Incomplete":[],"NotScanned":[],
+            "RefusedAs":[],"InContainer":false,"Elapsed":4,"Document":"{...}"}}
           State is none, starting, running, finished, stopped, failed or interrupted.
+          Infected names every file a step found infected, from v4.5.1. State is failed & Reason is threat.
           Suspicious names every file a step found suspicious, from v4.2.3. The workflow went on.
           Incomplete names every file a step could not scan in full, from v4.2.3, which is not known to be clean.
-          The workflow went on. It is not the Reason incomplete.
+          The workflow went on. It is not the Reason incomplete. From v4.5.1 an encrypted archive ClamAV met is
+          named there as well, where it is of a kind ClamAV reads, & so is an archive ScanCore met of any other kind
+          HRConvert2 opens than a zip, a gzip & a tar. Until then each but a bzip2 was called clean.
+          NotScanned names every file no scanner gave an answer on, from v4.5.1. The next step is not given it.
+          RefusedAs holds the number of each error a step was refused with because this server could build no
+          sandbox, from v4.5.1, & InContainer whether it is a container, which decides what puts it right, as the
+          two notices no-sandbox-container & no-sandbox do.
           Document is the workflow in canonical form, as text, while State is starting or running, & is empty
           once it has ended. A page loaded again while a workflow runs draws what is running from it.
           AN ENDED WORKFLOW IS REPORTED ONCE. The request that reads a State of finished, stopped, failed or
@@ -596,7 +618,7 @@ The following is a list of supported POST inputs, organized into sections based 
           {"Workflow":{"Available":true,"Builder":true,"ImportExport":true,"MaxSteps":16,"MaxFiles":100,
             "Operations":[{"Name":"Convert","BuiltIn":false,"Modes":["each"],"Options":[{"Name":"Extension",
             "Type":"choice","Required":true,"Choices":["pdf", ...],"Groups":[{"Name":"Document","Choices":["pdf", ...]}, ...]},
-            ...],"Consumes":""}, ...],"Kinds":["Document", ...]}}
+            ...],"Consumes":"","Passes":false}, ...],"Kinds":["Document", ...]}}
           Builder & ImportExport say whether each is on. Operations & Kinds are empty unless the builder is.
           Stage is true where the request is signed in to an account whose role is admin, from v4.2.2, & a
           page then offers to stage what its builder holds for every user.
@@ -608,6 +630,8 @@ The following is a list of supported POST inputs, organized into sections based 
           order the application gave. A format is in each group of a kind that writes it.
           Consumes is deleted for Delete, renamed for Rename & empty for every other operation. A step taking
           files an earlier step consumed is refused when the workflow is checked.
+          Passes is true for Scan, from v4.5.1. A step after it that takes previous, or the Scan by its number,
+          is given the files the Scan passed, & not its report.
       workflowCheck
           String. A workflow, as JSON text.
           Checks it, & runs nothing & keeps nothing.

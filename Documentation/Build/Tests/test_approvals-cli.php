@@ -1,5 +1,5 @@
 <?php
-// HRProprietary Engine, from v5.1.0. The suite of the dependency approval records, as the Engine reads them & acts on them.
+// HRProprietary Engine, from v5.1.0ur. The suite of the dependency approval records, as the Engine reads them & acts on them.
 //
 //   sudo bash Documentation/Build/Tests/contained.sh php Documentation/Build/Tests/test_approvals-cli.php
 // Run it from the root of the application under test. A tree named after it is tested instead, & must be that root.
@@ -55,7 +55,7 @@ function refuseRealCall($functionName) { testStop('The real '.$functionName.'() 
 foreach (array('verifyDependsManifest', 'loadDependencyKnowledge', 'pipelineToolsAreInstalled', 'loadSharedModule', 'getExtension', 'resolvePipelineCandidates', 'loadPipelineCore',
   'judgeInputAtGate', 'removeGateFolder', 'pipelineOutputIsUsable') as $placeholderName) eval('function '.$placeholderName.'(...$arguments) { refuseRealCall(\''.$placeholderName.'\'); }');
 
-liftFunctions($tree.'/Resources/Kernel/kernel.php', array('getChildFunction', 'purgeSensitiveMemory', 'redeclare'), array());
+liftFunctions($tree.'/Resources/Kernel/kernel.php', array('getChildFunction', 'purgeSensitiveMemory', 'redeclare', 'sanitizeString', 'sanitize'), array());
 // The Dependency Core's reading is lifted beside everything else, because the Pipeline Core & engine.php ask function_exists() for it.
 liftFunctions($dependencyFile, array('namesInSentence', 'approvalRecordLabels', 'stripApprovalText', 'readApprovalDate', 'parseApprovalRecord', 'approvalsToday', 'approvalState', 'readApprovalRecord',
   'applicationApprovalRecordPath', 'checkApprovals', 'showApprovalFindings'), array());
@@ -76,7 +76,14 @@ function nameRunningJob($pipelineName) { return TRUE; }
 liftFunctionsInto('conv', $pipelineFile, array('runConversion'), array('unlink'));
 // The dispatcher asks these of its own Pipeline Core from v5.1.8, & each is lifted exactly as the tree has it. No candidate here claims a
 // pair by its declaration, so no window opens, & no candidate that is handed the file fails, so nothing is ever removed.
-liftFunctionsInto('conv', $pipelineFile, array('readDeclaredPair', 'openConversionWindow', 'beginWindowTurn', 'listFolderNames', 'removeFailedAttempt', 'removeAttemptPath', 'gltfBufferNames'), array('unlink', 'rmdir'));
+liftFunctionsInto('conv', $pipelineFile, functionsHeld($pipelineFile, array('readDeclaredPair', 'openConversionWindow', 'beginWindowTurn', 'listFolderNames', 'removeFailedAttempt', 'removeAttemptPath', 'gltfBufferNames')), array('unlink', 'rmdir'));
+// From HRConvert2 v4.5.1 each candidate writes in a folder of its own, & what it made is placed in the session after it. test_tool_folders-cli.php &
+// test_fallback-cli.php hold both, so here the folders are the tree's own & a file counts as placed.
+$ConvertLoc = makeFolder(scratchPath('data'), 0755);
+$SesHash = 'day';
+$PermissionLevels = 0755;
+liftToolFolders($tree);
+eval('namespace conv; function placeConvertedFile($finishedPath, $outputName) { return array(TRUE, $outputName); }');
 
 // The entry point a pipeline this suite makes declares, & one that converts, for runConversion().
 function approvalsEntryPoint(...$arguments) { return TRUE; }

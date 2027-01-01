@@ -98,6 +98,8 @@ Each step.
                 selection is the files the user selected. previous is the step before, & for
                 the first step it is the selection. step N is what step N made, & N must be a
                 step before this one. A file named twice is taken once. The default is previous.
+                A Scan step looks at files & changes none, so previous or step N after one is the
+                files it passed, & not its report, from HRConvert2 v4.5.1. See Scan, below.
                 A Select step takes no Input, because it reads the session.
   Filter        An object narrowing the files. A file must pass every test it names, & a filter
                 that names none passes every file.
@@ -177,13 +179,44 @@ every budget, as it does once a disk is within --Storage Reserve--.
              Options: Scanner, all by default, or clamav or scancore. Needs --User Virus Scanning--.
              All is every scanner this server has, & a scanner it does not have is not offered.
              The report is kept in the session as User_Virus_Scan_Report.txt, or the next free
-             name. A file found infected ENDS THE WORKFLOW, so nothing is made from it.
+             name, & is named in Produced.
+             A STEP THAT TAKES previous, OR THE SCAN BY ITS NUMBER, IS GIVEN THE FILES THE SCAN
+             PASSED, from HRConvert2 v4.5.1. They are every file it scanned that was not found
+             infected, in the order the Scan took them, & Kept counts them. The report is not among them.
+             Until then such a step was given the report & none of the files scanned, so a Convert
+             step after a Scan converted the report. Purple_Team NCR-0094.
+             A file found infected ENDS THE WORKFLOW, so no later step runs & nothing is made from
+             any of its files. The status names the file under Infected, from HRConvert2 v4.5.1.
              A file found suspicious does not, from v4.2.3. ScanCore calls a file suspicious
              when it matches something other than a known hash, which is not proof of a
-             threat, so the workflow goes on & the status names the file under Suspicious.
-             Nor does a file ScanCore could not read in full, such as a zip holding an
-             encrypted member. It is not known to be clean, & the status names it under
-             Incomplete. A file found suspicious is not named there too.
+             threat, so the workflow goes on, the status names the file under Suspicious & the next
+             step is given it with the rest.
+             Nor does a file a scanner could not read in full, such as a zip holding an encrypted
+             member, or one ClamAV stopped reading at a limit of its own. It is not known to be clean,
+             the status names it under Incomplete & the next step is given it. A file found suspicious
+             is not named there too. From HRConvert2 v4.5.1 ClamAV says so of an encrypted zip or 7z, &
+             of an encrypted rar where libclamunrar is installed. Until then it called each clean.
+             SCANCORE READS INSIDE A ZIP, A GZIP & A TAR, & INSIDE NO OTHER ARCHIVE. From HRConvert2
+             v4.5.1 one of any other kind HRConvert2 opens, such as a 7z, a rar, an xz or an iso, is
+             named under Incomplete, encrypted or not. It is known by what it holds & not by its name.
+             Until then every one but a bzip2 was called clean. It is named where ClamAV scans it as
+             well, even if ClamAV read what is in it.
+             To have ScanCore read what is in one, convert it to a zip, then scan the zip. A
+             workflow does both: a Convert step with the Extension zip, then a Scan step that takes
+             previous. One that is encrypted cannot be converted until it is decrypted.
+             An archive inside a zip, a gzip or a tar is opened where it is one of those three as
+             well. Any other there but a bzip2 is not named, so Extract what holds it & scan what that
+             gives.
+             An archive that unpacks itself is scanned as the program it is. Purple_Team NCR-0097.
+             A FILE NO SCANNER GAVE AN ANSWER ON WAS NOT SCANNED, SO IT IS NOT PASSED ON, from
+             HRConvert2 v4.5.1, as where each could not be run, failed on it or was stopped for its
+             time. The report says that no verdict was reached, the status names it under NotScanned &
+             the step has Errors. Where two scan a file & one of them gave an answer, that answer
+             decides, & the report says that the other gave none. A step that must take a file nothing
+             scanned takes selection.
+             Each file is given the running time of a scan of its own, from HRConvert2 v4.5.1. Until then
+             the listener held a whole group to the time of one, about three minutes, & ended the
+             workflow as interrupted. See ABOUT_RESOURCE_RATE_LIMITING.txt.
   Delete     Modes: together. Budget: none. Reads every file. Options: none.
              Deletes the files it takes, as a file's Delete button does, & makes none.
              It CONSUMES what it takes, so a later step taking the same files is refused.
@@ -215,8 +248,9 @@ consume what they take, because once either has run those files are gone by the 
 given. A later step taking the same Input, the selection or step N, would find none of them, so
 the workflow is refused with the step named, rather than run with a step that skips everything.
 A later step may take what a Rename step made, which is every file under its new name. A Delete
-step makes nothing, so taking what it made is refused too. A Select step reads the session again
-& finds whatever is left, so it is never refused for this.
+step makes nothing, so taking what it made is refused too. What a Scan step passed is the files it
+took, so once those are consumed a step taking them from the Scan is refused as well. A Select step
+reads the session again & finds whatever is left, so it is never refused for this.
 What a workflow made is read again after every operation, so a file a later step deleted or
 renamed is not named among the files it made.
 
@@ -427,7 +461,9 @@ Workflows-- at once. A workflow takes its budgets one operation at a time, as bu
 running workflow never holds more of the server than a user clicking through it would.
 
 A STOP is honoured before the next operation. The operation in progress finishes, because a
-converter stopped part way leaves a broken file.
+converter stopped part way leaves a broken file. A Scan step is one operation for all its files, & it
+is asked between one file & the next instead, from HRConvert2 v4.5.1, for a stop & for --Maximum
+Workflow Runtime-- alike. Its report then says the scan did not finish, & before which file it ended.
 
 A workflow whose worker is gone, as a restart of the web server leaves one, is reported as
 interrupted. So is one that has not started a minute after it was asked for. Either can be
@@ -448,7 +484,7 @@ checks the workflow as a run checks it, & takes no budget, starts no worker & ke
   Reason      What a run would be refused for now, files or nothing, & empty when it would start.
               More files selected than --Maximum Workflow Files-- are not previewed, & say files.
               A preview that is not made says disabled, unknown, builder or invalid, as a run would.
-  Steps       Each step's Operation, From, Known, Takes, Keeps, LeftOut, Unknown & Consumes, in order.
+  Steps       Each step's Operation, From, Known, Takes, Keeps, LeftOut, Unknown, Consumes & Passes, in order.
 
 From lists what a step takes, selection or step N, or session for a Select step. Takes names
 the files it would run on, in the order it would take them, Keeps those it would pass on
@@ -459,6 +495,10 @@ its files names those in Takes, & still lists the reference under Unknown. The s
 step that consumes files has run, because that step may have taken some of it by another
 reference. A Select step's files are known until an operation has run, because an operation may
 make files or take them away, & a step taking what a known Select step found takes those files.
+A step after a Scan takes the files the Scan takes, from HRConvert2 v4.5.1, so they are known where the
+Scan's own are. A preview cannot say which of them the Scan would refuse, because it scans nothing.
+Passes is true for a step that hands on the files it took, as a Scan does, & a page words an Unknown
+reference to one as the files that step passed on.
 Consumes is deleted or renamed for a step that consumes what it takes, so a page can name every
 file a workflow would delete before it asks whether to run it.
 Whether this session or the server is too busy to start a run is not asked, because that can
@@ -502,19 +542,32 @@ What a page or a caller is told. Nothing else in the file leaves the server.
   Steps         Each step's Operation, State, Inputs, Skipped, Kept, Produced & whether it had Errors.
                 A step's State is waiting, running, done, skipped, stopped or failed.
                 A Select step's Inputs is how many files it found, & its Produced is 0.
-                Kept is how many it passed on unchanged, from v4.2.3, & none of them is in Produced.
+                Kept is how many it passed on unchanged, from v4.2.3, & none of them is in Produced. A Scan
+                step's Kept is how many files it passed, from HRConvert2 v4.5.1, & its Produced is its report.
   Produced      Every file the workflow made, in the order it made them.
+  Infected      Every file an operation ended the workflow over, from HRConvert2 v4.5.1, in the order it was
+                found. A Scan step scans every file it was given before it ends the workflow, so each infected
+                one is named. The reason is threat.
   Suspicious    Every file an operation found suspicious, from v4.2.3, in the order it was found.
                 The workflow went on. A Scan step names a file ScanCore matched without a hash.
   Incomplete    Every file an operation could not scan in full, from v4.2.3, in the order it was found.
                 The workflow went on. Such a file is not known to be clean. A Scan step names a file
                 ScanCore could not read all of, such as an encrypted member of a zip, or could not open.
+                From HRConvert2 v4.5.1 it names one ClamAV stopped reading at a limit as well, an
+                encrypted archive of a kind ClamAV reads, & an archive of a kind ScanCore cannot
+                open. Scan, above, says which they are, & how to have one read.
                 It is not the reason incomplete, which ends a workflow before a step that deletes files.
+  NotScanned    Every file no scanner gave an answer on, from HRConvert2 v4.5.1, in the order it was found. The
+                workflow went on without it, so no later step took it but one that takes selection.
+  RefusedAs     The number of each error an operation was refused with because this server could build no
+                sandbox, from HRConvert2 v4.5.1, each once. It is empty wherever one was built.
+  InContainer   Whether this server is a container, from the same version, so an interface can say what puts
+                that right: how the container is started, or Bubblewrap.
   Elapsed       Seconds since it started, or how long it ran once it ended.
 
 The reasons.
   operation    Every file in a step failed. The log names each failure.
-  threat       A virus scan found a file infected. A suspicious file ends nothing, & is named in Suspicious,
+  threat       A virus scan found a file infected, & Infected names it. A suspicious file ends nothing, & is named in Suspicious,
                & nor does a file not scanned in full, which is named in Incomplete. In HRConvert2 a Convert step
                ends one so too, from v4.5.0, where --Virus Scanning-- is TRUE & a file is found infected as it is
                converted.
@@ -573,9 +626,10 @@ workflow or the selected files change. See --Previewing A Workflow--.
 
 THE STATUS PANEL says no workflow is running, or that one is, with the step, the file & a bar.
 When it ends the panel says how, names every file it made, each of which can be fetched, & the
-list is drawn again. It also names why a workflow was refused, & every problem the server found,
-& shows a preview & the question a workflow that deletes files asks before it runs.
-It is always there while the panel is open, so what it says never appears from nowhere.
+list is drawn again. It names each file found infected or suspicious, not scanned in full or not
+scanned at all under those, on a line of its own kind. It also names why a workflow was refused, &
+every problem the server found, & shows a preview & the question a workflow that deletes files asks
+before it runs. It is always there while the panel is open, so what it says never appears from nowhere.
 
 A PAGE LOADED AGAIN WHILE A WORKFLOW RUNS opens the panel, & draws the running workflow from the
 status, which holds it as a document while it runs. A workflow built in the page is drawn as it
@@ -625,10 +679,11 @@ in one place. A step after one taken out that took its files takes what
 came before it instead.
 
 A step's OPTIONS are its nouns & then its verbs. The nouns are which files it takes, the selected
-files or what any earlier step made, whether it runs once for each file or once for all of them,
-which kinds of file it keeps, a name pattern, extensions, the smallest & the largest size, & the
-order. A name pattern is a wildcard pattern, or a regular expression between slashes. The verbs
-are what its operation is told, such as the format & the name of what it makes.
+files or what any earlier step made or, for a Scan, passed on, whether it runs once for each file
+or once for all of them, which kinds of file it keeps, a name pattern, extensions, the smallest &
+the largest size, & the order. A name pattern is a wildcard pattern, or a regular expression
+between slashes. The verbs are what its operation is told, such as the format & the name of what
+it makes.
 
 The box that runs the workflow is SPLIT. Its add button adds a box to its left, & asks whether
 it is Select Pipeline..., a box waiting for a choice from the tabs, or Select Files..., a Select
@@ -637,13 +692,15 @@ again, & Import & Export where the server allows them.
 
 A WORKFLOW THAT DELETES FILES ASKS FIRST. Pressing run asks the server for a preview, & then
 names the files the workflow deletes & says a deleted file cannot be brought back, with a button
-that deletes & runs it & one that does not. A step whose files are not known until an earlier
-one has run is named by whose files it takes, as the files step 1 made. Where the server names
-no file, or its answer cannot be read, the question says only that the workflow deletes files,
-& a workflow the server would refuse is refused there, as a run would be. Nothing runs until
-the button is pressed, & then only what was asked about, so a workflow or a selection changed
-while it asks is asked about again. It asks before every such run. A built workflow deletes when
-a step's operation consumes as deleted, & a library's says so with Deletes.
+that deletes & runs it & one that does not. A step whose files are not known until an earlier one
+has run is named by whose files it takes, as the files step 1 made. A DELETE STEP AFTER A SCAN
+DELETES THE FILES SCANNED, from HRConvert2 v4.5.1, & the question names them. Until then it
+deleted the report. Where the server names no file, or its answer cannot be read, the question
+says only that the workflow deletes files, & a workflow the server would refuse is refused there,
+as a run would be. Nothing runs until the button is pressed, & then only what was asked about, so
+a workflow or a selection changed while it asks is asked about again. It asks before every such
+run. A built workflow deletes when a step's operation consumes as deleted, & a library's says so
+with Deletes.
 
 A workflow from the library left as it was runs & exports by its identifier. Anything built,
 changed or imported is sent whole, & the server checks it before it runs. A workflow that does
@@ -735,7 +792,13 @@ An operation is an entry under Operations, keyed by a plain word.
             is how Scan ends one with threat. It may hold Suspicious, from v4.2.3, the files it
             was handed that it found suspicious, & Incomplete, the files it was handed that it
             could not scan in full, which the status names & the workflow goes on.
+            It may hold Infected, the files it ends the workflow over, Passed, the files the steps
+            after it take where Passes is TRUE, & NotScanned, the files it could give no answer on, from
+            HRConvert2 v4.5.1. One named in NotScanned is not passed on, whatever Passed says.
             A name it was not handed is left out.
+            One that works through many files in one call asks workflowMustEnd() before each, from
+            HRConvert2 v4.5.1, & where that returns a word it ends there & returns the word as Halt, so a stop
+            & the runtime are kept.
   Budget    The budget it takes, named as the Resource Manager names it, or FALSE for one that
             takes none, as Delete & Rename do. A missing or empty budget leaves it out.
   Enabled   Whether this server allows it now.
@@ -745,6 +808,8 @@ An operation is an entry under Operations, keyed by a plain word.
   Keeps     A function deciding whether it passes a file on unchanged, given its extension &
             the step's options, from v4.2.3. It is asked only about a file the operation does
             not read. HRConvert2's Convert keeps a file already in the format asked for.
+  Passes    TRUE for an operation that looks at files & leaves them as they were, from HRConvert2 v4.5.1. The
+            steps after it take the files it names in Passed, & not what it made. HRConvert2's Scan is one.
   Modes     each, together or both. The first is the default.
   Options   Each option's Type, choice, name, integer or boolean, & its Default, Required,
             Choices, Minimum & Maximum where they apply.

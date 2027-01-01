@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.1.8.
+// / v5.1.8ur.
 // / The Extractor pipeline. pipelineCore.php loads it only to dispatch an Extract operation.
 // / Error block 39100 through 39104 belongs to this pipeline.
 // / It also raises 39000 through 39003, which belong to the archiveExtraction.php shared module it uses.
@@ -92,6 +92,7 @@ function collectExtractedFiles($contentsFolder) {
 // / Returns whether any file was extracted, whether anything went wrong & the name of every file it placed, in that order.
 // / Each archive is extracted into a folder of its own, which makeSessionWorkFolder() makes beside the session's & removeWorkFolder() takes away, from
 // / v5.1.7. It is on the disk the sessions are on, so a file moved out of it is copied only where a signed in user's files are on another.
+// / 7-Zip writes in a folder makeToolFolder() makes inside it, from HRConvert2 v4.5.1, & in no other.
 // / What the archive held is gathered flat. A file in a folder in the archive joins the session under its own name, & the folder is not kept.
 // / An archive is scanned before it is opened & what it held is scanned before any of it is placed, when $VirusScan is set.
 // / A threat in what it held refuses the whole archive, so nothing from it reaches the session.
@@ -105,7 +106,7 @@ function extractSelection($FilesToExtract, $UserFilename, $UserExtension, $Metho
   $file = $fileExtension = $pathname = $oldPathname = $oldExtension = $newPathname = $resolvedFilename = '';
   $stagingFolder = $contentsFolder = $extractionRefusal = $placedName = $scannerUsed = '';
   $variableIsSanitized = $fileIsVerified = $limitsAreConfigured = $extractionSucceeded = $walkCompleted = $scanComplete = $virusFound = FALSE;
-  $folderWasMade = $fileWasPlaced = $nameWasRefused = $archiveGaveFiles = $contentsAreClean = FALSE;
+  $folderWasMade = $contentsWereMade = $fileWasPlaced = $nameWasRefused = $archiveGaveFiles = $contentsAreClean = FALSE;
   $byteLimit = $entryLimit = $extractedBytes = $extractedEntries = $itemsTakenAway = $namesRefused = 0;
   $fileRecords = $fileRecord = $scanFindings = array();
   // / Make sure the input files are formatted into an array.
@@ -148,10 +149,10 @@ function extractSelection($FilesToExtract, $UserFilename, $UserExtension, $Metho
         warningEntry('A virus was found in '.$file.', so nothing was extracted from it.');
         continue; } }
     // / The values before them are shredded first, as redeclare() would, because a list() cannot pass through redeclare().
-    purgeSensitiveMemory($EnableMemoryProtection, $folderWasMade, $stagingFolder);
+    purgeSensitiveMemory($EnableMemoryProtection, $folderWasMade, $stagingFolder, $contentsWereMade, $contentsFolder);
     list ($folderWasMade, $stagingFolder) = makeSessionWorkFolder('extract');
-    redeclare($contentsFolder, $stagingFolder.DIRECTORY_SEPARATOR.'contents');
-    if (!$folderWasMade or !@mkdir($contentsFolder, 0700)) {
+    if ($folderWasMade) list ($contentsWereMade, $contentsFolder) = makeToolFolder($stagingFolder, 'contents');
+    if (!$contentsWereMade) {
       $ExtractErrors = TRUE;
       errorEntry('A folder to extract '.$file.' into could not be made, so nothing was extracted from it!', 39103, FALSE); }
     else {
@@ -197,7 +198,7 @@ function extractSelection($FilesToExtract, $UserFilename, $UserExtension, $Metho
     if ($folderWasMade) removeWorkFolder($stagingFolder); }
   if (count($ExtractedFiles) > 0) $ExtractComplete = TRUE;
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $file, $fileExtension, $pathname, $oldPathname, $oldExtension, $newPathname, $resolvedFilename, $stagingFolder, $contentsFolder, $extractionRefusal, $placedName, $scannerUsed, $variableIsSanitized, $fileIsVerified, $limitsAreConfigured, $extractionSucceeded, $walkCompleted, $scanComplete, $virusFound, $folderWasMade, $fileWasPlaced, $nameWasRefused, $archiveGaveFiles, $contentsAreClean, $byteLimit, $entryLimit, $extractedBytes, $extractedEntries, $itemsTakenAway, $namesRefused, $fileRecords, $fileRecord, $scanFindings, $FilesToExtract, $UserFilename, $UserExtension, $Method);
+  purgeSensitiveMemory($EnableMemoryProtection, $file, $fileExtension, $pathname, $oldPathname, $oldExtension, $newPathname, $resolvedFilename, $stagingFolder, $contentsFolder, $extractionRefusal, $placedName, $scannerUsed, $variableIsSanitized, $fileIsVerified, $limitsAreConfigured, $extractionSucceeded, $walkCompleted, $scanComplete, $virusFound, $folderWasMade, $contentsWereMade, $fileWasPlaced, $nameWasRefused, $archiveGaveFiles, $contentsAreClean, $byteLimit, $entryLimit, $extractedBytes, $extractedEntries, $itemsTakenAway, $namesRefused, $fileRecords, $fileRecord, $scanFindings, $FilesToExtract, $UserFilename, $UserExtension, $Method);
   return array($ExtractComplete, $ExtractErrors, $ExtractedFiles); }
 // / -----------------------------------------------------------------------------------
 ?>

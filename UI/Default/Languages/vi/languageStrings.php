@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / FILE INFORMATION ...
-// / v3.8.3.
+// / v4.5.1.
 // / This file contains language specific GUI related text for performing file conversions.
 // / This file contains the Vietnamese (vi) language strings.
 // / Vietnamese does not inflect nouns for number, so the plural helper strings are empty.
@@ -37,7 +37,7 @@
 $LanguageStringsLoaded = TRUE;
 // / The version of this language pack for compatibility checking.
 // / Compatibility check takes place in convertCore.php, buildGui() function.
-$LanguageVersion = 'v4.5.0';
+$LanguageVersion = 'v4.5.1';
 $LanguageVersion = ltrim($LanguageVersion, 'vV');
 // / Set the reading direction for text on the page.
 $GUIDirection = 'ltr';
@@ -710,6 +710,20 @@ $Gui2Text266 = '{file} cần nhiều bộ nhớ hơn mức máy chủ này cho p
 $Gui2Text267 = '{file} lớn hơn kích thước mà máy chủ này tải về nên chỉ phần đầu của tệp được giữ lại.';
 // / '{file} is no longer here or could not be used, so it was left out.'
 $Gui2Text268 = '{file} không còn ở đây hoặc không dùng được nên đã bị bỏ qua.';
+// / What a step takes from an earlier one that passes its files on, as a scan does, & the words before the files a workflow ended over, from v4.5.1.
+// / 'the files step {step} passed on'
+$Gui2Text269 = 'các tệp do bước {step} chuyển tiếp';
+// / 'Infected: '
+$Gui2Text270 = 'Bị nhiễm vi-rút: ';
+// / What a page says where this server could build no sandbox, from v4.5.1, in a container & anywhere else. {errors} is the number of each error its log has for it.
+// / README.md, Bubblewrap & what is in braces stay as they are.
+// / 'This server could not build the sandbox its tools run in, so this was refused. Its administrator must start the container as README.md says. Error {errors}.'
+$Gui2Text271 = 'Máy chủ này không tạo được hộp cát (sandbox) mà các công cụ của nó chạy trong đó nên yêu cầu này bị từ chối. Quản trị viên phải khởi động container theo hướng dẫn trong README.md. Lỗi {errors}.';
+// / 'This server could not build the sandbox its tools run in, so this was refused. Its administrator must install or repair Bubblewrap as README.md says. Error {errors}.'
+$Gui2Text272 = 'Máy chủ này không tạo được hộp cát (sandbox) mà các công cụ của nó chạy trong đó nên yêu cầu này bị từ chối. Quản trị viên phải cài đặt hoặc sửa Bubblewrap theo hướng dẫn trong README.md. Lỗi {errors}.';
+// / The words before the files no scanner gave an answer on, which a workflow went on without, from v4.5.1.
+// / 'Not scanned, so not passed on: '
+$Gui2Text273 = 'Chưa được quét nên không được chuyển tiếp: ';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

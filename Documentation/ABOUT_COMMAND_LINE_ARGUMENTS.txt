@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 The HRProprietary Engine provides a coherent application environment. It is bundled with an application rather than installed beside one.
 
 FILE INFORMATION ...
-v3.7.8.
+v3.7.8ur.
 This plain text file describes the command line arguments HRConvert2 accepts & how to use them.
 
 HARDWARE REQUIREMENTS ...
@@ -392,7 +392,9 @@ that is there is not used. See ABOUT_DEPENDENCIES.txt.
   7  Verification.          Reports what works rather than what was attempted.
 
 A stage that fails stops the ones after it. With -y nothing prompts & stage four keeps whatever
-config.php already declares, which for a fresh clone is the shipped defaults.
+config.php already declares, which for a fresh clone is the shipped defaults. Where there is an
+installation already, stage four walks its settings, from HRConvert2 v4.5.1, & the installed release
+keeps them.
 
 The supply chain report is comma separated & opens in any spreadsheet. It carries one dependency
 per row with its licence, upstream source, purpose & detected version filled in, & eight columns
@@ -653,6 +655,9 @@ Supplied with the word now, every session is swept regardless of age.
   -c=now DELETES EVERY SESSION, INCLUDING SESSIONS THAT ARE CURRENTLY IN USE.
   A user in the middle of a conversion loses their files. Use it deliberately.
 
+A SESSION SOMETHING STILL WORKS IN STAYS, from HRConvert2 v4.5.1, however old it is & whatever number is
+given. The first sweep after that has ended takes it. now is the exception.
+
 A value that is neither a whole number nor the word now is refused, & the configured default
 is used instead. A warning is written & a message is printed, so a typo cannot silently
 produce a sweep the administrator did not intend.
@@ -855,7 +860,10 @@ It performs the following.
   following anything in it. A link or a file with more than one name it does not know is named,
   to be removed by hand before -fp is run again.
   Installs the tree it runs from into Application in the data location, when that tree is not
-  the installed one, & hands over to the installed copy as it ends.
+  the installed one, & hands over to the installed copy as it ends. The settings of the
+  installation it replaces are kept, from HRConvert2 v4.5.1, as an update keeps them, & a line for
+  each says what was kept, added or put back. The tree's own config.php is installed only where
+  there is no installation. See ABOUT_MANAGED_LOCATIONS.txt.
   Writes the loader, the protection page & the static files into the hosted location, & removes
   every copy of the application left there. Names a .git or .github folder a release left in it
   & an .old installation an update left beside it, which the Apache configuration it writes

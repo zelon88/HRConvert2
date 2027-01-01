@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.1.8.
+// / v5.1.8ur.
 // / The Pipeline Core, one of the Engine's cores.
 // / It verifies, describes & dispatches the pipelines under Resources/Pipelines, each at the exact version the application pins.
 // / Which pipelines are accepted is the application's decision, read from its contract, so this file names none of them.
@@ -24,7 +24,7 @@
 // / pipeline is offered & run only while that record holds a current approval of each, from v5.1.0. See ABOUT_DEPENDENCIES.txt.
 // / Where two or more pipelines convert a pair, the next is tried when one fails, with a place in the order for each pair, a window of time
 // / every attempt shares, nothing a failed attempt wrote left behind & the user told, from v5.1.8, in HRConvert2 v4.4.9.
-// / Error block 34000 through 34019 is reserved, & 34001 through 34008 & 34010 through 34012 are used here.
+// / Error block 34000 through 34019 is reserved, & 34001 through 34008, 34010, 34011, 34013 & 34014 are used here.
 // / 34000 is the direct load guard of every pipeline file, which stay outside the Engine.
 // / See Documentation/ABOUT_PIPELINE_COMPONENTS.txt for the contracts this file enforces.
 // /
@@ -1167,21 +1167,26 @@ function verifiedToolVerdict($manifestName) {
 // / --File Operation Retry Count-- is how many attempts are made, & one always is.
 // / Every pipeline that retries asks this, so they all count alike.
 // / The setting is the Engine's, in its half of config.php, from v4.2.4. It was the application's $StopCounter until then. Where it is unset one attempt is made.
-function pipelineAttemptIsDue($outputPath, $attemptsMade) {
+// / The folder an attempt wrote in is not the next one's, from HRConvert2 v4.5.1, so before another is made renewToolFolder() puts a new folder at the path
+// / the last one had, & the command runs again as it was built. The names given last are what the next attempt finds in it again, & are left out where
+// / it needs nothing but its input. Where no new folder can be made, which is warned about, no further attempt is.
+function pipelineAttemptIsDue($outputPath, $attemptsMade, $carriedNames = array()) {
   // / Set variables.
   global $RetryCount, $EnableMemoryProtection;
   $AttemptIsDue = FALSE;
   $attemptLimit = max(1, (int)(isset($RetryCount) ? $RetryCount : 1));
   clearstatcache(TRUE, (string)$outputPath);
   $AttemptIsDue = ((int)$attemptsMade < $attemptLimit && !file_exists((string)$outputPath) && !is_link((string)$outputPath));
+  if ($AttemptIsDue && (int)$attemptsMade > 0) $AttemptIsDue = renewToolFolder(dirname((string)$outputPath), $carriedNames);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $attemptLimit, $outputPath, $attemptsMade);
+  purgeSensitiveMemory($EnableMemoryProtection, $attemptLimit, $outputPath, $attemptsMade, $carriedNames);
   return $AttemptIsDue; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
 // / A function to decide whether a pipeline asks its converter once more, from v5.0.0.
-// / Accepts the path the converter writes, how many attempts were made & the exit status of the last one, in that order.
+// / Accepts the path the converter writes, how many attempts were made, the exit status of the last one &, from HRConvert2 v4.5.1, the names the next one
+// / finds in its new folder, in that order. pipelineAttemptIsDue() says what the last are.
 // / Returns TRUE before the first attempt, & after it only where something outside the converter stopped the last one &
 // / pipelineAttemptIsDue() allows another.
 // / A converter that ran to its end & left no file would leave none again, because it would be given the same file. A pipeline that
@@ -1191,16 +1196,16 @@ function pipelineAttemptIsDue($outputPath, $attemptsMade) {
 // / again. One that crashed is not, because it would crash again on the same file. pipelineCommandWasStopped() says which.
 // / One the time limit stopped is not either, because it would run out of time again. Whatever an attempt that ended before
 // / it finished left is removed before anything is decided, as discardInterruptedOutput() explains.
-function pipelineRetryIsDue($outputPath, $attemptsMade, $lastExitStatus) {
+function pipelineRetryIsDue($outputPath, $attemptsMade, $lastExitStatus, $carriedNames = array()) {
   // / Set variables.
   global $EnableMemoryProtection;
   $RetryIsDue = FALSE;
   // / What an attempt that ended before it finished left is removed first, so it is never taken for a result, & a
   // / converter a ceiling stopped part way through its file is asked again rather than having its part kept.
   if ((int)$attemptsMade > 0) discardInterruptedOutput($outputPath, $lastExitStatus);
-  $RetryIsDue = (((int)$attemptsMade === 0 or pipelineCommandWasStopped($lastExitStatus)) && pipelineAttemptIsDue($outputPath, $attemptsMade));
+  $RetryIsDue = (((int)$attemptsMade === 0 or pipelineCommandWasStopped($lastExitStatus)) && pipelineAttemptIsDue($outputPath, $attemptsMade, $carriedNames));
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $outputPath, $attemptsMade, $lastExitStatus);
+  purgeSensitiveMemory($EnableMemoryProtection, $outputPath, $attemptsMade, $lastExitStatus, $carriedNames);
   return $RetryIsDue; }
 // / -----------------------------------------------------------------------------------
 
@@ -1268,7 +1273,7 @@ function discardInterruptedOutput($outputPath, $exitStatus) {
     if (is_array($outputStatus)) $outputType = ((int)$outputStatus['mode'] & 0170000);
     if ($outputType === 0100000) $OutputWasDiscarded = @unlink((string)$outputPath);
     if ((int)$exitStatus === 124) {
-      warningEntry('A converter ran out of time & was stopped'.($OutputWasDiscarded ? ', & what it left at '.basename((string)$outputPath).' was removed' : '').'. --Maximum Per Conversion Runtime-- sets how long each type of conversion may run.');
+      warningEntry('A converter ran out of time & was stopped'.($OutputWasDiscarded ? ', & what it left at '.basename((string)$outputPath).' was removed' : '').'. '.describeRuntimeLimit());
       // / A command in the window every attempt at a conversion shares may have been stopped by its turn running out, from v5.1.8, so that setting is named too.
       if (is_array($ConversionWindow) && isset($ConversionWindow['Opened'])) warningEntry('Every attempt at this conversion shares one window of time, & that converter\'s turn in it may be what ran out. --Maximum Fallback Runtime-- sets how long the window is.'); }
     else if ($OutputWasDiscarded) warningEntry('A converter ended on signal '.((int)$exitStatus - 128).' before it finished, so what it left at '.basename((string)$outputPath).' was removed.'); }
@@ -1283,13 +1288,17 @@ function discardInterruptedOutput($outputPath, $exitStatus) {
 // / A pipeline asks this rather than shell_exec(), which says nothing of how a command ended, so pipelineRetryIsDue() can tell a
 // / converter a signal stopped from one that ran to its end. Bubblewrap & the shell both report a signal as 128 plus its number.
 // / Standard error is sent to standard output here, & a command that already sends it there is unchanged by the second redirect.
+// / The listener is asked for the command's own time first, from HRConvert2 v4.5.1, because a pipeline may have built it a while ago, & for --Default Expected Runtime--
+// / once it has ended, where less is left, because a command may use up all it was given.
 function runPipelineCommand($pipelineCommand) {
   // / Set variables.
-  global $EnableMemoryProtection;
+  global $DefaultExpectedRuntime, $EnableMemoryProtection;
   $CommandOutput = '';
   $ExitStatus = 0;
   $outputLines = array();
+  renewCommandTime((string)$pipelineCommand);
   exec((string)$pipelineCommand.' 2>&1', $outputLines, $ExitStatus);
+  renewOperationBudget((int)$DefaultExpectedRuntime);
   $CommandOutput = implode(PHP_EOL, $outputLines);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $CommandOutput & $ExitStatus are not purged, because they are return values.
@@ -1333,8 +1342,10 @@ function pipelineOutputIsUsable($outputPath) {
 
 // / -----------------------------------------------------------------------------------
 // / A function to keep only the verdicts a scanner pipeline may hand on, from v4.2.3.
-// / Accepts what the scanner returned as its verdicts. Returns them keyed by path, each holding Verdict & Lines.
+// / Accepts what the scanner returned as its verdicts. Returns them keyed by path, each holding Verdict, Lines & ReadInPart.
 // / A verdict is infected, suspicious, incomplete or clean, & its lines are text, no more than 100 of them, each no longer than 2000 bytes.
+// / ReadInPart is TRUE where the scanner says that it read some of the path before a limit of its own stopped it, from HRConvert2 v4.5.1. One that
+// / says nothing of it is read as not having.
 // / Anything else is left out, so a scanner's mistake never reaches a user.
 function cleanScanVerdicts($scannerVerdicts) {
   // / Set variables.
@@ -1346,7 +1357,7 @@ function cleanScanVerdicts($scannerVerdicts) {
     if (!is_string($scannedPath) or $scannedPath === '' or !is_array($verdictRecord) or !in_array($verdictRecord['Verdict'] ?? NULL, array('infected', 'suspicious', 'incomplete', 'clean'), TRUE)) continue;
     redeclare($cleanLines, array());
     if (isset($verdictRecord['Lines']) && is_array($verdictRecord['Lines'])) foreach ($verdictRecord['Lines'] as $verdictLine) if (is_string($verdictLine) && $verdictLine !== '' && strlen($verdictLine) <= 2000 && count($cleanLines) < 100) $cleanLines[] = $verdictLine;
-    $CleanVerdicts[$scannedPath] = array('Verdict' => $verdictRecord['Verdict'], 'Lines' => $cleanLines); }
+    $CleanVerdicts[$scannedPath] = array('Verdict' => $verdictRecord['Verdict'], 'Lines' => $cleanLines, 'ReadInPart' => (($verdictRecord['ReadInPart'] ?? FALSE) === TRUE)); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $scannedPath, $verdictLine, $verdictRecord, $cleanLines, $scannerVerdicts);
   return $CleanVerdicts; }
@@ -1365,9 +1376,12 @@ function cleanScanVerdicts($scannerVerdicts) {
 // / A scanner never changes the file it was given, because what happens to an infected file is the application's decision.
 // / The findings come back as a list of strings, one per line an operator should read.
 // / The caller writes them to the worker log & the user facing log, so a scanner never writes to a log itself.
+// / A scan has a time of its own, whatever asked for it, from HRConvert2 v4.5.1, as every command an operation runs has. Until then one inside an operation had
+// / what was left of the operation's, so a scan of a group was ended part way with its worker, & so was a conversion whose scan took long, which left
+// / what the scanner wrote behind. renewOperationBudget() asks the listener for the time of one command, & each caller hands over one path.
 function runVirusScan($pathsToScan, $requestedScanner) {
   // / Set variables.
-  global $Verbose, $EnableMemoryProtection;
+  global $DefaultExpectedRuntime, $Verbose, $EnableMemoryProtection;
   $ScanCompleted = FALSE;
   $ThreatWasFound = FALSE;
   $ScanFindings = $ScanVerdicts = array();
@@ -1390,6 +1404,7 @@ function runVirusScan($pathsToScan, $requestedScanner) {
       else {
         if ($Verbose) logEntry('Dispatching a virus scan to the '.$chosenFolder.' scanner.');
         list ($ScanCompleted, $ThreatWasFound, $ScanFindings, $ScanVerdicts) = array_pad((array)$entryPointName($pathsToScan), 4, array());
+        renewOperationBudget((int)$DefaultExpectedRuntime);
         $ScannerUsed = $chosenScanner;
         if (!is_array($ScanFindings)) $ScanFindings = array();
         $ScanVerdicts = cleanScanVerdicts($ScanVerdicts); } } }
@@ -1580,23 +1595,6 @@ function windowRuntime($runtimeIsLimited, $runtimeSeconds) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to list the names in a folder, from v5.1.8.
-// / Accepts the folder's path. Returns the names it holds, or NULL where it cannot be read.
-// / The dispatcher lists the folder an output goes in before each attempt, so that only what the attempt wrote is ever removed.
-function listFolderNames($folderPath) {
-  // / Set variables.
-  global $EnableMemoryProtection;
-  $FolderNames = NULL;
-  $listedNames = FALSE;
-  $listedNames = @scandir((string)$folderPath);
-  if (is_array($listedNames)) $FolderNames = array_values(array_diff($listedNames, array('.', '..')));
-  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  // / $FolderNames is not purged, because it is a return value.
-  purgeSensitiveMemory($EnableMemoryProtection, $listedNames, $folderPath);
-  return $FolderNames; }
-// / -----------------------------------------------------------------------------------
-
-// / -----------------------------------------------------------------------------------
 // / A function to read the names of the buffers a gltf keeps beside it, from v5.1.8.
 // / Accepts the gltf's path. Returns the names, each one a plain file name, which is a file in the gltf's own folder.
 // / A buffer held inside the gltf, as a data uri does, or anywhere but beside it, has no name here, & neither has one in a gltf that is
@@ -1624,65 +1622,62 @@ function gltfBufferNames($gltfPath) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to remove one path a failed attempt wrote, from v5.1.8.
-// / Accepts the path & the names its folder held before the attempt began, in that order.
-// / Returns whether nothing the attempt wrote is left at the path.
-// / A name its folder held before the attempt is the user's, or another request's, so it is not the attempt's & is never removed.
-// / Where the folder could not be listed, nothing can be told apart, so nothing is removed & whatever is there is reported as left.
-// / A file or a link is removed, because a link left at an output's path would be followed by whatever writes there next.
-// / A folder is removed only while it is empty, & is otherwise left for the sweep & reported.
-function removeAttemptPath($attemptPath, $namesBefore) {
+// / A function to name the files an output keeps beside it, from HRConvert2 v4.5.1.
+// / Accepts the output's path. Returns the names, each one a file in the output's own folder, as the output has it.
+// / A gltf keeps its buffers so. gltfBufferNames() reads none in a gltf that is too large for it, so what is beside such a one & ends in bin is taken to
+// / be its buffer. A shape Dia writes keeps its icon so, a png it names. An output of any other format goes alone.
+function outputCompanionNames($finishedPath) {
   // / Set variables.
   global $EnableMemoryProtection;
-  $NothingIsLeft = FALSE;
-  $pathStatus = array();
-  $pathType = 0;
-  clearstatcache(TRUE, (string)$attemptPath);
-  $pathStatus = @lstat((string)$attemptPath);
-  if (!is_array($pathStatus)) $NothingIsLeft = TRUE;
-  else if (is_array($namesBefore) && in_array(basename((string)$attemptPath), $namesBefore, TRUE)) $NothingIsLeft = TRUE;
-  else if (is_array($namesBefore)) {
-    $pathType = ((int)$pathStatus['mode'] & 0170000);
-    if ($pathType === 0100000 or $pathType === 0120000) @unlink((string)$attemptPath);
-    else if ($pathType === 0040000) @rmdir((string)$attemptPath);
-    clearstatcache(TRUE, (string)$attemptPath);
-    $NothingIsLeft = !is_array(@lstat((string)$attemptPath)); }
+  $CompanionNames = array();
+  $outputFormat = $shapeText = $besideName = '';
+  $besideNames = array();
+  $outputFormat = strtolower((string)pathinfo((string)$finishedPath, PATHINFO_EXTENSION));
+  if ($outputFormat === 'gltf' or $outputFormat === 'shape') $besideNames = (array)@scandir(dirname((string)$finishedPath));
+  if ($outputFormat === 'gltf') {
+    $CompanionNames = gltfBufferNames($finishedPath);
+    if (count($CompanionNames) === 0) foreach ($besideNames as $besideName) if (is_string($besideName) && strtolower(pathinfo($besideName, PATHINFO_EXTENSION)) === 'bin') $CompanionNames[] = $besideName; }
+  if ($outputFormat === 'shape') {
+    // / A shape opens with its name & its icon's, so no more of it is read than holds them.
+    $shapeText = (string)@file_get_contents((string)$finishedPath, FALSE, NULL, 0, 65536);
+    foreach ($besideNames as $besideName) if (is_string($besideName) && strtolower(pathinfo($besideName, PATHINFO_EXTENSION)) === 'png' && strpos($shapeText, '<icon>'.htmlspecialchars($besideName, ENT_NOQUOTES).'</icon>') !== FALSE) $CompanionNames[] = $besideName; }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  // / $NothingIsLeft is not purged, because it is a return value.
-  purgeSensitiveMemory($EnableMemoryProtection, $pathStatus, $pathType, $attemptPath, $namesBefore);
-  return $NothingIsLeft; }
+  // / $CompanionNames is not purged, because it is a return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $outputFormat, $shapeText, $besideName, $besideNames, $finishedPath);
+  return $CompanionNames; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to remove what one failed attempt at a conversion left beside the user's files, from v5.1.8.
-// / Accepts the path the attempt was handed, the path it returned & the names in their folder before it began, in that order.
-// / Returns whether nothing the attempt wrote is left, & the name of what is, in that order.
-// / A failed attempt has no result, so nothing it wrote may stay or be taken for one. Until v5.1.8 an attempt's output was removed only
-// / before another pipeline was tried, so the last pipeline's stayed beside the user's files, & a gltf's buffer stayed after every one.
-// / The path returned is removed only where it is in the folder the path handed over is, because that is the folder that was listed.
-// / A gltf names its buffers, & each one beside it that the attempt wrote goes with it. The buffers are read before the gltf is removed.
-function removeFailedAttempt($handedPath, $returnedPath, $namesBefore) {
+// / A function to place what a conversion made in the session, from HRConvert2 v4.5.1.
+// / Accepts the path of the finished file & the name it is to have, in that order. Returns whether it was placed & the name it was placed under, in that
+// / order. The name is the one asked for, or the next free one, as placeSessionFile() decides, which places it.
+// / What it keeps beside it, as outputCompanionNames() says, is placed first, under the name the output has for it. Where that name cannot be had the output
+// / is not placed, because it would name a file that is not its own, & nothing that goes with one that was not placed stays in the session.
+// / Nothing else a converter left beside its output is placed, so a user never sees it. The folder it is in takes it away.
+function placeConvertedFile($finishedPath, $outputName) {
   // / Set variables.
-  global $DirSep, $EnableMemoryProtection;
-  $NothingIsLeft = TRUE;
-  $NameLeft = '';
-  $attemptPaths = array();
-  $attemptPath = $bufferName = $bufferPath = '';
-  $attemptPaths[] = (string)$handedPath;
-  if ((string)$returnedPath !== '' && (string)$returnedPath !== (string)$handedPath && dirname((string)$returnedPath) === dirname((string)$handedPath)) $attemptPaths[] = (string)$returnedPath;
-  foreach ($attemptPaths as $attemptPath) {
-    if (strtolower(pathinfo($attemptPath, PATHINFO_EXTENSION)) === 'gltf') foreach (gltfBufferNames($attemptPath) as $bufferName) {
-      redeclare($bufferPath, dirname($attemptPath).$DirSep.$bufferName);
-      if (!removeAttemptPath($bufferPath, $namesBefore)) {
-        $NothingIsLeft = FALSE;
-        $NameLeft = $bufferName; } }
-    if (!removeAttemptPath($attemptPath, $namesBefore)) {
-      $NothingIsLeft = FALSE;
-      $NameLeft = basename($attemptPath); } }
+  global $ConvertDir, $DirSep, $EnableMemoryProtection;
+  $FileWasPlaced = FALSE;
+  $PlacedName = '';
+  $companionNames = $placedCompanions = array();
+  $companionName = $companionPath = $placedCompanion = '';
+  $everyCompanionWasPlaced = TRUE;
+  $companionWasPlaced = $nameWasRefused = FALSE;
+  $companionNames = outputCompanionNames($finishedPath);
+  foreach ($companionNames as $companionName) {
+    redeclare($companionPath, dirname((string)$finishedPath).$DirSep.$companionName);
+    // / A buffer the gltf names & its converter never wrote is the converter's own fault, & is no reason to keep the gltf from the user.
+    if (!$everyCompanionWasPlaced or !is_file($companionPath)) continue;
+    // / What the one before it left is shredded first, as redeclare() would, because a list() cannot pass through redeclare().
+    purgeSensitiveMemory($EnableMemoryProtection, $companionWasPlaced, $placedCompanion, $nameWasRefused);
+    list ($companionWasPlaced, $placedCompanion, $nameWasRefused) = placeSessionFile($companionPath, $companionName, TRUE);
+    if ($companionWasPlaced) $placedCompanions[] = $placedCompanion;
+    else $everyCompanionWasPlaced = FALSE; }
+  if ($everyCompanionWasPlaced) list ($FileWasPlaced, $PlacedName, $nameWasRefused) = placeSessionFile($finishedPath, $outputName);
+  if (!$FileWasPlaced) foreach ($placedCompanions as $placedCompanion) @unlink($ConvertDir.$placedCompanion);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  // / $NothingIsLeft & $NameLeft are not purged, because they are return values.
-  purgeSensitiveMemory($EnableMemoryProtection, $attemptPaths, $attemptPath, $bufferName, $bufferPath, $handedPath, $returnedPath, $namesBefore);
-  return array($NothingIsLeft, $NameLeft); }
+  purgeSensitiveMemory($EnableMemoryProtection, $companionNames, $placedCompanions, $companionName, $companionPath, $placedCompanion, $everyCompanionWasPlaced, $companionWasPlaced, $nameWasRefused, $finishedPath, $outputName);
+  return array($FileWasPlaced, $PlacedName); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -1701,14 +1696,17 @@ function removeFailedAttempt($handedPath, $returnedPath, $namesBefore) {
 // / Candidates are tried in priority order. A failure warns & moves to the next one. Error
 // / 34003 fires only once the LAST candidate has also failed.
 // /
-// / Each candidate is handed the path & the extension that were asked for, from v5.1.8. Until then a candidate was handed
+// / Each candidate is handed the name & the extension that were asked for, from v5.1.8. Until then a candidate was handed
 // / what the one before it returned.
 // /
-// / Nothing a failed attempt wrote is left, from v5.1.8, the last attempt's included, & a gltf's buffers with it, as
-// / removeFailedAttempt() explains. Every converter in this application decides success by testing file_exists on the
-// / output path, so a second attempt handed a path the first had left a partial file at would inherit it & report a
-// / success that never happened. An attempt whose output cannot be removed therefore ends the conversion, with error 34012.
-// / Until v5.1.8 the path was cleared only before another candidate was tried.
+// / Each candidate is handed that name in a folder makeToolFolder() makes for it, from HRConvert2 v4.5.1, never in the session. Its
+// / tool can change no file of the user's from there, & what it is making is nowhere a user is shown. What it leaves is
+// / judged there, placeConvertedFile() gives it its name in the session, & the folder goes, with whatever else is in it.
+// / So nothing a failed attempt wrote is ever beside the user's files, & none is ever taken for the next one's result. A
+// / file the pipeline leaves anywhere else is not a result. Until then a candidate was handed the path in the session itself.
+// /
+// / A pipeline that hands back a process that is still writing leaves its folder to finishDetachedWorkers(), which places what
+// / it made once it has ended. The name it is to have is held for it until then, as holdSessionName() says.
 // /
 // / Each candidate has its input judged by the gate program it names for the format, before it
 // / opens the file, from v5.1.0. A refusal ends the conversion, because the file is
@@ -1733,16 +1731,15 @@ function removeFailedAttempt($handedPath, $returnedPath, $namesBefore) {
 // / $ConversionFallback is emptied as each conversion begins.
 function runConversion($conversionFamily, $pathname, $newPathname, $extension, $height, $width, $rotate, $bitrate) {
   // / Set variables.
-  global $Pipelines, $ConversionWindow, $ConversionFallback, $Verbose, $EnableMemoryProtection;
+  global $Pipelines, $ConversionWindow, $ConversionFallback, $DetachedWorkers, $DirSep, $Verbose, $EnableMemoryProtection;
   $ConversionSuccess = $ConversionErrors = FALSE;
   $NewPathname = $newPathname;
   $Extension = $extension;
   $OutputFilename = basename($newPathname);
   $WorkerPID = 0;
-  $candidatesAreResolved = $pipelineIsReady = $outputIsUsable = $windowIsOpen = $timeIsLeft = $attemptLeftNothing = $earlierAttemptFailed = $candidateCounts = FALSE;
+  $candidatesAreResolved = $pipelineIsReady = $outputIsUsable = $windowIsOpen = $timeIsLeft = $folderWasMade = $outputWasPlaced = $earlierAttemptFailed = $candidateCounts = FALSE;
   $candidateFolders = $countingFolders = array();
-  $namesBefore = NULL;
-  $entryPointName = $inputExtension = $outputNotice = $gateOutcome = $gatedPath = $gateFolder = $pairName = $nameLeft = '';
+  $entryPointName = $inputExtension = $outputNotice = $gateOutcome = $gatedPath = $gateFolder = $pairName = $attemptFolder = $placedName = '';
   $attemptCount = $secondsLeft = 0;
   $candidateFolder = '';
   $ConversionFallback = array();
@@ -1785,10 +1782,15 @@ function runConversion($conversionFamily, $pathname, $newPathname, $extension, $
         if (count($candidateFolders) > $attemptCount) warningEntry('The gate could not judge '.basename((string)$pathname).' for the '.$candidateFolder.' pipeline, so the next pipeline that claims the conversion is tried.');
         else errorEntry('The '.$conversionFamily.' conversion of '.$inputExtension.' to '.$extension.' was not run, because no pipeline that claims it could have '.basename((string)$pathname).' judged by its gate!', 34011, FALSE);
         continue; }
-      // / What the output's folder holds before the attempt, so that only what the attempt wrote is ever removed.
-      redeclare($namesBefore, listFolderNames(dirname((string)$newPathname)));
+      // / The folder this attempt writes in. The next candidate's would be on the same disk, so none is tried where it could not be made.
+      list ($folderWasMade, $attemptFolder) = makeToolFolder('', 'convert');
+      if (!$folderWasMade) {
+        $ConversionErrors = TRUE;
+        if ($gateFolder !== '') removeGateFolder($gateFolder);
+        errorEntry('No folder could be made for the '.$candidateFolder.' pipeline to write in, so '.basename((string)$pathname).' was not converted!', 34013, FALSE);
+        break; }
       if ($Verbose) logEntry('Dispatching a '.$conversionFamily.' conversion to the '.$candidateFolder.' pipeline.');
-      list ($ConversionSuccess, $ConversionErrors, $NewPathname, $Extension, $OutputFilename, $WorkerPID) = $entryPointName($gatedPath, $newPathname, $extension, $height, $width, $rotate, $bitrate);
+      list ($ConversionSuccess, $ConversionErrors, $NewPathname, $Extension, $OutputFilename, $WorkerPID) = $entryPointName($gatedPath, $attemptFolder.$DirSep.basename((string)$newPathname), $extension, $height, $width, $rotate, $bitrate);
       // / A copy the gate rewrote is the candidate's to read only while it runs. A stream supervised after this returns reads the staged
       // / input, because a stream's pipeline names no gate program.
       if ($gateFolder !== '') removeGateFolder($gateFolder);
@@ -1797,23 +1799,37 @@ function runConversion($conversionFamily, $pathname, $newPathname, $extension, $
       // / warning while another implementation is behind it, & error 34010 once none is.
       if ($ConversionSuccess && (int)$WorkerPID === 0) {
         list ($outputIsUsable, $outputNotice) = pipelineOutputIsUsable($NewPathname);
+        if ($outputIsUsable && dirname((string)$NewPathname) !== $attemptFolder) {
+          $outputIsUsable = FALSE;
+          $outputNotice = 'It was left outside the folder the pipeline was handed.'; }
         if (!$outputIsUsable) {
           $ConversionSuccess = FALSE;
           $ConversionErrors = TRUE;
           if (count($candidateFolders) > $attemptCount) warningEntry('The '.$candidateFolder.' pipeline\'s result was refused, so the next pipeline that claims the conversion is tried. '.$outputNotice);
           else errorEntry('The '.$candidateFolder.' pipeline\'s result was refused, & no other pipeline claims the conversion. '.$outputNotice, 34010, FALSE); } }
+      // / A result is whole, so it is given its name in the session. What keeps one candidate's from having one would keep the next one's, so none is tried.
+      if ($ConversionSuccess && (int)$WorkerPID === 0) {
+        list ($outputWasPlaced, $placedName) = placeConvertedFile($NewPathname, basename((string)$NewPathname));
+        if (!$outputWasPlaced) {
+          $ConversionSuccess = FALSE;
+          $ConversionErrors = TRUE;
+          removeToolFolder($attemptFolder);
+          errorEntry('What the '.$candidateFolder.' pipeline made could not be placed in the session, so '.basename((string)$pathname).' was not converted!', 34014, FALSE);
+          break; }
+        $OutputFilename = $placedName;
+        $NewPathname = dirname((string)$newPathname).$DirSep.$placedName; }
+      // / What a process is still writing is placed once it has ended, & its folder lasts until then.
+      else if ($ConversionSuccess) {
+        $OutputFilename = basename((string)$NewPathname);
+        $DetachedWorkers[(int)$WorkerPID] = array('Folder' => $attemptFolder, 'Path' => $NewPathname, 'Name' => $OutputFilename, 'Hold' => holdSessionName($OutputFilename), 'Began' => time());
+        $NewPathname = dirname((string)$newPathname).$DirSep.$OutputFilename; }
+      if (!$ConversionSuccess or (int)$WorkerPID === 0) removeToolFolder($attemptFolder);
       if ($ConversionSuccess) {
         if ($earlierAttemptFailed) {
           $ConversionFallback = array('Pipeline' => (string)$candidateFolder, 'Pair' => $pairName, 'Lacks' => ((isset($Pipelines[$candidateFolder]['MayLack'][$pairName]) && is_string($Pipelines[$candidateFolder]['MayLack'][$pairName])) ? $Pipelines[$candidateFolder]['MayLack'][$pairName] : ''));
           if ($Verbose) logEntry('The '.$candidateFolder.' pipeline converted '.basename((string)$pathname).' after an earlier pipeline failed.'); }
         break; }
       if ($candidateCounts) $earlierAttemptFailed = TRUE;
-      // / Nothing a failed attempt wrote is left, so nothing it wrote is ever taken for the next candidate's result.
-      list ($attemptLeftNothing, $nameLeft) = removeFailedAttempt($newPathname, $NewPathname, $namesBefore);
-      if (!$attemptLeftNothing) {
-        $ConversionErrors = TRUE;
-        errorEntry('The '.$candidateFolder.' pipeline failed & left '.$nameLeft.', which could not be removed, so no other pipeline is tried!', 34012, FALSE);
-        break; }
       // / A failure that has another candidate behind it is a warning, never an error.
       // / The candidate already logged why it failed under its own name.
       if (count($candidateFolders) > $attemptCount) warningEntry('The '.$candidateFolder.' pipeline could not complete a '.$inputExtension.' to '.$extension.' conversion. Falling back to the next implementation.'); }
@@ -1836,12 +1852,13 @@ function runConversion($conversionFamily, $pathname, $newPathname, $extension, $
   if ($ConversionSuccess) countJobOutcome('Done', 1);
   else if ($gateOutcome !== 'refuse') countJobOutcome('Failed', 1);
   if ($ConversionSuccess && $ConversionFallback !== array()) countJobOutcome('FellBack', 1);
-  // / An entry point that returned nothing usable in the filename slot still has to hand the
-  // / core a name, because an undefined value becomes a warning inside an AJAX response.
-  if (!is_string($OutputFilename) or $OutputFilename === '') $OutputFilename = basename($NewPathname);
+  // / A conversion that failed has no result, so the caller is handed back the path it gave rather than one in a folder that is gone.
+  if (!$ConversionSuccess) {
+    $NewPathname = $newPathname;
+    $OutputFilename = basename((string)$newPathname); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / The six contract values are not purged, because they are return values.
-  purgeSensitiveMemory($EnableMemoryProtection, $candidateFolder, $candidatesAreResolved, $candidateFolders, $pipelineIsReady, $outputIsUsable, $outputNotice, $entryPointName, $inputExtension, $attemptCount, $gateOutcome, $gatedPath, $gateFolder, $windowIsOpen, $timeIsLeft, $secondsLeft, $namesBefore, $attemptLeftNothing, $nameLeft, $earlierAttemptFailed, $candidateCounts, $countingFolders, $pairName, $conversionFamily, $pathname, $newPathname, $extension, $height, $width, $rotate, $bitrate);
+  purgeSensitiveMemory($EnableMemoryProtection, $candidateFolder, $candidatesAreResolved, $candidateFolders, $pipelineIsReady, $outputIsUsable, $outputNotice, $entryPointName, $inputExtension, $attemptCount, $gateOutcome, $gatedPath, $gateFolder, $windowIsOpen, $timeIsLeft, $secondsLeft, $folderWasMade, $attemptFolder, $outputWasPlaced, $placedName, $earlierAttemptFailed, $candidateCounts, $countingFolders, $pairName, $conversionFamily, $pathname, $newPathname, $extension, $height, $width, $rotate, $bitrate);
   return array($ConversionSuccess, $ConversionErrors, $NewPathname, $Extension, $OutputFilename, $WorkerPID); }
 // / -----------------------------------------------------------------------------------
 ?>

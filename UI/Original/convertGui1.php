@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / FILE INFORMATION ...
-// / v3.8.3.
+// / v4.5.1.
 // / This file contains language specific GUI elements for accepting file uploads.
 // /
 // / HARDWARE REQUIREMENTS ...
@@ -305,7 +305,7 @@ $refreshURL = 'convertCore.php?'.$sessionParams.$sortParams;
           // / The core refuses an upload & a fetch before attempting either by printing an alert string with no error tag on it, so the page is
           // / told that string, from v4.5.0, as the file list is. A file refused that way was marked as uploaded.
           'failureStrings' => array($Alert3),
-          'refusalText' => array('cut-short' => $Gui2Text267))); ?>);
+          'refusalText' => array('cut-short' => $Gui2Text267, 'no-sandbox-container' => $Gui2Text271, 'no-sandbox' => $Gui2Text272))); ?>);
       </script>
     </div>
     <?php if ($AllowUserURLDownload) {

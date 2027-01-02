@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / FILE INFORMATION ...
-// / v3.8.3.
+// / v4.5.1.
 // / This file contains language specific GUI related text for performing file conversions.
 // /
 // / HARDWARE REQUIREMENTS ...
@@ -30,7 +30,7 @@
 $LanguageStringsLoaded = TRUE;
 // / The version of this language pack for compatibility checking.
 // / Compatibility check takes place in convertCore.php, buildGui() function.
-$LanguageVersion = 'v4.5.0';
+$LanguageVersion = 'v4.5.1';
 $LanguageVersion = ltrim($LanguageVersion, 'vV');
 // / Set the reading direction for text on the page.
 $GUIDirection = 'ltr';
@@ -702,6 +702,20 @@ $Gui2Text266 = '{file} inahitaji kumbukumbu zaidi ya ile ambayo seva hii inaruhu
 $Gui2Text267 = '{file} ni kubwa kuliko faili ambazo seva hii huleta, kwa hiyo sehemu yake ya kwanza tu imehifadhiwa.';
 // / '{file} is no longer here or could not be used, so it was left out.'
 $Gui2Text268 = '{file} haipo tena hapa au haikuweza kutumika, kwa hiyo imeachwa nje.';
+// / What a step takes from an earlier one that passes its files on, as a scan does, & the words before the files a workflow ended over, from v4.5.1.
+// / 'the files step {step} passed on'
+$Gui2Text269 = 'faili zilizopitishwa na hatua {step}';
+// / 'Infected: '
+$Gui2Text270 = 'Zimeambukizwa virusi: ';
+// / What a page says where this server could build no sandbox, from v4.5.1, in a container & anywhere else. {errors} is the number of each error its log has for it.
+// / README.md, Bubblewrap & what is in braces stay as they are.
+// / 'This server could not build the sandbox its tools run in, so this was refused. Its administrator must start the container as README.md says. Error {errors}.'
+$Gui2Text271 = 'Seva hii haikuweza kutengeneza sandbox ambamo zana zake huendeshwa, kwa hiyo ombi hili limekataliwa. Msimamizi wake lazima aanzishe kontena kama README.md inavyosema. Hitilafu {errors}.';
+// / 'This server could not build the sandbox its tools run in, so this was refused. Its administrator must install or repair Bubblewrap as README.md says. Error {errors}.'
+$Gui2Text272 = 'Seva hii haikuweza kutengeneza sandbox ambamo zana zake huendeshwa, kwa hiyo ombi hili limekataliwa. Msimamizi wake lazima asakinishe au arekebishe Bubblewrap kama README.md inavyosema. Hitilafu {errors}.';
+// / The words before the files no scanner gave an answer on, which a workflow went on without, from v4.5.1.
+// / 'Not scanned, so not passed on: '
+$Gui2Text273 = 'Hazijachanganuliwa, kwa hiyo hazikupitishwa: ';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

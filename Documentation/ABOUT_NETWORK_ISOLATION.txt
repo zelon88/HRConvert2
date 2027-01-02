@@ -187,7 +187,10 @@ switched on for the one tool that fetches & the one that inspects, & recorded he
 WHETHER A TOOL MAY RUN WITHOUT ITS NAMESPACE IS NOT GUESSED EITHER, FROM v4.2.7.
 Each tool was handed an upload naming a file outside its folder & traced. One that read the file
 & wrote it into what it made, with nothing passed to it able to stop that, has a profile setting
-RequireSandbox, & the Engine never runs it without a sandbox, whatever --Require Sandbox-- says.
+RequireSandbox, & the Engine never runs it without a sandbox, whatever --Require Sandbox-- & --Require
+Sandbox On Docker-- say. Both ship TRUE, from v4.5.1, so every other tool is refused there too. Turning
+the one that applies off has those run without a sandbox, & a file crafted to take over a converter then
+runs with everything the application can reach, every user's files, its settings & data, & the network.
 That is the libreoffice, calibre, inkscape, resvg, dia, meshlab & ffmpeg profiles. From v4.3.1 the
 imagemagick, tesseract & mat2 profiles set it too, though a policy or a command stops what each
 would read, because ImageMagick's & Tesseract's approval records ask for a sandbox always.

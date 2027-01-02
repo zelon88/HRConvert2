@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / FILE INFORMATION ...
-// / v3.8.3.
+// / v4.5.1.
 // / This file contains language specific GUI related text for performing file conversions.
 // /
 // / HARDWARE REQUIREMENTS ...
@@ -30,7 +30,7 @@
 $LanguageStringsLoaded = TRUE;
 // / The version of this language pack for compatibility checking.
 // / Compatibility check takes place in convertCore.php, buildGui() function.
-$LanguageVersion = 'v4.5.0';
+$LanguageVersion = 'v4.5.1';
 $LanguageVersion = ltrim($LanguageVersion, 'vV');
 // / Set the reading direction for text on the page.
 $GUIDirection = 'ltr';
@@ -697,6 +697,20 @@ $Gui2Text266 = '{file}에는 이 서버가 이미지 하나에 허용하는 것�
 $Gui2Text267 = '{file}은(는) 이 서버가 가져올 수 있는 크기보다 커서 앞부분만 저장했습니다.';
 // / '{file} is no longer here or could not be used, so it was left out.'
 $Gui2Text268 = '{file}이(가) 더 이상 여기에 없거나 사용할 수 없어 제외했습니다.';
+// / What a step takes from an earlier one that passes its files on, as a scan does, & the words before the files a workflow ended over, from v4.5.1.
+// / 'the files step {step} passed on'
+$Gui2Text269 = '{step}단계에서 전달한 파일';
+// / 'Infected: '
+$Gui2Text270 = '감염됨: ';
+// / What a page says where this server could build no sandbox, from v4.5.1, in a container & anywhere else. {errors} is the number of each error its log has for it.
+// / README.md, Bubblewrap & what is in braces stay as they are.
+// / 'This server could not build the sandbox its tools run in, so this was refused. Its administrator must start the container as README.md says. Error {errors}.'
+$Gui2Text271 = '이 서버는 도구를 실행하는 샌드박스를 만들지 못하여 이 요청을 거부했습니다. 관리자가 README.md에 설명된 대로 컨테이너를 시작해야 합니다. 오류 {errors}.';
+// / 'This server could not build the sandbox its tools run in, so this was refused. Its administrator must install or repair Bubblewrap as README.md says. Error {errors}.'
+$Gui2Text272 = '이 서버는 도구를 실행하는 샌드박스를 만들지 못하여 이 요청을 거부했습니다. 관리자가 README.md에 설명된 대로 Bubblewrap을 설치하거나 복구해야 합니다. 오류 {errors}.';
+// / The words before the files no scanner gave an answer on, which a workflow went on without, from v4.5.1.
+// / 'Not scanned, so not passed on: '
+$Gui2Text273 = '검사하지 못해 전달하지 않음: ';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

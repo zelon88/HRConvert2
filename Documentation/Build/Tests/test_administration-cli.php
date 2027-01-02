@@ -1,5 +1,5 @@
 <?php
-// HRProprietary Engine v5.1.7. The unit suite of what the Engine gives an administrator's page, from v5.1.7, held to every rule ABOUT_AUTHENTICATION.txt & ABOUT_LOGGING.txt say it has: the account actions an administrator's
+// HRProprietary Engine v5.1.7ur. The unit suite of what the Engine gives an administrator's page, from v5.1.7, held to every rule ABOUT_AUTHENTICATION.txt & ABOUT_LOGGING.txt say it has: the account actions an administrator's
 // page sends, the password each asks for again, every account described for that page, --account's disable & enable, the newest
 // warnings & errors read out of the log, & the policy that keeps every page out of a frame of a page of another site. From v5.1.7
 // it holds the appearance action, which a user's own page sends to keep their interface, language & color, to the same rules.
@@ -680,6 +680,7 @@ check('& so is one whose record could not be read, which is released', $unreadAp
 $DirSep = DIRECTORY_SEPARATOR;
 liftFunctions($managerFile, array('removeAccountByAdministrator'), array());
 liftFunctions($engineFile, functionsHeld($engineFile, array('is_dir_empty', 'cleanFolderTree', 'cleanFiles', 'workflowFolderPath')), array('unlink', 'rmdir'));
+liftFolderHolds($tree);
 $ownFolders = $keyRecords = array();
 foreach (array('leaver', 'stayer') as $accountUsername) {
   makeAccount($accountUsername, 'a password long enough '.$accountUsername, 'user');

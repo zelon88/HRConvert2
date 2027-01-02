@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.1.8.
+// / v5.1.8ur.
 // / The Metadata pipeline. pipelineCore.php loads it only to dispatch a Strip Metadata operation.
 // / Error block 41000 through 41019 belongs to this pipeline.
 // / It declares the FFMPEG demuxer shared module, which Pipeline Core loads before it.
@@ -139,7 +139,7 @@ function stripOneFile($mat2Command, $verifiedCopy, $fileExtension, $copyName) {
       errorEntry('No command could strip the metadata of '.$copyName.', because FFMPEG is missing or no demuxer it may use reads a '.$fileExtension.' file!', 41009, FALSE); }
     else if (!$sandboxIsAvailable) {
       $StripErrors = TRUE;
-      errorEntry('Bubblewrap is missing or non functional, so metadata cannot be stripped in isolation!', 41006, FALSE); }
+      errorEntry('Bubblewrap is missing or non functional, so metadata cannot be stripped in isolation! '.answerSandboxRefusal(41006), 41006, FALSE); }
     else {
       list ($returnData, $exitStatus) = runPipelineCommand($stripCommand);
       discardInterruptedOutput($cleanedOutput, $exitStatus);

@@ -1,5 +1,5 @@
 <?php
-// HRProprietary Engine v5.1.7. The suite of how the pipelines & a workflow's scan read & write what has a name in a session's folder
+// HRProprietary Engine v5.1.7ur. The suite of how the pipelines & a workflow's scan read & write what has a name in a session's folder
 // or a conversion's own, from HRConvert2 v4.4.9.
 //
 //   sudo bash Documentation/Build/Tests/contained.sh php Documentation/Build/Tests/test_session_files-cli.php [TREE]
@@ -12,10 +12,14 @@
 // & it must still be as it was, or still be nothing.
 // Part 1 places files, Part 2 writes a scan's logs & its report, Part 3 prepares & renders an OpenSCAD source, & Part 4 converts data to XML.
 // Part 5 gives data, a model, a gltf's buffer, a workflow's scan report & what the core places in a session the names chosen for them, on one
-// filesystem & on two, & reads a stream's playlist & what was fetched for it. Part 6 copies what the PDF, Metadata, Preview & Archive
+// filesystem & on two, & reads a stream's playlist & what was fetched for it. From HRConvert2 v4.5.1 it reads a scan's log & what ScanCore's pipeline says
+// of an archive ScanCore cannot read inside too, each made here of the bytes its kind begins with. Part 6 copies what the PDF, Metadata, Preview & Archive
 // pipelines hand a tool in a folder of their own. Part 7 runs each pipeline that is given such a folder from end to end, & looks where the
 // folder is. Part 8 makes bootable images with a mkisofs & an isohybrid made up for it, & asks for one with no loader to start from. Part 9 holds
 // that PHP raised nothing in any of them.
+// From HRConvert2 v4.5.1 every tool writes in a folder the Engine makes for that run, & every result is placed in the session by the Engine, so a result
+// whose name was taken in between is given the next free one, where the pipeline that placed it itself replaced what had the name. A tree from before is
+// held to what it did.
 // A tree from before v5.1.7 has none of the functions some of this is done by, so what is not there is not lifted & the rest runs.
 //
 // It writes only beneath its scratch folder, & removes nothing there but what the code under test removes.
@@ -67,7 +71,7 @@ $ConvertDir = $ConvertTempDir = $ScadTemp = '';
 $AllowSCADIncludeResolution = FALSE;
 // The sessions' folder of a case, & the names the day's folder & the session's own have in it. The day's folder is not made here, because the
 // sweep may have taken it.
-$ConvertLoc = '';
+$ConvertLoc = makeFolder(scratchPath('sessions/first'), 0755);
 $SesHash = 'a-day';
 $SesHash2 = 'a-session';
 $PermissionLevels = 0755;
@@ -80,6 +84,9 @@ liftFunctions($kernelFile, functionsHeld($kernelFile, array('temporaryPathBeside
 liftFunctions($kernelFile, functionsHeld($kernelFile, array('writeFileWithoutFollowing', 'createFileWithoutFollowing', 'copyFileWithoutFollowing', 'removeFileWithoutFollowing')), array('rename', 'unlink', 'removefilewithoutfollowing'));
 liftFunctions($engineFile, array('is_dir_empty', 'cleanFolderTree', 'cleanFiles'), array('unlink', 'rmdir'));
 liftFunctions($pipelineCoreFile, array('pipelineOutputIsUsable', 'discardInterruptedOutput', 'pipelineCommandWasInterrupted', 'pipelineCommandWasStopped', 'pipelineAttemptIsDue', 'pipelineRetryIsDue'), array('unlink'));
+// What makes a folder for a tool, from HRConvert2 v4.5.1, is the tree's own wherever it is asked for.
+$foldersAreGiven = liftToolFolders($tree);
+liftSandboxRefusals('', $tree);
 
 // Says which of the functions named a file of the tree defines, so a tree from before one was written is read without it.
 function definedIn($sourceFile, $functionNames) {
@@ -329,13 +336,15 @@ $dataCalls = writeScratchFile($toolFolder.'/data.txt', '', 0644);
 putenv('DATA_CALLS='.$dataCalls);
 eval('namespace da; function verifiedToolPath($toolName) { global $toolFolder; return $toolFolder.\'/\'.strtolower($toolName); }');
 eval('namespace da; function verifiedToolVerdict($toolName) { return array(\'\', \'\'); }');
-eval('namespace da; function sandboxCommand($command, $inputPath, $outputPath, $allowNetwork, $profileName) { putenv(\'DATA_WORK=\'.dirname($outputPath)); return array(TRUE, $command); }');
+// A data tool is given no folder to write in, from HRConvert2 v4.5.1, so there it leaves what it leaves where the pipeline works, which it cannot reach.
+eval('namespace da; function sandboxCommand($command, $inputPath, $outputPath, $allowNetwork, $profileName) { global $ConvertLoc, $SesHash; $beside = \foldersBeside(); putenv(\'DATA_WORK=\'.($outputPath === \'\' ? $ConvertLoc.\'/\'.$SesHash.\'/\'.end($beside) : dirname($outputPath))); return array(TRUE, $command); }');
 standInFor('da', array('fopen'));
-liftFunctionsInto('da', $workFolderFile, array('makeWorkFolder', 'removeWorkFolder'), array());
+liftFunctionsInto('da', $workFolderFile, $folderMakers, array());
 liftFunctionsInto('da', $dataFile, array_merge(array('dataFormatName', 'dataSandboxCommand'), definedIn($dataFile, array('openDataInput', 'openDataOutput')), array('dataRunCommand', 'convertDataFiles')), array('proc_open', 'unlink', 'rename', 'removefilewithoutfollowing'));
 function convertOnce($caseName, $plan, $userOnOther = FALSE) {
   global $dataCalls;
   $markers = newMarkers('data-'.$caseName);
+  newSessions('data-'.$caseName);
   $temporaryFolder = makeFolder(scratchPath('data/'.$caseName.'/temp'), 0755);
   $userFolder = userFolderOf('data/'.$caseName, $userOnOther);
   putenv('DATA_OUTPUT='.$userFolder.'/list.xml');
@@ -366,7 +375,12 @@ function takeNameWhenAsked($path, $what, $markers) {
     clearstatcache();
     $wasLink = is_link($path);
     if (!$wasLink && !file_exists($path)) { if ($what === 'folder') makeFolder($path, 0755); else putAt($path, $what, $markers); }
-    return array('answer', $wasLink); })); }
+    return array('answer', $wasLink); },
+    // placeSessionFile() gives a file its name by a link, so there it is taken just before that.
+    'link' => function ($arguments) use ($path, $what, $markers) {
+      clearstatcache();
+      if ($arguments[1] === $path && !is_link($path) && !file_exists($path)) { if ($what === 'folder') makeFolder($path, 0755); else putAt($path, $what, $markers); }
+      return NULL; })); }
 // A data tool's output, by the function that starts the tool, which is cat here.
 foreach ($wheres as $where => $userOnOther) foreach (array('nothing', 'file', 'link to a file', 'link to nothing') as $index => $what) {
   $caseName = 'data-made-'.(int)$userOnOther.'-'.$index;
@@ -433,13 +447,17 @@ foreach (array('Model' => 'mo\\placeModelOutput', 'ModelBlender' => 'mb\\placeBl
     setHooks(array());
     check('5.6 the '.$pipelineName.' pipeline\'s buffer is placed as a plain file where a '.$what.' took its name as it was placed, on two filesystems', $placed === TRUE && isPlainFile($userFolder.'/part.bin') && file_get_contents($userFolder.'/part.bin') === 'THE BUFFER' && markersAreUntouched($markers), $reason); } }
 
-// The report of a workflow's scan. The scan is a stand-in that made a report & found nothing.
+// The report of a workflow's scan. The scan is a stand-in that made a report & found nothing, & gives back what HRConvert2 v4.5.1's does.
 $ReportMade = '';
-eval('namespace sr; function userVirusScan($files, $scanner) { global $ReportMade; return array(TRUE, FALSE, FALSE, $ReportMade, basename($ReportMade), array(), array()); }');
-standInFor('sr', array('is_link'));
+eval('namespace sr; function userVirusScan($files, $scanner) { global $ReportMade; return array(TRUE, FALSE, FALSE, $ReportMade, basename($ReportMade), array(), array(), array(), array(), \'\', array()); }');
+standInFor('sr', array('is_link', 'link'));
 // What names & places a file in a session is the Engine's, from v5.1.8, & was the application's own until then.
 $placingFile = (definedIn($engineFile, array('placeSessionFile')) === array()) ? $coreFile : $engineFile;
-liftFunctionsInto('sr', $placingFile, array('findFreeOutputName'), array());
+// What says which names & formats a session may hold, for whatever is lifted into a namespace. Here a check names the formats.
+function sessionRulesFor($namespaceName) { eval('namespace '.$namespaceName.'; function extensionIsDangerous($extension) { return FALSE; } function dangerousFileNames() { return array(); } function extensionIsHandled($extension) { return in_array($extension, $GLOBALS[\'Allowed\'], TRUE); }'); }
+$Allowed = array('txt', 'csv', 'pdf', 'png', 'jpg', 'zip', '7z', 'iso', 'stl', 'scad');
+sessionRulesFor('sr');
+liftFunctionsInto('sr', $placingFile, array('findFreeOutputName', 'placeSessionFile'), array('unlink', 'rename'));
 liftFunctionsInto('sr', $coreFile, array('invokeScanOperation'), array());
 foreach ($wheres as $where => $userOnOther) foreach (array('nothing', 'link to a file', 'link to nothing', 'folder') as $index => $what) {
   $caseName = 'report-'.(int)$userOnOther.'-'.$index;
@@ -452,16 +470,17 @@ foreach ($wheres as $where => $userOnOther) foreach (array('nothing', 'link to a
   list ($succeeded, $failed, $made) = asked(function () { return \sr\invokeScanOperation(array('paper.txt'), array()); });
   setHooks(array());
   $log = takeLog();
-  if ($what === 'folder') check('5.8 it is not kept where a folder took its name, & the warning says why, on '.$where, $succeeded === TRUE && $failed === TRUE && $made === array() && is_dir($kept) && count(preg_grep('/^WARNING!!! A workflow\'s virus scan report could not be kept beside the files it scanned\. \S/', $log)) === 1, implode(' | ', $log));
-  else check('5.7 a workflow\'s scan report is kept as a plain file where '.($what === 'nothing' ? 'nothing has its name' : 'a '.$what.' took its name as it was kept').', on '.$where, $succeeded === TRUE && $failed === FALSE && $made === array('User_Virus_Scan_Report.txt') && isPlainFile($kept) && file_get_contents($kept) === 'WHAT THE SCAN FOUND'
+  // The Engine places it from HRConvert2 v4.5.1, under the next free name where something took the one it was to have.
+  if ($foldersAreGiven && $what !== 'nothing') $kept = $ConvertDir.'User_Virus_Scan_Report_1.txt';
+  if ($what === 'folder' && !$foldersAreGiven) check('5.8 it is not kept where a folder took its name, & the warning says why, on '.$where, $succeeded === TRUE && $failed === TRUE && $made === array() && is_dir($kept) && count(preg_grep('/^WARNING!!! A workflow\'s virus scan report could not be kept beside the files it scanned\. \S/', $log)) === 1, implode(' | ', $log));
+  else check('5.7 a workflow\'s scan report is kept as a plain file where '.($what === 'nothing' ? 'nothing has its name' : 'a '.$what.' took its name as it was kept').', on '.$where, $succeeded === TRUE && $failed === FALSE && $made === array(basename($kept)) && isPlainFile($kept) && file_get_contents($kept) === 'WHAT THE SCAN FOUND'
     && markersAreUntouched($markers), implode(' | ', $log)); }
 
 // What the core places in a session, for the Archive, Extractor, Metadata, PDF & Preview pipelines. It writes over nothing, so a name that is
 // taken is passed over for the next free one, whatever has it. Here something has it before, or takes it as the file is given it.
-$Allowed = array('txt', 'csv', 'pdf', 'png', 'jpg', 'zip', '7z', 'iso', 'stl', 'scad');
 $DangerousFiles = array();
 standInFor('ps', array('link', 'rename', 'copyFileWithoutFollowing'));
-eval('namespace ps; function extensionIsDangerous($extension) { return FALSE; } function dangerousFileNames() { return array(); } function extensionIsHandled($extension) { return in_array($extension, $GLOBALS[\'Allowed\'], TRUE); }');
+sessionRulesFor('ps');
 liftFunctionsInto('ps', $placingFile, array('findFreeOutputName', 'placeSessionFile'), array('unlink', 'rename'));
 function placeInSession($caseName, $userOnOther, $atName, $hooks) {
   global $ConvertDir;
@@ -529,15 +548,22 @@ check('5.19 each name an archive gave one file is given a file of its own, & wha
 
 // Identify's report, which is given the next free name & never replaces a file. Something may take the name as it is written.
 standInFor('ir', array('fopen', 'link', 'rename'));
-liftFunctionsInto('ir', $placingFile, array('findFreeOutputName'), array());
+sessionRulesFor('ir');
+liftFunctionsInto('ir', $workFolderFile, $folderMakers, array());
+liftFunctionsInto('ir', $placingFile, array('findFreeOutputName', 'placeSessionFile'), array('unlink', 'rename'));
 liftFunctionsInto('ir', $identifyFile, array('identifyWriteReport'), array('unlink', 'rename'));
+// The folder it is written in is gone once it is placed, so what the session's folder & the day's hold is looked at as it is written & as it is placed.
+$WhereWritten = array();
 function reportOnce($caseName, $what, $linksWork) {
-  global $ConvertDir;
+  global $ConvertDir, $WhereWritten;
+  $WhereWritten = array();
   $markers = newMarkers($caseName);
+  newSessions($caseName);
   $ConvertDir = userFolderOf($caseName, FALSE).'/';
   $name = $ConvertDir.'facts.txt';
   $take = function () use ($name, $what, $markers) { clearstatcache(); if ($what !== 'nothing' && !is_link($name) && !file_exists($name)) putAt($name, $what, $markers); return NULL; };
-  setHooks(array('fopen' => $take, 'link' => function () use ($take, $linksWork) { $take(); return $linksWork ? NULL : array('answer', FALSE); }));
+  $look = function () { global $WhereWritten, $ConvertDir; $WhereWritten[] = array(foldersIn(rtrim($ConvertDir, '/')), foldersBeside()); };
+  setHooks(array('fopen' => function () use ($look, $take) { $look(); return $take(); }, 'link' => function () use ($look, $take, $linksWork) { $look(); $take(); return $linksWork ? NULL : array('answer', FALSE); }));
   takeLog();
   list ($written, $givenName) = asked(function () { return \ir\identifyWriteReport('WHAT IT IS', 'facts'); });
   setHooks(array());
@@ -545,10 +571,13 @@ function reportOnce($caseName, $what, $linksWork) {
   return array($written, $givenName, $name, array_values(array_diff(scandir($ConvertDir), array('.', '..'))), $markers, takeLog()); }
 foreach (array(TRUE, FALSE) as $linksWork) {
   list ($written, $givenName, $name, $held, $markers, $log) = reportOnce('facts-'.(int)$linksWork, 'nothing', $linksWork);
-  check('5.21 a report of what files are is written under the name asked for'.($linksWork ? '' : ', where nothing can be linked too'), $written === TRUE && $givenName === 'facts.txt' && isPlainFile($name) && file_get_contents($name) === 'WHAT IT IS' && (fileperms($name) & 0777) === 0600 && $held === array('facts.txt'), json_encode($held).' '.implode(' | ', $log)); }
+  check('5.21 a report of what files are is written under the name asked for'.($linksWork ? '' : ', where nothing can be linked too'), $written === TRUE && $givenName === 'facts.txt' && isPlainFile($name) && file_get_contents($name) === 'WHAT IT IS' && (fileperms($name) & 0777) === ($foldersAreGiven ? ($linksWork ? $PermissionLevels : $PermissionLevels & 0666) : 0600) && $held === array('facts.txt') && foldersBeside() === array(), json_encode($held).' '.implode(' | ', $log));
+  if ($foldersAreGiven) check('5.21a & until then it is in a folder of its own beside the session, & the session holds none'.($linksWork ? '' : ', there too'), count($WhereWritten) > 0 && array_filter($WhereWritten, function ($where) { return $where[0] !== array() or count($where[1]) !== 1 or preg_match('/^\.identify-[0-9a-f]{16}$/D', $where[1][0]) !== 1; }) === array(), json_encode($WhereWritten)); }
 foreach (array('file', 'link to a file', 'link to nothing') as $index => $what) {
   list ($written, $givenName, $name, $held, $markers, $log) = reportOnce('facts-taken-'.$index, $what, TRUE);
-  check('5.22 where a '.$what.' took the name as it was written, none is, nothing is replaced or written through, & 37002 says so', $written === FALSE && $givenName === '' && errorsNumbered($log, 37002) === 1 && $held === array('facts.txt') && ($what === 'file' ? file_get_contents($name) === "AN EARLIER SCAN\n" : is_link($name)) && markersAreUntouched($markers), json_encode($held).' '.implode(' | ', $log)); }
+  if ($foldersAreGiven) check('5.22 where a '.$what.' took the name as it was placed, it is given the next free one, & nothing is replaced or written through', $written === TRUE && $givenName === 'facts_1.txt' && isPlainFile($ConvertDir.$givenName) && file_get_contents($ConvertDir.$givenName) === 'WHAT IT IS'
+    && $held === array('facts.txt', 'facts_1.txt') && ($what === 'file' ? file_get_contents($name) === "AN EARLIER SCAN\n" : is_link($name)) && markersAreUntouched($markers), json_encode($held).' '.implode(' | ', $log));
+  else check('5.22 where a '.$what.' took the name as it was written, none is, nothing is replaced or written through, & 37002 says so', $written === FALSE && $givenName === '' && errorsNumbered($log, 37002) === 1 && $held === array('facts.txt') && ($what === 'file' ? file_get_contents($name) === "AN EARLIER SCAN\n" : is_link($name)) && markersAreUntouched($markers), json_encode($held).' '.implode(' | ', $log)); }
 
 // A stream's playlist & what was fetched for it to be inspected. The network is a stand-in: every address is one that may be reached, &
 // what is fetched is what a check left at the name.
@@ -650,8 +679,10 @@ if (definedIn($engineFile, array('fetchFolder')) !== array()) {
     $wanted = ($what === 'nothing' ? 'paper.txt' : 'paper_1.txt');
     check('5.23 a fetched file is placed as '.$wanted.' where its name has '.($what === 'nothing' ? 'nothing' : 'a '.$what).', & nothing is left beside the session, on '.$where, $answer === array(TRUE, $ConvertDir.$wanted, 'Fetched '.$wanted.' from host.example.') && isPlainFile($ConvertDir.$wanted)
       && file_get_contents($ConvertDir.$wanted) === 'WHAT WAS FETCHED' && lstat($ConvertDir.$wanted)['nlink'] === 1 && $held === ($what === 'nothing' ? array('paper.txt') : array('paper.txt', 'paper_1.txt')) && $beside === array() && markersAreUntouched($markers), json_encode(array($answer, $held, $beside)).' '.implode(' | ', $log)); }
-  $askedFolder = dirname((string)field(field($Answered['Asked'], 0), 2));
-  check('5.24 it is fetched into a folder of the request\'s own beside the session, which no other name could be guessed for', count($Answered['Asked']) === 1 && dirname($askedFolder) === $ConvertLoc.'/'.$SesHash && preg_match('/^\.fetch-[0-9a-f]{16}$/D', basename($askedFolder)) === 1
+  // Each run of curl has a folder of its own inside the request's, from HRConvert2 v4.5.1.
+  $curlFolder = dirname((string)field(field($Answered['Asked'], 0), 2));
+  $askedFolder = $foldersAreGiven ? dirname($curlFolder) : $curlFolder;
+  check('5.24 it is fetched into a folder of the request\'s own beside the session, which no other name could be guessed for', count($Answered['Asked']) === 1 && (!$foldersAreGiven or preg_match('/^\.curl-[0-9a-f]{16}$/D', basename($curlFolder)) === 1) && dirname($askedFolder) === $ConvertLoc.'/'.$SesHash && preg_match('/^\.fetch-[0-9a-f]{16}$/D', basename($askedFolder)) === 1
     && strpos(field($Answered['Asked'][0], 0), escapeshellarg($Answered['Asked'][0][2])) !== FALSE && !is_dir($askedFolder), json_encode($Answered['Asked']));
   foreach ($wheres as $where => $userOnOther) foreach (array('file', 'link to a file', 'link to nothing') as $index => $what) {
     $taker = function ($name, $markers) use ($what, $userOnOther) {
@@ -707,7 +738,8 @@ if (definedIn($engineFile, array('fetchFolder')) !== array()) {
 
 // What ScanCore wrote in a log of its own as it scanned. ScanCore is a stand-in that says nothing on the console, & leaves at the log's name
 // what a check says. A log that is no plain file, or that is longer than ScanCore writes one, is one nothing was read from. A FIFO still there
-// four seconds later is written to, so that a tree that waits for one goes on.
+// four seconds later is written to, so that a tree that waits for one goes on. Nothing is left where a scanner works afterwards, whatever was
+// left at the name, from HRConvert2 v4.5.1, because the log is in a folder of the scan's own.
 $scanCoreFile = $tree.'/Resources/Pipelines/ScanCore/pipeline.php';
 $MaxLogSize = 65536;
 $scratchLocation = makeFolder(scratchPath('scancore/scratch'), 0755);
@@ -716,8 +748,10 @@ $LogIs = '';
 // The pipeline finds ScanCore beside itself, & lifted it is not where it was.
 eval('namespace sk; function dirname($path, ...$levels) { global $scanCoreFile; return strpos((string)$path, "eval()\'d code") !== FALSE ? \dirname($scanCoreFile) : \dirname($path, ...$levels); }');
 eval('namespace sk; function applicationSetting($name, $default) { global $EngineSettingNames; return isset($EngineSettingNames[$name]) ? $GLOBALS[$EngineSettingNames[$name]] : $default; } function printableText($text, $oneLine) { return $text; } function scanCoreFootprint() { return array(268435456, 67108864); }');
-eval('namespace sk; function sandboxCommand($command, $inputPath, $outputPath, ...$asked) { global $LogIs, $markers; $what = array(\'plain file\' => \'cat "$2" > "$1"\', \'link\' => \'ln -s "$2" "$1"\', \'FIFO\' => \'mkfifo "$1"; (sleep 4; [ -p "$1" ] && echo > "$1") > /dev/null 2>&1 &\', \'folder\' => \'mkdir "$1"\', \'nothing\' => \':\', \'long file\' => \'head -c 1200000 /dev/zero | tr "\\0" "x" > "$1"; cat "$2" >> "$1"\'); return array(TRUE, \'sh -c \'.escapeshellarg($what[$LogIs]).\' sh \'.escapeshellarg($outputPath).\' \'.escapeshellarg($GLOBALS[\'scanText\'])); }');
-liftFunctionsInto('sk', $scanCoreFile, array('readScanCoreLines', 'scanWithScanCore'), array('exec', 'unlink'));
+eval('namespace sk; function sandboxCommand($command, $inputPath, $outputPath, ...$asked) { global $LogIs, $markers; $what = array(\'plain file\' => \'cat "$2" > "$1"\', \'link\' => \'ln -s "$2" "$1"\', \'FIFO\' => \'mkfifo "$1"; (sleep 4; [ -p "$1" ] && echo > "$1") > /dev/null 2>&1 &\', \'folder\' => \'mkdir "$1"\', \'nothing\' => \':\', \'scan that failed\' => \'echo > "$1"; exit 3\', \'scan that was stopped\' => \'echo > "$1"; exit 124\', \'long file\' => \'head -c 1200000 /dev/zero | tr "\\0" "x" > "$1"; cat "$2" >> "$1"\'); return array(TRUE, \'sh -c \'.escapeshellarg($what[$LogIs]).\' sh \'.escapeshellarg($outputPath).\' \'.escapeshellarg($GLOBALS[\'scanText\'])); }');
+liftFunctionsInto('sk', $workFolderFile, $folderMakers, array());
+$namesArchives = definedIn($scanCoreFile, array('unopenedArchiveKind', 'unopenedArchiveLines'));
+liftFunctionsInto('sk', $scanCoreFile, array_merge($namesArchives, array('readScanCoreLines', 'scanWithScanCore')), array('exec', 'unlink'));
 $scannedFile = writeScratchFile(makeFolder(scratchPath('scancore/user'), 0755).'/paper.txt', 'a file', 0644);
 $scanText = writeScratchFile(scratchPath('scancore/found.txt'), "12:00:00 Infected: /in/paper.txt ( Eicar )\n\n12:00:01 Found 1 infected files.\n", 0644);
 foreach (array('plain file' => 'infected', 'nothing' => 'clean', 'link' => 'incomplete', 'FIFO' => 'incomplete', 'long file' => 'incomplete', 'folder' => 'incomplete') as $LogIs => $wantedVerdict) {
@@ -726,8 +760,72 @@ foreach (array('plain file' => 'infected', 'nothing' => 'clean', 'link' => 'inco
   list ($scanCompleted, $threatWasFound, $findings, $verdicts) = asked(function () use ($scannedFile) { return \sk\scanWithScanCore(array($scannedFile)); });
   $seconds = microtime(TRUE) - $began;
   $log = takeLog();
-  check('5.34 where the log a scan left is '.($LogIs === 'nothing' ? 'not there' : 'a '.$LogIs).', the file is '.$wantedVerdict.', at once, & a warning says so where the log could not be read', field(field($verdicts, $scannedFile), 'Verdict') === $wantedVerdict && $threatWasFound === ($wantedVerdict === 'infected') && $scanCompleted === ($wantedVerdict !== 'incomplete')
-    && $seconds < 3 && warnings(preg_grep('/^WARNING!!! The log ScanCore wrote as it scanned paper\.txt could not be read, so what it found is not known in full\. \S/', $log)) === ($wantedVerdict === 'incomplete' ? 1 : 0) && ($LogIs === 'folder' or array_values(array_diff(scandir($scratchLocation), array('.', '..'))) === array()), json_encode(array($scanCompleted, $threatWasFound, $findings, $verdicts, round($seconds, 2))).' '.implode(' | ', $log)); }
+  check('5.34 where the log a scan left is '.($LogIs === 'nothing' ? 'not there' : 'a '.$LogIs).', the file is '.$wantedVerdict.', at once, a warning says so where the log could not be read, & nothing is left where the scanner works', field(field($verdicts, $scannedFile), 'Verdict') === $wantedVerdict && $threatWasFound === ($wantedVerdict === 'infected') && $scanCompleted === ($wantedVerdict !== 'incomplete')
+    && $seconds < 3 && warnings(preg_grep('/^WARNING!!! The log ScanCore wrote as it scanned paper\.txt could not be read, so what it found is not known in full\. \S/', $log)) === ($wantedVerdict === 'incomplete' ? 1 : 0) && array_values(array_diff(scandir($scratchLocation), array('.', '..'))) === array(), json_encode(array($scanCompleted, $threatWasFound, $findings, $verdicts, round($seconds, 2))).' '.implode(' | ', $log)); }
+// However a scan ends, its folder goes as it does. A scan that does not finish leaves a log too, & says nothing of the file.
+foreach (array('scan that failed' => 3, 'scan that was stopped' => 124) as $LogIs => $itsStatus) {
+  $wasThere = scandir($scratchLocation);
+  takeLog();
+  list ($scanCompleted, $threatWasFound, $findings, $verdicts) = asked(function () use ($scannedFile) { return \sk\scanWithScanCore(array($scannedFile)); });
+  $log = takeLog();
+  check('5.35 a '.$LogIs.' gives no verdict but that the file was not scanned, & leaves nothing where the scanner works', $scanCompleted === FALSE && $threatWasFound === FALSE && field(field($verdicts, $scannedFile), 'Verdict') === 'incomplete'
+    && count(preg_grep('/^WARNING!!! ScanCore exited '.$itsStatus.' scanning paper\.txt, which is not a verdict\./', $log)) === 1 && array_values(array_diff(scandir($scratchLocation), $wasThere)) === array(), json_encode(array($scanCompleted, $threatWasFound, $findings, $verdicts, scandir($scratchLocation))).' '.implode(' | ', $log)); }
+// An archive ScanCore cannot read inside. It says nothing of one, as the stand-in here says nothing, so the pipeline knows each by what it begins with. Each here begins as one of
+// its kind does, & what follows is made up. test_scanners-cli.php has whole ones scanned by ScanCore itself. Purple_Team NCR-0097.
+// The first header of a tar. An old one has no mark, & says what it is by its sum alone.
+function tarHeader($mark) {
+  $header = str_pad('letter.txt', 100, "\0").sprintf("%07o\0%07o\0%07o\0%011o\0%011o\0", 0644, 0, 0, 5, 1000000000).'        0'.str_repeat("\0", 100).str_pad($mark, 255, "\0");
+  return substr_replace($header, sprintf("%06o\0 ", array_sum(unpack('C*', $header))), 148, 8); }
+$notOpened = array('a 7z archive' => array("7z\xBC\xAF\x27\x1C\x00\x04"), 'a RAR archive' => array("Rar!\x1A\x07\x00", "Rar!\x1A\x07\x01\x00", 'RE~^'), 'an xz file' => array("\xFD7zXZ\x00\x00\x04"), 'a zstd file' => array("\x28\xB5\x2F\xFD\x24"), 'an LZ4 file' => array("\x04\x22\x4D\x18\x64"), 'an lzip file' => array("LZIP\x01\x0C"),
+  'an lzop file' => array("\x89LZO\x00\r\n\x1A\n\x10"), 'a CAB archive' => array("MSCF\x00\x00\x00\x00\x60"), 'a DEB package' => array("!<arch>\ndebian-binary   "), 'an ar archive' => array("!<arch>\nletter.txt/     "), 'an RPM package' => array("\xED\xAB\xEE\xDB\x03\x00"), 'a WIM image' => array("MSWIM\x00\x00\x00\xD0"),
+  'an ISO image' => array(str_repeat("\0", 32769).'CD001', str_repeat("\0", 32769).'BEA01'), 'a VDI image' => array(str_pad('<<< A disk >>>', 64, "\0")."\x7F\x10\xDA\xBE\x01"), 'a VHD image' => array('conectix'.str_repeat("\0", 600), str_repeat("\0", 40000).str_pad('conectix', 512, "\0")),
+  'an LZMA file' => array("\x5D\x00\x00\x80\x00".str_repeat("\xFF", 8).'x', "\x5D\x00\x00\x80\x00\x0D\x00\x00\x00\x00\x00\x00\x00x"), 'a Z file' => array("\x1F\x9D\x90a", "\x1F\x9D\x0Ca"), 'an LZH archive' => array("\x21\xA5-lh5-", "\x21\xA5-lh0-", "\x21\xA5-lhd-"), 'an ARJ archive' => array("\x60\xEA\x2A\x00\x1E\x0B\x01\x02\x10\x00\x02".str_repeat("\0", 40)),
+  'a CPIO archive' => array('070701'.str_repeat('0', 104), '070702'.str_repeat('0000000A', 13), '070707'.str_repeat('0', 70), "\xC7\x71".str_repeat("\0", 18)."\x0B\x00\x00\x00\x05\x00letter.txt\0", "\x71\xC7".str_repeat("\0", 18)."\x00\x0B\x00\x00\x00\x05letter.txt\0"),
+  'a tar archive of an old kind' => array(tarHeader(''), str_replace("\0 0", " \x000", tarHeader(''))));
+// What begins a little like one of them, & what ScanCore opens or says it does not itself. None of it is for the pipeline to speak of.
+$notNamed = array('', 'x', '7z is a program', 'Rar! it said', 'LZIP is another', "\xFD7zXZ", 'MSCF is short for it', '!<arch> is not one', 'MSWIM', "PK\x03\x04\x14", "\x1F\x8B\x08\x00", 'BZh91AY&SY', tarHeader('ustar'), tarHeader('ustar  '), substr_replace(tarHeader(''), 'x', 20, 1), substr(tarHeader(''), 0, 500), str_repeat("\0", 1024),
+  ']'."\x00\x00 is not a size", "\x1F\x9D\x60", "\x1F\x9D\x08", "\x60\xEA\x2A\x00\x1E\x0B\x01\x02\x10\x00\x01".str_repeat("\0", 40), "\x60\xEA\xFF\xFF\x1E\x0B\x01\x02\x10\x00\x02".str_repeat("\0", 40), 'a -lhasa- word', 'an-lh-5- word', '0707010203', '070707123456 is a number', "\xC7\x71".str_repeat("\0", 30), "\xC7\x71".str_repeat("\0", 18)."\x0B\x00\x00\x00\x05\x00letter.txt.and.more", 'The conectix mark is not first here',
+  str_repeat("\0", 32768).'CD001', str_repeat("\0", 65)."\x7F\x10\xDA\xBE", 'a conectix', str_repeat('x', 600).'conectix');
+function scanOne($path) { global $scratchLocation; takeLog(); return asked(function () use ($path) { return \sk\scanWithScanCore(array($path)); }); }
+if (count($namesArchives) < 2) check('5.36 the pipeline can tell an archive ScanCore cannot read inside', FALSE, 'The tree has no function for it, so ScanCore\'s silence is taken for a clean file.');
+else {
+  $LogIs = 'nothing';
+  $kindsFolder = makeFolder(scratchPath('scancore/kinds'), 0755);
+  $wrong = array();
+  $samples = 0;
+  foreach ($notOpened as $kind => $beginnings) foreach ($beginnings as $index => $contents) {
+    $path = writeScratchFile($kindsFolder.'/named-'.$samples++.'.bin', $contents, 0644);
+    list ($scanCompleted, $threatWasFound, $findings, $verdicts) = scanOne($path);
+    $wanted = array('Verdict' => 'incomplete', 'Lines' => array('Incomplete: '.basename($path).' (ScanCore cannot read inside '.$kind.'; convert it to a zip & scan the zip)'));
+    if ($scanCompleted !== TRUE or $threatWasFound !== FALSE or $findings !== $wanted['Lines'] or $verdicts !== array($path => $wanted)) $wrong[] = $kind.' '.$index.': '.json_encode($verdicts); }
+  check('5.36 each of '.count($notOpened).' kinds of archive ScanCore cannot read inside is incomplete, whatever its name, & the one line about it says what it is & what to do', $wrong === array() && $samples > count($notOpened), implode(' | ', $wrong));
+  $wrong = array();
+  foreach ($notNamed as $index => $contents) {
+    $path = writeScratchFile($kindsFolder.'/not-named-'.$index.'.7z', $contents, 0644);
+    list ($scanCompleted, $threatWasFound, $findings, $verdicts) = scanOne($path);
+    if ($scanCompleted !== TRUE or $findings !== array() or $verdicts !== array($path => array('Verdict' => 'clean', 'Lines' => array()))) $wrong[] = $index.': '.json_encode($verdicts); }
+  check('5.37 what begins only a little like one, or is a kind ScanCore opens, is what ScanCore says of it', $wrong === array(), implode(' | ', $wrong));
+  // What ScanCore does say of one is said too, & a threat is no less one. The stand-in names a file called paper.txt.
+  $LogIs = 'plain file';
+  $path = writeScratchFile(makeFolder(scratchPath('scancore/both'), 0755).'/paper.txt', "7z\xBC\xAF\x27\x1C\x00\x04", 0644);
+  list ($scanCompleted, $threatWasFound, $findings, $verdicts) = scanOne($path);
+  $wanted = array('Infected: paper.txt ( Eicar )', 'Incomplete: paper.txt (ScanCore cannot read inside a 7z archive; convert it to a zip & scan the zip)');
+  check('5.38 one ScanCore finds infected is infected, & both are said of it', $threatWasFound === TRUE && $findings === $wanted && $verdicts === array($path => array('Verdict' => 'infected', 'Lines' => $wanted)), json_encode(array($threatWasFound, $findings, $verdicts)));
+  // What an archive gave is scanned as one folder.
+  $LogIs = 'nothing';
+  $gave = makeFolder(scratchPath('scancore/gave'), 0755);
+  foreach (array('a.txt' => 'text', 'b.7z' => "7z\xBC\xAF\x27\x1C\x00\x04", 'below/c.rar' => "Rar!\x1A\x07\x00", 'below/deeper/d.xz' => "\xFD7zXZ\x00\x00\x04", "below/odd\nname" => "MSCF\x00\x00\x00\x00") as $name => $contents) {
+    makeFolder(dirname($gave.'/'.$name), 0755);
+    writeScratchFile($gave.'/'.$name, $contents, 0644); }
+  linkTo($kindsFolder, $gave.'/elsewhere');
+  linkTo($kindsFolder.'/named-0.bin', $gave.'/one-elsewhere.bin');
+  list ($scanCompleted, $threatWasFound, $findings, $verdicts) = scanOne($gave);
+  $wanted = array();
+  foreach (array('b.7z' => 'a 7z archive', 'below/c.rar' => 'a RAR archive', 'below/deeper/d.xz' => 'an xz file', "below/odd\nname" => 'a CAB archive') as $name => $kind) $wanted[] = 'Incomplete: gave/'.$name.' (ScanCore cannot read inside '.$kind.'; convert it to a zip & scan the zip)';
+  check('5.39 each one in a folder that is scanned is named by where it is there, & no link there is followed', $scanCompleted === TRUE && $threatWasFound === FALSE && $findings === $wanted && $verdicts === array($gave => array('Verdict' => 'incomplete', 'Lines' => $wanted)), json_encode(array($findings, $verdicts)));
+  for ($index = 0; $index < 120; $index++) writeScratchFile($gave.'/more-'.$index.'.7z', "7z\xBC\xAF\x27\x1C\x00\x04", 0644);
+  list (, , $findings, $verdicts) = scanOne($gave);
+  check('5.40 & no more than 100 of them are', count($findings) === 100 && count(field(field($verdicts, $gave), 'Lines')) === 100, (string)count($findings)); }
 $EngineSettingNames = array();
 
 // ------------------------------------------------------------------------------------------------------------------------------------
@@ -825,8 +923,7 @@ foreach (array_keys($workers) as $namespaceName) {
   eval('namespace '.$namespaceName.'; function sandboxCommand($command, $inputPath, $outputPath, ...$asked) { global $SandboxAsked; $SandboxAsked[] = array((string)$inputPath, (string)$outputPath, (string)$command); return array(TRUE, $command); }');
   eval('namespace '.$namespaceName.'; function runPipelineCommand($command) { global $SandboxAsked, $ToolDoes; $asked = end($SandboxAsked); return array(\'\', (int)$ToolDoes($asked[0], $asked[1], $asked[2])); }');
   liftFunctionsInto($namespaceName, $workFolderFile, $folderMakers, array());
-  if (in_array($namespaceName, array('wo', 'wi'), TRUE)) continue;
-  eval('namespace '.$namespaceName.'; function extensionIsDangerous($extension) { return FALSE; } function dangerousFileNames() { return array(); } function extensionIsHandled($extension) { return in_array($extension, $GLOBALS[\'Allowed\'], TRUE); }');
+  sessionRulesFor($namespaceName);
   liftFunctionsInto($namespaceName, $placingFile, array('findFreeOutputName', 'placeSessionFile'), array('unlink', 'rename')); }
 foreach (array('wo', 'wm', 'wv') as $namespaceName) eval('namespace '.$namespaceName.'; function copyFileWithoutFollowing(...$asked) { \atTheMoment(); return \copyFileWithoutFollowing(...$asked); }');
 foreach (array('wa', 'wx') as $namespaceName) {
@@ -847,12 +944,13 @@ eval('namespace wv; function judgeInputAtGate($pipeline, $path, $extension) { re
 foreach (array('buildBlenderCommand', 'blenderSceneProgram', 'blenderPreviewProgram', 'blenderReason') as $functionName) eval('namespace wv; function '.$functionName.'(...$asked) { return \'as this check says\'; }');
 eval('namespace wx; function verifyFile($file, ...$asked) { global $StagedUpload; return array(TRUE, $StagedUpload, \'\', \'zip\', \'\', \'\'); }');
 eval('namespace wi; function verifyFile($file, ...$asked) { global $ConvertDir; \atTheMoment(); return array(TRUE, $ConvertDir.$file, $ConvertDir.$file, \'txt\', \'\', $file); }');
-eval('namespace wi; function identifyOneFile($name, $path, $scratchFolder, $tools) { sandboxCommand(\'file\', $path, $scratchFolder.\'/output\'); return array(TRUE, TRUE, array(\'Name\' => $name), FALSE); }');
-liftFunctionsInto('wo', $ocrFile, definedIn($ocrFile, array('runOcrTool', 'readScanPages', 'ocrFiles')), array('unlink', 'rename'));
+// Identify's tools were handed a folder to write in until HRConvert2 v4.5.1, & are handed none from then, because each only reads.
+eval('namespace wi; function identifyOneFile($name, $path, ...$given) { sandboxCommand(\'file\', $path, count($given) > 1 ? $given[0].\'/output\' : \'\'); return array(TRUE, TRUE, array(\'Name\' => $name), FALSE); }');
+liftFunctionsInto('wo', $ocrFile, definedIn($ocrFile, array('runOcrTool', 'readScanPages', 'runOcrOffice', 'ocrFiles')), array('unlink', 'rename'));
 liftFunctionsInto('wp', $pdfFile, array('makePageFolder', 'removePageFolder', 'runPageTool', 'mergePdfFiles'), array());
 liftFunctionsInto('wm', $metadataFile, array('stripOneFile'), array());
 liftFunctionsInto('wv', $previewFile, array('previewOneModel'), array());
-liftFunctionsInto('wa', $archiveFile, array_merge(definedIn($archiveFile, array('archiveBringsBootFile')), array('verifyIsoBootloaders', 'pruneEscapingLinks', 'generateBootableIsoCommand', 'convertArchives')), array('unlink'));
+liftFunctionsInto('wa', $archiveFile, array_merge(definedIn($archiveFile, array('archiveBringsBootFile')), array('verifyIsoBootloaders', 'pruneEscapingLinks', 'generateBootableIsoCommand', 'convertArchives')), array('unlink', 'rename'));
 liftFunctionsInto('wx', $extractorFile, array('collectExtractedFiles', 'extractSelection'), array('unlink', 'rename'));
 liftFunctionsInto('wi', $identifyFile, array('identifyFiles'), array('rmdir'));
 $DearchiveArray = array('zip');
@@ -903,12 +1001,13 @@ foreach (array_keys($givenFolders) as $pipelineName) {
   foreach ($wheres as $where => $userOnOther) {
     list ($resultIsRight, $around, $isUntouched, $said) = workOnce($pipelineName, $userOnOther, FALSE);
     check('7.1 the '.$pipelineName.' pipeline works in a folder beside the session\'s own, none it or a sandbox uses is in that one, & none is left, on '.$where, $resultIsRight && $Moment['Came'] > 0 && $Moment['InSession'] === array() && $around === array()
-      && count($Moment['Beside']) === 1 && preg_match('/^\.[a-z]+-[0-9a-f]{16}$/D', $Moment['Beside'][0]) === 1 && foldersBeside() === array() && foldersIn(rtrim($ConvertDir, '/')) === array(), $said); }
+      && (($foldersAreGiven && $pipelineName === 'Identify') ? $Moment['Beside'] === array() : (count($Moment['Beside']) === 1 && preg_match('/^\.[a-z]+-[0-9a-f]{16}$/D', $Moment['Beside'][0]) === 1)) && foldersBeside() === array() && foldersIn(rtrim($ConvertDir, '/')) === array(), $said); }
   list ($resultIsRight, $around, $isUntouched, $said) = workOnce($pipelineName, FALSE, TRUE);
   check('7.2 & with something else in the place of whatever folder the session\'s own holds, nothing elsewhere is read, written or removed, & the result is right', $resultIsRight && $isUntouched, $pipelineName.' '.$said); }
 // The folder itself, by the function that makes it.
 standInFor('wf', array_merge(array('mkdir'), array('is_dir')));
 liftFunctionsInto('wf', $workFolderFile, $folderMakers, array());
+if ($foldersAreGiven) liftFunctionsInto('wf', $engineFile, array('makeToolFolder'), array());
 $makerIsThere = function_exists('wf\\makeSessionWorkFolder');
 foreach (array('is there', 'is not there', 'is taken away as the folder is made') as $index => $dayFolder) {
   newSessions('maker-'.$index);

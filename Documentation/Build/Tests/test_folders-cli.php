@@ -1,5 +1,5 @@
 <?php
-// HRProprietary Engine v5.1.7. The suite of the folders a request is served from & works in, of what a sandbox's scratch folders may
+// HRProprietary Engine v5.1.7ur. The suite of the folders a request is served from & works in, of what a sandbox's scratch folders may
 // hold, & of where the Engine keeps what it knows about a workflow.
 //
 //   sudo bash Documentation/Build/Tests/contained-install.sh php Documentation/Build/Tests/test_folders-cli.php
@@ -81,7 +81,7 @@ function whatIsAt($path) {
   if (is_dir($path)) return 'a folder of '.(count((array)scandir($path)) - 2);
   return 'a file holding '.json_encode((string)file_get_contents($path)); }
 
-liftFunctions($kernelFile, array('getChildFunction', 'purgeSensitiveMemory', 'redeclare', 'sanitizeString', 'sanitize', 'getExtension', 'pathIsTrustedByRoot', 'findAccountDatabaseEntry', 'identifyRunningAccount', 'folderIsHeldForRoot', 'readFileWithoutFollowing'), array());
+liftFunctions($kernelFile, array('getChildFunction', 'purgeSensitiveMemory', 'redeclare', 'printableText', 'sanitizeString', 'sanitize', 'getExtension', 'pathIsTrustedByRoot', 'findAccountDatabaseEntry', 'identifyRunningAccount', 'folderIsHeldForRoot', 'readFileWithoutFollowing'), array());
 liftFunctions($kernelFile, functionsHeld($kernelFile, array('temporaryPathBeside', 'writeFileWithoutFollowing', 'createFileWithoutFollowing')), array('rename', 'unlink'));
 liftFunctions($environmentFile, array('escapeApacheConfigPath'), array());
 standInFor('ap', array('engineApplicationSlug', 'engineApplicationName', 'engineApplicationEntryPoint', 'enginePolicyMarker', 'applicationSetting', 'servedLocations', 'servedLocationNames', 'apacheDataLocationRules', 'uploadCeilingMegabytes',
@@ -94,10 +94,17 @@ standInFor('sb', array('locateDependency', 'privateBwrapPath', 'sandboxCopyIsJud
   'sandboxIsRequired', 'sandboxRequiredProfiles', 'sandboxWasBuilt', 'verifySystemdRun', 'resolveConversionRuntime'));
 liftFunctionsInto('sb', $engineFile, functionsHeld($engineFile, array('sandboxProcFlags', 'describeContainerSandbox', 'conversionTypeForProfile', 'parseConversionLimit', 'resolveConversionLimit', 'sandboxProfileAsks', 'sandboxMountLauncher', 'sandboxScratchFlags', 'sandboxSealFlags',
   'sandboxProfileFlags', 'limitCommand', 'verifySandboxLauncher', 'sandboxCommand')), array('exec'));
+liftSandboxRefusals('sb', $tree);
+liftBudgetRequests($tree);
+// Whether a folder is one a tool may be handed is test_tool_folders-cli.php's to ask, from HRConvert2 v4.5.1, so each may be here.
+eval('namespace sb; function handToolFolder($folderPath) { return TRUE; }');
 // PHP looks for a class in the namespace of what names it & nowhere else, so the two the sweep walks a folder with are given names there.
 eval('namespace wf; class RecursiveDirectoryIterator extends \\RecursiveDirectoryIterator {} class RecursiveIteratorIterator extends \\RecursiveIteratorIterator {}');
 $workflowNames = array('workflowFolderPath', 'prepareWorkflowFolder', 'writeWorkflowFile', 'readWorkflowRecord', 'workflowWorkerIsAlive', 'deriveWorkflowState', 'releaseWorkflowSession', 'workflowSessionIsBusy', 'claimWorkflowSession', 'workflowStopIsRequested');
 liftFunctionsInto('wf', $engineFile, functionsHeld($engineFile, array_merge(array('is_dir_empty', 'cleanFolderTree', 'cleanFiles', 'fileTime', 'isDirEmptyOfUserFiles', 'removeEmptiedSessionDir', 'countDataLocationSessions', 'cleanDataLocation'), $workflowNames)), array('unlink', 'rmdir', 'shell_exec'));
+// The sweep takes the folders of runs that were killed as well, from HRConvert2 v4.5.1, & what nothing works in alone. What it does as others sweep is test_sweeps-cli.php's to ask.
+liftFolderHolds($tree);
+liftFunctionsInto('wf', $engineFile, functionsHeld($engineFile, array('sweepSession', 'namesLeftIn', 'sweepToolFolders', 'toolFolderIsHeld', 'toolFolderProcesses', 'endToolFolderProcesses', 'removeToolFolder')), array('rename', 'exec', 'shell_exec'));
 liftFunctionsInto('wf', $workflowFile, functionsHeld($workflowFile, $workflowNames), array('unlink', 'rename'));
 
 // The account whose files a web server serves here, which owns the links & what they lead to, & the group of the same number.

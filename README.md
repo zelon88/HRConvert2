@@ -37,7 +37,7 @@ Free online converters are paid for with your files. Upload a contract, a medica
 | 🏠 **No analytics or telemetry** | HRConvert2 uses no cookies, no database, no CDN, no analytics and no telemetry. |
 | 👤 **No cookies, no account needed** | Each visitor gets an isolated folder nobody else can see. Optional accounts, off by default, let a user keep files of their own, still without a cookie. |
 | 🗑️ **Files expire** | Uploads and results are deleted automatically after an age you choose, unless a signed-in user keeps them. |
-| 🧱 **Sandboxed converters** | HRConvert2 runs its file converters inside a bubblewrap sandbox. A server that cannot build the sandbox refuses those conversions by default. In Docker, start the container with the two `--security-opt` options the [Quick Start](#-docker) gives so it can build the sandbox. Without them, most converters are refused and the rest run unprotected, with a warning. |
+| 🧱 **Sandboxed converters** | HRConvert2 runs its file converters inside a bubblewrap sandbox. A server or a container that cannot build the sandbox refuses every conversion and scan that runs a tool, and says why. In Docker, start the container with the two `--security-opt` options the [Quick Start](#-docker) gives so it can build the sandbox. |
 | 🌍 **Built for strangers** | Designed to be put on the public internet and attacked, and documented that way. |
 
 ---
@@ -168,7 +168,7 @@ docker run -d -p 8080:80 \
   -v hrconvert2-data:/DATA/HRConvert2 zelon88/hrconvert2
 ```
 
-The two `--security-opt` options let the container build the sandbox HRConvert2 runs its converters in, which Docker's own filters refuse. They take two of Docker's protections off this one container: its filter on the calls a program may make to the host's kernel, and its AppArmor profile. Docker's cover over `/proc` and `/sys` stays, and the options give the container no capability. Without them the container cannot build the sandbox, so documents, e-books, SVG, drawings, 3D models, audio, video, subtitles, streams, images, OCR, traces and metadata stripping are refused, and everything else runs unprotected. No process that converts or serves a user's file holds a capability. Run `php convertCore.php -v` inside the container to confirm the sandbox works.
+The two `--security-opt` options let the container build the sandbox HRConvert2 runs its converters in, which Docker's own filters refuse. They take two of Docker's protections off this one container: its filter on the calls a program may make to the host's kernel, and its AppArmor profile. Docker's cover over `/proc` and `/sys` stays, and the options give the container no capability. Without them the container cannot build the sandbox, so every conversion and scan that runs a tool is refused, and the page, the log and `-v` each say why and how to start the container. No process that converts or serves a user's file holds a capability. Run `php convertCore.php -v` inside the container to confirm the sandbox works.
 
 **On an Ubuntu host, 24.04 or later,** the host refuses the sandbox as well, whatever the options, until it is told to allow it. Run this once on the host, as root, and give the container `--security-opt apparmor=hrconvert2-docker` in place of `apparmor=unconfined`:
 
@@ -183,7 +183,11 @@ END
 apparmor_parser -r /etc/apparmor.d/hrconvert2-docker
 ```
 
-The named volume keeps sessions, accounts and their files when you replace the container to update, and [DOCKER_BUILD_INSTRUCTIONS](Documentation/DOCKER_BUILD_INSTRUCTIONS.txt) lists what else to keep, such as your settings.
+The named volume keeps everything of yours when you replace the container to update: your settings, sessions, accounts and their files, installed workflows and the install secret. A setting the new release adds is added at its default. A list you changed goes back to the new release's, as an update on a server does, and the container's log names it.
+
+**Before v4.5.1 a replaced container lost its settings,** and came up without accounts and open to anyone. If you ever replaced one, check that `config.php` holds what you set. [DOCKER_BUILD_INSTRUCTIONS](Documentation/DOCKER_BUILD_INSTRUCTIONS.txt) says where your own is kept and how to put it back.
+
+**A volume an older image filled keeps its own `--Require Sandbox On Docker--`,** which is `FALSE` unless you changed it. A container on it that cannot build the sandbox still runs some tools without one, which compromises the host's security. Start it with the two options above and set that setting to `TRUE`, as [INSTALLATION_INSTRUCTIONS](Documentation/INSTALLATION_INSTRUCTIONS.txt) says under *UPDATING*.
 
 The image is built on Debian 12, whose Blender is older than HRConvert2 accepts, so the image draws no model previews and converts none of the formats only Blender reads.
 
@@ -193,6 +197,16 @@ cd /var/www/html/HRProprietary/HRConvert2
 sudo php convertCore.php -v     # Check every component & say what is wrong
 sudo php convertCore.php -fp    # Repair permissions & the web server setup
 ```
+
+**If the sandbox failed,** conversions and scans are refused until it can be built, and `-v` names the errors they are refused with. In Docker, start the container again as the [Quick Start](#-docker) says, because nothing inside a container can change that. On a server, install or repair Bubblewrap:
+
+```bash
+sudo php convertCore.php --setup --install-depends    # Install Bubblewrap, & the copy of it a restricting kernel needs
+sudo php convertCore.php -fp                          # Install the AppArmor profile that copy runs under
+sudo php convertCore.php -v                           # Confirm the sandbox works
+```
+
+`-fp` and `-v` name what still stops it. [INSTALLATION_INSTRUCTIONS](Documentation/INSTALLATION_INSTRUCTIONS.txt) says more, under *When something is wrong*.
 
 ---
 
@@ -235,7 +249,7 @@ sudo php convertCore.php -fp    # Repair permissions & the web server setup
 
 HRConvert2 assumes every tool that parses a hostile file can be exploited. So the sandbox is the security boundary, and everything else is a layer on top of it.
 
-- **🧱 Sandboxed converters.** HRConvert2 runs its file converters inside a bubblewrap sandbox. A server that cannot build the sandbox refuses those conversions by default. In Docker, start the container with the two `--security-opt` options the [Quick Start](#-docker) gives so it can build the sandbox. Without them, most converters are refused and the rest run unprotected, with a warning.
+- **🧱 Sandboxed converters.** HRConvert2 runs its file converters inside a bubblewrap sandbox. A server or a container that cannot build the sandbox refuses every conversion and scan that runs a tool, and says why. In Docker, start the container with the two `--security-opt` options the [Quick Start](#-docker) gives so it can build the sandbox. `--Require Sandbox--`, or `--Require Sandbox On Docker--` in a container, decides that, and both ship TRUE. Turning one off compromises the host's security: a file crafted to take over a converter then runs with everything the application can reach, every user's files, its settings and data, and the network. Most converters are refused without a sandbox even then.
 - **🧼 Hostile inputs disarmed.** OpenSCAD sources are rewritten before they render. Archives are listed before they are opened & measured while they are extracted, & their links are pruned before they reach anything. Stream URLs are inspected before FFmpeg sees them. Every model but an fbx, an x3d, a wrl or a dxf is judged by a gate program for its format before the reader that converts it opens it. From v4.4.8 Blender reads those four with no gate program, inside the sandbox. A model is converted in a folder of its own. Fetched files are checked before they are placed.
 - **📋 A supply chain you can check.** Every dependency is declared in one manifest, many with a minimum version and some with a maximum. Every pipeline carries a record for each dependency it uses, which says whether it has been audited and approved yet, and an approval expires every year. Where a distribution's package is too old, or carries more than HRConvert2 should run, HRConvert2 builds its own, pinned by commit or checksum: Assimp with three reviewed importers, 7-Zip, ImageMagick and FFmpeg.
 - **🏆 Reports are welcome and credited.** Every advisory is accepted, and every reporter is credited publicly once the fix ships. Two were credited in v4.0.0. See the [Security Policy](Documentation/SECURITY.md).

@@ -11,7 +11,7 @@ This application is designed to provide a web-interface for converting file form
 on a server for users of any web browser without authentication. 
 
 FILE INFORMATION ...
-v4.0.1.
+v4.5.1.
 This file contains a list of itemized changes made in each iteration of the application.
 
 HARDWARE REQUIREMENTS ... 
@@ -23,6 +23,51 @@ The authoritative list of dependencies is Resources/Engine/depends.php & Resourc
 <3 Open-Source
 -----------------------------------------------------------------------------------
 
+
+--------------------
+COMMIT 1/1/2027
+v4.5.1 - Replacing a container & installing a release over a server keep its settings. A container that can build no sandbox refuses. Every tool writes in a folder of its own & has all of its time.
+
+-v4.5.1.
+-Fix a container losing its settings when it was replaced, which turned authentication off & let anybody in & register. It keeps them now, as -u does, & the image's config.php is installed only where the volume holds none. After any replacement before v4.5.1 check that config.php holds what you set, & put it back if not, as INSTALLATION_INSTRUCTIONS says. Reported by zwoemti, issue #193. Purple_Team NCR-0098.
+-Fix a whole release installed over a server by -fp doing the same. Check config.php after one installed before v4.5.1, & look in Last-Installed-Version before updating by -u. Purple_Team NCR-0101.
+-No install turns authentication off, or opens registration or anonymous visits, unless a config.php its administrator changed & mounted does. A release that is unpacked & not installed yet runs with the installation's settings, & one that cannot read them refuses every browser, 28011. Purple_Team NCR-0101.
+-A config.php mounted over a container image's & changed from it is used, as before, & an edit to it is used once the container is started again. What it replaces on the volume is kept, & the log names it. One that sets only what the image ships never replaces a volume's. Purple_Team NCR-0098.
+-A config.php an earlier install put aside is kept in the data location's Engine folder, & the install names it & what it sets. Purple_Team NCR-0098 & NCR-0101.
+-A container that can build no sandbox refuses every conversion & scan that runs a tool, because --Require Sandbox On Docker-- ships TRUE. Start it as README says. An installation keeps what its config.php sets, so one v4.5.0 filled keeps FALSE until its administrator sets it. Purple_Team WO-0026.
+-What is refused for want of a sandbox names one fix, on the page, in the log & by -v, with the error's number, & never a setting. Each error's description says whether a setting releases it, & what that exposes. Purple_Team MN-0027, WO-0026.
+-Fix a scan of several files being ended part way where the listener runs, by the button & in a workflow, which then said it had stopped unexpectedly. Each scan has a time of its own, & one that takes longer is given up on by itself. A conversion's own scan has one too. Purple_Team NCR-0094, WO-0026.
+-Fix a step after a Scan being given the scan's report in place of the files. It is given each file the scan passed. The report is still kept & named. A Delete step after a Scan deletes the files scanned, & the page names them before it asks. Purple_Team NCR-0094.
+-A workflow that ends over an infected file names it, in its status under Infected & on the page, whether a Scan or a Convert step found it. Purple_Team NCR-0094.
+-A file no scanner reached a verdict on is named as not scanned, NotScanned in a workflow's status, & a later step is not given it. One ClamAV stopped reading at a limit is reported as not scanned in full, with the limit, & goes on as ScanCore's do. One a scanner called infected before it failed is reported as infected. Purple_Team NCR-0094, NCR-0097.
+-A Scan step keeps a stop, & --Maximum Workflow Runtime--, between two files, & its report says where it ended.
+-ScanCore writes its log in a folder made for each scan, which goes with the scan. Until now it could write where a session's other conversions work. Purple_Team NCR-0090.
+-Every tool writes in a folder made for that run, which goes with the run, & in no other. Until now 16 pipelines had theirs write in the user's session, where a converter that a crafted file took over could change the user's other files. Purple_Team NCR-0073, WO-0026.
+-A file is in the session once it is finished, & no sooner, under the name it had before. A stream's name is held for it while the stream runs, & a download that names it waits for it. Purple_Team WO-0026.
+-sandboxCommand() refuses a command that would let a tool write anywhere else, & the log says where. A pipeline of your own that runs a second tool, or writes in the session, needs changing, as CREATING_CONVERSION_PIPELINES says.
+-Fix a drawing made into a shape writing its icon over a picture of the user's that had its name. The icon takes the next free name, & the shape names it so. Purple_Team NCR-0103.
+-Fix a request that started several streams watching the last alone. Each is waited for, & is in the session as it ends. One whose request ends early ends with it. Purple_Team NCR-0103.
+-Fix a sandbox running on where what started it was killed before it was built. What such a request left is swept a minute after nothing works in it, & never while a tool does. Purple_Team NCR-0103.
+-Fix an archive operation that ended part way leaving the archive as far as it got. Purple_Team WO-0026.
+-7-Zip is left no open file as a compressed tar is unwrapped. Until now one that was taken over could write there past the size that is counted. Purple_Team NCR-0073, WO-0026.
+-Fix the listener ending a conversion, a scan or a workflow's step after about three minutes, whatever --Maximum Per Conversion Runtime-- allowed. Each command is given all of its type's time, however many an operation runs, & no operation is refused for the time it needs. --Maximum Expected Runtime-- ships at 7200, as Video is allowed. An installation that keeps 900 has any one command stopped after 16 minutes, though Video, Archive, OCR & Scan are allowed more, so raise it there & restart the listener. Purple_Team NCR-0096.
+-Fix a sweep taking a session, or a workflow, by its age alone while something still worked in it. It is left now for as long as anything does. Purple_Team NCR-0100.
+-Fix requests that came as an expired session was swept ending with an error 500, & a file uploaded to that session then being lost. Purple_Team NCR-0095.
+-Fix one folder in a session that the sweep could not open ending every request with an error 500. The sweep opens & removes what its own account made, & leaves & names the rest. Purple_Team NCR-0102.
+-Fix ClamAV calling an encrypted archive clean. It is named under Incomplete, as ScanCore names an encrypted zip, & goes on as that does. ClamAV reads no rar without libclamunrar, & still calls one clean there. Purple_Team NCR-0097.
+-Fix ScanCore calling an archive clean that it cannot read inside. It reads inside a zip, a gzip & a tar. One of any other kind HRConvert2 opens, such as a 7z, a rar or an iso, encrypted or not, is named under Incomplete & goes on. To have one read, convert it to a zip & scan the zip, as a workflow can. A 7z or the like inside a zip, a gzip or a tar, & an archive that unpacks itself, are still not named. Purple_Team NCR-0097.
+-Fix the Docker image holding, in its layers, the repository's .git & .github, the token its build checked out with, which ended with its job, & the install secret its build made, which no container used. None is in any layer now. .dockerignore is new & leaves the two folders out. Purple_Team NCR-0104.
+-Fix every start of a container writing error 2 where nothing was wrong, & trying the listener where resource awareness is off. Purple_Team NCR-0105.
+-The German pack of both interfaces says what it means. 105 strings are corrected, Share, Archive, Link Status, Advanced & Confirm Delete among them. Reported & corrected by zwoemti, issue #191. Purple_Team NCR-0099, item 1.
+-test_fallback fails on a tree that asks Blender first for a pair it cannot convert, & names the pair, & test_pdf_pages has a fault declared. REL-HRConvert2-v4.5.0 findings 4 & 5.
+-New, test_reinstall-cli.php, test_no_sandbox-cli.php, test_tool_folders-cli.php, test_scans-cli.php, test_scanners-cli.php, test_sweeps-cli.php, test_budgets-cli.php & testtools-cli.php, which five of them share, & Parts 10 & 11 of the end to end test, with --every-scan.
+-New, hrconvert2-test-refusals-cli.php, which reads every refusal & its description, hrconvert2-test-container.py, which replaces containers, & hrconvert2-test-layers.py, which lists every layer of an image. A pull request runs the last two on both architectures before any image is published.
+-New, hrconvert2-test-languages-cli.php, which reads every language pack as text, runs none, & names whatever in one could run. A pack somebody else sends is read by it first, as CREATING_LANGUAGE_PACKS says. Purple_Team NCR-0099, item 1.
+-hrconvert2-test-image-cli.php holds each checkout of the workflow to keeping no token, & a container's start to writing no error. hrconvert2-test-requests-cli.php holds both interfaces to words for the two new kinds of notice.
+-hrconvert2-faults.txt's F171 to F241 are new. F205, F41, F42, F209 & F210 plant what canon's E6, E46, E47, E192 & E193 do, whose text this version changed.
+-Errors 507, 508, 4007, 28011, 34013 & 34014 are new. 34012 & 37001 are raised no more.
+-Every pack has five new strings, $Gui2Text269 to $Gui2Text273. An interface of your own hands the Workflows panel stepPassed, infected & notScanned, & shows two more kinds of notice, as CREATING_GUIS says.
+-The core, both interfaces, every language pack & the contract are v4.5.1. The manifest stays v4.5.0 & config.php v4.2.8, where two defaults & the comments of twelve settings changed. ENGINE_RECONCILIATION_HRCONVERT2.txt names each file HRConvert2 is ahead of canon in.
 
 --------------------
 COMMIT 12/26/2026

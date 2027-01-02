@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.1.8.
+// / v5.1.8ur.
 // / The Subtitle pipeline's converter. pipelineCore.php loads it only to dispatch a Subtitle conversion.
 // / Error block 22000 through 22002 belongs to this pipeline.
 // / Audio, Video, Subtitle & Stream share the FFMPEG subsystem.
@@ -57,7 +57,7 @@ function convertSubtitles($pathname, $newPathname, $extension) {
     list ($commandMayRun, $ffmpegCommand) = sandboxCommand($ffmpegCommand, $pathname, $newPathname, FALSE, 'ffmpeg');
     if (!$commandMayRun) {
       $ConversionErrors = TRUE;
-      errorEntry('Bubblewrap is missing or non functional, so this subtitle conversion cannot be isolated!', 22001, FALSE); }
+      errorEntry('Bubblewrap is missing or non functional, so this subtitle conversion cannot be isolated! '.answerSandboxRefusal(22001), 22001, FALSE); }
     else {
       if ($Verbose) logEntry('Converting subtitle.');
       // / Attempt the conversion, & stop at the first attempt that leaves a file. From v5.1.7 a converter that ran to its end

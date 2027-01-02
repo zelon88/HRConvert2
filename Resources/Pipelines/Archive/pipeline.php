@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.1.8.
+// / v5.1.8ur.
 // / The Archive pipeline's converter. pipelineCore.php loads it only to dispatch an Archive conversion.
 // / Error block 13000, 13006 through 13011, 13013, 13014, 13105 through 13110 belongs to this pipeline.
 // / The Archiver pipeline raises 13012, & shares 13006, 13008, 13009 & 13010 with this one.
@@ -120,10 +120,11 @@ function verifyIsoBootloaders($extension, $safedir2) {
 // / An application that ships no boot files of its own makes every image that needs none of them, from v5.1.8, & verifyIsoBootloaders() refuses the
 // / rest. Purple_Team NCR-0070.
 // / Both commands write .image.iso beside the staging folder, from v5.1.7, & the caller gives the finished image the returned path. Mkisofs writes
-// / where the image begins into isolinux.bin as it makes one, so the staging folder & the image are in one folder it may write in. Until then
+// / where the image begins into isolinux.bin as it makes one, so the staging folder & the image are in one folder it may write in, which the caller has
+// / makeToolFolder() make for it, from HRConvert2 v4.5.1. Until v5.1.7
 // / the staging folder was read only to it, so it failed part way, & an image that boots nothing was handed over. Purple_Team NCR-0062.
 // / The intent suffix is stripped from the returned path, so everything downstream sees an ordinary iso.
-// / That is a different name from the one verifyFile() found free, so a taken one is given the next free name too.
+// / That is a different name from the one verifyFile() found free, so where it is taken in the session the core places the image under the next free one.
 function generateBootableIsoCommand($extension, $newPathname, $safedir2, $mkisofsBinary, $isoHybridBinary) {
   // / Set variables.
   global $DirSep, $BootloadersDir, $EnableMemoryProtection;
@@ -263,28 +264,30 @@ function pruneEscapingLinks($stagingPath, $approvedRoot) {
 // / The extraction is extractArchiveContained(), in the archiveExtraction.php shared module, which the Extractor pipeline uses too, from v4.1.7.
 // / It lists the archive first, holds it to --Maximum Extracted Size-- & --Maximum Extracted Files-- as it is written, & gives up the files a .tar.gz holds rather than the tar.
 // / The staging folder is the archive's own name, inside a folder makeSessionWorkFolder() makes beside the session's & removeWorkFolder() takes away,
-// / from v5.1.7.
+// / from v5.1.7. 7-Zip extracts into a folder makeToolFolder() makes inside that one, from HRConvert2 v4.5.1, which is given the archive's name once 7-Zip
+// / has ended, so no archiver writes in the folder that holds it.
 // / Each output format gates on its own creator alone, so a missing mkisofs does not stop a zip conversion.
 // / An extraction that produces nothing is refused, because an empty folder would re-archive & pass.
 // / A bootable ISO carries its architecture in the extension, such as iso_gpt-boot-x86-64.
 // / generateBootableIsoCommand() normalizes it to iso & corrects the output path.
 // / A generic hybrid image takes two sandboxed steps.
 // / Mkisofs writes the image & isohybrid then rewrites its MBR in place.
-// / A bootable image is made beside the staging folder, from v5.1.7, as generateBootableIsoCommand() says, & the Engine's placeSessionFile() places it.
+// / A bootable image is made beside the staging folder, from v5.1.7, as generateBootableIsoCommand() says. The two are in a folder of mkisofs' own, & only the
+// / image is in the one isohybrid is handed, from HRConvert2 v4.5.1. The Pipeline Core places the image, as it places every output.
 // / Mkisofs & isohybrid each say they failed in their exit status alone, & leave what they had written, so what a run that failed left is not kept,
 // / from v5.1.7.
 function convertArchives($pathname, $newPathname, $extension) {
   // / Set variables.
-  global $Verbose, $ConvertDir, $DirSep, $Lol, $Lolol, $SleepTimer, $PermissionLevels, $AllowBootableIsoImage, $BootableIsoArray, $EnableMemoryProtection;
+  global $Verbose, $DirSep, $Lol, $Lolol, $SleepTimer, $PermissionLevels, $AllowBootableIsoImage, $BootableIsoArray, $EnableMemoryProtection;
   // / The six value pipeline contract. $UserFilename is this converter's fifth value,
   // / because an archive extraction renames what the user is given.
   $WorkerPID = 0;
   $ConversionSuccess = $ConversionErrors = $commandMayRun = FALSE;
   $archiveToolsAreValid = $bootloadersAreValid = FALSE;
-  $limitsAreConfigured = $extractionSucceeded = $folderWasMade = $imageWasPlaced = $nameWasRefused = FALSE;
+  $limitsAreConfigured = $extractionSucceeded = $folderWasMade = $contentsWereMade = $imageFolderWasMade = FALSE;
   $sevenZipBinary = $rarBinary = $tarBinary = $mkisofsBinary = $isoHybridBinary = FALSE;
   $returnData = $archiveCommand = $hybridCommand = $extractionRefusal = $UserFilename = '';
-  $stagingRoot = $safedir2 = $unwrapFolder = $archivePath = $placedName = '';
+  $stagingRoot = $contentsFolder = $safedir2 = $unwrapFolder = $imageFolder = $archivePath = '';
   $stopper = $exitStatus = $byteLimit = $entryLimit = $extractedBytes = $extractedEntries = 0;
   $linkWalkCompleted = TRUE;
   $linksRemoved = 0;
@@ -315,21 +318,24 @@ function convertArchives($pathname, $newPathname, $extension) {
     $ConversionErrors = TRUE;
     errorEntry('The installed 7-Zip version is missing, unidentifiable, or too old!', 13008, FALSE); }
   else {
-    // / Create a folder to contain extracted files, beside the one a compressed tar is unwrapped in.
+    // / Create a folder for 7-Zip to extract into, beside the one a compressed tar is unwrapped in.
     // / No sanitized name begins with a dot, so neither .unwrap nor .image.iso is ever the archive's own name.
     // / A folder that could not be made is reported by the extraction, which refuses anything but an empty folder of its own.
     list ($folderWasMade, $stagingRoot) = makeSessionWorkFolder('archive');
     if ($folderWasMade) {
       $safedir2 = $stagingRoot.$DirSep.$filename;
-      $unwrapFolder = $stagingRoot.$DirSep.'.unwrap'; }
-    if (!$folderWasMade or !@mkdir($safedir2, $PermissionLevels)) $ConversionErrors = TRUE;
+      $unwrapFolder = $stagingRoot.$DirSep.'.unwrap';
+      list ($contentsWereMade, $contentsFolder) = makeToolFolder($stagingRoot, 'contents'); }
+    if (!$contentsWereMade) $ConversionErrors = TRUE;
     // / Extract the source archive into the staging folder, within the limits config.php sets.
-    // / The extraction mounts the staging folder writable & nothing else, & the folder holding the archive read only,
+    // / The extraction mounts the folder made for it writable & nothing else, & the folder holding the archive read only,
     // / so everything 7-Zip can write is inside the folder pruneEscapingLinks() walks next.
     // / Why an archive was refused is logged where it was decided, & the conversion then fails with error 13000 below.
     list ($limitsAreConfigured, $byteLimit, $entryLimit) = extractionLimits();
     if ($Verbose) logEntry('Extracting file '.$pathname.' to '.$safedir2.'.');
-    list ($extractionSucceeded, $extractionRefusal, $extractedBytes, $extractedEntries) = extractArchiveContained($pathname, $safedir2, $unwrapFolder, $byteLimit, $entryLimit);
+    list ($extractionSucceeded, $extractionRefusal, $extractedBytes, $extractedEntries) = extractArchiveContained($pathname, $contentsFolder, $unwrapFolder, $byteLimit, $entryLimit);
+    // / What was extracted is given the archive's own name, which every archive made of it holds, & the permissions any folder here is made with.
+    if ($extractionSucceeded) $extractionSucceeded = (@chmod($contentsFolder, $PermissionLevels & ~umask()) && @rename($contentsFolder, $safedir2));
     if ($Verbose && $extractionSucceeded) logEntry('Extracted '.$extractedEntries.' file(s) & folder(s) holding '.describeByteCount($extractedBytes).' from '.basename($pathname).'.');
     // / Links are pruned before anything else reads the staging folder, because every later
     // / step follows them. The archiver copies the bytes of whatever a link points at, & the
@@ -372,6 +378,9 @@ function convertArchives($pathname, $newPathname, $extension) {
           $bootloadersAreValid = verifyIsoBootloaders($extension, $safedir2);
           if (!$bootloadersAreValid) errorEntry('Cryptographic validation failed for internal boot assets! Files are missing or corrupted.', 13105, FALSE);
           else {
+            // / What was extracted is moved into the folder mkisofs is handed, because it writes into it as it makes the image beside it.
+            list ($imageFolderWasMade, $imageFolder) = makeToolFolder($stagingRoot, 'image');
+            if ($imageFolderWasMade && @rename($safedir2, $imageFolder.$DirSep.$filename)) redeclare($safedir2, $imageFolder.$DirSep.$filename);
             // / The requested extension is normalized back to iso here & the output path is
             // / corrected to match, so everything downstream sees an ordinary iso.
             list ($archiveCommand, $extension, $newPathname, $hybridCommand) = generateBootableIsoCommand($extension, $newPathname, $safedir2, $mkisofsBinary, $isoHybridBinary);
@@ -400,15 +409,16 @@ function convertArchives($pathname, $newPathname, $extension) {
       // / full count & always reported a timeout, even on a conversion that succeeded.
       if ($archiveCommand !== '') {
         // / An archive is written under its own name, & a bootable image beside the staging folder.
-        $archivePath = ($archiveError === 13100 ? $stagingRoot.$DirSep.'.image.iso' : $newPathname);
+        $archivePath = ($archiveError === 13100 ? $imageFolder.$DirSep.'.image.iso' : $newPathname);
         list ($commandMayRun, $archiveCommand) = sandboxCommand($archiveCommand, $safedir2, $archivePath, FALSE, 'archive');
         if (!$commandMayRun) {
           $ConversionErrors = TRUE;
-          errorEntry('Bubblewrap is missing or non functional, so this archive operation cannot be isolated!', 13006, FALSE); }
+          errorEntry('Bubblewrap is missing or non functional, so this archive operation cannot be isolated! '.answerSandboxRefusal(13006), 13006, FALSE); }
         else {
           // / Attempt the operation, & stop at the first attempt that leaves an archive. From v5.1.7 a converter that ran to its end
           // / & left none is not asked again, because it would leave none again, & one a signal stopped is, as pipelineRetryIsDue() decides.
-          while (pipelineRetryIsDue($archivePath, $stopper, $exitStatus)) {
+          // / Mkisofs finds what it makes a bootable image of in its new folder again.
+          while (pipelineRetryIsDue($archivePath, $stopper, $exitStatus, ($archiveError === 13100 ? array($filename) : array()))) {
             // / If the last attempt failed, wait a moment before trying again.
             if ($stopper !== 0) sleep($sleepTime++);
             list ($returnData, $exitStatus) = runPipelineCommand($archiveCommand);
@@ -426,12 +436,16 @@ function convertArchives($pathname, $newPathname, $extension) {
           // / namespace against a path that only exists inside it.
           // / isohybrid modifies the image IN PLACE, so the input & the output are the same
           // / file & sandboxCommand() mounts their shared directory once at /work.
+          // / It is a run of its own, so it is handed a new folder with the image in it & nothing else, from HRConvert2 v4.5.1. An image it could not be
+          // / handed is not the hybrid that was asked for.
+          if ($hybridCommand !== '' && file_exists($archivePath) && !renewToolFolder($imageFolder, array(basename($archivePath)))) @unlink($archivePath);
+          clearstatcache(TRUE, $archivePath);
           if ($hybridCommand !== '' && file_exists($archivePath)) {
             if ($Verbose) logEntry('Post processing the hybrid image with isohybrid.');
             list ($commandMayRun, $hybridCommand) = sandboxCommand($hybridCommand, $archivePath, $archivePath, FALSE, 'archive');
             if (!$commandMayRun) {
               $ConversionErrors = TRUE;
-              errorEntry('Bubblewrap is missing or non functional, so this archive operation cannot be isolated!', 13006, FALSE); }
+              errorEntry('Bubblewrap is missing or non functional, so this archive operation cannot be isolated! '.answerSandboxRefusal(13006), 13006, FALSE); }
             else {
               // / isohybrid runs through runPipelineCommand(), from v5.1.7, because an image it was changing when the time limit stopped it or a
               // / signal ended it is neither the image mkisofs wrote nor the one asked for, so discardInterruptedOutput() removes it.
@@ -447,13 +461,10 @@ function convertArchives($pathname, $newPathname, $extension) {
           if (!file_exists($archivePath)) {
             $ConversionErrors = TRUE;
             errorEntry('The archiver produced no archive after '.$stopper.' attempt(s)!', $archiveError, FALSE); }
-          // / A finished bootable image is given its name in the session.
-          else if ($archiveError === 13100) {
-            list ($imageWasPlaced, $placedName, $nameWasRefused) = placeSessionFile($archivePath, basename($newPathname));
-            if ($imageWasPlaced) $newPathname = $ConvertDir.$placedName;
-            else {
-              $ConversionErrors = TRUE;
-              errorEntry('Could not place the bootable image '.basename($newPathname).' in the session!', 13109, FALSE); } } } } } }
+          // / A finished bootable image is moved to where the core looks for it, under the name it is to have. A link is not one.
+          else if ($archiveError === 13100 && (is_link($archivePath) or !@rename($archivePath, $newPathname))) {
+            $ConversionErrors = TRUE;
+            errorEntry('Could not move the bootable image '.basename($newPathname).' out of the folder it was made in!', 13109, FALSE); } } } } }
   // / The output file is the only verdict on whether the conversion produced anything.
   // / An archiver that ran & left nothing has said so above, under its format's own number.
   // / This names only a failure nothing has named yet.
@@ -467,7 +478,7 @@ function convertArchives($pathname, $newPathname, $extension) {
   // / Code to clean up temporary files & directories. A folder that was never made has nothing to remove.
   if ($folderWasMade) removeWorkFolder($stagingRoot);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $linkWalkCompleted, $linksRemoved, $filename, $stagingRoot, $safedir2, $unwrapFolder, $archivePath, $placedName, $oldExtension, $returnData, $pathname, $array7zo, $arrayzipo, $array7zo2, $array7zo3, $arraytaro, $arrayraro, $sleepTime, $stopper, $exitStatus, $archiveCommand, $hybridCommand, $archiveError, $commandMayRun, $archiveToolsAreValid, $bootloadersAreValid, $limitsAreConfigured, $extractionSucceeded, $extractionRefusal, $folderWasMade, $imageWasPlaced, $nameWasRefused, $byteLimit, $entryLimit, $extractedBytes, $extractedEntries, $sevenZipBinary, $rarBinary, $tarBinary, $mkisofsBinary, $isoHybridBinary);
+  purgeSensitiveMemory($EnableMemoryProtection, $linkWalkCompleted, $linksRemoved, $filename, $stagingRoot, $contentsFolder, $safedir2, $unwrapFolder, $imageFolder, $archivePath, $oldExtension, $returnData, $pathname, $array7zo, $arrayzipo, $array7zo2, $array7zo3, $arraytaro, $arrayraro, $sleepTime, $stopper, $exitStatus, $archiveCommand, $hybridCommand, $archiveError, $commandMayRun, $archiveToolsAreValid, $bootloadersAreValid, $limitsAreConfigured, $extractionSucceeded, $extractionRefusal, $folderWasMade, $contentsWereMade, $imageFolderWasMade, $byteLimit, $entryLimit, $extractedBytes, $extractedEntries, $sevenZipBinary, $rarBinary, $tarBinary, $mkisofsBinary, $isoHybridBinary);
   return array($ConversionSuccess, $ConversionErrors, $newPathname, $extension, $UserFilename, $WorkerPID); }
 // / -----------------------------------------------------------------------------------
 

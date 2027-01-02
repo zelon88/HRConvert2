@@ -49,6 +49,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRConvert2-34000,
 // / The shell replaces itself with the command, from v5.0.0, so the process killed is the command's first program.
 // / The shell this host has does not do so of its own accord, & the Engine's time limit made timeout bubblewrap's
 // / parent, so killing the shell left timeout & the sandbox under it running until the limit.
+// / The Engine's renewCommandTime() has the listener let it take its own time first, from HRConvert2 v4.5.1.
 function identifyRunCommand($commandToRun, $outputLimit, $secondsLimit) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -61,6 +62,7 @@ function identifyRunCommand($commandToRun, $outputLimit, $secondsLimit) {
   $outputChunk = '';
   $deadline = 0.0;
   $pipesReady = 0;
+  renewCommandTime((string)$commandToRun);
   // / Standard error is joined to standard output by the descriptor rather than by a redirection in the command, so it covers the whole command whatever its shape.
   // / The shell is told to become the command, from v5.0.0, so the process proc_open() reports is the command's first, which is timeout where the
   // / Engine's time limit applies. The shell this host has stays between proc_open() & a command otherwise, & killing that shell would leave
@@ -246,33 +248,33 @@ function identifyReadFacts($filePath) {
 
 // / -----------------------------------------------------------------------------------
 // / A function to run one tool against one file in the sandbox.
-// / Accepts the command naming the file by its path, the path, the scratch folder, the sandbox profile, the policy folder, the policy variables & the output limit, in that order.
+// / Accepts the command naming the file by its path, the path, the sandbox profile, the policy folder, the policy variables & the output limit, in that order.
 // / Returns whether the sandbox allowed it, whether it ran, what it printed, whether that was cut short & its exit status, in that order.
-// / The file is mounted read only & the scratch folder is the only place the tool may write.
+// / The file is mounted read only. No tool here writes anything, so each is given no folder to write in, from HRConvert2 v4.5.1. Until then all of them were
+// / given one between them, so what one left the next one found.
 // / Nothing reaches the network, because no tool here needs to.
 // / Every tool is given sixty seconds, which a tool reading one file's headers never needs.
-function identifyRunTool($toolCommand, $filePath, $scratchFolder, $sandboxProfile, $policyFolder, $policyVariables, $outputLimit) {
+function identifyRunTool($toolCommand, $filePath, $sandboxProfile, $policyFolder, $policyVariables, $outputLimit) {
   // / Set variables.
-  global $EnableMemoryProtection, $DirSep;
+  global $EnableMemoryProtection;
   $SandboxAllowed = $ToolRan = $OutputWasCut = FALSE;
   $ToolOutput = '';
   $ExitStatus = -1;
   $sandboxedCommand = '';
-  // / The output named here is never written. It names the scratch folder as the one writable mount.
-  list ($SandboxAllowed, $sandboxedCommand) = sandboxCommand($toolCommand, $filePath, $scratchFolder.$DirSep.'output', FALSE, $sandboxProfile, $policyFolder, $policyVariables);
+  list ($SandboxAllowed, $sandboxedCommand) = sandboxCommand($toolCommand, $filePath, '', FALSE, $sandboxProfile, $policyFolder, $policyVariables);
   if ($SandboxAllowed) list ($ToolRan, $ToolOutput, $OutputWasCut, $ExitStatus) = identifyRunCommand($sandboxedCommand, $outputLimit, 60);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $sandboxedCommand, $toolCommand, $filePath, $scratchFolder, $sandboxProfile, $policyFolder, $policyVariables, $outputLimit);
+  purgeSensitiveMemory($EnableMemoryProtection, $sandboxedCommand, $toolCommand, $filePath, $sandboxProfile, $policyFolder, $policyVariables, $outputLimit);
   return array($SandboxAllowed, $ToolRan, $ToolOutput, $OutputWasCut, $ExitStatus); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
 // / A function to ask file what one file holds, judged by its content rather than its name.
-// / Accepts the file binary, the path & the scratch folder, in that order.
+// / Accepts the file binary & the path, in that order.
 // / Returns whether the sandbox allowed it, whether it answered, its description, the MIME type, the character set & the extensions it expects, in that order.
 // / It is asked three times, because no single run prints all three answers.
 // / An expected extension of ??? means file knows of none, so none is returned.
-function identifyAskFile($fileBinary, $filePath, $scratchFolder) {
+function identifyAskFile($fileBinary, $filePath) {
   // / Set variables.
   global $EnableMemoryProtection;
   $SandboxAllowed = $FileAnswered = FALSE;
@@ -282,25 +284,25 @@ function identifyAskFile($fileBinary, $filePath, $scratchFolder) {
   $descriptionOutput = $mimeOutput = $extensionOutput = '';
   $exitStatus = -1;
   $mimeParts = array();
-  list ($SandboxAllowed, $toolRan, $descriptionOutput, $outputWasCut, $exitStatus) = identifyRunTool(escapeshellarg($fileBinary).' -b '.escapeshellarg($filePath), $filePath, $scratchFolder, 'generic', '', array(), 65536);
+  list ($SandboxAllowed, $toolRan, $descriptionOutput, $outputWasCut, $exitStatus) = identifyRunTool(escapeshellarg($fileBinary).' -b '.escapeshellarg($filePath), $filePath, 'generic', '', array(), 65536);
   if ($SandboxAllowed && $toolRan && $exitStatus === 0) {
     $FileAnswered = TRUE;
     $Description = identifyCleanText($descriptionOutput, 300);
-    list ($SandboxAllowed, $toolRan, $mimeOutput, $outputWasCut, $exitStatus) = identifyRunTool(escapeshellarg($fileBinary).' -b --mime '.escapeshellarg($filePath), $filePath, $scratchFolder, 'generic', '', array(), 65536);
+    list ($SandboxAllowed, $toolRan, $mimeOutput, $outputWasCut, $exitStatus) = identifyRunTool(escapeshellarg($fileBinary).' -b --mime '.escapeshellarg($filePath), $filePath, 'generic', '', array(), 65536);
     // / The answer reads like image/png; charset=binary, & the two halves are kept apart.
     if ($toolRan && $exitStatus === 0 && preg_match('/^\s*([A-Za-z0-9.+\/-]+)\s*(?:;\s*charset=([A-Za-z0-9._-]+))?/', $mimeOutput, $mimeParts) === 1) {
       $MimeType = strtolower($mimeParts[1]);
       if (isset($mimeParts[2])) $Charset = strtolower($mimeParts[2]); }
-    list ($SandboxAllowed, $toolRan, $extensionOutput, $outputWasCut, $exitStatus) = identifyRunTool(escapeshellarg($fileBinary).' -b --extension '.escapeshellarg($filePath), $filePath, $scratchFolder, 'generic', '', array(), 65536);
+    list ($SandboxAllowed, $toolRan, $extensionOutput, $outputWasCut, $exitStatus) = identifyRunTool(escapeshellarg($fileBinary).' -b --extension '.escapeshellarg($filePath), $filePath, 'generic', '', array(), 65536);
     if ($toolRan && $exitStatus === 0 && trim($extensionOutput) !== '???') $ExpectedExtensions = array_values(array_filter(array_map('strtolower', array_map('trim', explode('/', identifyCleanText($extensionOutput, 300)))), 'strlen')); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $toolRan, $outputWasCut, $descriptionOutput, $mimeOutput, $extensionOutput, $exitStatus, $mimeParts, $fileBinary, $filePath, $scratchFolder);
+  purgeSensitiveMemory($EnableMemoryProtection, $toolRan, $outputWasCut, $descriptionOutput, $mimeOutput, $extensionOutput, $exitStatus, $mimeParts, $fileBinary, $filePath);
   return array($SandboxAllowed, $FileAnswered, $Description, $MimeType, $Charset, $ExpectedExtensions); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
 // / A function to ask ImageMagick what an image is, without decoding its pixels.
-// / Accepts the ImageMagick binary, the path & the scratch folder, in that order.
+// / Accepts the ImageMagick binary & the path, in that order.
 // / Returns whether the sandbox allowed it, the image facts & any note to make about it, in that order.
 // / The facts are Format, Width, Height, Colorspace, Depth & Frames, & are empty when it could not say.
 // / One line is printed for every frame, so an animation is counted by its lines.
@@ -309,7 +311,7 @@ function identifyAskFile($fileBinary, $filePath, $scratchFolder) {
 // / as the least it may be, & said to be. Until then ImageMagick listed none of them, so the report said that it could not read the image.
 // / Purple_Team NCR-0061.
 // / The policy this pipeline carries refuses every delegate & every coder that reaches Ghostscript.
-function identifyAskImageMagick($imageBinary, $filePath, $scratchFolder) {
+function identifyAskImageMagick($imageBinary, $filePath) {
   // / Set variables.
   global $EnableMemoryProtection, $DirSep;
   $SandboxAllowed = FALSE;
@@ -333,13 +335,13 @@ function identifyAskImageMagick($imageBinary, $filePath, $scratchFolder) {
     $ImageNote = 'The ImageMagick policy this pipeline carries is missing, so the image was not examined.';
     warningEntry('The ImageMagick policy the Identify pipeline carries is missing, so no image is examined. Restore the pipeline from the release this installation came from.'); }
   else {
-    list ($SandboxAllowed, $toolRan, $toolOutput, $outputWasCut, $exitStatus) = identifyRunTool(escapeshellarg($imageBinary).' identify -ping -format '.escapeshellarg('%m|%w|%h|%[colorspace]|%z\n').' '.escapeshellarg($filePath), $filePath, $scratchFolder, 'imagemagick', $policyFolder, $policyVariables, 262144);
+    list ($SandboxAllowed, $toolRan, $toolOutput, $outputWasCut, $exitStatus) = identifyRunTool(escapeshellarg($imageBinary).' identify -ping -format '.escapeshellarg('%m|%w|%h|%[colorspace]|%z\n').' '.escapeshellarg($filePath), $filePath, 'imagemagick', $policyFolder, $policyVariables, 262144);
     // / The frame is escaped apart from the path, so the sandbox finds the path it rewrites.
     $listIsTooLong = ($SandboxAllowed && $toolRan && (int)$exitStatus !== 0 && stripos((string)$toolOutput, 'list length exceeds limit') !== FALSE);
     if ($listIsTooLong) {
       // / The answer before it is shredded first, as redeclare() would, because a list() cannot pass through redeclare().
       purgeSensitiveMemory($EnableMemoryProtection, $toolOutput);
-      list ($SandboxAllowed, $toolRan, $toolOutput, $outputWasCut, $exitStatus) = identifyRunTool(escapeshellarg($imageBinary).' identify -ping -format '.escapeshellarg('%m|%w|%h|%[colorspace]|%z\n').' '.escapeshellarg($filePath).escapeshellarg('[0]'), $filePath, $scratchFolder, 'imagemagick', $policyFolder, $policyVariables, 262144); }
+      list ($SandboxAllowed, $toolRan, $toolOutput, $outputWasCut, $exitStatus) = identifyRunTool(escapeshellarg($imageBinary).' identify -ping -format '.escapeshellarg('%m|%w|%h|%[colorspace]|%z\n').' '.escapeshellarg($filePath).escapeshellarg('[0]'), $filePath, 'imagemagick', $policyFolder, $policyVariables, 262144); }
     $frameLines = array_values(array_filter(preg_split('/\r?\n/', (string)$toolOutput), 'identifyIsFrameLine'));
     if ($toolRan && count($frameLines) > 0 && ((int)$exitStatus === 0 or $outputWasCut)) {
       $frameFields = explode('|', $frameLines[0]);
@@ -347,7 +349,7 @@ function identifyAskImageMagick($imageBinary, $filePath, $scratchFolder) {
       if ($outputWasCut or $listIsTooLong) $ImageNote = 'The image has more frames than Identify counts, so the frame count is a minimum.'; }
     else if ($SandboxAllowed) $ImageNote = 'ImageMagick could not read this image.'; }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $toolRan, $outputWasCut, $toolOutput, $policyFolder, $exitStatus, $policyVariables, $frameLines, $frameFields, $listIsTooLong, $frameLimit, $imageBinary, $filePath, $scratchFolder);
+  purgeSensitiveMemory($EnableMemoryProtection, $toolRan, $outputWasCut, $toolOutput, $policyFolder, $exitStatus, $policyVariables, $frameLines, $frameFields, $listIsTooLong, $frameLimit, $imageBinary, $filePath);
   return array($SandboxAllowed, $ImageFacts, $ImageNote); }
 // / -----------------------------------------------------------------------------------
 
@@ -368,11 +370,11 @@ function identifyIsFrameLine($outputLine) {
 
 // / -----------------------------------------------------------------------------------
 // / A function to ask FFprobe what an audio or a video file holds.
-// / Accepts the FFprobe binary, the path & the scratch folder, in that order.
+// / Accepts the FFprobe binary & the path, in that order.
 // / Returns whether the sandbox allowed it, the media facts & any note to make about it, in that order.
 // / The facts are Container, Duration, BitRate & Streams, & are empty when it could not say.
 // / Only the file protocol is permitted, so a file naming another resource cannot have it opened.
-function identifyAskFFprobe($probeBinary, $filePath, $scratchFolder) {
+function identifyAskFFprobe($probeBinary, $filePath) {
   // / Set variables.
   global $EnableMemoryProtection;
   $SandboxAllowed = FALSE;
@@ -385,7 +387,7 @@ function identifyAskFFprobe($probeBinary, $filePath, $scratchFolder) {
   $probeAnswer = $streamRecord = $streamList = array();
   // / FFprobe reads the file only with a demuxer ffmpegDemuxerWhitelist() names, from v4.3.0, so a manifest or a list is refused, whatever
   // / it is called, & no file it names is read. It was the reason FFprobe ran only in a sandbox, & it still does.
-  list ($SandboxAllowed, $toolRan, $toolOutput, $outputWasCut, $exitStatus) = identifyRunTool(escapeshellarg($probeBinary).' -v error -hide_banner -protocol_whitelist file -format_whitelist '.escapeshellarg(ffmpegDemuxerWhitelist(FALSE)).' -show_entries '.escapeshellarg('format=format_name,format_long_name,duration,bit_rate:stream=codec_type,codec_name,width,height,sample_rate,channels').' -of json '.escapeshellarg($filePath), $filePath, $scratchFolder, 'ffmpeg', '', array(), 1048576);
+  list ($SandboxAllowed, $toolRan, $toolOutput, $outputWasCut, $exitStatus) = identifyRunTool(escapeshellarg($probeBinary).' -v error -hide_banner -protocol_whitelist file -format_whitelist '.escapeshellarg(ffmpegDemuxerWhitelist(FALSE)).' -show_entries '.escapeshellarg('format=format_name,format_long_name,duration,bit_rate:stream=codec_type,codec_name,width,height,sample_rate,channels').' -of json '.escapeshellarg($filePath), $filePath, 'ffmpeg', '', array(), 1048576);
   // / A warning FFprobe prints is read with its answer, so the answer is taken from its first opening brace to its last closing one.
   $jsonStart = strpos((string)$toolOutput, '{');
   $jsonEnd = strrpos((string)$toolOutput, '}');
@@ -400,17 +402,17 @@ function identifyAskFFprobe($probeBinary, $filePath, $scratchFolder) {
       'Duration' => isset($probeAnswer['format']['duration']) ? round((float)$probeAnswer['format']['duration'], 2) : 0, 'BitRate' => isset($probeAnswer['format']['bit_rate']) ? (int)$probeAnswer['format']['bit_rate'] : 0, 'Streams' => $streamList); }
   else if ($SandboxAllowed) $MediaNote = 'FFprobe could not read this file.';
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $toolRan, $outputWasCut, $toolOutput, $exitStatus, $jsonStart, $jsonEnd, $probeAnswer, $streamRecord, $streamList, $probeBinary, $filePath, $scratchFolder);
+  purgeSensitiveMemory($EnableMemoryProtection, $toolRan, $outputWasCut, $toolOutput, $exitStatus, $jsonStart, $jsonEnd, $probeAnswer, $streamRecord, $streamList, $probeBinary, $filePath);
   return array($SandboxAllowed, $MediaFacts, $MediaNote); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
 // / A function to ask PDFInfo what a PDF holds.
-// / Accepts the PDFInfo binary, the path & the scratch folder, in that order.
+// / Accepts the PDFInfo binary & the path, in that order.
 // / Returns whether the sandbox allowed it, the PDF facts & any note to make about it, in that order.
 // / The facts are Pages, Version, Encrypted, JavaScript, PageSize, Title & Producer, & are empty when it could not say.
 // / It is never given -dests, because that option is where CVE-2024-6239 is reached.
-function identifyAskPdfInfo($pdfBinary, $filePath, $scratchFolder) {
+function identifyAskPdfInfo($pdfBinary, $filePath) {
   // / Set variables.
   global $EnableMemoryProtection;
   $SandboxAllowed = FALSE;
@@ -420,7 +422,7 @@ function identifyAskPdfInfo($pdfBinary, $filePath, $scratchFolder) {
   $toolOutput = $outputLine = $fieldName = '';
   $exitStatus = -1;
   $answerFields = $lineParts = array();
-  list ($SandboxAllowed, $toolRan, $toolOutput, $outputWasCut, $exitStatus) = identifyRunTool(escapeshellarg($pdfBinary).' '.escapeshellarg($filePath), $filePath, $scratchFolder, 'poppler', '', array(), 65536);
+  list ($SandboxAllowed, $toolRan, $toolOutput, $outputWasCut, $exitStatus) = identifyRunTool(escapeshellarg($pdfBinary).' '.escapeshellarg($filePath), $filePath, 'poppler', '', array(), 65536);
   foreach (preg_split('/\r?\n/', (string)$toolOutput) as $outputLine) {
     if (preg_match('/^([A-Za-z][A-Za-z ]{0,30}):\s*(.*)$/', $outputLine, $lineParts) !== 1) continue;
     redeclare($fieldName, strtolower(trim($lineParts[1])));
@@ -432,18 +434,18 @@ function identifyAskPdfInfo($pdfBinary, $filePath, $scratchFolder) {
   else if ($toolRan && stripos((string)$toolOutput, 'password') !== FALSE) $PdfNote = 'The PDF needs a password to be opened, so its details were not read.';
   else if ($SandboxAllowed) $PdfNote = 'PDFInfo could not read this PDF.';
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $toolRan, $outputWasCut, $toolOutput, $outputLine, $fieldName, $exitStatus, $answerFields, $lineParts, $pdfBinary, $filePath, $scratchFolder);
+  purgeSensitiveMemory($EnableMemoryProtection, $toolRan, $outputWasCut, $toolOutput, $outputLine, $fieldName, $exitStatus, $answerFields, $lineParts, $pdfBinary, $filePath);
   return array($SandboxAllowed, $PdfFacts, $PdfNote); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
 // / A function to count what an archive lists, without extracting anything.
-// / Accepts the 7-Zip binary, the path & the scratch folder, in that order.
+// / Accepts the 7-Zip binary & the path, in that order.
 // / Returns whether the sandbox allowed it, the archive facts & any note to make about it, in that order.
 // / The facts are Format, Entries, Files, Folders, UnpackedSize & Encrypted, & are empty when it could not say.
 // / 7-Zip is given a password nobody chose, so an archive whose listing is encrypted fails at once rather than asking for one.
 // / A folder is marked Folder = + in some formats & by a D in its attributes in others, & both are read.
-function identifyAskSevenZip($sevenZipBinary, $filePath, $scratchFolder) {
+function identifyAskSevenZip($sevenZipBinary, $filePath) {
   // / Set variables.
   global $EnableMemoryProtection;
   $SandboxAllowed = FALSE;
@@ -454,7 +456,7 @@ function identifyAskSevenZip($sevenZipBinary, $filePath, $scratchFolder) {
   $exitStatus = -1;
   $entryCount = $folderCount = $encryptedCount = $unpackedSize = 0;
   $lineParts = array();
-  list ($SandboxAllowed, $toolRan, $toolOutput, $outputWasCut, $exitStatus) = identifyRunTool(escapeshellarg($sevenZipBinary).' l -slt -bd -pIdentifyHasNoPassword '.escapeshellarg($filePath), $filePath, $scratchFolder, 'archive', '', array(), 4194304);
+  list ($SandboxAllowed, $toolRan, $toolOutput, $outputWasCut, $exitStatus) = identifyRunTool(escapeshellarg($sevenZipBinary).' l -slt -bd -pIdentifyHasNoPassword '.escapeshellarg($filePath), $filePath, 'archive', '', array(), 4194304);
   foreach (preg_split('/\r?\n/', (string)$toolOutput) as $outputLine) {
     // / Everything above the first line of dashes describes the archive, & everything below it is an entry.
     if (!$listingStarted && trim($outputLine) === '----------') $listingStarted = TRUE;
@@ -470,7 +472,7 @@ function identifyAskSevenZip($sevenZipBinary, $filePath, $scratchFolder) {
   else if ($toolRan && stripos((string)$toolOutput, 'Wrong password') !== FALSE) $ArchiveNote = 'The archive encrypts its own listing, so what it holds was not counted.';
   else if ($SandboxAllowed) $ArchiveNote = '7-Zip could not read this archive.';
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $toolRan, $outputWasCut, $listingStarted, $toolOutput, $outputLine, $archiveFormat, $exitStatus, $entryCount, $folderCount, $encryptedCount, $unpackedSize, $lineParts, $sevenZipBinary, $filePath, $scratchFolder);
+  purgeSensitiveMemory($EnableMemoryProtection, $toolRan, $outputWasCut, $listingStarted, $toolOutput, $outputLine, $archiveFormat, $exitStatus, $entryCount, $folderCount, $encryptedCount, $unpackedSize, $lineParts, $sevenZipBinary, $filePath);
   return array($SandboxAllowed, $ArchiveFacts, $ArchiveNote); }
 // / -----------------------------------------------------------------------------------
 
@@ -556,11 +558,11 @@ function identifyDetailLines($fileRecord) {
 
 // / -----------------------------------------------------------------------------------
 // / A function to gather the details of one file from the tool able to read its format.
-// / Accepts the record so far, the path, the scratch folder & the tools, in that order.
+// / Accepts the record so far, the path & the tools, in that order.
 // / Returns whether the sandbox allowed every tool asked & the record with its details added, in that order.
 // / A tool that is not installed adds a note saying what was not read, rather than failing the file.
 // / The tools are keyed Image, Media, Pdf & Archive, & each holds a path or FALSE.
-function identifyAddDetails($fileRecord, $filePath, $scratchFolder, $detailTools) {
+function identifyAddDetails($fileRecord, $filePath, $detailTools) {
   // / Set variables.
   global $EnableMemoryProtection;
   $SandboxAllowed = TRUE;
@@ -570,22 +572,22 @@ function identifyAddDetails($fileRecord, $filePath, $scratchFolder, $detailTools
   $toolNames = array('Image' => 'ImageMagick', 'Media' => 'FFprobe', 'Pdf' => 'PDFInfo', 'Archive' => '7-Zip');
   $detailKind = identifyChooseDetail($fileRecord['MimeType'], getExtension($fileRecord['Name']));
   if ($detailKind !== '' && (!isset($detailTools[$detailKind]) or $detailTools[$detailKind] === FALSE)) $DetailedRecord['Notes'][] = $toolNames[$detailKind].' is not installed, or is too old, so the details it reads were not gathered.';
-  else if ($detailKind === 'Image') list ($SandboxAllowed, $detailFacts, $detailNote) = identifyAskImageMagick($detailTools['Image'], $filePath, $scratchFolder);
-  else if ($detailKind === 'Media') list ($SandboxAllowed, $detailFacts, $detailNote) = identifyAskFFprobe($detailTools['Media'], $filePath, $scratchFolder);
-  else if ($detailKind === 'Pdf') list ($SandboxAllowed, $detailFacts, $detailNote) = identifyAskPdfInfo($detailTools['Pdf'], $filePath, $scratchFolder);
-  else if ($detailKind === 'Archive') list ($SandboxAllowed, $detailFacts, $detailNote) = identifyAskSevenZip($detailTools['Archive'], $filePath, $scratchFolder);
+  else if ($detailKind === 'Image') list ($SandboxAllowed, $detailFacts, $detailNote) = identifyAskImageMagick($detailTools['Image'], $filePath);
+  else if ($detailKind === 'Media') list ($SandboxAllowed, $detailFacts, $detailNote) = identifyAskFFprobe($detailTools['Media'], $filePath);
+  else if ($detailKind === 'Pdf') list ($SandboxAllowed, $detailFacts, $detailNote) = identifyAskPdfInfo($detailTools['Pdf'], $filePath);
+  else if ($detailKind === 'Archive') list ($SandboxAllowed, $detailFacts, $detailNote) = identifyAskSevenZip($detailTools['Archive'], $filePath);
   if (!empty($detailFacts)) $DetailedRecord[$detailKind] = $detailFacts;
   if ($detailNote !== '') $DetailedRecord['Notes'][] = $detailNote;
   if (!empty($detailFacts) && $detailKind === 'Pdf' && $detailFacts['Encrypted']) $DetailedRecord['Notes'][] = 'The PDF is encrypted.';
   if (!empty($detailFacts) && $detailKind === 'Pdf' && $detailFacts['JavaScript']) $DetailedRecord['Notes'][] = 'The PDF carries JavaScript.';
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $detailKind, $detailNote, $detailFacts, $toolNames, $fileRecord, $filePath, $scratchFolder, $detailTools);
+  purgeSensitiveMemory($EnableMemoryProtection, $detailKind, $detailNote, $detailFacts, $toolNames, $fileRecord, $filePath, $detailTools);
   return array($SandboxAllowed, $DetailedRecord); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
 // / A function to identify one file.
-// / Accepts the file's name, its path, the scratch folder & the tools, in that order.
+// / Accepts the file's name, its path & the tools, in that order.
 // / Returns whether it was read, whether the sandbox allowed every tool asked, the record & whether it refused only the tool reading the details, in that order.
 // / The first value is this function's sanity check, because a file that could not be read has no record worth showing.
 // / The last is TRUE where file was not refused & the tool reading the details was, from v4.2.7. A sandbox profile that is never run
@@ -593,7 +595,7 @@ function identifyAddDetails($fileRecord, $filePath, $scratchFolder, $detailTools
 // / The record holds the name, the size, the time it changed, the hashes, what file says it is, whether its name agrees,
 // / what it holds as text when it is text, the details its format's tool read, & notes in plain English.
 // / Text facts are kept only for text, because counting the lines of a binary file means nothing.
-function identifyOneFile($fileName, $filePath, $scratchFolder, $identifyTools) {
+function identifyOneFile($fileName, $filePath, $identifyTools) {
   // / Set variables.
   global $EnableMemoryProtection;
   $FileWasRead = $DetailsAloneRefused = FALSE;
@@ -606,7 +608,7 @@ function identifyOneFile($fileName, $filePath, $scratchFolder, $identifyTools) {
   list ($factsWereRead, $fileHashes, $textFacts) = identifyReadFacts($filePath);
   if ($factsWereRead && is_array($fileFacts)) {
     $FileWasRead = TRUE;
-    if ($identifyTools['File'] !== FALSE) list ($SandboxAllowed, $fileAnswered, $description, $mimeType, $charset, $expectedExtensions) = identifyAskFile($identifyTools['File'], $filePath, $scratchFolder);
+    if ($identifyTools['File'] !== FALSE) list ($SandboxAllowed, $fileAnswered, $description, $mimeType, $charset, $expectedExtensions) = identifyAskFile($identifyTools['File'], $filePath);
     $fileExtension = getExtension($fileName);
     // / A verdict needs both a name & an answer from file, & anything less is unknown rather than a mismatch.
     $extensionVerdict = 'unknown';
@@ -615,7 +617,7 @@ function identifyOneFile($fileName, $filePath, $scratchFolder, $identifyTools) {
       'Description' => $description, 'MimeType' => $mimeType, 'Charset' => $charset, 'ExtensionMatches' => $extensionVerdict, 'ExpectedExtensions' => $expectedExtensions,
       'SHA256' => $fileHashes['SHA256'], 'SHA1' => $fileHashes['SHA1'], 'MD5' => $fileHashes['MD5'], 'Details' => array(), 'Notes' => array());
     if ($identifyTools['File'] === FALSE) $FileRecord['Notes'][] = 'File is not installed, or is too old, so what this file holds was judged by its name alone.';
-    else if (!$SandboxAllowed) $FileRecord['Notes'][] = 'The sandbox is unavailable, so no tool read this file.';
+    else if (!$SandboxAllowed) $FileRecord['Notes'][] = 'The sandbox is unavailable, so no tool read this file. '.describeSandboxFix();
     else if (!$fileAnswered) $FileRecord['Notes'][] = 'File could not say what this file holds.';
     if ($extensionVerdict === 'no') $FileRecord['Notes'][] = 'The name ends in .'.$fileExtension.', & what it holds is usually named .'.$expectedExtensions[0].'.';
     // / Text is what file calls text, or what is valid UTF-8 & holds no null byte when file could not be asked.
@@ -625,14 +627,14 @@ function identifyOneFile($fileName, $filePath, $scratchFolder, $identifyTools) {
       if (!$textFacts['ValidUtf8'] && ($charset === 'utf-8' or $charset === 'us-ascii')) $FileRecord['Notes'][] = 'Part of this text is not valid UTF-8.';
       if ($textFacts['LineEndings'] === 'Mixed') $FileRecord['Notes'][] = 'The text mixes more than one kind of line ending.'; }
     // / A tool is never asked about a file when the sandbox has already refused, because the answer would be the same.
-    if ($SandboxAllowed) list ($detailsAllowed, $FileRecord) = identifyAddDetails($FileRecord, $filePath, $scratchFolder, $identifyTools);
+    if ($SandboxAllowed) list ($detailsAllowed, $FileRecord) = identifyAddDetails($FileRecord, $filePath, $identifyTools);
     if ($SandboxAllowed && !$detailsAllowed) {
       $SandboxAllowed = FALSE;
       $DetailsAloneRefused = TRUE;
-      $FileRecord['Notes'][] = 'The sandbox is unavailable, so the details of this file were not read.'; }
+      $FileRecord['Notes'][] = 'The sandbox is unavailable, so the details of this file were not read. '.describeSandboxFix(); }
     $FileRecord['Details'] = identifyDetailLines($FileRecord); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $factsWereRead, $fileAnswered, $detailsAllowed, $fileHashes, $textFacts, $expectedExtensions, $fileFacts, $description, $mimeType, $charset, $fileExtension, $extensionVerdict, $fileName, $filePath, $scratchFolder, $identifyTools);
+  purgeSensitiveMemory($EnableMemoryProtection, $factsWereRead, $fileAnswered, $detailsAllowed, $fileHashes, $textFacts, $expectedExtensions, $fileFacts, $description, $mimeType, $charset, $fileExtension, $extensionVerdict, $fileName, $filePath, $identifyTools);
   return array($FileWasRead, $SandboxAllowed, $FileRecord, $DetailsAloneRefused); }
 // / -----------------------------------------------------------------------------------
 
@@ -669,44 +671,30 @@ function identifyRenderReport($fileRecords, $reportTime) {
 // / Accepts the report & the name asked for without its extension, in that order.
 // / Returns whether it was written & the name it was given, in that order.
 // / A taken name is given the next free one, as every conversion output is, so nothing a user already has is replaced.
-// / The report is written whole under a name nothing could know, from v5.1.7, & then given its own by a link, so a name taken between choosing it
-// / & writing it fails rather than being followed or replaced. A filesystem that cannot link has it renamed, where the name is still free.
+// / The report is written whole in a folder makeSessionWorkFolder() makes beside the session's, from HRConvert2 v4.5.1, & the Engine's placeSessionFile()
+// / gives it its name in the session, so it is never there in part. Until then it was written in the session, under a name nothing could know.
 function identifyWriteReport($reportText, $requestedName) {
   // / Set variables.
-  global $ConvertDir, $EnableMemoryProtection;
+  global $DirSep, $EnableMemoryProtection;
   $ReportWasWritten = FALSE;
   $ReportName = '';
-  $baseName = $reportPath = $freePath = $freeName = $partPath = '';
-  $nameIsSanitized = $freeNameWasFound = $nameWasTaken = FALSE;
-  $reportHandle = FALSE;
-  $bytesWritten = 0;
+  $baseName = $reportFolder = $reportPath = $writeNotice = '';
+  $nameIsSanitized = $folderWasMade = $textWasWritten = $nameWasRefused = FALSE;
   list ($baseName, $nameIsSanitized) = sanitize((string)$requestedName, TRUE);
   // / A name that sanitizes to nothing is given the default rather than refused, because the user asked for a report.
   if (!$nameIsSanitized or trim((string)$baseName) === '') $baseName = 'User_Identify_Report';
-  $reportPath = (string)$ConvertDir.$baseName.'.txt';
-  clearstatcache(TRUE, $reportPath);
-  if (file_exists($reportPath) or is_link($reportPath)) list ($freeNameWasFound, $freePath, $freeName) = findFreeOutputName((string)$ConvertDir, $baseName, 'txt');
-  else list ($freeNameWasFound, $freePath, $freeName) = array(TRUE, $reportPath, $baseName.'.txt');
-  if (!$freeNameWasFound) errorEntry('No free name was found for the Identify report, so it was not written!', 37001, FALSE);
+  list ($folderWasMade, $reportFolder) = makeSessionWorkFolder('identify');
+  if (!$folderWasMade) errorEntry('The Identify pipeline could not create a folder to write its report in, so there is none!', 37000, FALSE);
   else {
-    $partPath = (string)$ConvertDir.'.report-'.bin2hex(random_bytes(8));
-    $reportHandle = @fopen($partPath, 'xb');
-    if ($reportHandle === FALSE) errorEntry('The Identify report could not be created!', 37002, FALSE);
+    $reportPath = $reportFolder.$DirSep.'report.txt';
+    list ($textWasWritten, $writeNotice) = writeFileWithoutFollowing($reportPath, (string)$reportText, 0666 & ~umask());
+    if (!$textWasWritten) errorEntry('The Identify report could not be written in full, so it was removed! '.$writeNotice, 37003, FALSE);
     else {
-      $bytesWritten = (int)@fwrite($reportHandle, $reportText);
-      fclose($reportHandle);
-      @chmod($partPath, 0600);
-      if ($bytesWritten !== strlen($reportText)) errorEntry('The Identify report could not be written in full, so it was removed!', 37003, FALSE);
-      else {
-        $ReportWasWritten = @link($partPath, $freePath);
-        clearstatcache(TRUE, $freePath);
-        $nameWasTaken = (!$ReportWasWritten && (file_exists($freePath) or is_link($freePath)));
-        if (!$ReportWasWritten && !$nameWasTaken) $ReportWasWritten = @rename($partPath, $freePath);
-        if ($ReportWasWritten) $ReportName = $freeName;
-        else errorEntry('The Identify report could not be created!', 37002, FALSE); }
-      @unlink($partPath); } }
+      list ($ReportWasWritten, $ReportName, $nameWasRefused) = placeSessionFile($reportPath, $baseName.'.txt');
+      if (!$ReportWasWritten) errorEntry('The Identify report could not be placed in the session!', 37002, FALSE); }
+    removeWorkFolder($reportFolder); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $baseName, $reportPath, $freePath, $freeName, $partPath, $nameIsSanitized, $freeNameWasFound, $nameWasTaken, $reportHandle, $bytesWritten, $reportText, $requestedName);
+  purgeSensitiveMemory($EnableMemoryProtection, $baseName, $reportFolder, $reportPath, $writeNotice, $nameIsSanitized, $folderWasMade, $textWasWritten, $nameWasRefused, $reportText, $requestedName);
   return array($ReportWasWritten, $ReportName); }
 // / -----------------------------------------------------------------------------------
 
@@ -724,51 +712,43 @@ function identifyFiles($FilesToIdentify, $UserFilename, $UserExtension, $WriteRe
   global $Verbose, $EnableMemoryProtection;
   $OperationSuccessful = $OperationErrors = FALSE;
   $IdentifyResult = array('Records' => array(), 'Report' => '');
-  $file = $pathname = $oldPathname = $oldExtension = $newPathname = $verifiedFilename = $scratchFolder = $reportName = '';
-  $fileIsVerified = $fileWasRead = $sandboxAllowed = $reportWasWritten = $reportIsWanted = $sandboxWasRefused = $detailsAloneRefused = $everyToolWasRefused = $folderWasMade = FALSE;
+  $file = $pathname = $oldPathname = $oldExtension = $newPathname = $verifiedFilename = $reportName = '';
+  $fileIsVerified = $fileWasRead = $sandboxAllowed = $reportWasWritten = $reportIsWanted = $sandboxWasRefused = $detailsAloneRefused = $everyToolWasRefused = FALSE;
   $fileRecord = $identifyTools = array();
   $reportIsWanted = ($WriteReport === TRUE or $WriteReport === 1 or $WriteReport === '1');
   // / Locate & verify every tool before anything is read. Each one is optional.
   $identifyTools = array('File' => verifiedToolPath('File'), 'Image' => verifiedToolPath('ImageMagick'), 'Media' => verifiedToolPath('FFprobe'), 'Pdf' => verifiedToolPath('PDFInfo'), 'Archive' => verifiedToolPath('7-Zip'));
-  // / Every tool writes only into this folder, which is beside the session's from v5.1.7, & it is removed when the files have been identified.
-  list ($folderWasMade, $scratchFolder) = makeSessionWorkFolder('identify');
-  if (!$folderWasMade) {
-    $OperationErrors = TRUE;
-    errorEntry('The Identify pipeline could not create a folder to work in, so no file was identified!', 37000, FALSE); }
-  else {
-    if (!is_array($FilesToIdentify)) $FilesToIdentify = array($FilesToIdentify);
-    foreach ($FilesToIdentify as $file) {
-      // / The name verifyFile returned for the file before this one is shredded first, as redeclare() would, because a list() cannot pass through redeclare().
-      purgeSensitiveMemory($EnableMemoryProtection, $verifiedFilename);
-      // / Nothing is staged & nothing is cleaned, because identifying a file reads it where it is.
-      list ($fileIsVerified, $pathname, $oldPathname, $oldExtension, $newPathname, $verifiedFilename) = verifyFile($file, '', '', FALSE, FALSE, TRUE);
-      if (!$fileIsVerified or !is_file($oldPathname) or is_link($oldPathname)) {
-        $OperationErrors = TRUE;
-        warningEntry('A file asked to be identified could not be verified, so it was skipped.');
-        continue; }
-      list ($fileWasRead, $sandboxAllowed, $fileRecord, $detailsAloneRefused) = identifyOneFile(basename($oldPathname), $oldPathname, $scratchFolder, $identifyTools);
-      if (!$sandboxAllowed) $sandboxWasRefused = TRUE;
-      if (!$sandboxAllowed && !$detailsAloneRefused) $everyToolWasRefused = TRUE;
-      if (!$fileWasRead) {
-        $OperationErrors = TRUE;
-        warningEntry('The file '.basename($oldPathname).' could not be read, so it was not identified.');
-        continue; }
-      if ($Verbose) logEntry('Identified '.basename($oldPathname).'.');
-      $IdentifyResult['Records'][] = $fileRecord; }
-    // / A refused sandbox is reported once for the whole selection rather than once for every tool.
-    // / Where only the tool reading the details was refused, file read every file, so the error says not every tool could, from v4.2.7.
-    if ($sandboxWasRefused) {
+  if (!is_array($FilesToIdentify)) $FilesToIdentify = array($FilesToIdentify);
+  foreach ($FilesToIdentify as $file) {
+    // / The name verifyFile returned for the file before this one is shredded first, as redeclare() would, because a list() cannot pass through redeclare().
+    purgeSensitiveMemory($EnableMemoryProtection, $verifiedFilename);
+    // / Nothing is staged & nothing is cleaned, because identifying a file reads it where it is.
+    list ($fileIsVerified, $pathname, $oldPathname, $oldExtension, $newPathname, $verifiedFilename) = verifyFile($file, '', '', FALSE, FALSE, TRUE);
+    if (!$fileIsVerified or !is_file($oldPathname) or is_link($oldPathname)) {
       $OperationErrors = TRUE;
-      errorEntry('Bubblewrap is missing or non functional, so '.($everyToolWasRefused ? 'no tool' : 'not every tool').' could read the files being identified!', 37004, FALSE); }
-    if ($reportIsWanted && count($IdentifyResult['Records']) > 0) {
-      list ($reportWasWritten, $reportName) = identifyWriteReport(identifyRenderReport($IdentifyResult['Records'], time()), $UserFilename);
-      if ($reportWasWritten) $IdentifyResult['Report'] = $reportName;
-      else $OperationErrors = TRUE; }
-    $OperationSuccessful = (count($IdentifyResult['Records']) > 0 && (!$reportIsWanted or $reportWasWritten));
-    // / Nothing is meant to be in the folder, & anything a tool left there goes with it.
-    removeWorkFolder($scratchFolder); }
+      warningEntry('A file asked to be identified could not be verified, so it was skipped.');
+      continue; }
+    list ($fileWasRead, $sandboxAllowed, $fileRecord, $detailsAloneRefused) = identifyOneFile(basename($oldPathname), $oldPathname, $identifyTools);
+    if (!$sandboxAllowed) $sandboxWasRefused = TRUE;
+    if (!$sandboxAllowed && !$detailsAloneRefused) $everyToolWasRefused = TRUE;
+    if (!$fileWasRead) {
+      $OperationErrors = TRUE;
+      warningEntry('The file '.basename($oldPathname).' could not be read, so it was not identified.');
+      continue; }
+    if ($Verbose) logEntry('Identified '.basename($oldPathname).'.');
+    $IdentifyResult['Records'][] = $fileRecord; }
+  // / A refused sandbox is reported once for the whole selection rather than once for every tool.
+  // / Where only the tool reading the details was refused, file read every file, so the error says not every tool could, from v4.2.7.
+  if ($sandboxWasRefused) {
+    $OperationErrors = TRUE;
+    errorEntry('Bubblewrap is missing or non functional, so '.($everyToolWasRefused ? 'no tool' : 'not every tool').' could read the files being identified! '.answerSandboxRefusal(37004), 37004, FALSE); }
+  if ($reportIsWanted && count($IdentifyResult['Records']) > 0) {
+    list ($reportWasWritten, $reportName) = identifyWriteReport(identifyRenderReport($IdentifyResult['Records'], time()), $UserFilename);
+    if ($reportWasWritten) $IdentifyResult['Report'] = $reportName;
+    else $OperationErrors = TRUE; }
+  $OperationSuccessful = (count($IdentifyResult['Records']) > 0 && (!$reportIsWanted or $reportWasWritten));
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $file, $pathname, $oldPathname, $oldExtension, $newPathname, $verifiedFilename, $scratchFolder, $reportName, $fileIsVerified, $fileWasRead, $sandboxAllowed, $reportWasWritten, $reportIsWanted, $sandboxWasRefused, $detailsAloneRefused, $everyToolWasRefused, $folderWasMade, $fileRecord, $identifyTools, $FilesToIdentify, $UserFilename, $UserExtension, $WriteReport);
+  purgeSensitiveMemory($EnableMemoryProtection, $file, $pathname, $oldPathname, $oldExtension, $newPathname, $verifiedFilename, $reportName, $fileIsVerified, $fileWasRead, $sandboxAllowed, $reportWasWritten, $reportIsWanted, $sandboxWasRefused, $detailsAloneRefused, $everyToolWasRefused, $fileRecord, $identifyTools, $FilesToIdentify, $UserFilename, $UserExtension, $WriteReport);
   return array($OperationSuccessful, $OperationErrors, $IdentifyResult); }
 // / -----------------------------------------------------------------------------------
 ?>

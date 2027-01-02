@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 The HRProprietary Engine provides a coherent application environment. It is bundled with an application rather than installed beside one.
 
 FILE INFORMATION ...
-v4.0.6.
+v4.5.1.
 This plain text file records the reasoning & engineering intent behind each subsystem, & the history that explains it.
 
 HARDWARE REQUIREMENTS ...
@@ -171,6 +171,26 @@ SYSTEMD IS JUDGED RUNNING, NOT INSTALLED.
 A container can ship systemctl without systemd running. A unit written there is read by nothing,
 & makes the listener defer to a service manager that never answers. Without systemd no unit is
 written, & -l starts the listener as a plain process.
+
+EACH COMMAND HAS A TIME OF ITS OWN. v4.5.1.
+The listener ends a worker that outlives the time it was given, so that one that hangs does not hold its
+budget for ever. An operation declared that time once, as it began, & every operation declared the same,
+two minutes & a minute's grace as shipped. --Maximum Per Conversion Runtime-- lets Video take two hours, so
+the listener ended a video the settings allowed, & its converter ran on with nobody to wait for it.
+Declaring the type's time as the operation begins would not do. An operation may run several commands, a
+workflow's step many, & one budget covers them all. So each command asks for its own time as it is about to
+run, by the message an extension uses with a word more, & a time once given is never made shorter. An
+extension would not have done. Three are given, each is added to what was declared, & the sum may not pass
+--Maximum Expected Runtime--.
+It asks where the command is run as well as where it is built. The Data pipeline builds both of its commands
+first, & a run with every tool made to take all of its time found the second ended part way.
+A COMMAND IS HELD TO WHAT THE LISTENER GAVE. Where an administrator's ceiling is lower than the type's time,
+the command's own timeout is made that, with the grace. The command ends then, & its worker says so, takes
+its folder away & goes on to the next. Ending the worker as v4.5.0 did leaves a tool running that nobody
+stops until its own limit does.
+The ceiling ships at 7200 because it is what the longest type is allowed. Nothing is refused for its time
+any more, because a refusal told a visitor the server was busy when it was its settings that disagreed.
+Purple_Team NCR-0094 & NCR-0096.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -290,8 +310,8 @@ traces & Strip Metadata too. OCR's page split ran ImageMagick wherever no sandbo
 warning, even where config.php required one, because it ran the command sandboxCommand() had refused.
 It raises 15012 now, as every other OCR step does. The approval records of Poppler, OpenSCAD, ClamAV &
 the archive tools ask for Bubblewrap always too. Their profiles stay under the two settings at v4.3.1,
-by the maintainer's decision, so a container that cannot build one still runs them unprotected where
---Require Sandbox On Docker-- is FALSE, as it is by default.
+by the maintainer's decision, so a container that cannot build one still ran them unprotected where
+--Require Sandbox On Docker-- was FALSE, as it was by default until v4.5.1.
 
 ASSIMP RUNS UNDER A PROFILE OF ITS OWN, WITH ITS ADDRESS SPACE HELD. v4.3.2.
 Assimp ran under the meshlab profile, which maps its tool to root, shows MeshLab's folders & makes
@@ -427,6 +447,72 @@ for headless conversion under the libreoffice profile alone, which never runs wi
 module asks sandboxWasBuilt() now & refuses with 2004 wherever none was built, whatever the profile says, & the branch, the function that
 made the private profile & error 2006 are gone. It copies its input through the kernel as well, so what LibreOffice reads is the file that
 was examined, & a document that is not a plain file with one name is refused. Canon's, from its v5.1.7.
+
+A CONTAINER WITH NO SANDBOX REFUSES, & SAYS HOW TO START ONE THAT HAS IT. v4.5.1.
+--Require Sandbox On Docker-- shipped FALSE, because a container started as anybody starts one cannot
+build a sandbox & refusing would have refused nearly everything. So the first thing an administrator saw
+was an application that worked, & a warning in a log nobody had opened. It ships TRUE now. Somebody who
+starts the container without the options sees it refuse, & learns why it needs them. That is the
+application working, by the Owner's word in Purple_Team MN-0027, so there is no run without a sandbox to
+fall back to, no setting is changed on an administrator's behalf, & no message offers one as the fix. The
+warning it replaces told an administrator to set the setting FALSE, on a server as in a container.
+The rule is one function, describeSandboxFix(), so a pipeline cannot say it otherwise, & the page is told
+by the number the pipeline's error has, because a reader of ERROR_DESCRIPTIONS.txt finds there whether a
+setting releases it & what that costs. The setting is described, & its cost with it, because an
+administrator who meets it in config.php deserves to know both.
+hrconvert2-test-refusals-cli.php holds every message & every entry to that, & test_no_sandbox-cli.php holds
+each entry to what the code does with the setting turned off.
+
+-v NAMES OPENSCAD AMONG WHAT IS NEVER RUN WITHOUT A SANDBOX. v4.5.1.
+convertSCAD() builds its own sandbox & refused by itself where none could be built, whatever a setting
+said, so the profile never said RequireSandbox, & -v named OpenSCAD among what a setting releases. The
+contract's $EngineOwnSandboxes names it now. Nothing it does changed.
+
+WHAT A REFUSAL IS CALLED IS NO PART OF A SANDBOX PROFILE. v4.5.1.
+-v prints the errors a refusal is raised as, & something has to list them for each profile. A draft had
+each profile hold its own. A dependency is approved under its profile, & a register that finds one changed
+cannot tell a word for -v from a hole in the sandbox, so no approval under such a profile held any longer.
+The contract lists them instead, & no profile changed in this release.
+
+A TOOL WRITES IN A FOLDER MADE FOR ITS RUN. v4.5.1.
+A pipeline was handed a path in the user's session, & its tool the folder that path is in, so a
+converter that a crafted file took over could change every file there. 16 pipelines did so, though
+CREATING_CONVERSION_PIPELINES asked each to give its tool a folder of its own. What each must
+remember one will forget, so the dispatcher hands each a path in such a folder & places the result
+itself. Most pipelines did not change for it. Purple_Team NCR-0073 & WO-0026.
+
+THE ENGINE KNOWS A FOLDER BY HAVING MADE IT. v4.5.1.
+Whether a tool may write in a folder is not a question of where it is. One in the temporary location
+is outside the session & shared by every conversion of it. So sandboxCommand() asks whether this
+process made the folder for this run & no tool has had it yet, & refuses every other. It asks where
+no sandbox can be built as well, so a pipeline that names the wrong one is found on any machine.
+
+A FOLDER IS KNOWN TO BE IN USE BY A LOCK, NOT BY ITS AGE. v4.5.1.
+A process that is killed takes nothing away, so what it left is the sweep's. An age would take the
+folder of a stream that has run for an hour, or keep one nobody uses for as long. Its maker locks the
+folder, & the kernel lets go of that however the maker ends. The tool may outlive its maker, so the
+folder's name, which is random, is looked for in the command of every process as well.
+The lock is on an empty file beside the folder. The first draft locked the folder itself, which takes no
+file, but servers that share a data location see each other's locks on a file & never one on a folder.
+
+WHAT A TOOL IS LEFT OPEN IS LOOKED FOR. v4.5.1.
+A sandbox shows a tool its folders, & hands it every file PHP holds open that was not opened with e. Every
+stand-in of test_tool_folders now looks for one & says whether it could write there, where the first draft
+looked for folders alone. It found one. 7-Zip was left the file a compressed tar is unwrapped into, as v4.5.0
+left it, so one that was taken over could write there past the size that is counted.
+PHP leaves one of its own: whatever it starts may read the program PHP was begun with, here the entry point.
+That file is public code & root's, so the suite allows it, to read alone.
+
+A STREAM'S NAME IS HELD BEFORE IT HAS A FILE. v4.5.1.
+FFMPEG wrote a stream in the session, so the file held its name from the start & was listed half made.
+It is written elsewhere now, & a folder of its own holds the name until the file takes it, because the
+page was told that name as the stream began.
+
+ONLY WHAT AN OUTPUT NAMES IS PLACED WITH IT. v4.5.1.
+A tool may write more than the file it was asked for, & until v4.5.1 all of it was in the session. It
+goes with the tool's folder now. Two formats would lose something by that, because each names a file
+beside it: a gltf its buffers & a shape its icon. Those are placed with it, & nothing else is, because
+nothing else was asked for. Of 770 requests compared with v4.5.0 no other left the user less.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -594,6 +680,46 @@ Every repair path reaches into the Engine. --config --repair, --setup --install-
 were each measured failing on an Engine call of their own, so the output names the file to
 replace rather than a command.
 
+AN INSTALL KEEPS THE SETTINGS, AS AN UPDATE DOES. v4.5.1.
+installApplicationTree() copied a release whole, config.php & all, so a release unpacked over a server, &
+every start of a container's new image, put the shipped settings in place of the administrator's. A server
+that let nobody in came up open. -u never did, because it merges the installation's settings into the
+release's file. The two now ask the same functions. A container runs -fp at every start, & the image's
+release is the installation's most times it does, so where the two are one release config.php is carried
+byte for byte, & a list an administrator changed is not put back every night the container restarts.
+What the merge gives is not trusted for the three settings that decide who comes in. PHP loads the old
+file & the new, & where either of the three reads differently nothing is installed. A file that sets one
+of them by an if, or by a line below it, is what that catches.
+What the last install put aside may be the only copy of a server's settings, because that install was an
+older one. So a config.php in Last-Installed-Version is kept in Engine before the folder is replaced, once,
+& never again while a copy with the same bytes is there. Purple_Team NCR-0098 & NCR-0101.
+
+A RELEASE IS SERVED BEFORE IT IS INSTALLED, SO IT TAKES THE SETTINGS THEN. v4.5.1.
+Unpacking a release over the hosted location puts its own entry point in the loader's place, & the web
+server runs it at once. Until -fp ends that is a server with the shipped settings, for a minute or for a
+week. The kernel now finds the installation that release is to replace, & takes its settings before
+anything asks one. Where it cannot read them a browser is answered 28011, because serving with the shipped
+ones is the fault itself.
+
+A MOUNTED config.php IS ITS ADMINISTRATOR'S WHERE THEY CHANGED IT. v4.5.1.
+Keeping the volume's settings left a second kind of administrator with a file nothing read. Some keep
+config.php on the host & mount it over the image's, as DOCKER_BUILD_INSTRUCTIONS had asked for, & every
+release used it because each install took the web root's. Which file is theirs cannot be told by its bytes
+alone, because the image's own may be mounted over itself by a compose file nobody has touched. So it is
+theirs where it is a mount, in a container, & any statement in it is not a default of the release. PHP's own
+tokenizer reads the statements & nothing is run, so a comment or a blank line decides nothing.
+Until v4.5.1 an edit was used by the next container & not by the same one started again, because the web
+root held only the loader by then. The mounted file cannot be removed, so it is still there to be read, &
+the sum of the last one taken says whether it was edited. A setting changed in the container stays until it is.
+
+THE IMAGE HOLDS NEITHER .git NOR A SECRET, IN ANY LAYER. v4.5.1.
+The Dockerfile said to keep a .dockerignore, & there was none, so the image held the repository's .git with
+the token its checkout had kept in it. It said that no install secret ships as well, & a step after the one
+that made it removed it. A layer is what one step changed, so what a later step removes is still in the
+layer of the one that made it, & anybody who pulls the image can read it. Each step that makes a secret
+removes it now. hrconvert2-test-layers.py reads every layer, because a look into a container shows only what
+the last one left. Purple_Team NCR-0104.
+
 THE README & THE INSTRUCTIONS CLAIM ONLY WHAT IS RECORDED. v4.4.8.
 The README opened with "Nothing ever leaves it" & "every converter locked in a sandbox", & it & both
 instructions named a Raspberry Pi Model B+ as the least hardware. No record supported any of them, &
@@ -627,6 +753,22 @@ belong was at the top of its data location. Setup Core makes each folder the con
 directly below the data location, under a setting that is not one of the Engine's own, & knows its
 name from then on. The Engine's own are left as they were, because the backup folder is made only
 when there is something to keep in it.
+
+A SWEEP CARRIES ON PAST WHAT ANOTHER REMOVED. v4.5.1.
+Every request sweeps, so many sweeps read one expired session at once, & each found names another had just
+taken. PHP's iterators throw where a folder they were given has gone, & scandir() gives FALSE where the next
+line wanted a list. So requests ended with an error 500 on a busy page, & one that was putting an upload
+into the session lost it. Guarding two lines would have left the rest. The suite has
+something else take the session away before each call the sweep makes, one after another until none is
+left, so a line added later is found as well. Purple_Team NCR-0095.
+
+A SESSION IS SWEPT ONCE NOTHING WORKS IN IT. v4.5.1.
+A session went by its age, & a conversion does not make its session younger. Once a video had its two hours,
+a session of an hour would have been swept from under it. Giving the session the time again & again as the
+conversion runs would need something that lives as long as the conversion, & the process that waits for the
+tool is waiting. A lock lives exactly as long as the process that has it. The sweep asks for it alone, so
+two sweeps never take one session at once either, & a request that arrives as its session is being taken
+waits for that & begins again with an empty one. Purple_Team NCR-0100.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -1135,6 +1277,27 @@ Until v3.9.9 an upload over ClamAV's 100M default was reported clean without bei
 ClamAV unpacked into the sandbox's /tmp, which is memory, so a large archive was killed by the
 Scan ceiling. Its writable mount was the session's temporary location, which the web server
 serves.
+
+CLAMAV IS ASKED TWICE OF AN ENCRYPTED ARCHIVE. v4.5.1.
+It says OK of an archive it cannot read because it is encrypted, unless --alert-encrypted-archive asks it to
+say so, so a user was told that one was clean. It names one thing in a file & then stops, though, so with
+the option a message with a false link & a locked zip was called encrypted, where it had been called infected.
+--allmatch has it name everything, & a large archive of many infected files then outran its time. So the
+option is given, & where encryption alone is what it named the file is scanned once more without it, by the
+command every release has used, & that answer decides. The second run reads the signatures again, for such
+an archive alone. Purple_Team NCR-0097.
+ClamAV reads a rar only where libclamunrar is installed, which Debian & Ubuntu package apart from it & the
+manifest does not name. Without it ClamAV says nothing of one's encryption, & calls it clean.
+
+WHAT SCANCORE CANNOT READ INSIDE, ITS PIPELINE SAYS. v4.5.1.
+ScanCore opens a zip, a gzip & a tar, & says of a bzip2 that it is not read. Of any other archive it reads the
+packed bytes as one file & says nothing, so a user was told that an infected 7z was clean, encrypted or not.
+ScanCore's own source is ScanCore's to change, so unopenedArchiveKind() in the pipeline knows each other kind
+this application opens by the bytes it begins with, as ScanCore knows its own. A name says nothing, because
+anybody may give a file any. A mark of two bytes is in files of other kinds too, so what follows one is looked
+at as well. An archive of a kind this application does not open is refused as it is uploaded, by its name.
+What it cannot see is an archive inside one ScanCore opens, because only ScanCore reads that far, & one behind
+a program that unpacks it. Both would be for ScanCore to say, as it says bzip2. Purple_Team NCR-0097.
 
 SCANCORE'S CHUNK IS A QUARTER OF ITS MEMORY LIMIT.
 Until v3.9.9 the configuration shipped a 256M limit with a 128M chunk, & every file over 128M
@@ -2041,11 +2204,10 @@ one pipeline can convert has no window, & each command keeps its limit as before
 
 NOTHING A FAILED ATTEMPT WROTE IS LEFT. v4.4.9.
 The output path was cleared only before the next pipeline was tried, so the last pipeline's partial
-file stayed beside the user's files, & a gltf's buffer stayed after every one. removeFailedAttempt()
-removes what is at the path handed over & at the one returned, & each buffer a gltf names beside it,
-& never a name the folder held before the attempt, which listFolderNames() reads first. A link is
-removed too, because whatever writes there next would follow it. Where something cannot be removed,
-34012 ends the conversion, because the next pipeline would be handed a path that holds it. Each
+file stayed beside the user's files, & a gltf's buffer stayed after every one. Until v4.5.1 the
+dispatcher removed each by its name, & never one the folder held before the attempt, & error 34012
+ended a conversion where something could not be removed. Each attempt writes in a folder of its own
+now, which goes whole, so nothing has to be told apart by its name & 34012 is raised no more. Each
 pipeline is handed the path & the extension asked for, where until v4.4.9 it was handed what the one
 before it returned.
 
@@ -3431,6 +3593,13 @@ printed for many counts, which found sixteen languages whose words did not agree
 a sentence printed twice in Hindi & Italian, a Persian sentence that ended on a second verb, & a
 second copy of the opening sections in Polish.
 
+A LANGUAGE PACK IS READ BEFORE IT IS TRUSTED. v4.5.1.
+A user corrected the German pack & sent the whole file. A pack is PHP, & a string of one in double quotes runs
+what it names, which is easy to miss among 360 of them. So the words were compared & taken, & the file was
+neither run nor put in the tree. hrconvert2-test-languages-cli.php does the same for every pack: it reads each
+by PHP's own tokens, loads none & lists what a pack may hold, because a list of what it may not would miss one.
+Purple_Team NCR-0099.
+
 A MODEL'S MENUS ARE DRAWN FROM THE MODEL LISTS. v4.3.2.
 v4.2.8 drew every family's menus from its input & output lists but Model's, which waited for its
 importers to be audited. They were for v4.3.2, so both interfaces draw a model's menus as the other
@@ -3776,6 +3945,36 @@ judges every session first & passes over the folder of one that is there. A dot 
 digit, so it reads the day's names from the last to the first, & one pass takes a session & its folder.
 Making that folder inside the session gave the session a new age as its first workflow began, which
 config.php's line on --Maximum Workflow Runtime-- counts on. claimWorkflowSession() gives it one now.
+
+WHAT A SCAN HANDS ON IS WHAT IT SCANNED. v4.5.1.
+What a step hands on is what it made, & a Scan step makes a report, so the step after one was given
+the report & none of the user's files. A Convert step made a pdf of the report, & the workflow said
+it had finished. An operation that looks at files & leaves them as they were says Passes, & names in
+Passed the ones the next step may have. The report is still made, kept & named in Produced, so
+nothing a user had is gone. It is a word in the operation's entry, & not only in what it answers,
+because a page names the files a later step would delete before anything has run. Purple_Team
+NCR-0094.
+
+A FILE NOBODY SCANNED IS NOT PASSED ON. v4.5.1.
+Only a file a scanner reached a verdict on passes. A step comes after a Scan because a user wants it
+run on files that were scanned, & nothing is known of one whose scan failed. The report said already
+that no verdict was reached, & the status says it now, under NotScanned. A draft named such a file under
+Incomplete, which is a scanner's own answer that it could not read all of one, & those are passed on. Two
+words for two things let a page say which. A user who wants the file taken anyway has selection.
+
+A SCAN HAS A TIME OF ITS OWN. v4.5.1.
+A scan declared one time for its whole group, & ClamAV reads its signatures again for every file, so a group
+of small files could outlive it, & the workflow ended as interrupted with nothing said of any file. Each
+scan is a command, so each has its own time now, as every other command has. See EACH COMMAND HAS A TIME OF
+ITS OWN under Listener & Resource Awareness.
+runVirusScan() asks, & not the Scan pipeline, because a conversion that scans its file first has the
+same worker & the same time, & what its scanner wrote was left behind when it was ended. The
+operation has its own time again afterwards, so a scan never takes from what it was asked for.
+
+A STOP REACHES INTO A SCAN. v4.5.1.
+The Workflow Core looks for a stop between two operations, & a scan of a hundred files is one. The
+operation is not cut up, because its report is one report. It asks workflowMustEnd() before each
+file instead, & says in the report where it ended.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

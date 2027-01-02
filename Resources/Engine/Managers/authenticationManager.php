@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.1.7.
+// / v5.1.7ur.
 // / This file is the Authentication Manager. It looks after accounts over time, where the Authentication Core answers a request.
 // /
 // / It is not a manager in the sense the four the listener dispatches are. It opens no socket & runs as no role of its own.
@@ -159,6 +159,8 @@ function sweepAuthentication() {
         if ($recordIsOver) {
           list ($folderIsReady, $folderPath) = accountFolderPath($lockedRecord);
           if ($folderIsReady) @rmdir(rtrim($folderPath, DIRECTORY_SEPARATOR));
+          // / The file that says the folder is held goes with it.
+          if ($folderIsReady) letGoOfFolder($folderPath);
           logEntry('The account '.(string)($lockedRecord['Username'] ?? '').' never confirmed its address & was removed.'); } }
       if ($recordIsOver && removeAuthenticationRecord($recordHandle, $recordPath)) $RecordsRemoved++;
       else if ($recordIsOver) $SweepCompleted = FALSE;
@@ -174,6 +176,8 @@ function sweepAuthentication() {
 // / Only a plain file directly in the folder is removed, & only once it has gone unchanged for longer than the account's lifetime.
 // / A folder, a link, a name beginning with a dot & index.html are left alone, because none of them is a file the user handed over.
 // / A folder a workflow is starting or running in is left for the next sweep, because the workflow may be reading a file old enough to go.
+// / So is one a request is working in, from HRConvert2 v4.5.1, as a long conversion does, because it may be reading one too. The folder is held alone while its
+// / files are removed, as a session is while it is swept, so nothing begins to read one that is about to go. Purple_Team NCR-0100.
 // / The folder is never made here, so an account that never kept a file costs nothing.
 function expireAccountFiles($accountRecord) {
   // / Set variables.
@@ -183,6 +187,7 @@ function expireAccountFiles($accountRecord) {
   $authenticationSettings = $folderEntries = $entryStatus = array();
   $fileLifetime = $filesKept = 0;
   $folderName = $folderPath = $entryName = $entryPath = '';
+  $holdIsKnown = $folderIsOurs = FALSE;
   $authenticationSettings = authenticationSettings();
   $fileLifetime = (int)($accountRecord['FileLifetime'] ?? 0);
   $folderName = (string)($accountRecord['Folder'] ?? '');
@@ -193,7 +198,12 @@ function expireAccountFiles($accountRecord) {
     else if (engineFolderIsBusy($folderPath)) {
       $FolderWasSwept = FALSE;
       logEntry('The files of '.(string)($accountRecord['Username'] ?? '').' were left for the next sweep, because a workflow is running on them.'); }
-    else $folderEntries = @scandir($folderPath);
+    else {
+      list ($holdIsKnown, $folderIsOurs) = holdFolder($folderPath, TRUE, 0);
+      if ($holdIsKnown && !$folderIsOurs) {
+        $FolderWasSwept = FALSE;
+        logEntry('The files of '.(string)($accountRecord['Username'] ?? '').' were left for the next sweep, because something is still working on them.'); }
+      else $folderEntries = @scandir($folderPath); }
     if (is_array($folderEntries)) foreach ($folderEntries as $entryName) {
       if ((string)$entryName === '' or strpos((string)$entryName, '.') === 0 or (string)$entryName === 'index.html') continue;
       redeclare($entryPath, $folderPath.DIRECTORY_SEPARATOR.$entryName);
@@ -201,11 +211,12 @@ function expireAccountFiles($accountRecord) {
       redeclare($entryStatus, @lstat($entryPath));
       if (!is_array($entryStatus) or ((int)$entryStatus['mode'] & 0170000) !== 0100000 or (int)$entryStatus['mtime'] + $fileLifetime > time()) continue;
       if (@unlink($entryPath) or !file_exists($entryPath)) $FilesRemoved++;
-      else $filesKept++; } }
+      else $filesKept++; }
+    if ($folderIsOurs) letGoOfFolder($folderPath); }
   if ($FilesRemoved > 0) logEntry('Removed '.$FilesRemoved.' file(s) '.(string)($accountRecord['Username'] ?? '').' kept longer than they chose to keep them.');
   if ($filesKept > 0) warningEntry($filesKept.' file(s) '.(string)($accountRecord['Username'] ?? '').' kept longer than they chose to keep them could not be removed.');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $folderEntries, $entryStatus, $fileLifetime, $filesKept, $folderName, $folderPath, $entryName, $entryPath, $accountRecord);
+  purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $folderEntries, $entryStatus, $fileLifetime, $filesKept, $folderName, $folderPath, $entryName, $entryPath, $holdIsKnown, $folderIsOurs, $accountRecord);
   return array($FolderWasSwept, $FilesRemoved); }
 // / -----------------------------------------------------------------------------------
 
@@ -355,7 +366,7 @@ function addAccountByAdministrator($accountUsername, $emailAddress) {
 // / Accepts the username. Returns TRUE when the account is gone.
 // / Its sign ins end with it, because a sign in whose account is gone signs nothing in. Its codes are left to expire & be swept.
 // / The files are removed through cleanFiles(), which refuses anything outside the users folder, & so is what the Engine keeps about a
-// / workflow of theirs, where its workflowFolderPath() says, from v5.1.7.
+// / workflow of theirs, where its workflowFolderPath() says, from v5.1.7. The file that says the folder is held goes with it, from HRConvert2 v4.5.1.
 // / What the user kept in an application's libraries goes too, through the Engine's removeAccountLibraries(), from v5.0.0.
 // / Its encryption keys go with it, from v5.1.0, & one that cannot be taken away is a warning.
 function removeAccountByAdministrator($accountUsername) {
@@ -375,6 +386,7 @@ function removeAccountByAdministrator($accountUsername) {
     $AccountWasRemoved = removeAuthenticationRecord($accountHandle, $accountPath);
     if ($AccountWasRemoved && $folderIsReady && function_exists('cleanFiles')) {
       cleanFiles(rtrim($folderPath, DIRECTORY_SEPARATOR), array($authenticationSettings['UserLoc']));
+      letGoOfFolder($folderPath);
       cleanFiles(workflowFolderPath($folderPath), array($authenticationSettings['UserLoc'])); }
     // / The Engine has said why any library space was left, so it is not said twice here.
     if ($AccountWasRemoved && function_exists('removeAccountLibraries')) $librariesWereRemoved = removeAccountLibraries($accountFolder);

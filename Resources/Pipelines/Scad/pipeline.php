@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.2.1.
+// / v5.2.1ur.
 // / The Scad pipeline's converter. pipelineCore.php loads it only to dispatch a Scad conversion.
 // / Error block 27000 through 27009 belongs to this pipeline.
 // / It holds what OpenSCAD source means.
@@ -377,6 +377,7 @@ function sanitizeAllSCADUploads() {
 // / Every uploaded source is sanitized into ScadTemp first, so a resolved include is never unfiltered. From v5.1.7 it is a folder of the
 // / conversion's own, which makeSessionWorkFolder() makes beside the session's & removeWorkFolder() takes away. Until then it was one folder of
 // / that name in the session's, which every render of the session shared.
+// / OpenSCAD writes the model beside them, & the Engine hands it that folder for the one render, from HRConvert2 v4.5.1, as it hands every tool one.
 // / The user's .scad is never modified, & sanitized copies are not retained.
 // / Sanitization is not the security boundary & must never be treated as one.
 // / A filter that must interpret a grammar only approximates another program's parser.
@@ -408,7 +409,7 @@ function convertSCAD($pathname, $newPathname, $extension) {
   list ($bwrapBinary, $sandboxLauncher, , $launcherMakesUserNamespace, $scratchMode, $procFlags) = verifySandboxLauncher();
   if ($bwrapBinary === FALSE) {
     $ConversionErrors = TRUE;
-    errorEntry('Bubblewrap is missing or non functional, so OpenSCAD renders cannot be isolated!', 27007, FALSE); }
+    errorEntry('Bubblewrap is missing or non functional, so OpenSCAD renders cannot be isolated! '.answerSandboxRefusal(27007), 27007, FALSE); }
   else {
     // / Locate & verify OpenSCAD. A path is returned only when both succeeded.
     $scadBinary = verifiedToolPath('OpenSCAD');
@@ -422,7 +423,7 @@ function convertSCAD($pathname, $newPathname, $extension) {
       if ($folderWasMade) list ($allSanitized, $filesSanitized, $referencesFound, $referencesResolved, $referencesRemoved) = sanitizeAllSCADUploads();
       // / The sanitized copy of the requested file carries the same basename as the original.
       $sanitizedPath = $ScadTemp.$DirSep.basename($pathname);
-      if ($allSanitized && file_exists($sanitizedPath)) $readyToRender = TRUE;
+      if ($allSanitized && file_exists($sanitizedPath) && handToolFolder($ScadTemp)) $readyToRender = TRUE;
       else {
         $ConversionErrors = TRUE;
         errorEntry('Could not prepare the OpenSCAD sources for rendering!', 27000, FALSE); } } }
@@ -490,7 +491,7 @@ function convertSCAD($pathname, $newPathname, $extension) {
     // / An exit code of 124 is the Engine's time limit reporting that it stopped the render.
     if ($openscadExitCode === 124) {
       $ConversionErrors = TRUE;
-      list (, $timeoutSeconds) = resolveConversionRuntime('openscad');
+      list ($timeoutSeconds) = lastCommandLimit();
       errorEntry('The OpenSCAD converter timed out after '.$timeoutSeconds.' seconds!', 27002, FALSE); }
     else if ($openscadExitCode !== 0) {
       $ConversionErrors = TRUE;

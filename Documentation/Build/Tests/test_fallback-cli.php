@@ -12,6 +12,8 @@
 // nothing, leaves an empty file, crashes part way, runs out of time, is stopped by a memory ceiling, has no tool installed, or has a
 // lapsed approval where current ones are required. Its time & memory limits stop real commands, which the tree's own limitCommand()
 // builds & its own runPipelineCommand() runs. A second pipeline converts each time, & nothing of the first may be left beside it.
+// From HRConvert2 v4.5.1 each writes in a folder of its own, so nothing it wrote is ever beside the result, & Part 6 holds the dispatcher to that & to
+// what it does where a folder cannot be made or a result cannot be placed. A tree from before is held to removing what a failed attempt left.
 //
 // It writes only beneath its scratch folder, & removes nothing there but what the code under test removes.
 
@@ -42,7 +44,7 @@ $DefaultPerConversionRuntime = 600;
 $MaximumFallbackRuntime = 2;
 $EngineSandboxProfiles = array();
 $Pipelines = array();
-$ConversionWindow = $ConversionFallback = array();
+$ConversionWindow = $ConversionFallback = $DetachedWorkers = array();
 $DependsManifest = array(array('Name' => 'Present Tool'), array('Name' => 'Absent Tool'));
 $TestLog = array();
 
@@ -73,11 +75,22 @@ liftFunctions($dependencyCoreFile, functionsHeld($dependencyCoreFile, array('app
 standInFor('fb', array('judgeInputAtGate', 'removeGateFolder', 'loadDependencyKnowledge', 'dependencyIsInstalled', 'readApprovalRecord', 'loadSharedModule',
   'applicationSetting', 'capabilityVerdict', 'locateDependency', 'verifySystemdRun', 'resolveConversionLimit', 'sandboxProfileAsks'));
 liftFunctionsInto('fb', $pipelineCoreFile, array('runConversion', 'resolvePipelineCandidates', 'pipelineClaimsConversion', 'readDeclaredPair', 'readPipelinePairPriorities',
-  'readPipelineMayLack', 'openConversionWindow', 'beginWindowTurn', 'windowRuntime', 'listFolderNames', 'gltfBufferNames', 'removeAttemptPath', 'removeFailedAttempt',
-  'pipelineOutputIsUsable', 'loadPipelineCore', 'approvalsLetPipelineRun', 'pipelineApprovalsAreCurrent', 'pipelineApprovalRecordPath', 'pipelineMayBeOffered',
+  'readPipelineMayLack', 'openConversionWindow', 'beginWindowTurn', 'windowRuntime', 'gltfBufferNames', 'pipelineOutputIsUsable', 'loadPipelineCore', 'approvalsLetPipelineRun', 'pipelineApprovalsAreCurrent', 'pipelineApprovalRecordPath', 'pipelineMayBeOffered',
   'pipelineToolsAreInstalled', 'manifestEntryNamed', 'runPipelineCommand', 'discardInterruptedOutput', 'pipelineCommandWasInterrupted', 'pipelineCommandWasStopped'),
   array('unlink', 'rmdir', 'exec'));
 liftFunctionsInto('fb', $engineFile, array('limitCommand', 'resolveConversionRuntime', 'conversionTypeForProfile'), array());
+// What removes a failed attempt was the Pipeline Core's own from v5.1.8, & from HRConvert2 v4.5.1 an attempt has a folder instead, which goes with it.
+liftFunctionsInto('fb', $pipelineCoreFile, functionsHeld($pipelineCoreFile, array('listFolderNames', 'removeAttemptPath', 'removeFailedAttempt', 'placeConvertedFile', 'outputCompanionNames')), array('unlink', 'rmdir'));
+$ConvertLoc = makeFolder(scratchPath('data'), 0755);
+$SesHash = 'day';
+$PermissionLevels = 0755;
+$ConvertDir = '';
+$foldersAreGiven = liftToolFolders($tree);
+if ($foldersAreGiven) {
+  liftFunctions($tree.'/Resources/Kernel/kernel.php', functionsHeld($tree.'/Resources/Kernel/kernel.php', array('copyFileWithoutFollowing')), array('unlink', 'rename'));
+  liftFunctionsInto('fb', $engineFile, array('placeSessionFile', 'extensionIsDangerous', 'dangerousFileNames'), array('unlink', 'rename')); }
+// The formats an application handles are config.php's to say, & here every one is.
+function extensionIsHandled($extension) { return TRUE; }
 // resolveConversionRuntime() asks function_exists() whether the Pipeline Core is there, & that names the function outside any namespace, so
 // windowRuntime() is lifted there as well. Both copies are the tree's own, & both read the one window.
 liftFunctions($pipelineCoreFile, array('windowRuntime'), array());
@@ -110,11 +123,13 @@ function madeUpRecord($folderName, $priority, $inputs, $outputs, $exclusions, $r
 // A pipeline that crashes, hangs or runs out of memory runs a real command, which limitCommand() limits & runPipelineCommand() runs.
 // One that runs out of time hands its exit status to discardInterruptedOutput(), as a pipeline that does not retry must. None tidies up
 // anything else, so whatever is left beside the output is the dispatcher's to remove.
-$FallbackPlan = $FallbackHanded = array();
+// The folder each was handed is kept, with what was in it then.
+$FallbackPlan = $FallbackHanded = $FallbackFolders = array();
 function madeUpAttempt($folderName, $inputPath, $outputPath, $extension) {
-  global $FallbackPlan, $FallbackHanded;
+  global $FallbackPlan, $FallbackHanded, $FallbackFolders;
   $plan = isset($FallbackPlan[$folderName]) ? $FallbackPlan[$folderName] : 'nothing';
   $FallbackHanded[] = $folderName;
+  $FallbackFolders[$folderName] = array(dirname($outputPath), array_values(array_diff((array)scandir(dirname($outputPath)), array('.', '..'))));
   $commandSaid = '';
   $commandStatus = 0;
   $outputFolder = dirname($outputPath);
@@ -136,6 +151,13 @@ function madeUpAttempt($folderName, $inputPath, $outputPath, $extension) {
     makeFolder($outputPath, 0755);
     writeScratchFile($outputPath.'/inside', 'kept', 0644);
     return $failed; }
+  if ($plan === 'pair') {
+    // It writes a gltf & the buffer it names, as a converter that finishes does.
+    writeScratchFile($outputFolder.'/'.$outputStem.'.bin', 'the buffer', 0644);
+    writeScratchFile($outputPath, '{"asset":{"version":"2.0"},"buffers":[{"uri":"'.$outputStem.'.bin","byteLength":10}]}', 0644);
+    return array(TRUE, FALSE, $outputPath, $extension, basename($outputPath), 0); }
+  if ($plan === 'still') return array(TRUE, FALSE, $outputPath, $extension, basename($outputPath), 4194304);
+  if ($plan === 'outside') return array(TRUE, FALSE, writeScratchFile(dirname($inputPath).'/elsewhere.'.$extension, 'made elsewhere', 0644), $extension, 'elsewhere.'.$extension, 0);
   if ($plan === 'crash') {
     // It writes a gltf that names its buffer beside it, a file of the user's & one outside its folder, writes the buffer, & then a
     // signal of its own making ends it, as a crash does.
@@ -181,7 +203,9 @@ setHooks(standardHooks());
 // took & the log it left. The output's folder holds the upload & a file of the user's, kept.bin, which nothing may remove. The tree's own
 // resolvePipelineCandidates() orders the made up pipelines, so the candidates named are what a reader of the check expects, & no more.
 function dispatchOnce($caseName, $candidateFolders, $outputExtension) {
+  global $ConvertDir;
   $caseFolder = makeFolder(scratchPath('cases/'.$caseName), 0755);
+  $ConvertDir = $caseFolder.DIRECTORY_SEPARATOR;
   $inputPath = writeScratchFile($caseFolder.'/upload.aaa', 'the upload', 0644);
   writeScratchFile($caseFolder.'/kept.bin', 'kept', 0644);
   takeLog();
@@ -336,21 +360,83 @@ check('5.8 the first command in a window sets its length, & a turn of two is hal
 $ConversionWindow = array();
 
 
-// Part 6. A failed attempt whose output cannot be removed ends the conversion with 34012, so the next is never handed a path that holds it.
-$FallbackPlan = array('Claimer' => 'nothing', 'First' => 'folder', 'Second' => 'converts');
-$FallbackHanded = array();
-list ($result, $tookSeconds, $held, $caseFolder) = dispatchOnce('stuck', array('Claimer', 'First', 'Second'), 'bbb');
-check('6.1 a folder with something in it, left at the output\'s path, stops the conversion with 34012, & the second is never handed the file', $result[0] === FALSE && errorsNumbered($held, 34012) === 1
-  && $FallbackHanded === array('Claimer', 'First') && is_dir($caseFolder.'/upload.bbb'), json_encode(array($FallbackHanded, $held)));
-$caseFolder = makeFolder(scratchPath('cases/userfile'), 0755);
-writeScratchFile($caseFolder.'/before.bbb', 'the user\'s', 0644);
-writeScratchFile($caseFolder.'/made.gltf', '{"buffers":[{"uri":"before.bbb"},{"uri":"made%20here.bin"},{"uri":"data:application/octet-stream;base64,AAAA"},{"uri":".hidden"}]}', 0644);
-writeScratchFile($caseFolder.'/made here.bin', 'made', 0644);
-check('6.2 removeFailedAttempt() removes a gltf & the buffers it names that the attempt wrote, & never what was there before it', \fb\removeFailedAttempt($caseFolder.'/made.gltf', $caseFolder.'/made.gltf', array('before.bbb')) === array(TRUE, '')
-  && namesIn($caseFolder) === array('before.bbb'), json_encode(namesIn($caseFolder)));
-writeScratchFile($caseFolder.'/made.bbb', 'made', 0644);
-check('6.3 where the folder could not be listed, nothing is removed, & what is there is named', \fb\removeFailedAttempt($caseFolder.'/made.bbb', '', NULL) === array(FALSE, 'made.bbb') && is_file($caseFolder.'/made.bbb'));
-check('6.4 a path returned outside the folder handed over is not touched', \fb\removeFailedAttempt($caseFolder.'/none.bbb', scratchPath('cases/stuck/upload.aaa'), array()) === array(TRUE, '') && is_file(scratchPath('cases/stuck/upload.aaa')));
+// Part 6, from HRConvert2 v4.5.1. Each attempt has a folder of its own, & what the one that succeeds made is placed in the session.
+// Says what is left in the day's folder, where each attempt's folder was.
+function leftOfAttempts() { global $ConvertLoc, $SesHash; return is_dir($ConvertLoc.'/'.$SesHash) ? namesIn($ConvertLoc.'/'.$SesHash) : array(); }
+if ($foldersAreGiven) {
+  $FallbackPlan = array('Claimer' => 'nothing', 'First' => 'folder', 'Second' => 'converts');
+  $FallbackHanded = $FallbackFolders = array();
+  list ($result, $tookSeconds, $held, $caseFolder) = dispatchOnce('stuck', array('Claimer', 'First', 'Second'), 'bbb');
+  check('6.1 a folder with something in it, left at the output\'s path, goes with the attempt, & the second converts the file', $result[0] === TRUE && $FallbackHanded === array('Claimer', 'First', 'Second')
+    && (string)@file_get_contents($caseFolder.'/upload.bbb') === 'made by Second', json_encode(array($FallbackHanded, $held)));
+  $handedFolders = array_column($FallbackFolders, 0);
+  check('6.2 each attempt was handed an empty folder of its own, & none was the one the session\'s files are in', count(array_unique($handedFolders)) === 3 && !in_array($caseFolder, $handedFolders, TRUE) && array_filter(array_column($FallbackFolders, 1)) === array(), json_encode($FallbackFolders));
+  check('6.3 & none of them is left, after this or anything above', leftOfAttempts() === array(), json_encode(leftOfAttempts()));
+  $FallbackPlan['First'] = 'pair';
+  list ($result, $tookSeconds, $held, $caseFolder) = dispatchOnce('pair', array('Claimer', 'First', 'Second'), 'gltf');
+  check('6.4 a gltf is placed with the buffer it names', $result[0] === TRUE && namesIn($caseFolder) === array('kept.bin', 'upload.aaa', 'upload.bin', 'upload.gltf') && file_get_contents($caseFolder.'/upload.bin') === 'the buffer', json_encode(namesIn($caseFolder)));
+  writeScratchFile(makeFolder(scratchPath('cases/taken'), 0755).'/upload.bin', 'the user\'s', 0644);
+  $FallbackHanded = array();
+  list ($result, $tookSeconds, $held, $caseFolder) = dispatchOnce('taken', array('Claimer', 'First', 'Second'), 'gltf');
+  check('6.5 where the buffer\'s name is a file of the user\'s, that file is kept, neither is placed, 34014 says so & no other pipeline is tried', $result[0] === FALSE && $result[1] === TRUE && errorsNumbered($held, 34014) === 1
+    && file_get_contents($caseFolder.'/upload.bin') === 'the user\'s' && !file_exists($caseFolder.'/upload.gltf') && $FallbackHanded === array('Claimer', 'First'), json_encode(array(namesIn($caseFolder), $held)));
+  $finishedPair = makeFolder(scratchPath('cases/unplaced'), 0755);
+  writeScratchFile($finishedPair.'/made.bin', 'the buffer', 0644);
+  writeScratchFile($finishedPair.'/made.gltf', '{"buffers":[{"uri":"made.bin"}]}', 0644);
+  $ConvertDir = makeFolder(scratchPath('cases/unplacedsession'), 0755).DIRECTORY_SEPARATOR;
+  check('6.6 where the gltf could not be placed after its buffer was, the buffer is taken back', \fb\placeConvertedFile($finishedPair.'/made.gltf', 'index.html') === array(FALSE, '') && namesIn($ConvertDir) === array(), json_encode(namesIn($ConvertDir)));
+  $FallbackPlan['First'] = 'outside';
+  $FallbackHanded = array();
+  list ($result, $tookSeconds, $held, $caseFolder) = dispatchOnce('outside', array('Claimer', 'First', 'Second'), 'bbb');
+  check('6.7 a result left outside the folder its pipeline was handed is refused, & the second converts the file', $result[0] === TRUE && $FallbackHanded === array('Claimer', 'First', 'Second') && (string)@file_get_contents($caseFolder.'/upload.bbb') === 'made by Second'
+    && heldHas($held, 'It was left outside the folder the pipeline was handed.'), json_encode($held));
+  // A file where the data location is, so that no folder can be made in it.
+  $dataLocation = $ConvertLoc;
+  $ConvertLoc = writeScratchFile(scratchPath('cases/nofolders'), 'a file', 0644);
+  $FallbackPlan['First'] = 'converts';
+  $FallbackHanded = array();
+  list ($result, $tookSeconds, $held, $caseFolder) = dispatchOnce('nofolder', array('Claimer', 'First', 'Second'), 'bbb');
+  $ConvertLoc = $dataLocation;
+  check('6.8 where no folder can be made no pipeline is handed the file, & 34013 says so', $result[0] === FALSE && $result[1] === TRUE && errorsNumbered($held, 34013) === 1 && $FallbackHanded === array() && namesIn($caseFolder) === array('kept.bin', 'upload.aaa'), json_encode(array($FallbackHanded, $held)));
+  // A process that is still writing keeps its folder & holds the name, & nothing of it is in the session.
+  $FallbackPlan['First'] = 'still';
+  list ($result, $tookSeconds, $held, $caseFolder) = dispatchOnce('still', array('Claimer', 'First', 'Second'), 'bbb');
+  $worker = isset($DetachedWorkers[4194304]) ? $DetachedWorkers[4194304] : array();
+  check('6.9 what a process is still writing is kept by its number, & is not in the session', $result[0] === TRUE && $result[5] === 4194304 && field($worker, 'Name') === 'upload.bbb' && dirname(field($worker, 'Path')) === field($worker, 'Folder')
+    && is_dir(field($worker, 'Folder')) && namesIn($caseFolder) === array('kept.bin', 'upload.aaa'), json_encode(array($result, $worker)));
+  check('6.10 & its name is held, so the next file asked for by it has another', outputNameIsTaken($caseFolder.'/upload.bbb') && findFreeOutputName($caseFolder.DIRECTORY_SEPARATOR, 'upload', 'bbb') === array(TRUE, $caseFolder.'/upload_1.bbb', 'upload_1.bbb'));
+  foreach (array('Hold', 'Folder') as $heldFolder) removeToolFolder(field($worker, $heldFolder));
+  $DetachedWorkers = array();
+  check('6.11 & nothing is left of any attempt', leftOfAttempts() === array() && !outputNameIsTaken($caseFolder.'/upload.bbb'), json_encode(leftOfAttempts()));
+  // A shape Dia writes names its icon, which is a png beside it. The second is an output that names a picture too, & keeps none beside it.
+  $drawn = array('made.png' => 'the icon', 'other.png' => 'another', 'made.shape' => '<shape><name>out - made</name><icon>made.png</icon></shape>', 'made.svg' => '<svg><icon>made.png</icon></svg>');
+  foreach (array('made.shape' => array('made.png', 'made.shape'), 'made.svg' => array('made.svg')) as $outputName => $namesExpected) {
+    $finishedDrawing = makeFolder(scratchPath('cases/drawn-'.substr($outputName, 5)), 0755);
+    foreach ($drawn as $drawnName => $contents) writeScratchFile($finishedDrawing.'/'.$drawnName, $contents, 0644);
+    $ConvertDir = makeFolder(scratchPath('cases/drawn-'.substr($outputName, 5).'-session'), 0755).DIRECTORY_SEPARATOR;
+    check('6.12 '.$outputName.' is placed with '.(count($namesExpected) > 1 ? 'the icon it names, & with no other picture that was beside it' : 'nothing that was beside it'), \fb\placeConvertedFile($finishedDrawing.'/'.$outputName, $outputName) === array(TRUE, $outputName)
+      && namesIn($ConvertDir) === $namesExpected && (count($namesExpected) === 1 or file_get_contents($ConvertDir.'made.png') === 'the icon'), json_encode(namesIn($ConvertDir))); }
+  $finishedDrawing = makeFolder(scratchPath('cases/drawn-taken'), 0755);
+  foreach ($drawn as $drawnName => $contents) writeScratchFile($finishedDrawing.'/'.$drawnName, $contents, 0644);
+  $ConvertDir = makeFolder(scratchPath('cases/drawn-taken-session'), 0755).DIRECTORY_SEPARATOR;
+  writeScratchFile($ConvertDir.'made.png', 'the user\'s', 0644);
+  check('6.13 where the icon\'s name is a file of the user\'s, that file is kept & neither is placed', \fb\placeConvertedFile($finishedDrawing.'/made.shape', 'made.shape') === array(FALSE, '') && namesIn($ConvertDir) === array('made.png') && file_get_contents($ConvertDir.'made.png') === 'the user\'s', json_encode(namesIn($ConvertDir))); }
+// A tree from before. A failed attempt whose output cannot be removed ends the conversion with 34012, so the next is never handed a path that holds it.
+else {
+  $FallbackPlan = array('Claimer' => 'nothing', 'First' => 'folder', 'Second' => 'converts');
+  $FallbackHanded = array();
+  list ($result, $tookSeconds, $held, $caseFolder) = dispatchOnce('stuck', array('Claimer', 'First', 'Second'), 'bbb');
+  check('6.1 a folder with something in it, left at the output\'s path, stops the conversion with 34012, & the second is never handed the file', $result[0] === FALSE && errorsNumbered($held, 34012) === 1
+    && $FallbackHanded === array('Claimer', 'First') && is_dir($caseFolder.'/upload.bbb'), json_encode(array($FallbackHanded, $held)));
+  $caseFolder = makeFolder(scratchPath('cases/userfile'), 0755);
+  writeScratchFile($caseFolder.'/before.bbb', 'the user\'s', 0644);
+  writeScratchFile($caseFolder.'/made.gltf', '{"buffers":[{"uri":"before.bbb"},{"uri":"made%20here.bin"},{"uri":"data:application/octet-stream;base64,AAAA"},{"uri":".hidden"}]}', 0644);
+  writeScratchFile($caseFolder.'/made here.bin', 'made', 0644);
+  check('6.2 removeFailedAttempt() removes a gltf & the buffers it names that the attempt wrote, & never what was there before it', \fb\removeFailedAttempt($caseFolder.'/made.gltf', $caseFolder.'/made.gltf', array('before.bbb')) === array(TRUE, '')
+    && namesIn($caseFolder) === array('before.bbb'), json_encode(namesIn($caseFolder)));
+  writeScratchFile($caseFolder.'/made.bbb', 'made', 0644);
+  check('6.3 where the folder could not be listed, nothing is removed, & what is there is named', \fb\removeFailedAttempt($caseFolder.'/made.bbb', '', NULL) === array(FALSE, 'made.bbb') && is_file($caseFolder.'/made.bbb'));
+  check('6.4 a path returned outside the folder handed over is not touched', \fb\removeFailedAttempt($caseFolder.'/none.bbb', scratchPath('cases/stuck/upload.aaa'), array()) === array(TRUE, '') && is_file(scratchPath('cases/stuck/upload.aaa'))); }
 
 
 // Part 7. The user is told only where it is so. A pipeline that only claims a pair, & one that could not run here, is no first choice.
@@ -372,7 +458,11 @@ takeLog();
 // 8.3, from HRConvert2 v4.5.0, needs no earlier tree. The pipeline asked first for each pair is one that declares it reads the one & writes
 // the other. One that did not was asked first for 49 of the Model family's, refused each, & left an error in the log of a conversion that
 // went well. Purple_Team NCR-0068.
-$firstChoices = $convertingOrders = $askedFirst = array();
+// 8.4, from HRConvert2 v4.5.1, needs none either. 8.3 sees only the pairs some pipeline declares both ends of, & a page offers every format a
+// family reads with every one it writes. So a pair no pipeline converts is handed first to the family's last, whose refusal is then the only
+// one in the log, & never to one that goes before it. REL-HRConvert2-v4.5.0 finding 4.
+$firstChoices = $convertingOrders = $askedFirst = $asksTooSoon = array();
+$pairsAsked = 0;
 if ($earlierTree === '') fwrite(STDOUT, '8.1 & 8.2 skipped. Name the release before as a second tree to compare every pair\'s first choice.'.PHP_EOL);
 foreach (($earlierTree === '' ? array('now' => $tree) : array('now' => $tree, 'then' => $earlierTree)) as $treeName => $treePath) {
   $coreText = (string)file_get_contents($treePath.'/Resources/Engine/Cores/pipelineCore.php');
@@ -398,11 +488,24 @@ foreach (($earlierTree === '' ? array('now' => $tree) : array('now' => $tree, 't
       $candidateRecord = $Pipelines[$candidateFolder];
       if (in_array($inputExtension, $candidateRecord['Input'], TRUE) && in_array($outputExtension, $candidateRecord['Output'], TRUE) && !in_array($inputExtension.'>'.$outputExtension, $candidateRecord['Exclude'], TRUE)) $convertingOrders[$treeName][$pairKey][] = $candidateFolder; }
     if (count($convertingOrders[$treeName][$pairKey]) > 0) $firstChoices[$treeName][$pairKey] = $convertingOrders[$treeName][$pairKey][0]; }
-  ksort($firstChoices[$treeName]); }
+  ksort($firstChoices[$treeName]);
+  if ($treeName !== 'now') continue;
+  foreach (array_count_values(array_column($Pipelines, 'Family')) as $familyName => $pipelineCount) {
+    if ($pipelineCount < 2) continue;
+    $familyRecords = array_filter($Pipelines, function ($pipelineRecord) use ($familyName) { return $pipelineRecord['Family'] === $familyName; });
+    $lastFolder = (string)array_search(max(array_column($familyRecords, 'Priority')), array_map(function ($pipelineRecord) { return $pipelineRecord['Priority']; }, $familyRecords), TRUE);
+    foreach (array_unique(array_merge(...array_column($familyRecords, 'Input'))) as $inputExtension) foreach (array_unique(array_merge(...array_column($familyRecords, 'Output'))) as $outputExtension) {
+      if ($inputExtension === $outputExtension) continue;
+      $pairsAsked++;
+      list ($candidatesAreResolved, $candidateFolders) = \now\resolvePipelineCandidates($familyName, $inputExtension, $outputExtension);
+      $firstFolder = (string)(((array)$candidateFolders)[0] ?? '');
+      if ($firstFolder === '' or $firstFolder === $lastFolder) continue;
+      if (!in_array($inputExtension, $Pipelines[$firstFolder]['Input'], TRUE) or !in_array($outputExtension, $Pipelines[$firstFolder]['Output'], TRUE)) $asksTooSoon[] = $familyName.' '.$inputExtension.'>'.$outputExtension.': '.$firstFolder; } } }
 $InstLoc = $tree;
 $wrongFirst = array();
 foreach ($askedFirst['now'] as $pairKey => $askedFolder) if ($askedFolder !== $firstChoices['now'][$pairKey]) $wrongFirst[] = $pairKey.': '.$askedFolder.' is asked before '.$firstChoices['now'][$pairKey];
 check('8.3 the pipeline asked first for each of the '.count($askedFirst['now']).' pairs is one that declares it converts it', count($askedFirst['now']) > 0 && $wrongFirst === array(), count($wrongFirst).' are not. '.implode('; ', array_slice($wrongFirst, 0, 6)));
+check('8.4 none of the '.$pairsAsked.' pairs a family of several pipelines may be asked for is handed first to one that goes before another & does not convert it', $pairsAsked > 0 && $asksTooSoon === array(), count($asksTooSoon).' are. '.implode('; ', array_slice($asksTooSoon, 0, 12)));
 if ($earlierTree !== '') {
   $changedChoices = array();
   foreach ($firstChoices['then'] as $pairKey => $earlierChoice) if (!isset($firstChoices['now'][$pairKey]) or $firstChoices['now'][$pairKey] !== $earlierChoice) $changedChoices[] = $pairKey.': '.$earlierChoice.' then, '.($firstChoices['now'][$pairKey] ?? 'nothing').' now';

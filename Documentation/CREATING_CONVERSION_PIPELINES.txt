@@ -159,8 +159,8 @@ Read these before writing code. They are preconditions, not steps.
     2h. Test `file_exists($newPathname)` inside the gates, never outside them.
     2i. A stale file from an earlier attempt otherwise reports a false success.
     2j. Pipeline Core holds a reported success to that file, from v4.0.6. It must be a file
-        with something in it, though a plain text format may be empty. An empty one is
-        removed & raises 34010, so a pipeline never needs to measure its own output.
+        with something in it, though a plain text format may be empty. An empty one
+        raises 34010, so a pipeline never needs to measure its own output.
 
   3. The sandbox is the security boundary. `sandboxCommand()` is how you get one.
     3a. It returns a permission boolean & a finished command string.
@@ -168,6 +168,7 @@ Read these before writing code. They are preconditions, not steps.
     3c. The boolean does NOT mean a sandbox was actually built.
     3d. A server not requiring sandboxing gets TRUE, no wrapper & a warning, unless the
         profile sets RequireSandbox, which is refused wherever no sandbox can be built.
+        Both settings ship TRUE, from v4.5.1, so a refusal is what most such servers get.
     3e. Both paths must appear exactly as `escapeshellarg()` rendered them.
     3f. That exact form is what gets matched & rewritten for the namespace.
     3g. A path built any other way is never matched by the rewrite.
@@ -178,11 +179,15 @@ Read these before writing code. They are preconditions, not steps.
     3l. The second half then runs unsandboxed, against paths inside it.
     3m. Two commands means two separate `sandboxCommand()` calls.
     3n. A dependency needing a whole directory visible cannot use this function.
-    3o. `convertSCAD()` is the only current example. It builds its own invocation.
+    3o. `convertSCAD()` is the only current example. It builds its own invocation, & asks
+        `handToolFolder()` for the folder it binds, from v4.5.1, as `sandboxCommand()` does.
     3p. Hand the tool an upload naming a file outside its folder, by a relative path, an
         absolute path & a file URL, & trace what it opens. A tool that reads one needs
         something passed with its command that stops it, as Pandoc's --sandbox, paranoid TeX
         & Graphviz's SERVER_NAME do, or a profile that sets RequireSandbox, from v4.2.7.
+    3q. The folder a tool may write in is one the Engine made for that run, from v4.5.1. The path
+        your converter is handed is in one. `sandboxCommand()` refuses any other, the session's own
+        among them, & a warning names it. Contracts 4m to 4p say how a second tool is given one.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -348,7 +353,13 @@ Read these before writing code. They are preconditions, not steps.
       `verifiedToolVerdict()` gives the reason a tool was refused, for that error to name.
   8h. Build the command once, before the retry loop. It never changes.
   8i. Sandbox the command, then test the permission boolean.
-  8j. Refuse with your reserved sandbox number when that boolean is FALSE.
+  8j. Refuse with your reserved sandbox number when that boolean is FALSE. End the error with
+      `answerSandboxRefusal(NUMBER)`, from v4.5.1, which says how it is put right & hands the
+      number to the page, & name the number for your profile in `$EngineSandboxRefusals`, in
+      `Resources/Contract/app-engine-config.php`. Never write a fix of your own there, or name a
+      setting. Its entry in `ERROR_DESCRIPTIONS.txt` says whether a setting releases it, as the
+      entry of 48002 does, or that none does, as 2004's.
+      `hrconvert2-test-refusals-cli.php` holds all of it to the code.
   8k. Run the command with `runPipelineCommand()`, which returns what it printed & its exit
       status, & retry while `pipelineRetryIsDue($newPathname, $stopper, $exitStatus)` says so,
       from v4.3.1. It always allows the first attempt, & another only where KILL or TERM
@@ -360,16 +371,21 @@ Read these before writing code. They are preconditions, not steps.
       other way hands its exit status & the path it writes to `discardInterruptedOutput()` before
       the file is read. Never add a timeout to the command. `limitCommand()` gives every command the
       time limit for its type, which `--Maximum Per Conversion Runtime--` sets, & it exits 124 when it
-      stops one. Sleep before every attempt but the first. Raise your error once, after the loop,
-      when the output still does not exist, & name the number of attempts made.
+      stops one. From v4.5.1 it asks the listener for that time as well, & so does `runPipelineCommand()`
+      each time it runs one. Before you run a command any other way call `renewCommandTime()` with it, or
+      the listener may end the worker while your command is within its time. Sleep before every attempt
+      but the first. Raise your error once, after the loop, when the output still does not exist, & name
+      the number of attempts made.
   8l. Log dependency output under `$Verbose`, but only when it is not blank.
   8m. Clean up every local in the cleanup line. Never null anything you return.
-  8n. GIVE A TOOL A FOLDER OF ITS OWN WHERE IT WRITES MORE THAN IT IS ASKED FOR. A converter
-      that writes a side file, or names a file beside its input, sees the user's own folder
-      when it is handed a path there. The workFolder.php shared module makes a private folder
-      beside the staged input. The Data, LaTeX, Trace & Model pipelines copy the input in, run
-      the tool there, move only the output out & take the folder away, & the Model pipeline
-      gives its tool an in folder, read only, & an empty out folder, from v4.3.2.
+  8n. EVERY RUN OF A TOOL WRITES IN A FOLDER OF ITS OWN, from v4.5.1. The path you are handed is in
+      one, so a converter that runs one tool writes there & returns. Whatever else the tool leaves
+      goes with the folder. One that runs a second asks `makeToolFolder()` for a folder for it, inside
+      the one the workFolder.php shared module's `makeSessionWorkFolder()` gives it, & takes it away
+      with `removeToolFolder()`. A tool that writes no file is handed an empty output path. The Trace &
+      Model pipelines are the examples. Name no path in the session. The Engine places what you return.
+      test_tool_folders-cli.php has a request for every pipeline that runs a tool & fails where it has
+      none for yours, so add one. A stand-in for the tool there tries to reach what is not its own.
   8o. SAY WHY A FILE WAS REFUSED WHERE ITS USER CAN DO SOMETHING ABOUT IT, from HRConvert2 v4.5.0. Set
       the global `$ConversionRefusal` as you fail, to `array('Kind' => 'too-many', 'Limit' => 127)`.
       `Kind` is one lowercase word an interface has a sentence for, `too-many` or `too-large`, &
@@ -378,6 +394,8 @@ Read these before writing code. They are preconditions, not steps.
       the log is not the user's. Leave it alone for any other failure, & put nothing of the server
       in it. The Image pipeline is the example. An application whose core does not read it loses
       nothing.
+  8p. A file your pipeline keeps open while a tool runs is opened with e in its mode, as `'xbe'`,
+      from HRConvert2 v4.5.1, because a tool is handed every other one, in its sandbox as well.
 
 9. Check `convertFiles()` for globals & proper conversion type routing.
   9a. `convert()` no longer carries a branch per family. It asks Pipeline Core whether any

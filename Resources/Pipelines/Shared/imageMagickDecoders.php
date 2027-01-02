@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.1.8.
+// / v5.1.8ur.
 // / The ImageMagick decoder shared module, which is not a pipeline & converts nothing on its own.
 // / It names the decoder ImageMagick reads an image with, which a command puts before the image's path, as DECODER:path.
 // / It counts a PDF's pages too, from v5.1.7, so a pipeline can hold what ImageMagick gave to every page.
@@ -103,7 +103,7 @@ function imageMagickDecoder($imagePath, $imageExtension) {
 
 // / -----------------------------------------------------------------------------------
 // / A function to count the pages of a PDF ImageMagick is to read, from v5.1.7.
-// / Accepts the PDF's path & a path its folder may be written beside, in that order, as sandboxCommand() takes them.
+// / Accepts the PDF's path. PDFInfo writes nothing, so it is given no folder to write in, from HRConvert2 v4.5.1. Until then a second path named one.
 // / Returns whether the pages were counted, how many there are & why they were not, in that order. The reason is empty where they were.
 // / ImageMagick ends with 0 where it gave fewer pages than a PDF holds, & says nothing of it. 7.1.2-36 reads one page of a PDF read whole,
 // / & no version reads a page by a number past the list-length a pipeline's policy allows. So a pipeline holds what it was given to this
@@ -111,7 +111,7 @@ function imageMagickDecoder($imagePath, $imageExtension) {
 // / PDFInfo reads the PDF a user gave, so it runs only in a sandbox, under the poppler profile, & never where none could be built.
 // / A PDF PDFInfo cannot read, because it is damaged or locked, has no count, & a caller refuses it rather than promise pages it cannot see.
 // / A count is taken only where one line alone of what PDFInfo prints gives one.
-function readPdfPageCount($pdfPath, $writePath) {
+function readPdfPageCount($pdfPath) {
   // / Set variables.
   global $EnableMemoryProtection;
   $PagesWereCounted = $commandMayRun = $sandboxIsBuilt = FALSE;
@@ -124,9 +124,9 @@ function readPdfPageCount($pdfPath, $writePath) {
   if ($pdfInfoBinary === FALSE) $CountNotice = 'PDFInfo is missing, unidentifiable, or too old, so the pages could not be counted.';
   else {
     $infoCommand = escapeshellarg((string)$pdfInfoBinary).' '.escapeshellarg((string)$pdfPath);
-    list ($commandMayRun, $infoCommand) = sandboxCommand($infoCommand, (string)$pdfPath, (string)$writePath, FALSE, 'poppler');
+    list ($commandMayRun, $infoCommand) = sandboxCommand($infoCommand, (string)$pdfPath, '', FALSE, 'poppler');
     $sandboxIsBuilt = ($commandMayRun && sandboxWasBuilt());
-    if (!$sandboxIsBuilt) $CountNotice = 'No sandbox could be built, so PDFInfo was not asked to count the pages.';
+    if (!$sandboxIsBuilt) $CountNotice = 'No sandbox could be built, so PDFInfo was not asked to count the pages. '.describeSandboxFix();
     else {
       list ($infoOutput, $exitStatus) = runPipelineCommand($infoCommand);
       if ((int)$exitStatus === 0 && preg_match_all('/^Pages:/m', (string)$infoOutput) === 1 && preg_match('/^Pages:\s+([0-9]{1,9})\s*$/m', (string)$infoOutput, $pageMatch) === 1 && (int)$pageMatch[1] > 0) {
@@ -134,7 +134,7 @@ function readPdfPageCount($pdfPath, $writePath) {
         $PageCount = (int)$pageMatch[1]; }
       else $CountNotice = 'PDFInfo could not count the pages, & ended with '.(int)$exitStatus.'. A PDF that is damaged or locked has no count.'; } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $commandMayRun, $sandboxIsBuilt, $infoCommand, $infoOutput, $pdfInfoBinary, $exitStatus, $pageMatch, $pdfPath, $writePath);
+  purgeSensitiveMemory($EnableMemoryProtection, $commandMayRun, $sandboxIsBuilt, $infoCommand, $infoOutput, $pdfInfoBinary, $exitStatus, $pageMatch, $pdfPath);
   return array($PagesWereCounted, $PageCount, $CountNotice); }
 // / -----------------------------------------------------------------------------------
 

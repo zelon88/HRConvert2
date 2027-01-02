@@ -11,7 +11,7 @@ This application is designed to provide a web-interface for converting file form
 on a server for users of any web browser without authentication.
 
 FILE INFORMATION ...
-v3.8.8.
+v4.5.1.
 This file contains a walkthrough guide for building an HRConvert2 Docker Image from source.
 
 HARDWARE REQUIREMENTS ...
@@ -79,6 +79,10 @@ Publishing the official image is automatic. Pushing a version tag is the entire 
   4b. Start each image, confirm it serves a page & judge what -v says of it before calling it
       good. From v4.5.0 an image that lacks a tool it is meant to have fails. What each
       architecture's image may lack is named in the workflow, as mayLack.
+      From v4.5.1 it then lists every layer of the image, with STEP 3's
+      hrconvert2-test-layers.py, & replaces containers as an administrator does, with its
+      hrconvert2-test-container.py. An image that holds .git, .github or a credential fails as
+      well, & so does one that loses a setting, or that converts where no sandbox can be built.
   4c. Push each image by its digest, then publish both under v#.#.#, #.#, # and latest.
 5. Watch the run in the Actions tab of the repository.
   5a. A cold build takes a long time, because FFMPEG & ImageMagick are built from source.
@@ -106,6 +110,12 @@ NOTE. THE IMAGE IS BUILT FROM THE CHECKOUT, NOT FROM GITHUB.
       An earlier Dockerfile cloned the repository & checked out a build argument, so the
       image never held the code being tested. A pull request could not build at all, since
       the merge commit it builds against does not exist in a plain clone.
+NOTE. THE CHECKOUT KEEPS NO TOKEN, & THE IMAGE HOLDS NEITHER .git NOR .github, FROM v4.5.1.
+      A checkout may keep the token it was made with in .git/config, as GitHub's own does unless
+      it is told not to, & whoever pulls an image can read every layer of it. The workflow tells
+      it not to, & .dockerignore at the repository root leaves both folders out of any build.
+      Until then every image the workflow published held both, & a token that had ended with
+      its job. Purple_Team NCR-0104.
 -----------------------------------------------------------------------------------
 
 
@@ -127,6 +137,9 @@ or when you need an image the workflow will not produce.
   4a. Run  'docker buildx create --name hrc2builder --use --bootstrap'
 5. Build from the repository root, NOT from the Documentation/Build folder.
   5a. The COPY instructions in the Dockerfile are relative to the build context.
+      A checkout may be the context as it is. .dockerignore at its root leaves .git & .github
+      out of the image, from v4.5.1, so keep that file where it is. Nothing else is left out, so
+      build from a folder that holds nothing else you would not publish.
   5b. For one platform, run;
       docker buildx build --file Documentation/Build/Dockerfile --platform linux/amd64 --tag hrconvert2:test --progress=plain --load .
   5c. For both platforms, run;
@@ -162,6 +175,16 @@ or when you need an image the workflow will not produce.
       Rar, which is never installed. Anything else reporting FAILED is missing from the image.
   3c. From v4.5.0 a tool judges the report, as the workflow has it do. From the checkout, run;
       docker exec hrc2test php /var/www/html/HRProprietary/HRConvert2/convertCore.php -v 2>&1 | python3 -I -B Documentation/Build/hrconvert2-image-check.py --may-lack=Blender,Rar
+  3d. From v4.5.1 another tool replaces containers on volumes of its own, & starts one that can
+      build no sandbox. It needs the last release's image as well, which it is given by name.
+      It makes, stops & removes only containers & volumes it named itself. From the checkout, run;
+      python3 -I -B Documentation/Build/hrconvert2-test-container.py --image=hrconvert2:test --earlier=zelon88/hrconvert2:v4.5.0
+      On an Ubuntu host add  --apparmor=hrconvert2-docker , the profile named above.
+  3e. From v4.5.1 a third lists every layer of the image & says whether any holds .git, .github
+      or a credential, & whether the web root holds the checkout's files & no others. From the
+      checkout, run;
+      python3 -I -B Documentation/Build/hrconvert2-test-layers.py --image=hrconvert2:test
+      Name the last release's as well, with --earlier, to see that it finds what it looks for.
 4. Run  'docker logs hrc2test'  to see anything the container printed on startup.
   4a. The entrypoint prefixes every line it writes with [entrypoint], so its own progress is
       distinguishable from the output of the core & of the web server.
@@ -193,11 +216,16 @@ NOTE ON THE OPTIONS THE SANDBOX NEEDS.
   They take Docker's filter on system calls & its AppArmor profile off the container, & leave its
   cover over /proc & /sys. Do not add  '--security-opt systempaths=unconfined',  which takes that off
   as well & is not needed.
-  A container started without them refuses documents, e-books, SVG, drawings, models, audio, video, subtitles &
-  streams, from v4.2.7, because each of their tools reads a file an upload names, & images,
-  OCR, traces & Strip Metadata, from v4.3.1, because ImageMagick, Tesseract & mat2 are never
-  run without a sandbox either. It runs every other conversion unprotected & logs a warning,
-  or refuses it too where --Require Sandbox On Docker-- is TRUE in config.php.
+  A CONTAINER STARTED WITHOUT THEM REFUSES EVERY CONVERSION & EVERY SCAN THAT RUNS A TOOL, from
+  v4.5.1. The page, the log & -v each say why & how to start the container, & keep the error's
+  number. That is the application working, so nothing here routes around it. MN-0027.
+  --Require Sandbox On Docker-- in config.php decides that, & ships TRUE. An image built with it
+  FALSE COMPROMISES THE HOST'S SECURITY wherever it is started without the options: a file
+  crafted to take over a converter runs with everything the application can reach, every user's
+  files, its settings & data, & the network. Most tools are refused there even then, documents,
+  e-books, SVG, drawings, models, audio, video, subtitles & streams among them, from v4.2.7,
+  & images, OCR, traces & Strip Metadata, from v4.3.1, because the sandbox profile of each
+  requires a sandbox. Until v4.5.1 it shipped FALSE.
   The options give the container no capability, & no process that converts or serves a user's
   file holds one.
   The README & INSTALLATION_INSTRUCTIONS.txt ask for the two. GitHub's own machines are Ubuntu's, so
@@ -236,17 +264,50 @@ NOTE ON THE GITHUB CONTAINER REGISTRY.
   3a. DOCKERHUB_USERNAME
   3b. DOCKERHUB_TOKEN
   3c. It needs no permission over GitHub packages & the publish job asks for none.
-4. A Docker container is disposable. A Docker user updates by pulling a new image, not by
-   running the built in updater. The updater exists for bare metal installations.
-5. Everything a container must keep across a replacement lives outside the image.
-  5a. The data location, which holds every session and both copies of the install secret.
-  5b. Resources/config.php.
-  5c. Confirm both are on a volume before telling anyone to pull a new image.
+4. A Docker container is disposable. A Docker user updates by pulling a new image & replacing the
+   container on the volume it had, not by running the built in updater. The updater exists for
+   bare metal installations.
+5. Everything a container must keep across a replacement is on the volume mounted at
+   /DATA/HRConvert2, from v4.5.1, & on no other.
+  5a. The settings, in Application/Resources/config.php. The entrypoint's -fp installs the image's
+      release into the volume, & keeps them as -u keeps a server's. Each setting is kept, a setting
+      the release adds is added at its default, & a list goes back to the new release's where -u
+      would put it back. The container's log names each of the last two. The image's own config.php
+      is used only where the volume holds none, so replacing a container never turns accounts off,
+      & never opens registration or anonymous visits, unless a file mounted as 5e says does.
+  5b. Every session, account, signed in user's file, installed workflow & log, & both copies of the
+      install secret, as they were.
+  5c. The same image started again on the volume changes nothing in config.php.
+  5d. Confirm the volume is a named one, or a folder of the host's, before telling anyone to pull a
+      new image. A container started without -v has a volume with no name, which the next one is not
+      given.
+  5e. A config.php mounted over the image's, at Resources/config.php in the web root, is the one used
+      where it sets anything otherwise than the image does, as it has been by every release. Each new
+      container is given it, & from v4.5.1 so is one that is started again once it was changed. Change
+      it on the host, because what is changed in the container alone is not what the next one is given.
+      What it replaces on the volume is kept there, in Engine, & the container's log names that & each
+      setting it holds that differs. Keep the file root's, & one no other account may write.
+      One that sets only what the image ships never replaces the volume's.
+      A new release may add settings, which the installation is given at their defaults & the log names.
+      Copy them into the file on the host.
+  5f. UNTIL v4.5.1 A REPLACED CONTAINER WAS GIVEN THE IMAGE'S SETTINGS, so a server whose accounts
+      were on came up without them & open to anyone. Purple_Team NCR-0098. After any replacement
+      before v4.5.1 check that config.php holds what was set, with
+      docker exec <container> php /var/www/html/HRProprietary/HRConvert2/convertCore.php --config --view
+      The administrator's own may be only in Last-Installed-Version on the volume, & the first start of
+      v4.5.1's image keeps it, as Engine/config-<date & time>.php there. The container's log names that
+      file & each setting it holds that differs from the one in force. Read it with
+      docker exec <container> cat /DATA/HRConvert2/Engine/config-<date & time>.php
+      & set again what is missing with --config.
+  5g. GOING BACK TO AN IMAGE OLDER THAN v4.5.1 resets the settings again. Take a copy of config.php first.
+  5h. A volume v4.5.0 or an older image filled keeps --Require Sandbox On Docker-- as its config.php
+      has it, which is FALSE unless it was changed. UPDATING in INSTALLATION_INSTRUCTIONS.txt says how to set it.
 6. An image built before v4.0.1 shipped the install secret it was built with, so every
    container started from it shares one secret. A data volume first filled by such an image
-   keeps that secret after the image is replaced. Images from v4.0.1 onward ship none, & each
-   container creates its own. Run this once in every container whose data location an older
-   image filled.
+   keeps that secret after the image is replaced. Images from v4.0.1 onward give a container none,
+   & each creates its own. From v4.5.1 no layer of an image holds one either. Until then a layer
+   below the last held the one its build made, which no container used. Run this once in every
+   container whose data location an image older than v4.0.1 filled.
   6a. 'docker exec <container> php /var/www/html/HRProprietary/HRConvert2/convertCore.php --rotate-secret -y'
   6b. Every session in that container ends, which is what rotating a secret is for.
 -----------------------------------------------------------------------------------

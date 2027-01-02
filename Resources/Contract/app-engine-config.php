@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v4.5.0.
+// / v4.5.1.
 // / This application's Engine settings, loaded after engineConfig.php, so anything it sets wins.
 // / A package ships a configuration with working defaults, & the thing being configured drops a file beside it that overrides what it needs, as Apache & PHP do.
 // / engineConfig.php belongs to the Engine & is replaced wholesale when a newer Engine arrives, while this file belongs to the application & survives that.
@@ -58,6 +58,42 @@ $EngineHelpProvider = 'applicationHelpInfo';
 // /   Returns the sandbox profiles this application's tools run under. The Engine asks for them as it starts, assembles
 // /   a sandbox from each & knows nothing about any tool named in them.
 $EngineSandboxProvider = 'getSandboxProfiles';
+
+// /   The errors that say one of those tools was refused for want of a sandbox, by the name of its profile, from HRConvert2 v4.5.1. They are the ones its
+// /   pipelines hand answerSandboxRefusal(). -v prints them where none can be built, & hrconvert2-test-refusals-cli.php holds each to the code.
+// /   They are no part of a profile, because a dependency is approved under its profile & no tool runs otherwise for them.
+$EngineSandboxRefusals = array(
+  'libreoffice' => array(2004),
+  'gxps' => array(2005),
+  'imagemagick' => array(8002, 37004, 46002),
+  'assimp' => array(9003),
+  'trimesh' => array(9003),
+  'blender' => array(9103, 9205),
+  'dia' => array(10001),
+  'ffmpeg' => array(11002, 12002, 21000, 22001, 37004, 41006),
+  'archive' => array(13006, 37004, 39001),
+  'tesseract' => array(15012),
+  'inkscape' => array(25002),
+  'resvg' => array(25002),
+  'openscad' => array(27007),
+  'calibre' => array(30002),
+  'poppler' => array(37004, 42005),
+  'mat2' => array(41006),
+  'dasel' => array(44002),
+  'yq' => array(44002),
+  'xelatex' => array(45002),
+  'potrace' => array(46002),
+  'msgconvert' => array(47002),
+  'pandoc' => array(48002),
+  'graphviz' => array(49002),
+  'clamav' => array(507),
+  'scancore' => array(508),
+  'generic' => array(39, 21001, 37004));
+
+// /   The profiles whose pipeline builds a sandbox of its own & refuses by itself where none can be built, whatever --Require Sandbox-- &
+// /   --Require Sandbox On Docker-- say, from HRConvert2 v4.5.1. The Scad pipeline always has, because an include names other files.
+// /   -v & the environment check name each beside the profiles that set RequireSandbox.
+$EngineOwnSandboxes = array('openscad');
 
 // /   The policies this application keeps on the host, beside the Engine's own sandbox profile, & the function that checks each.
 // /   A check accepts whether it may repair & returns a validity boolean & a status word, as verifySandboxPolicy() does.
@@ -163,7 +199,7 @@ $EngineAcceptedPipelines = array(
 // / libreOffice.php serves the Document & OCR pipelines alike, so neither of them owns it.
 // / archiveExtraction.php serves the Archive & Extractor pipelines alike, from v4.1.7, for the same reason.
 // / workFolder.php gives a conversion a folder of its own, & serves the Data, LaTeX & Trace pipelines alike, from v4.2.5, & the Model & ModelBlender
-// / pipelines. From v4.4.9 it serves the Archive, Extractor, Identify, Metadata, OCR, PDF, Preview & Scad pipelines as well.
+// / pipelines. From v4.4.9 it serves the Archive, Extractor, Identify, Metadata, OCR, PDF, Preview & Scad pipelines as well, & ScanCore from v4.5.1.
 // / ffmpegDemuxers.php names the demuxers FFMPEG & FFprobe may read with, & serves the Video, Audio, Subtitle, Stream & Identify pipelines alike, from v4.3.0, & the Metadata pipeline from v4.3.1.
 // / imageMagickDecoders.php names the decoder ImageMagick reads an image with, & serves the Image & OCR pipelines alike, from v4.3.0.
 // / blender.php builds the command Blender runs & reads a scene, & serves the ModelBlender & Preview pipelines alike, from v4.4.8.
@@ -262,8 +298,9 @@ $EngineManagedLocations = array(
 // / in the data location, & the hosted location loses only what is a copy of one of them.
 // / Whatever else shares the folder a release was unpacked into is never taken along & never
 // / removed. DATA is not one of them, because the web server serves it where it is.
+// / .dockerignore is one from HRConvert2 v4.5.1, so a container's web root does not keep the one its image was built with.
 // / See Documentation/ABOUT_MANAGED_LOCATIONS.txt.
-$EngineApplicationLayout = array('convertCore.php', 'index.html', 'README.md', 'LICENSE', 'Documentation', 'Resources', 'UI');
+$EngineApplicationLayout = array('convertCore.php', 'index.html', 'README.md', 'LICENSE', '.dockerignore', 'Documentation', 'Resources', 'UI');
 
 // / Paths inside an installation that no release of this application ships, by their path below it.
 // / -fp takes each one away as root, without following anything in it, once it has given the rest of the installation to root.
@@ -359,7 +396,7 @@ $EngineSettingNames = array(
   'UserLocation' => 'UserLoc',
   'ApplicationTitle' => 'ApplicationTitle',
   'ServerName' => 'URL',
-  // / The scanner pipelines read these by name from v4.3.1. Both keep their scratch work in the temporary folder.
+  // / The scanner pipelines read these by name from v4.3.1. Each makes a folder of its own in the temporary folder for every scan, ScanCore from v4.5.1, & takes it away after.
   'ScannerScratchFolder' => 'ConvertTempDir',
   'ScanCoreMemoryLimit' => 'ScanCoreMemoryLimit',
   'ScanCoreChunkSize' => 'ScanCoreChunkSize',

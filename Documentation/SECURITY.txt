@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 This application is designed to provide a web-interface for converting file formats on a server for users of any web browser without authentication.
 
 FILE INFORMATION ...
-v4.0.0.
+v4.5.1.
 This plain text file is the security policy. It says which releases receive security fixes, how to report a vulnerability & how a reporter is credited.
 
 HARDWARE REQUIREMENTS ...
@@ -80,8 +80,10 @@ A reporter who asks not to be named is not named.
 --The Security Model--
 
 The sandbox is the security boundary. Every dependency that parses an uploaded file is assumed to be exploitable.
-HRConvert2 runs its file converters inside a bubblewrap sandbox. A server that cannot build the sandbox refuses those conversions by default.
-In Docker, start the container with the two options INSTALLATION_INSTRUCTIONS.txt gives so it can build the sandbox. That guide says what they take away from Docker's own protection. Without them, most converters are refused & the rest run unprotected, with a warning.
+HRConvert2 runs its file converters inside a bubblewrap sandbox. A server or a container that cannot build the sandbox refuses every conversion & scan that runs a tool.
+In Docker, start the container with the two options INSTALLATION_INSTRUCTIONS.txt gives so it can build the sandbox. That guide says what they take away from Docker's own protection. A container started without them refuses, from v4.5.1, unless an older image filled its volume, as said below.
+An administrator who turns --Require Sandbox-- off, or --Require Sandbox On Docker-- in a container, compromises the host's security. A file crafted to take over a converter then runs with everything the application can reach, every user's files, its settings & data, & the network.
+A volume an image older than v4.5.1 filled keeps its own --Require Sandbox On Docker--, which is FALSE unless it was changed. So a container on it that cannot build the sandbox runs some tools without one, at that cost, until the setting is TRUE. INSTALLATION_INSTRUCTIONS.txt says how, under UPDATING.
 Sanitizers, filters & lint checks are convenience layers. They are never relied on as a boundary.
 A way past a convenience layer is still a vulnerability & is still credited, even when the sandbox contains it.
 

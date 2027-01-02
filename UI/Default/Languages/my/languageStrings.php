@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / FILE INFORMATION ...
-// / v3.8.3.
+// / v4.5.1.
 // / This file contains language specific GUI related text for performing file conversions.
 // /
 // / HARDWARE REQUIREMENTS ...
@@ -30,7 +30,7 @@
 $LanguageStringsLoaded = TRUE;
 // / The version of this language pack for compatibility checking.
 // / Compatibility check takes place in convertCore.php, buildGui() function.
-$LanguageVersion = 'v4.5.0';
+$LanguageVersion = 'v4.5.1';
 $LanguageVersion = ltrim($LanguageVersion, 'vV');
 // / Set the reading direction for text on the page.
 $GUIDirection = 'ltr';
@@ -702,6 +702,20 @@ $Gui2Text266 = '{file} သည် ဤဆာဗာက ပုံတစ်ပုံ�
 $Gui2Text267 = '{file} သည် ဤဆာဗာ ရယူနိုင်သော အရွယ်အစားထက် ပိုကြီးသောကြောင့် ၎င်း၏ ပထမပိုင်းကိုသာ သိမ်းထားသည်။';
 // / '{file} is no longer here or could not be used, so it was left out.'
 $Gui2Text268 = '{file} သည် ဤနေရာတွင် မရှိတော့သောကြောင့် သို့မဟုတ် အသုံးပြု၍ မရသောကြောင့် ချန်ထားခဲ့သည်။';
+// / What a step takes from an earlier one that passes its files on, as a scan does, & the words before the files a workflow ended over, from v4.5.1.
+// / 'the files step {step} passed on'
+$Gui2Text269 = 'အဆင့် {step} မှ ဆက်ပေးပို့ခဲ့သော ဖိုင်များ';
+// / 'Infected: '
+$Gui2Text270 = 'ဗိုင်းရပ်စ် ကူးစက်နေသည်: ';
+// / What a page says where this server could build no sandbox, from v4.5.1, in a container & anywhere else. {errors} is the number of each error its log has for it.
+// / README.md, Bubblewrap & what is in braces stay as they are.
+// / 'This server could not build the sandbox its tools run in, so this was refused. Its administrator must start the container as README.md says. Error {errors}.'
+$Gui2Text271 = 'ဤဆာဗာသည် ၎င်း၏ ကိရိယာများ လည်ပတ်ရန် sandbox ကို မတည်ဆောက်နိုင်ခဲ့သောကြောင့် ဤတောင်းဆိုမှုကို ငြင်းပယ်ခဲ့သည်။ စီမံခန့်ခွဲသူက README.md တွင် ဖော်ပြထားသည့်အတိုင်း container ကို စတင်ရပါမည်။ အမှား {errors}။';
+// / 'This server could not build the sandbox its tools run in, so this was refused. Its administrator must install or repair Bubblewrap as README.md says. Error {errors}.'
+$Gui2Text272 = 'ဤဆာဗာသည် ၎င်း၏ ကိရိယာများ လည်ပတ်ရန် sandbox ကို မတည်ဆောက်နိုင်ခဲ့သောကြောင့် ဤတောင်းဆိုမှုကို ငြင်းပယ်ခဲ့သည်။ စီမံခန့်ခွဲသူက README.md တွင် ဖော်ပြထားသည့်အတိုင်း Bubblewrap ကို ထည့်သွင်းရန် သို့မဟုတ် ပြုပြင်ရန် လိုအပ်သည်။ အမှား {errors}။';
+// / The words before the files no scanner gave an answer on, which a workflow went on without, from v4.5.1.
+// / 'Not scanned, so not passed on: '
+$Gui2Text273 = 'မစစ်ဆေးနိုင်ခဲ့သောကြောင့် ဆက်မပေးပို့ခဲ့: ';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

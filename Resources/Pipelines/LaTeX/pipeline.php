@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.1.7.
+// / v5.1.7ur.
 // / The LaTeX pipeline's converter. pipelineCore.php loads it only to dispatch a LaTeX conversion.
 // / Error block 45000 through 45005 belongs to this pipeline.
 // / XeLaTeX comes from verifiedToolPath().
@@ -80,10 +80,34 @@ function latexNeedsRerun($workFolder) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to put the document where TeX is to typeset it, from HRConvert2 v4.5.1.
+// / Accepts the staged document, the work folder & whether TeX has just run a first pass there, in that order. Returns whether it is ready to be typeset.
+// / Each pass is a run of its own, so it is given a new folder. After a first pass renewToolFolder() makes it, & what that pass wrote is carried into it,
+// / because a second pass reads the cross references & the contents the first wrote beside the PDF.
+// / TeX is set paranoid, so it writes no hidden file & makes no folder, & neither is carried. The document is copied again each time, so no pass typesets
+// / one another pass changed.
+function stageLaTeXPass($pathname, $workFolder, $passWasRun) {
+  // / Set variables.
+  global $DirSep, $EnableMemoryProtection;
+  $PassIsReady = FALSE;
+  $folderIsReady = TRUE;
+  $carriedNames = array();
+  $entryName = '';
+  if ($passWasRun) {
+    foreach ((array)@scandir($workFolder) as $entryName) if (is_string($entryName) && $entryName !== '' && $entryName[0] !== '.' && $entryName !== 'document.tex' && is_file($workFolder.$DirSep.$entryName)) $carriedNames[] = $entryName;
+    $folderIsReady = renewToolFolder($workFolder, $carriedNames); }
+  if ($folderIsReady) $PassIsReady = @copy((string)$pathname, $workFolder.$DirSep.'document.tex');
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $folderIsReady, $carriedNames, $entryName, $pathname, $workFolder, $passWasRun);
+  return $PassIsReady; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to typeset a LaTeX document into a PDF with XeLaTeX.
 // / The document is copied into a folder of the conversion's own & typeset there, so the auxiliary files & the log TeX writes beside the PDF
 // / never reach a user's folder, & only the PDF is moved out. runInWorkFolder() runs each pass there, & names the document by its name alone,
 // / because paranoid TeX refuses a document named by an absolute path. TeX writes all it has to say to its log, so what it prints is not kept.
+// / stageLaTeXPass() gives each pass, & each attempt, a new folder with the document in it, from HRConvert2 v4.5.1.
 // / TeX is a programming language, so a document is a program. It runs in the sandbox, & is set paranoid, with openin_any & openout_any, so it
 // / refuses a file named by an absolute path, a hidden file & a path above its folder, for reading & for writing, & with shell_escape off &
 // / -no-shell-escape, so it runs no command. The settings are passed with the command rather than kept in the xelatex sandbox profile, because
@@ -103,6 +127,7 @@ function typesetLaTeX($pathname, $newPathname, $extension) {
   $latexEnvironment = array();
   $exitStatus = -1;
   $stopper = $passNumber = $timeoutSeconds = 0;
+  $limitSetting = '';
   $sleepTime = $SleepTimer;
   // / Locate & verify XeLaTeX. A path is returned only when both succeeded.
   $latexBinary = verifiedToolPath('XeLaTeX');
@@ -112,10 +137,10 @@ function typesetLaTeX($pathname, $newPathname, $extension) {
     errorEntry('The installed XeLaTeX version is missing, unidentifiable, or too old!'.($toolStatus !== '' ? ' It is '.$toolStatus.($toolOutput !== '' ? ': '.$toolOutput : '.') : ''), 45001, FALSE); }
   else {
     // / The document is typeset as document.tex, so what TeX writes is named document & nothing a user named reaches a command.
-    list ($folderWasMade, $workFolder) = makeWorkFolder($pathname, 'latex');
+    list ($folderWasMade, $workFolder) = makeSessionWorkFolder('latex');
     $texPath = $workFolder.$DirSep.'document.tex';
     $pdfPath = $workFolder.$DirSep.'document.pdf';
-    if (!$folderWasMade or !@copy($pathname, $texPath)) {
+    if (!$folderWasMade or !stageLaTeXPass($pathname, $workFolder, FALSE)) {
       $ConversionErrors = TRUE;
       errorEntry('Could not stage '.basename((string)$pathname).' for typesetting!', 45004, FALSE); } }
   if (!$ConversionErrors) {
@@ -127,7 +152,7 @@ function typesetLaTeX($pathname, $newPathname, $extension) {
     list ($commandMayRun, $latexCommand) = sandboxCommand($latexCommand, $texPath, $pdfPath, FALSE, 'xelatex', '', $latexEnvironment);
     if (!$commandMayRun) {
       $ConversionErrors = TRUE;
-      errorEntry('Bubblewrap is missing or non functional, so this LaTeX document cannot be typeset in isolation!', 45002, FALSE); }
+      errorEntry('Bubblewrap is missing or non functional, so this LaTeX document cannot be typeset in isolation! '.answerSandboxRefusal(45002), 45002, FALSE); }
     else {
       if ($Verbose) logEntry('Typesetting a LaTeX document.');
       // / Attempt the typesetting, & stop at the first attempt that leaves a PDF. From v5.1.7 a converter that ran to its end
@@ -135,11 +160,12 @@ function typesetLaTeX($pathname, $newPathname, $extension) {
       // / A document that ran out of time is not attempted again, because it would run out of time again, & one TeX finished with an
       // / error or with no pages is not attempted again either, because TeX would stop at the same line.
       while (!$timedOut && !$texFinished && pipelineRetryIsDue($pdfPath, $stopper, $exitStatus)) {
-        // / If the last attempt failed, wait a moment before trying again.
+        // / If the last attempt failed, wait a moment before trying again. The folder is a new one by now, so the document is put in it.
         if ($stopper !== 0) sleep($sleepTime++);
+        if ($stopper !== 0 && !stageLaTeXPass($pathname, $workFolder, FALSE)) break;
         // / The first pass always runs, & the second only where the first wrote a PDF & asks for one.
         for ($passNumber = 1; $passNumber <= 2; $passNumber++) {
-          if ($passNumber === 2 && (!file_exists($pdfPath) or !latexNeedsRerun($workFolder))) break;
+          if ($passNumber === 2 && (!file_exists($pdfPath) or !latexNeedsRerun($workFolder) or !stageLaTeXPass($pathname, $workFolder, TRUE))) break;
           list ($exitStatus, $passOutput) = runInWorkFolder($latexCommand, $workFolder);
           // / TeX ends with a status other than 0 where it stopped, & a PDF it had begun is not the document, so it is removed.
           // / An exit status of 124 is the Engine's time limit reporting that it stopped TeX.
@@ -156,8 +182,8 @@ function typesetLaTeX($pathname, $newPathname, $extension) {
       if ($Verbose && $firstError !== '') logEntry('XeLaTeX stopped at the following: '.$Lol.'  '.$firstError);
       if ($timedOut) {
         $ConversionErrors = TRUE;
-        list (, $timeoutSeconds) = resolveConversionRuntime('xelatex');
-        errorEntry('The LaTeX typesetter was stopped after '.$timeoutSeconds.' seconds, as --Maximum Per Conversion Runtime-- allows!', 45005, FALSE); }
+        list ($timeoutSeconds, $limitSetting) = lastCommandLimit();
+        errorEntry('The LaTeX typesetter was stopped after '.$timeoutSeconds.' seconds, as '.$limitSetting.' allows!', 45005, FALSE); }
       else if (!file_exists($pdfPath)) {
         $ConversionErrors = TRUE;
         errorEntry('The LaTeX typesetter produced no PDF after '.$stopper.' attempt(s)!'.($firstError !== '' ? ' '.$firstError : ''), 45000, FALSE); }
@@ -177,7 +203,7 @@ function typesetLaTeX($pathname, $newPathname, $extension) {
       if ($pdfWasPlaced && file_exists($newPathname)) $ConversionSuccess = TRUE; } }
   if ($folderWasMade) removeWorkFolder($workFolder);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $commandMayRun, $folderWasMade, $pdfWasPlaced, $pdfIsUsable, $timedOut, $texFinished, $latexBinary, $workFolder, $texPath, $pdfPath, $latexCommand, $toolStatus, $toolOutput, $firstError, $passOutput, $outputNotice, $copyNotice, $latexEnvironment, $exitStatus, $stopper, $passNumber, $sleepTime, $timeoutSeconds, $pathname);
+  purgeSensitiveMemory($EnableMemoryProtection, $commandMayRun, $folderWasMade, $pdfWasPlaced, $pdfIsUsable, $timedOut, $texFinished, $latexBinary, $workFolder, $texPath, $pdfPath, $latexCommand, $toolStatus, $toolOutput, $firstError, $passOutput, $outputNotice, $copyNotice, $latexEnvironment, $exitStatus, $stopper, $passNumber, $sleepTime, $timeoutSeconds, $limitSetting, $pathname);
   return array($ConversionSuccess, $ConversionErrors, $newPathname, $extension, $OutputFilename, $WorkerPID); }
 // / -----------------------------------------------------------------------------------
 

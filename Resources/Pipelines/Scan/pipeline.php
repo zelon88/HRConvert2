@@ -22,7 +22,7 @@
 // / A pipeline never prints. See contract 6.
 // / It is dispatched by runOperationPipeline('Scan'), never through convert().
 // / Until v4.1.6 this was userVirusScan() & its helpers in convertCore.php, & every error number they raised came with them.
-// / Each scanner keeps a log in the session's folder, & the report joins them in the session's temporary folder.
+// / Each scanner keeps a log, which is placed in the session's folder once it is whole, & the report joins them in the session's temporary folder.
 // / Their paths are worked out here from the session's folders, & each helper is handed the path it writes.
 // / verifyFile() is the Engine's.
 // / See Documentation/ABOUT_PIPELINE_COMPONENTS.txt for the contracts this file obeys.
@@ -98,27 +98,58 @@ function readScanLog($logPath) {
 // / Accepts the scan type, which is clamav, scancore or all, & the paths of the ClamAV & ScanCore logs, in that order.
 // / Returns TRUE when every log the scan needs was started.
 // / A scan with every scanner resets both logs, so its report carries no earlier scan's lines.
+// / A log is written in a folder of the scan's own, from HRConvert2 v4.5.1, & takes its name in the session once the scan is over, as
+// / placeScanLogs() says. The one an earlier scan placed there goes first, as it always has.
 function verifyUserVirusLogs($type, $clamLogPath, $scanCoreLogPath) {
   // / Set variables.
-  global $Time, $SesHash3, $Lol, $EnableMemoryProtection;
-  $LogsExist = $staleIsGone = $logWasBegun = FALSE;
+  global $Time, $SesHash3, $Lol, $ConvertDir, $EnableMemoryProtection;
+  $LogsExist = $earlierIsGone = $staleIsGone = $logWasBegun = FALSE;
+  $removalNotice = '';
   // / Begin the User ClamAV Virus Log file if needed.
   if ($type === 'clamav' or $type === 'all') {
+    list ($earlierIsGone, $removalNotice) = removeFileWithoutFollowing($ConvertDir.basename((string)$clamLogPath));
     list ($staleIsGone, $logWasBegun) = beginScanLog($clamLogPath, 'Op-Act, '.$Time.', '.$SesHash3.': Created a User Clam Log File.'.$Lol);
     // / Make sure that a stale file was deleted if required or creating a new one will cause problems.
-    if (!$staleIsGone) errorEntry('Could not delete stale file '.$clamLogPath.'!', 16000, TRUE);
+    if (!$earlierIsGone or !$staleIsGone) errorEntry('Could not delete stale file '.$clamLogPath.'!', 16000, TRUE);
     else if (!$logWasBegun) errorEntry('Could not create a file at '.$clamLogPath.'!', 16001, TRUE);
     else $LogsExist = TRUE; }
   // / Begin the User ScanCore Virus Log file if needed.
   if ($type === 'scancore' or $type === 'all') {
+    list ($earlierIsGone, $removalNotice) = removeFileWithoutFollowing($ConvertDir.basename((string)$scanCoreLogPath));
     list ($staleIsGone, $logWasBegun) = beginScanLog($scanCoreLogPath, 'Op-Act, '.$Time.', '.$SesHash3.': Created a User ScanCore Log File.'.$Lol);
     // / Make sure that a stale file was deleted if required or creating a new one will cause problems.
-    if (!$staleIsGone) errorEntry('Could not delete stale file '.$scanCoreLogPath.'!', 16002, TRUE);
+    if (!$earlierIsGone or !$staleIsGone) errorEntry('Could not delete stale file '.$scanCoreLogPath.'!', 16002, TRUE);
     else if (!$logWasBegun) errorEntry('Could not create a file at '.$scanCoreLogPath.'!', 16003, TRUE);
     else $LogsExist = TRUE; }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $staleIsGone, $logWasBegun, $type, $clamLogPath, $scanCoreLogPath);
+  purgeSensitiveMemory($EnableMemoryProtection, $earlierIsGone, $staleIsGone, $logWasBegun, $removalNotice, $type, $clamLogPath, $scanCoreLogPath);
   return $LogsExist; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to place each scanner's log in the session once a scan is over, from HRConvert2 v4.5.1.
+// / Accepts the scan type, which is clamav, scancore or all, & the paths of the ClamAV & ScanCore logs, in that order.
+// / Returns TRUE when every log the scan wrote was placed. The report is made of them first, because placing one moves it.
+// / Until v4.5.1 each was written in the session, so a user's list showed a log that was still being written.
+function placeScanLogs($type, $clamLogPath, $scanCoreLogPath) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $LogsWerePlaced = TRUE;
+  $logPath = $placedName = '';
+  $logPaths = array();
+  $logWasPlaced = $nameWasRefused = FALSE;
+  if ($type === 'clamav' or $type === 'all') $logPaths[] = (string)$clamLogPath;
+  if ($type === 'scancore' or $type === 'all') $logPaths[] = (string)$scanCoreLogPath;
+  foreach ($logPaths as $logPath) {
+    // / The values before them are shredded first, as redeclare() would, because a list() cannot pass through redeclare().
+    purgeSensitiveMemory($EnableMemoryProtection, $logWasPlaced, $placedName, $nameWasRefused);
+    list ($logWasPlaced, $placedName, $nameWasRefused) = placeSessionFile($logPath, basename($logPath));
+    if (!$logWasPlaced) {
+      $LogsWerePlaced = FALSE;
+      warningEntry('The scanner\'s log '.basename($logPath).' could not be placed in the session. The report a user reads holds what it says.'); } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $logPath, $placedName, $logPaths, $logWasPlaced, $nameWasRefused, $type, $clamLogPath, $scanCoreLogPath);
+  return $LogsWerePlaced; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -141,23 +172,33 @@ function userVirusLogEntry($Entry, $logPath) {
 // / Accepts the files to scan, the scanner's name as runVirusScan knows it, the name a user reads
 // / & the path of that scanner's log, in that order.
 // / Returns whether any file was given a verdict, whether anything went wrong, whether any
-// / file was found infected, the files found suspicious, the files found infected & the files not scanned in full, in that order.
+// / file was found infected, the files found suspicious, the files found infected, the files the scanner could not read in full, the files it reached a
+// / verdict on, the files it gave no answer on & why it ended before its last file, in that order. The last three are from HRConvert2 v4.5.1.
 // / Every scan goes through runVirusScan, the dispatcher that uploads, fetched files & the OCR pipeline already use.
 // / The user is told a verdict for each of their own files, which is infected, suspicious, not scanned in full, clean or not scanned.
 // / Suspicious is ScanCore's word for a match that is not a hash, from v4.2.3, & a suspicious file is not an infected one.
-// / Incomplete is ScanCore's word for a file it could not read all of, such as an encrypted archive, & such a file is not known to be clean.
+// / Incomplete is a scanner's own word for a file it could not read all of, such as an encrypted archive, & such a file is not known to be clean.
 // / Under each verdict is what the scanner said about the file, where it says it for a user, as ScanCore does from v4.2.3.
 // / ScanCore names what it matched & what a file may contain, executable code or a file or URL handler, & each line names the file as the user does.
 // / Until v4.2.3 everything a scanner said was counted for the administrator's log & discarded, so a suspicious file read as clean.
 // / Each file is judged on its own.
 // / A file the scanner gave no verdict is reported as one that was not scanned, with the reason, from HRConvert2 v4.5.0, & never as clean.
+// / One the scanner gave no answer on, because it failed or was stopped for its time, was not scanned, & is returned apart from one it could not read in full, from
+// / HRConvert2 v4.5.1, so a user is told of it outside the report & nothing that comes after the scan is given it.
+// / One ClamAV stopped reading at a limit of its own was read in part, so it is reported as not scanned in full, with the limit, from HRConvert2
+// / v4.5.1. Until then the report said that no verdict was reached, as it does of one no scanner could read any of.
+// / A scanner that failed after it named a threat has still named one, from HRConvert2 v4.5.1. Until then such a file was reported as not scanned.
+// / Each file is a scan of its own, & runVirusScan() gives each a scan's time, from HRConvert2 v4.5.1. Until then a group was held to the running
+// / time of one conversion, & one that took longer was ended with its workflow. Purple_Team NCR-0094.
+// / A workflow that was asked to stop, or has run too long, ends the scan before its next file, & the report says so. Why is stopped or runtime.
 function userScanWithScanner($FilesToScan, $scannerName, $scannerLabel, $logPath) {
   // / Set variables.
   global $Verbose, $ConvertDir, $EnableMemoryProtection;
   $OperationSuccessful = $OperationErrors = $UserVirusFound = FALSE;
-  $SuspiciousFiles = $InfectedFiles = $IncompleteFiles = array();
+  $SuspiciousFiles = $InfectedFiles = $IncompleteFiles = $JudgedFiles = $UnansweredFiles = array();
+  $EndReason = '';
   $userFilename = $userExtension = $clean = $copy = $variableIsSanitized = $fileIsVerified = FALSE;
-  $scanCompleted = $threatWasFound = FALSE;
+  $scanCompleted = $threatWasFound = $wasReadInPart = FALSE;
   $skip = TRUE;
   $scanFindings = $scanVerdicts = $scannerLines = array();
   $file = $txt = $scannerUsed = $pathname = $oldPathname = $oldExtension = $newPathname = $verifiedFilename = $fileVerdict = $scannerLine = '';
@@ -170,6 +211,14 @@ function userScanWithScanner($FilesToScan, $scannerName, $scannerLabel, $logPath
   if ($Verbose) logEntry($txt);
   if (!is_array($FilesToScan)) $FilesToScan = array($FilesToScan);
   foreach ($FilesToScan as $file) {
+    // / A user who stops a workflow, or an administrator who limits one, does not wait for every file of a group.
+    if (function_exists('workflowMustEnd')) redeclare($EndReason, workflowMustEnd());
+    if ($EndReason !== '') {
+      $OperationErrors = TRUE;
+      redeclare($txt, 'The scan ended before '.printableText((string)$file, TRUE).', because the workflow '.($EndReason === 'stopped' ? 'was asked to stop.' : 'had run as long as one may.'));
+      logEntry($txt);
+      userVirusLogEntry($txt, $logPath);
+      break; }
     list ($file, $variableIsSanitized) = sanitize($file, TRUE);
     if (!$variableIsSanitized or !is_string($file) or $file === '' or $file === '.' or $file === '..' or $file === 'index.html') {
       $OperationErrors = TRUE;
@@ -179,6 +228,7 @@ function userScanWithScanner($FilesToScan, $scannerName, $scannerLabel, $logPath
     list ($fileIsVerified, $pathname, $oldPathname, $oldExtension, $newPathname, $verifiedFilename) = verifyFile($file, $userFilename, $userExtension, $clean, $copy, $skip);
     if (!$fileIsVerified) {
       $OperationErrors = TRUE;
+      $UnansweredFiles[] = $file;
       errorEntry('Could not verify the input file.', $verifyError, FALSE);
       continue; }
     $txt = 'Scanning '.$file.'.';
@@ -190,9 +240,12 @@ function userScanWithScanner($FilesToScan, $scannerName, $scannerLabel, $logPath
     // / A file the scanner gave no verdict has none here, from HRConvert2 v4.5.0, & is reported below as one that was not scanned.
     redeclare($fileVerdict, $threatWasFound ? 'infected' : (string)($scanVerdicts[$ConvertDir.$file]['Verdict'] ?? ''));
     redeclare($scannerLines, (isset($scanVerdicts[$ConvertDir.$file]['Lines']) && is_array($scanVerdicts[$ConvertDir.$file]['Lines'])) ? $scanVerdicts[$ConvertDir.$file]['Lines'] : array());
+    redeclare($wasReadInPart, ($fileVerdict === 'incomplete' && ($scanVerdicts[$ConvertDir.$file]['ReadInPart'] ?? FALSE) === TRUE));
+    if (($scanCompleted or $wasReadInPart) && $fileVerdict !== '') $JudgedFiles[] = $file;
     // / A scan that did not finish is not a clean result & is never reported as one.
-    if (!$scanCompleted) {
-      $OperationErrors = TRUE;
+    if (!$scanCompleted) $OperationErrors = TRUE;
+    if (!$scanCompleted && !$wasReadInPart && $fileVerdict !== 'infected') {
+      $UnansweredFiles[] = $file;
       warningEntry($scannerLabel.' could not scan '.$file.' for a user.');
       userVirusLogEntry($file.' could not be scanned. No verdict was reached.', $logPath); }
     else if ($fileVerdict === 'infected') {
@@ -221,18 +274,19 @@ function userScanWithScanner($FilesToScan, $scannerName, $scannerLabel, $logPath
     // / Purple_Team NCR-0075.
     else {
       $OperationErrors = TRUE;
+      $UnansweredFiles[] = $file;
       clearstatcache(TRUE, $ConvertDir.$file);
       redeclare($txt, $file.' was not scanned, because '.(file_exists($ConvertDir.$file) ? $scannerLabel.' gave no verdict on it.' : 'it is no longer in this session.'));
       warningEntry('A user asked for a scan of a file & no verdict was reached. '.$txt);
       userVirusLogEntry($txt, $logPath); }
-    if ($scanCompleted) foreach ($scannerLines as $scannerLine) userVirusLogEntry($scannerLine, $logPath); }
-  // / A scan that gave no file a verdict does not get to end with the word Complete.
-  $txt = $OperationSuccessful ? $scannerLabel.' Virus Scan Complete.' : $scannerLabel.' Virus Scan DID NOT RUN.';
+    if ($scanCompleted or $wasReadInPart or $fileVerdict === 'infected') foreach ($scannerLines as $scannerLine) userVirusLogEntry($scannerLine, $logPath); }
+  // / A scan that gave no file a verdict does not get to end with the word Complete, nor does one that ended before its last file.
+  $txt = $scannerLabel.' Virus Scan '.(!$OperationSuccessful ? 'DID NOT RUN.' : (($EndReason !== '') ? 'DID NOT FINISH.' : 'Complete.'));
   if ($Verbose) logEntry($txt);
   userVirusLogEntry($txt, $logPath);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $userFilename, $userExtension, $clean, $copy, $variableIsSanitized, $fileIsVerified, $scanCompleted, $threatWasFound, $skip, $scanFindings, $scanVerdicts, $scannerLines, $file, $txt, $scannerUsed, $pathname, $oldPathname, $oldExtension, $newPathname, $verifiedFilename, $fileVerdict, $scannerLine, $sanitizeError, $verifyError, $scannerName, $scannerLabel, $logPath);
-  return array($OperationSuccessful, $OperationErrors, $UserVirusFound, $SuspiciousFiles, $InfectedFiles, $IncompleteFiles); }
+  purgeSensitiveMemory($EnableMemoryProtection, $userFilename, $userExtension, $clean, $copy, $variableIsSanitized, $fileIsVerified, $scanCompleted, $threatWasFound, $wasReadInPart, $skip, $scanFindings, $scanVerdicts, $scannerLines, $file, $txt, $scannerUsed, $pathname, $oldPathname, $oldExtension, $newPathname, $verifiedFilename, $fileVerdict, $scannerLine, $sanitizeError, $verifyError, $scannerName, $scannerLabel, $logPath);
+  return array($OperationSuccessful, $OperationErrors, $UserVirusFound, $SuspiciousFiles, $InfectedFiles, $IncompleteFiles, $JudgedFiles, $UnansweredFiles, $EndReason); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -327,19 +381,25 @@ function consolidateLogs($type, $clamLogPath, $scanCoreLogPath, $reportPath) {
 // / What it found holds Threat, which is TRUE when any file was found infected, Report, the report's path, & ReportName, its name.
 // / It holds Suspicious too, from v4.2.3, the files a scanner found suspicious & no scanner found infected, & Incomplete, the files a scanner
 // / could not read in full that no scanner found infected or suspicious.
+// / It holds Infected as well, the files any scanner found infected, Passed, the files at least one scanner reached a verdict on & none found infected, in
+// / the order they were handed over, & Ended, stopped or runtime where a workflow ended the scan before its last file, from HRConvert2 v4.5.1.
+// / It holds NotScanned as well, from HRConvert2 v4.5.1, the files no scanner gave an answer on. Nothing is known of one, so it is not in Passed, & it is not in Incomplete,
+// / which is what a scanner says of a file it could not read all of. One a scanner answered on & another failed on is judged by the answer, & the report names the failure.
 // / A detection from either scanner is a detection.
 // / Each scanner reports into its own variable & the user is given the OR of them, because the two carry different definitions, which is the reason for offering both.
 // / Each scanner is run once, over the whole list, because a virus scan draws on a resource budget & runs under a ceiling.
 // / A report name that is not a plain name is replaced by the one HRConvert2 has always used, with a warning, rather than written somewhere else.
 function scanSelection($FilesToScan, $UserFilename, $UserExtension, $Method) {
   // / Set variables.
-  global $ConvertDir, $ConvertTempDir, $EnableMemoryProtection;
+  global $DirSep, $ConvertTempDir, $EnableMemoryProtection;
   $ScanComplete = $ScanErrors = FALSE;
-  $ScanFindings = array('Threat' => FALSE, 'Report' => '', 'ReportName' => '', 'Suspicious' => array(), 'Incomplete' => array());
+  $ScanFindings = array('Threat' => FALSE, 'Report' => '', 'ReportName' => '', 'Suspicious' => array(), 'Incomplete' => array(), 'Infected' => array(), 'Passed' => array(), 'NotScanned' => array(), 'Ended' => '');
   $clamSuspicious = $scanCoreSuspicious = $clamInfected = $scanCoreInfected = $clamIncomplete = $scanCoreIncomplete = $suspiciousFiles = array();
-  $scan1Complete = $scan1Errors = $scan2Complete = $scan2Errors = $logsExist = $reportExists = $reportErrors = $nameIsSanitized = FALSE;
+  $clamJudged = $scanCoreJudged = $clamUnanswered = $scanCoreUnanswered = $infectedFiles = $judgedFiles = array();
+  $clamEnded = $scanCoreEnded = '';
+  $scan1Complete = $scan1Errors = $scan2Complete = $scan2Errors = $logsExist = $logsWerePlaced = $reportExists = $reportErrors = $nameIsSanitized = $folderWasMade = FALSE;
   $clamVirusFound = $scanCoreVirusFound = $virusWasFound = $clamIsInstalled = $scanCoreIsInstalled = FALSE;
-  $type = $reportName = $clamLogPath = $scanCoreLogPath = $reportPath = '';
+  $type = $reportName = $logFolder = $clamLogPath = $scanCoreLogPath = $reportPath = '';
   $defaultReportName = 'User_Consolidated_Virus_Scan_Report.txt';
   // / Check that the scan type is valid.
   $type = strtolower((string)$Method);
@@ -356,31 +416,40 @@ function scanSelection($FilesToScan, $UserFilename, $UserExtension, $Method) {
   if (!$nameIsSanitized or !is_string($reportName) or $reportName === '' or $reportName !== (string)$UserFilename or strtolower(substr($reportName, -4)) !== '.txt') {
     warningEntry('A scan was asked to write a report under a name that is not a plain text file\'s name, so it was written as '.$defaultReportName.'.');
     redeclare($reportName, $defaultReportName); }
-  $clamLogPath = $ConvertDir.'User_ClamScan_Virus_Scan_Report.txt';
-  $scanCoreLogPath = $ConvertDir.'User_ScanCore_Virus_Scan_Report.txt';
+  // / Each log is written in a folder beside the session's, from HRConvert2 v4.5.1. Where there is none a log cannot be begun, & the scan says so.
+  list ($folderWasMade, $logFolder) = makeToolFolder('', 'scan');
+  $clamLogPath = $logFolder.$DirSep.'User_ClamScan_Virus_Scan_Report.txt';
+  $scanCoreLogPath = $logFolder.$DirSep.'User_ScanCore_Virus_Scan_Report.txt';
   $reportPath = $ConvertTempDir.$reportName;
   // / Make sure the input files are formatted into an array.
   if (!is_array($FilesToScan)) $FilesToScan = array($FilesToScan);
   $logsExist = verifyUserVirusLogs($type, $clamLogPath, $scanCoreLogPath);
   if ($type === 'clamav' or $type === 'all') {
-    list ($scan1Complete, $scan1Errors, $clamVirusFound, $clamSuspicious, $clamInfected, $clamIncomplete) = userScanWithScanner($FilesToScan, 'clamav', 'ClamAV', $clamLogPath);
+    list ($scan1Complete, $scan1Errors, $clamVirusFound, $clamSuspicious, $clamInfected, $clamIncomplete, $clamJudged, $clamUnanswered, $clamEnded) = userScanWithScanner($FilesToScan, 'clamav', 'ClamAV', $clamLogPath);
     if ($clamVirusFound) $virusWasFound = TRUE; }
   if ($type === 'scancore' or $type === 'all') {
-    list ($scan2Complete, $scan2Errors, $scanCoreVirusFound, $scanCoreSuspicious, $scanCoreInfected, $scanCoreIncomplete) = userScanWithScanner($FilesToScan, 'scancore', 'ScanCore', $scanCoreLogPath);
+    list ($scan2Complete, $scan2Errors, $scanCoreVirusFound, $scanCoreSuspicious, $scanCoreInfected, $scanCoreIncomplete, $scanCoreJudged, $scanCoreUnanswered, $scanCoreEnded) = userScanWithScanner($FilesToScan, 'scancore', 'ScanCore', $scanCoreLogPath);
     if ($scanCoreVirusFound) $virusWasFound = TRUE; }
   // / Check the results of the virus scan for failures or errors.
   list ($ScanComplete, $ScanErrors) = checkUserVirusScanResults($type, $scan1Complete, $scan1Errors, $scan2Complete, $scan2Errors);
   // / Gather each scanner's log into the report the user reads.
   list ($reportExists, $reportErrors) = consolidateLogs($type, $clamLogPath, $scanCoreLogPath, $reportPath);
+  $logsWerePlaced = placeScanLogs($type, $clamLogPath, $scanCoreLogPath);
+  if ($folderWasMade) removeToolFolder($logFolder);
   // / Verify that all operations are complete.
   if ($ScanErrors or $reportErrors) $ScanErrors = TRUE;
   if (!$reportExists) $ScanComplete = FALSE;
   // / A file is named under the strongest verdict any scanner gave it, so one found infected is neither suspicious nor incomplete, & one found suspicious is not incomplete.
-  $suspiciousFiles = array_values(array_diff(array_unique(array_merge((array)$clamSuspicious, (array)$scanCoreSuspicious)), (array)$clamInfected, (array)$scanCoreInfected));
+  $infectedFiles = array_values(array_unique(array_merge((array)$clamInfected, (array)$scanCoreInfected)));
+  $judgedFiles = array_values(array_unique(array_merge((array)$clamJudged, (array)$scanCoreJudged)));
+  $suspiciousFiles = array_values(array_diff(array_unique(array_merge((array)$clamSuspicious, (array)$scanCoreSuspicious)), $infectedFiles));
   $ScanFindings = array('Threat' => $virusWasFound, 'Report' => $reportExists ? $reportPath : '', 'ReportName' => $reportExists ? $reportName : '', 'Suspicious' => $suspiciousFiles,
-    'Incomplete' => array_values(array_diff(array_unique(array_merge((array)$clamIncomplete, (array)$scanCoreIncomplete)), (array)$clamInfected, (array)$scanCoreInfected, $suspiciousFiles)));
+    'Incomplete' => array_values(array_diff(array_unique(array_merge((array)$clamIncomplete, (array)$scanCoreIncomplete)), $infectedFiles, $suspiciousFiles)),
+    'Infected' => $infectedFiles, 'Passed' => array_values(array_diff(array_intersect(array_filter($FilesToScan, 'is_string'), $judgedFiles), $infectedFiles)),
+    'NotScanned' => array_values(array_diff(array_unique(array_merge((array)$clamUnanswered, (array)$scanCoreUnanswered)), $judgedFiles, $infectedFiles)),
+    'Ended' => ($clamEnded !== '') ? $clamEnded : $scanCoreEnded);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $clamSuspicious, $scanCoreSuspicious, $clamInfected, $scanCoreInfected, $clamIncomplete, $scanCoreIncomplete, $suspiciousFiles, $scan1Complete, $scan1Errors, $scan2Complete, $scan2Errors, $logsExist, $reportExists, $reportErrors, $nameIsSanitized, $clamVirusFound, $scanCoreVirusFound, $virusWasFound, $clamIsInstalled, $scanCoreIsInstalled, $type, $reportName, $clamLogPath, $scanCoreLogPath, $reportPath, $defaultReportName, $FilesToScan, $UserFilename, $UserExtension, $Method);
+  purgeSensitiveMemory($EnableMemoryProtection, $clamSuspicious, $scanCoreSuspicious, $clamInfected, $scanCoreInfected, $clamIncomplete, $scanCoreIncomplete, $suspiciousFiles, $clamJudged, $scanCoreJudged, $clamUnanswered, $scanCoreUnanswered, $infectedFiles, $judgedFiles, $clamEnded, $scanCoreEnded, $scan1Complete, $scan1Errors, $scan2Complete, $scan2Errors, $logsExist, $logsWerePlaced, $folderWasMade, $logFolder, $reportExists, $reportErrors, $nameIsSanitized, $clamVirusFound, $scanCoreVirusFound, $virusWasFound, $clamIsInstalled, $scanCoreIsInstalled, $type, $reportName, $clamLogPath, $scanCoreLogPath, $reportPath, $defaultReportName, $FilesToScan, $UserFilename, $UserExtension, $Method);
   return array($ScanComplete, $ScanErrors, $ScanFindings); }
 // / -----------------------------------------------------------------------------------
 ?>

@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 The HRProprietary Engine provides a coherent application environment. It is bundled with an application rather than installed beside one.
 
 FILE INFORMATION ...
-v3.8.9.
+v3.8.9ur.
 This plain text file is the contract between an application and the Engine it bundles.
 
 HARDWARE REQUIREMENTS ...
@@ -509,7 +509,9 @@ STRICT CONTRACT MODE REQUIRES SIX VALUES, FROM v4.3.4.
   $EngineManagedLocations    Every location -fp creates, owns & holds.
   $EngineApplicationLayout   What the installer copies.
   $EnginePinSources          Where --build --pins reads each of the application's pins.
-  $EngineSettingDefaults     The title, the folders & the update source.
+  $EngineSettingDefaults     The title, the folders & the update source. From HRConvert2 v4.5.1 give each as one string of
+                             PHP on its own, as HRConvert2 does, because the kernel reads them there, without running
+                             them, to tell a config.php an administrator changed & mounted from the release's own.
 Two applications left on the default name collide on one host, because every unit & profile is
 named from it. strictContractNames() in engine.php lists the six, so no contract can shorten the
 list. A value is set where a line of the contract begins by assigning it, unindented. The text
@@ -581,6 +583,26 @@ sandboxCommand() refuses such a profile wherever no sandbox can be built, whatev
 sandboxRequiredProfiles() names every such profile for -v & the operating environment check. It is
 for a tool that reads a file an upload names by its path, which no setting accepts as it accepts the
 risk of a tool's own bugs.
+A pipeline that builds a sandbox of its own refuses by itself. The application names its profile in
+$EngineOwnSandboxes, from HRConvert2 v4.5.1, & sandboxRequiredProfiles() names it with the others.
+HRConvert2 names openscad.
+
+THE CONTRACT NAMES THE ERRORS EACH TOOL IS REFUSED WITH, FROM HRConvert2 v4.5.1.
+$EngineSandboxRefusals holds a list for each sandbox profile, by its name. Each number in it is the error
+a pipeline raises where sandboxCommand() lets that tool not run for want of a sandbox.
+sandboxRefusalNumbers() gathers them, & -v prints them beside Sandbox required, so an administrator who
+reads one on a page or in the log finds it beside its cause. A tool whose profile is not listed is refused
+all the same, & -v names no error for it. They are no field of the profile, because a dependency is
+approved under its profile, & no tool runs otherwise for them.
+WHAT SAYS SO NAMES ONE FIX. describeSandboxFix() gives the sentence: in a container, to start it as the
+application's README.md says, & anywhere else to install or repair Bubblewrap. A pipeline ends the error
+it raises there with answerSandboxRefusal(NUMBER), which gives that sentence & keeps the number, & the
+entry point hands every number kept to its page with takeSandboxRefusals(). So a refusal reads the same
+on the command line, in the log & on the page, & no pipeline writes the sentence itself. None of them
+names a setting. Each error's entry in ERROR_DESCRIPTIONS.txt says whether --Require Sandbox-- or
+--Require Sandbox On Docker-- releases what was refused, & what that exposes. Purple_Team MN-0027.
+sandboxWasRefused() says whether the last command sandboxCommand() was handed was refused for that, for a
+caller whose error has other causes.
 The kit's Example sets it on its libreoffice, calibre, inkscape, resvg, dia & ffmpeg profiles, & from v5.1.7
 on its assimp, trimesh, blender, gxps, imagemagick, tesseract & mat2 profiles, as HRConvert2 v4.4.8 does.
 The application sets its own globals once the Engine has started. A web request is then admitted by

@@ -21,6 +21,8 @@
 //      writes there only through mustBeInstallFolder(), & only inside contained-install.sh.
 //   8. It copies the application there, runs it, serves it on the loopback & asks it for a page, from v5.1.8, & says what an answer's headers
 //      lack of Documentation/Build/engine-headers.txt. From v5.2.1 it has the kernel issue a pair of tokens, for a suite that asks for no page.
+//   9. It lifts what gives each run of a tool a folder of its own, from HRConvert2 v4.5.1, with liftToolFolders(), for a suite that runs a pipeline or
+//      sandboxCommand() by itself. What asks the listener for a command's time is lifted by liftBudgetRequests(), & what holds a folder by liftFolderHolds().
 //
 // What it does not have: a function that removes a file or a folder. No suite needs one. A suite makes
 // new names & removes nothing, & what it made is memory that is gone when the contained run ends.
@@ -302,6 +304,45 @@ function liftFunctionsInto($namespaceName, $sourceFile, $functionNames, $expecte
     eval(($namespaceName === '' ? '' : 'namespace '.$namespaceName.'; ').$text);
     if (!function_exists($definedName)) testStop('The function '.$functionName.' could not be lifted out of '.$sourceFile.'.'); } }
 
+// Lifts what asks the listener for the time a command may take, from HRConvert2 v4.5.1, beside everything else, so whatever is lifted into any namespace calls the
+// tree's own. limitCommand(), what runs a command, renewToolFolder(), verifyFile() & placeSessionFile() each ask, & where no budget is held nobody is asked. A suite
+// lifts purgeSensitiveMemory() first. It may be asked for more than once, & a tree from before them has none.
+function liftBudgetRequests($treePath) {
+  $engineFile = $treePath.'/Resources/Engine/engine.php';
+  foreach (functionsHeld($engineFile, array('describeRuntimeLimit', 'lastCommandLimit', 'renewOperationBudget', 'budgetCommandRuntime', 'renewCommandTime', 'copyingRuntime')) as $functionName) if (!function_exists($functionName)) liftFunctions($engineFile, array($functionName), array());
+  return function_exists('renewOperationBudget'); }
+
+// Lifts what holds a folder for as long as something works in it, from HRConvert2 v4.5.1, beside everything else. A suite lifts purgeSensitiveMemory() & redeclare() first.
+// It may be asked for more than once, & a tree from before them has none, as liftBudgetRequests() says.
+function liftFolderHolds($treePath) {
+  $engineFile = $treePath.'/Resources/Engine/engine.php';
+  foreach (functionsHeld($engineFile, array('folderHoldPath', 'lockFolderHold', 'holdFolder', 'letGoOfFolder', 'openFolderTree')) as $functionName) if (!function_exists($functionName)) liftFunctions($engineFile, array($functionName), array('unlink', 'rename'));
+  return function_exists('holdFolder'); }
+
+// Lifts what makes a folder for a tool, hands it to one run & takes it away, & what holds a name in a session, from HRConvert2 v4.5.1. They are defined
+// beside everything else, so whatever is lifted into any namespace calls the tree's own. A suite sets $ConvertLoc & $SesHash first, because the folders
+// go in the day's folder those two name, & lifts purgeSensitiveMemory(), redeclare() & sanitizeString(). Says whether the tree has them. A tree from
+// before them has none, & its pipelines name the folder their tools write in themselves.
+function liftToolFolders($treePath) {
+  global $ConvertLoc, $SesHash;
+  $engineFile = $treePath.'/Resources/Engine/engine.php';
+  $names = functionsHeld($engineFile, array('noteToolFolder', 'makeToolFolder', 'handToolFolder', 'renewToolFolder', 'removeToolFolder', 'removeToolFoldersLeft', 'toolFolderProcesses', 'endToolFolderProcesses',
+    'toolFolderIsHeld', 'sweepToolFolders', 'outputNameHold', 'outputNameIsTaken', 'holdSessionName', 'waitForHeldName', 'findCompanionName'));
+  if (count($names) === 0) return FALSE;
+  if (!isset($ConvertLoc, $SesHash) or !is_dir($ConvertLoc)) testStop('A suite lifted the folders tools write in without a data location for them to be in.');
+  foreach (array('is_dir_empty', 'cleanFolderTree', 'cleanFiles', 'findFreeOutputName') as $needed) if (!function_exists($needed)) liftFunctions($engineFile, array($needed), array('unlink', 'rmdir'));
+  liftBudgetRequests($treePath);
+  liftFolderHolds($treePath);
+  liftFunctions($engineFile, $names, array('rename', 'exec'));
+  return TRUE; }
+
+// Lifts what says why a tool was not run for want of a sandbox, from HRConvert2 v4.5.1, into a namespace where one is named & beside everything else where
+// none is. The error of every pipeline ends with answerSandboxRefusal()'s sentence, & sandboxCommand() tells sandboxWasRefused() how it ended. A tree from
+// before them has none, & its pipelines say it themselves. A suite that sets $RunningInContainer TRUE lifts describeContainerSandbox() too.
+function liftSandboxRefusals($namespaceName, $treePath) {
+  $engineFile = $treePath.'/Resources/Engine/engine.php';
+  liftFunctionsInto($namespaceName, $engineFile, functionsHeld($engineFile, array('describeSandboxFix', 'describeSandboxCost', 'answerSandboxRefusal', 'sandboxWasRefused')), array()); }
+
 // Defines a stand-in, in a namespace, for each function named. A stand-in hands its call to hookedCall().
 // A function that takes an argument by reference is not one to name here, because a stand-in is handed copies.
 function standInFor($namespaceName, $functionNames) {
@@ -500,9 +541,9 @@ function startServing($webAccount, $phpSettings = array()) {
   fclose($probe);
   return array('Process' => $server, 'Port' => $serverPort, 'Log' => $serverLog); }
 
-// Asks what startServing() serves for a page, as a visitor does, or sends it a form where any field or file is named, as a page does. A file is its
-// name & its contents. Returns the status, the headers as lines & the answer, in that order.
-function askServed($served, $pagePath, $fields = array(), $files = array()) {
+// Sends what startServing() serves a request for a page, as a visitor does, or a form where any field or file is named, as a page does. A file is its name & its contents. Returns the
+// connection it is answered on, or FALSE where nothing listens, from HRConvert2 v4.5.1, so a suite may ask for several things at once & read each answer as it comes.
+function sendServed($served, $pagePath, $fields = array(), $files = array()) {
   $boundary = 'suite'.bin2hex(random_bytes(12));
   $body = '';
   foreach ($fields as $fieldName => $fieldValue) $body .= '--'.$boundary."\r\nContent-Disposition: form-data; name=\"".$fieldName."\"\r\n\r\n".$fieldValue."\r\n";
@@ -512,14 +553,25 @@ function askServed($served, $pagePath, $fields = array(), $files = array()) {
   $request = ($isForm ? 'POST ' : 'GET ').$pagePath." HTTP/1.0\r\nHost: 127.0.0.1:".$served['Port']."\r\nUser-Agent: HRProprietary test suite\r\n"
     .($isForm ? 'Content-Type: multipart/form-data; boundary='.$boundary."\r\nContent-Length: ".strlen($body)."\r\n" : '')."\r\n".$body;
   $connection = @stream_socket_client('tcp://127.0.0.1:'.$served['Port'], $askNumber, $askText, 10);
-  if ($connection === FALSE) return array(0, array(), 'Nothing answered. '.$askText);
-  stream_set_timeout($connection, 300);
+  if ($connection === FALSE) return FALSE;
   for ($sent = 0; $sent < strlen($request); $sent += $written) {
     $written = (int)@fwrite($connection, substr($request, $sent, 65536));
     if ($written < 1) break; }
-  list ($answerHead, $answer) = array_pad(explode("\r\n\r\n", (string)stream_get_contents($connection), 2), 2, '');
-  fclose($connection);
+  return $connection; }
+
+// Takes an answer apart, as it came. Returns the status, the headers as lines & the answer, in that order. One that never came has the status 0.
+function partsOfAnswer($answered) {
+  list ($answerHead, $answer) = array_pad(explode("\r\n\r\n", (string)$answered, 2), 2, '');
   return array((preg_match('/^HTTP\/[0-9.]+ ([0-9]{3})/', $answerHead, $statusMatch) === 1) ? (int)$statusMatch[1] : 0, explode("\r\n", $answerHead), $answer); }
+
+// Asks for one thing with sendServed(), & waits for its answer for five minutes at most. Returns what partsOfAnswer() does.
+function askServed($served, $pagePath, $fields = array(), $files = array()) {
+  $connection = sendServed($served, $pagePath, $fields, $files);
+  if ($connection === FALSE) return array(0, array(), 'Nothing answered at port '.$served['Port'].'.');
+  stream_set_timeout($connection, 300);
+  $answered = (string)stream_get_contents($connection);
+  fclose($connection);
+  return partsOfAnswer($answered); }
 
 // Stops what startServing() began, & gives back what PHP raised of its own while it answered, or an empty string.
 function stopServing($served) {

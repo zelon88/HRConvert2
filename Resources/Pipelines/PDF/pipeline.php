@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.1.8.
+// / v5.1.8ur.
 // / The PDF pipeline. pipelineCore.php loads it only to dispatch a Merge or a Split operation.
 // / Error block 42000 through 42019 belongs to this pipeline.
 // / It is an operation pipeline, which merges a selection of PDFs into one, or makes a PDF of each page of every PDF it is handed.
@@ -105,6 +105,8 @@ function removePageFolder($folderPath) {
 // / it had written.
 // / A merge reads many PDFs, which are copied into the folder & named relative to it, because the sandbox rewrites only the one input it is given.
 // / The folder is the working folder both inside the sandbox & outside it, so a relative name means the same file in either.
+// / A tool that writes nothing is given an empty path for the file, & then no folder it may write in, from HRConvert2 v4.5.1. The folder is one run's to
+// / write in, which is the merge's or the split's.
 function runPageTool($toolCommand, $readPath, $writePath, $folderPath) {
   // / Set variables.
   global $Verbose, $Lol, $Lolol, $EnableMemoryProtection;
@@ -114,7 +116,7 @@ function runPageTool($toolCommand, $readPath, $writePath, $folderPath) {
   $sandboxedCommand = '';
   $exitStatus = 0;
   list ($sandboxIsAvailable, $sandboxedCommand) = sandboxCommand((string)$toolCommand, (string)$readPath, (string)$writePath, FALSE, 'poppler');
-  if (!$sandboxIsAvailable) errorEntry('Bubblewrap is missing or non functional, so PDFs cannot be merged or split in isolation!', 42005, FALSE);
+  if (!$sandboxIsAvailable) errorEntry('Bubblewrap is missing or non functional, so PDFs cannot be merged or split in isolation! '.answerSandboxRefusal(42005), 42005, FALSE);
   else {
     list ($ToolOutput, $exitStatus) = runPipelineCommand('cd '.escapeshellarg((string)$folderPath).' && '.$sandboxedCommand);
     discardInterruptedOutput((string)$writePath, $exitStatus);
@@ -204,7 +206,7 @@ function countPdfPages($pdfInfoBinary, $stagedCopy, $folderPath) {
   $infoCommand = $toolOutput = '';
   $pageMatch = array();
   $infoCommand = escapeshellarg((string)$pdfInfoBinary).' '.escapeshellarg((string)$stagedCopy);
-  list ($toolRan, $toolOutput) = runPageTool($infoCommand, $stagedCopy, $folderPath.DIRECTORY_SEPARATOR.'info.txt', $folderPath);
+  list ($toolRan, $toolOutput) = runPageTool($infoCommand, $stagedCopy, '', $folderPath);
   if ($toolRan && preg_match_all('/^Pages:/m', $toolOutput) === 1 && preg_match('/^Pages:\s+([0-9]+)\s*$/m', $toolOutput, $pageMatch) === 1) $PageCount = (int)$pageMatch[1];
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $toolRan, $infoCommand, $toolOutput, $pageMatch, $pdfInfoBinary, $stagedCopy, $folderPath);

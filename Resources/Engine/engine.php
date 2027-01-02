@@ -13,7 +13,7 @@
 // / that carries it.
 // /
 // / File Information ...
-// / v5.2.1.
+// / v5.2.1ur.
 // / The Engine. It provides the environment an application runs in.
 // / The application pins it exactly via $RequiredEngineVersion.
 // / Error block 35000 through 35019 is reserved. 35000 is the direct load guard every component shares, the kernel's included.
@@ -633,7 +633,7 @@ function printApprovalSection() {
 // / It was the application's showVersionInfo until v4.2.4. Without an Engine, the kernel's showKernelVersionReport prints a short report instead.
 function showVersionReport() {
   // / Set variables.
-  global $EngineActive, $Verbose, $DependsManifest, $KernelVersion, $ApacheUser, $RequiredKernelVersion, $RequiredEngineVersion, $RequiredStorageCoreVersion, $RequiredEncryptionCoreVersion, $RequiredAppCoreVersion, $ManagerSocketDir, $InstLoc, $HostedLoc, $ApplicationLoc, $ServerRootDir, $EngineApplicationVersion, $ConfigVersion, $RequiredConfigVersion, $RequiredSetupCoreVersion, $RequiredDependencyCoreVersion, $RequiredDependsVersion, $RequiredPipelineCoreVersion, $PipelineCoreActive, $ApplicationName, $DirSep, $Lol, $RunningInContainer, $RunningAsRoot, $CurrentUser, $EnableMemoryProtection, $EnableResourceAwareness, $RequireResourceAwareness, $ResourceAwarenessActive, $TotalResourceBudget, $ReserveResourcePercentage, $MaxConcurrentWorkers, $MaxExpectedRuntime, $ConvertTemp, $MaintainHTAccess, $EngineVersion, $HostArchitecture, $HostMachineString, $EnvironmentManagerMayRepair, $EnablePerConversionLimits, $Pipelines, $RequiredWorkflowCoreVersion, $RequiredAuthenticationCoreVersion, $RequiredEmailCoreVersion, $EnableAutoUpdates, $EngineReportProvider, $EngineSettingNames, $RequiredPageCoreVersion, $RequiredGateCoreVersion, $GateCoreActive, $RequireCurrentDependencyApprovals;
+  global $EngineActive, $Verbose, $DependsManifest, $KernelVersion, $ApacheUser, $RequiredKernelVersion, $RequiredEngineVersion, $RequiredStorageCoreVersion, $RequiredEncryptionCoreVersion, $RequiredAppCoreVersion, $ManagerSocketDir, $InstLoc, $HostedLoc, $ApplicationLoc, $InstalledConfigFile, $InstalledConfigNotice, $MountedConfigFile, $ServerRootDir, $EngineApplicationVersion, $ConfigVersion, $RequiredConfigVersion, $RequiredSetupCoreVersion, $RequiredDependencyCoreVersion, $RequiredDependsVersion, $RequiredPipelineCoreVersion, $PipelineCoreActive, $ApplicationName, $DirSep, $Lol, $RunningInContainer, $RunningAsRoot, $CurrentUser, $EnableMemoryProtection, $EnableResourceAwareness, $RequireResourceAwareness, $ResourceAwarenessActive, $TotalResourceBudget, $ReserveResourcePercentage, $MaxConcurrentWorkers, $MaxExpectedRuntime, $ConvertTemp, $MaintainHTAccess, $EngineVersion, $HostArchitecture, $HostMachineString, $EnvironmentManagerMayRepair, $EnablePerConversionLimits, $Pipelines, $RequiredWorkflowCoreVersion, $RequiredAuthenticationCoreVersion, $RequiredEmailCoreVersion, $EnableAutoUpdates, $EngineReportProvider, $EngineSettingNames, $RequiredPageCoreVersion, $RequiredGateCoreVersion, $GateCoreActive, $RequireCurrentDependencyApprovals;
   $VersionInfoDisplayed = FALSE;
   $pageCoreIsPinned = $pageCoreIsLoaded = $storageIsOffered = $storageCoreIsLoaded = $appsAreOffered = $appCoreIsLoaded = FALSE;
   $reportFunction = $applicationVersion = $apacheConfigName = '';
@@ -642,7 +642,8 @@ function showVersionReport() {
   $pipelineName = '';
   $unmetRequirements = $lackingApprovals = $offerReasons = array();
   $listenerIsRunning = $bwrapBinary = $listenerIsAsked = $launcherMakesUserNamespace = $identityIsOwn = FALSE;
-  $sandboxLauncher = $identityFlags = $identityReason = $procFlags = $ownProc = $containerAdvice = '';
+  $sandboxLauncher = $identityFlags = $identityReason = $procFlags = $ownProc = $refusedText = '';
+  $refusalNumbers = array();
   $listenerStatus = array();
   // / The report collapses each group to a count & names only what failed.
   $componentChecks = array();
@@ -838,9 +839,8 @@ function showVersionReport() {
       list ($serviceEntry, $servicePath) = ownBuildInService($manifestEntry);
       if ($servicePath !== '') list ($choiceIsPresent, $choiceVersion, $choiceStatus, $choiceOutput, $choicePath, $choiceOrigin) = resolveDependencyChoice($manifestEntry);
       if ($servicePath !== '' && $choiceOrigin === 'own' && $choiceStatus === 'ok') print('  '.str_pad((string)$manifestEntry['Name'].', own build', 28).$servicePath.$Lol); } }
-  // / Where a container builds none the line says how one that does is started, from v5.2.1, because nothing inside a container can change that.
-  $containerAdvice = describeContainerSandbox();
-  print('  '.str_pad(($RunningInContainer ? 'Sandbox, Docker' : 'Sandbox, Bubblewrap'), 28).($bwrapBinary === FALSE ? 'FAILED, not functional'.($containerAdvice === '' ? '' : '. '.$containerAdvice) : 'OK'.((function_exists('privateBwrapPath') && $bwrapBinary === privateBwrapPath()) ? ', '.privateBwrapPath().', AppArmor profile '.sandboxApparmorProfileName() : '')).$Lol);
+  // / Where none can be built the line says what puts that right, in a container from v5.2.1 & anywhere from HRConvert2 v4.5.1.
+  print('  '.str_pad(($RunningInContainer ? 'Sandbox, Docker' : 'Sandbox, Bubblewrap'), 28).($bwrapBinary === FALSE ? 'FAILED, not functional. '.describeSandboxFix() : 'OK'.((function_exists('privateBwrapPath') && $bwrapBinary === privateBwrapPath()) ? ', '.privateBwrapPath().', AppArmor profile '.sandboxApparmorProfileName() : '')).$Lol);
   if ($bwrapBinary === FALSE) $failureCount++;
   // / What a tool sees of the host's identity, as sandboxIdentityFlags() decides it for every conversion, from v4.3.0.
   if ($bwrapBinary !== FALSE) {
@@ -908,12 +908,19 @@ function showVersionReport() {
   // / The application is installed outside the web root, & the hosted location holds its loader.
   // / A copy running from outside the web root is a release unpacked to be installed, & is not served.
   // / The Engine judges that when it has loaded, & a copy without one is judged against the hosted location alone.
-  if ((string)@realpath($InstLoc) === (string)@realpath($ApplicationLoc)) print('  '.str_pad('Installation', 28).'OK, '.$InstLoc.$Lol);
+  if ((string)@realpath($InstLoc) === (string)@realpath($ApplicationLoc)) {
+    print('  '.str_pad('Installation', 28).'OK, '.$InstLoc.$Lol);
+    // / What an administrator changes in the container is not what the next one is given where theirs is mounted over the image's, from HRConvert2 v4.5.1.
+    if (configIsTheAdministrators($HostedLoc.DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'config.php', $HostedLoc, $InstLoc)) print('  '.str_pad('Settings', 28).'OK, a config.php is mounted at '.$HostedLoc.DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'config.php. Change it on the host, because every new container is given it'.$Lol); }
   else {
     $failureCount++;
     $treeIsServed = (function_exists('pathHoldsPath') ? (pathHoldsPath($HostedLoc, $InstLoc) or (trim((string)$ServerRootDir) !== '' && pathHoldsPath($ServerRootDir, $InstLoc))) : ((string)@realpath($InstLoc) === (string)@realpath($HostedLoc)));
     if ($treeIsServed) print('  '.str_pad('Installation', 28).'FAILED, not moved, runs from '.$InstLoc.', which the web server serves. Run -fp as root'.$Lol);
-    else print('  '.str_pad('Installation', 28).'FAILED, not installed, runs from '.$InstLoc.', which is not the installed copy. Run -fp as root'.$Lol); }
+    else print('  '.str_pad('Installation', 28).'FAILED, not installed, runs from '.$InstLoc.', which is not the installed copy. Run -fp as root'.$Lol);
+    // / Such a release runs with the settings of the installation it is to replace, from HRConvert2 v4.5.1, so whose they are is said.
+    if ((string)$InstalledConfigNotice !== '') print('  '.str_pad('Settings', 28).'FAILED, its own. '.$InstalledConfigNotice.$Lol);
+    else if ((string)$InstalledConfigFile !== '') print('  '.str_pad('Settings', 28).'OK, the installation\'s, in '.$InstalledConfigFile.$Lol);
+    else if ((string)$MountedConfigFile !== '') print('  '.str_pad('Settings', 28).'OK, mounted over the image\'s at '.$MountedConfigFile.$Lol); }
   // / Setup Core compares the two, & was loaded above to read config.php.
   if ((string)@realpath($InstLoc) === (string)@realpath($ApplicationLoc)) {
     if ($setupIsAvailable && function_exists('publishHostedLocation')) list ($hostedStatus, $hostedDetail, $hostedWritten, $hostedRemoved) = publishHostedLocation($HostedLoc, $InstLoc, FALSE);
@@ -927,8 +934,12 @@ function showVersionReport() {
   print('  '.str_pad('Container detected', 28).($RunningInContainer ? 'YES' : 'NO').$Lol);
   // / The Engine's rule is the one sandboxCommand() follows, so the line says what a conversion meets.
   // / A profile its application never runs without a sandbox is named where the settings would let others run, because they do not decide it.
+  // / Where none can be built it says what is refused & the errors that say so, & where a setting is off what that costs, from HRConvert2 v4.5.1.
   $requiredProfiles = sandboxRequiredProfiles();
-  print('  '.str_pad('Sandbox required', 28).(sandboxIsRequired() ? 'YES' : (count($requiredProfiles) > 0 ? 'NO, except for '.implode(', ', $requiredProfiles) : 'NO')).$Lol);
+  $refusalNumbers = sandboxRefusalNumbers();
+  $refusedText = ($bwrapBinary === FALSE && count($refusalNumbers) > 0) ? ', with error '.implode(', ', $refusalNumbers) : '';
+  if (sandboxIsRequired()) print('  '.str_pad('Sandbox required', 28).'YES'.($bwrapBinary === FALSE ? ', so everything that runs a tool is refused until one can be built'.$refusedText : '').$Lol);
+  else print('  '.str_pad('Sandbox required', 28).'NO'.(count($requiredProfiles) > 0 ? ', except for '.implode(', ', $requiredProfiles).($refusedText === '' ? '' : ', which are refused'.$refusedText) : '').'. '.describeSandboxCost().$Lol);
 
   // / The data directory. The exposure line is the only one here that is evidence.
   // / A protection file being present proves nothing, because a .htaccess is read only where
@@ -992,7 +1003,7 @@ function showVersionReport() {
   print($Lol);
   $VersionInfoDisplayed = TRUE;
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $configIsRead, $configSections, $repeatedSetting, $pageCoreIsPinned, $pageCoreIsLoaded, $storageIsOffered, $storageCoreIsLoaded, $appsAreOffered, $appCoreIsLoaded, $engineManifestVersion, $acceptedEngineManifest, $reportFunction, $applicationVersion, $apacheConfigName, $reportSections, $listenerIsAsked, $secretRows, $secretRow, $secretGroupWasFound, $manifestEntry, $serviceEntry, $servicePath, $choiceIsPresent, $choiceVersion, $choiceStatus, $choiceOutput, $choicePath, $choiceOrigin, $sandboxLauncher, $treeIsServed, $pipelineKindCounts, $pipelineKindLabels, $pipelineKind, $pipelineKindCount, $pipelineRecord, $pipelineIsOffered, $pipelineName, $unmetRequirements, $lackingApprovals, $approvalRecordWasRead, $offerReasons, $manifestVersion, $disabledFeatures, $disabledFeature, $misplacedRoots, $procFlags, $ownProc, $containerAdvice, $hostedStatus, $hostedDetail, $setupVersion, $hostedWritten, $hostedRemoved, $setupIsAvailable, $scriptIsValid, $scriptStatus, $scriptDisplayStatus, $scriptDetail, $bwrapBinary, $listenerStatus, $listenerIsRunning, $socketMode, $componentChecks, $componentPair, $componentName, $failureCount, $maintainHtaccess, $apacheConfigIsInstalled, $dataIsProtected, $exposureStatus, $exposureDetail, $requiredProfiles, $launcherMakesUserNamespace, $identityIsOwn, $identityFlags, $identityReason, $eventCoreState, $eventCoreVersion, $eventCoreNotice, $acceptedEnvironmentCore, $environmentPinned, $environmentFound, $gateReports, $gateReport);
+  purgeSensitiveMemory($EnableMemoryProtection, $configIsRead, $configSections, $repeatedSetting, $pageCoreIsPinned, $pageCoreIsLoaded, $storageIsOffered, $storageCoreIsLoaded, $appsAreOffered, $appCoreIsLoaded, $engineManifestVersion, $acceptedEngineManifest, $reportFunction, $applicationVersion, $apacheConfigName, $reportSections, $listenerIsAsked, $secretRows, $secretRow, $secretGroupWasFound, $manifestEntry, $serviceEntry, $servicePath, $choiceIsPresent, $choiceVersion, $choiceStatus, $choiceOutput, $choicePath, $choiceOrigin, $sandboxLauncher, $treeIsServed, $pipelineKindCounts, $pipelineKindLabels, $pipelineKind, $pipelineKindCount, $pipelineRecord, $pipelineIsOffered, $pipelineName, $unmetRequirements, $lackingApprovals, $approvalRecordWasRead, $offerReasons, $manifestVersion, $disabledFeatures, $disabledFeature, $misplacedRoots, $procFlags, $ownProc, $hostedStatus, $hostedDetail, $setupVersion, $hostedWritten, $hostedRemoved, $setupIsAvailable, $scriptIsValid, $scriptStatus, $scriptDisplayStatus, $scriptDetail, $bwrapBinary, $listenerStatus, $listenerIsRunning, $socketMode, $componentChecks, $componentPair, $componentName, $failureCount, $maintainHtaccess, $apacheConfigIsInstalled, $dataIsProtected, $exposureStatus, $exposureDetail, $requiredProfiles, $refusalNumbers, $refusedText, $launcherMakesUserNamespace, $identityIsOwn, $identityFlags, $identityReason, $eventCoreState, $eventCoreVersion, $eventCoreNotice, $acceptedEnvironmentCore, $environmentPinned, $environmentFound, $gateReports, $gateReport);
   return $VersionInfoDisplayed; }
 // / -----------------------------------------------------------------------------------
 // / A function to check that this host can actually do the work, without changing it.
@@ -1012,7 +1023,7 @@ function validateOperatingEnvironment() {
   $providerFindings = $providerFinding = $misplacedRoots = $kernelFindings = $kernelFinding = array();
   $hostedWritten = $hostedRemoved = 0;
   $kernelIsReady = $policyIsValid = $bwrapBinary = $procIsShared = FALSE;
-  $policyStatus = $sandboxLauncher = $scratchMode = $policyName = $policyFunction = $policyLabel = $procFlags = $ownProc = $containerAdvice = '';
+  $policyStatus = $sandboxLauncher = $scratchMode = $policyName = $policyFunction = $policyLabel = $procFlags = $ownProc = '';
   $policyRecord = $requiredProfiles = array();
   // / The sandbox is the one thing a conversion cannot proceed without when it is required.
   // / sandboxIsRequired() is the rule sandboxCommand() follows, so this finding says what a conversion meets.
@@ -1021,17 +1032,16 @@ function validateOperatingEnvironment() {
   // / Bubblewrap is one of the things here that belong to it, because sandboxCommand is what
   // / builds the namespace & this is that namespace being proved.
   // / The launcher says how, so a host that keeps its namespace restriction can see that it does.
-  // / A sandbox that shares the /proc here is said to, from v5.2.1, & one a container cannot build is answered by how the container is started.
+  // / A sandbox that shares the /proc here is said to, from v5.2.1, & one that cannot be built is answered by what puts that right.
   list ($bwrapBinary, $sandboxLauncher, , , $scratchMode, $procFlags) = verifySandboxLauncher();
   list ($ownProc) = sandboxProcFlags();
   $procIsShared = ($procFlags !== $ownProc);
-  $containerAdvice = describeContainerSandbox();
   // / An administrator who is neither root nor the web server's account cannot run this application's
   // / own copy of bubblewrap, so a sandbox it cannot build says nothing of the one conversions get.
   if ($bwrapBinary === FALSE && !sandboxCopyIsJudgedHere() && namespaceRestriction() === '1' && sandboxBinaryIsNeeded()) $EnvironmentFindings[] = array('Check' => 'Sandbox', 'Status' => 'n/a', 'Detail' => 'Only root & group '.$ApacheUser.' may run '.engineApplicationName().'\'s own bubblewrap. Run -v as root.');
   else if ($bwrapBinary === FALSE) {
     $requiredProfiles = sandboxRequiredProfiles();
-    $EnvironmentFindings[] = array('Check' => 'Sandbox', 'Status' => 'FAILED', 'Detail' => 'Bubblewrap cannot build a namespace.'.($sandboxIsRequired ? ' Every conversion will be refused.' : ' Conversions will run unprotected'.(count($requiredProfiles) > 0 ? ', except those of the '.implode(', ', $requiredProfiles).' sandbox profiles, which will be refused.' : '.')).($containerAdvice === '' ? '' : ' '.$containerAdvice));
+    $EnvironmentFindings[] = array('Check' => 'Sandbox', 'Status' => 'FAILED', 'Detail' => 'Bubblewrap cannot build a namespace.'.($sandboxIsRequired ? ' Everything that runs a tool will be refused.' : ' Tools will run unprotected'.(count($requiredProfiles) > 0 ? ', except those of the '.implode(', ', $requiredProfiles).' sandbox profiles, which will be refused' : '').'. '.describeSandboxCost()).' '.describeSandboxFix());
     if ($sandboxIsRequired) $EnvironmentIsReady = FALSE; }
   else $EnvironmentFindings[] = array('Check' => 'Sandbox', 'Status' => 'ok', 'Detail' => 'Bubblewrap can build a namespace'.($bwrapBinary === privateBwrapPath() ? ', through '.privateBwrapPath().' & AppArmor profile '.sandboxApparmorProfileName().'.' : '.').(strpos((string)$sandboxLauncher, '--disable-userns') !== FALSE ? ' A sandbox cannot make a user namespace.' : ' A sandbox can make user namespaces. '.($procIsShared ? 'Bubblewrap cannot stop that while /proc/sys is read only.' : 'Bubblewrap 0.8 or later stops that.')).($procIsShared ? ' It shares the /proc here, read only, because it may mount none of its own.' : '').($scratchMode === '' ? ' Its scratch folders cannot be given a size. Bubblewrap 0.7.0 or later can.' : ''));
   // / The bootstrap script is another. The Engine pins it exactly, & one left by another
@@ -1108,7 +1118,7 @@ function validateOperatingEnvironment() {
         $hostedDetail = 'The Setup Core is unavailable.'; }
       $EnvironmentFindings[] = array('Check' => 'Hosted location', 'Status' => $hostedStatus, 'Detail' => $hostedDetail); } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $procFlags, $ownProc, $procIsShared, $containerAdvice, $kernelFindings, $kernelFinding, $kernelIsReady, $policyIsValid, $policyStatus, $policyName, $policyFunction, $policyLabel, $policyRecord, $requiredProfiles, $bwrapBinary, $sandboxLauncher, $sandboxIsRequired, $environmentProvider, $providerIsReady, $providerFindings, $providerFinding, $scriptIsValid, $scriptStatus, $scriptDisplayStatus, $scriptDetail, $locationIsProtected, $setupIsAvailable, $servedPath, $exposureStatus, $exposureDetail, $hostedStatus, $hostedDetail, $setupVersion, $misplacedRoots, $hostedWritten, $hostedRemoved, $hostedLocation, $documentRoot, $scratchMode);
+  purgeSensitiveMemory($EnableMemoryProtection, $procFlags, $ownProc, $procIsShared, $kernelFindings, $kernelFinding, $kernelIsReady, $policyIsValid, $policyStatus, $policyName, $policyFunction, $policyLabel, $policyRecord, $requiredProfiles, $bwrapBinary, $sandboxLauncher, $sandboxIsRequired, $environmentProvider, $providerIsReady, $providerFindings, $providerFinding, $scriptIsValid, $scriptStatus, $scriptDisplayStatus, $scriptDetail, $locationIsProtected, $setupIsAvailable, $servedPath, $exposureStatus, $exposureDetail, $hostedStatus, $hostedDetail, $setupVersion, $misplacedRoots, $hostedWritten, $hostedRemoved, $hostedLocation, $documentRoot, $scratchMode);
   return array($EnvironmentIsReady, $EnvironmentFindings); }
 // / -----------------------------------------------------------------------------------
 
@@ -1482,6 +1492,8 @@ function fileTime($filePath) {
 // / A function to determine whether a folder holds nothing but protected file objects.
 // / A hosted session directory always contains an index.html file for document root protection.
 // / This overlooks the required files and only looks to see if any user requested files remain.
+// / A folder that is gone, or that cannot be read, is not known to be empty, so it is not said to be, from HRConvert2 v4.5.1. Another sweep may take one
+// / away between the two questions asked of it here, & until then that ended the request that asked. Purple_Team NCR-0095.
 function isDirEmptyOfUserFiles($path) {
   // / Set variables.
   // / Every filesystem lists these two & neither is ever a file somebody uploaded.
@@ -1490,35 +1502,30 @@ function isDirEmptyOfUserFiles($path) {
   global $EnableMemoryProtection;
   $defaultApps = array('.', '..');
   $DirIsEmptyOfUserFiles = FALSE;
-  $remaining = array();
-  if (is_dir($path)) {
-    $remaining = array_diff(scandir($path), array('..', '.'));
-    // / Discard every protected file object. Whatever is left belongs to a user.
-    $remaining = array_diff($remaining, $defaultApps);
-    if (empty($remaining)) $DirIsEmptyOfUserFiles = TRUE; }
+  $remaining = FALSE;
+  if (is_dir($path)) $remaining = @scandir($path);
+  // / Discard every protected file object. Whatever is left belongs to a user.
+  if (is_array($remaining)) $DirIsEmptyOfUserFiles = (count(array_diff($remaining, $defaultApps)) === 0);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $defaultApps, $remaining, $path);
   return $DirIsEmptyOfUserFiles; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to remove a session directory once nothing of the user's remains in it.
-// / Protected file objects such as the enforced index.html are removed only at this point.
+// / A function to remove a session directory, or a day's, once nothing remains in it.
+// / Accepts its path. Returns TRUE where it was empty & is gone.
+// / A folder that holds something cannot be removed, so what another request puts in it after it was found to be empty is kept, from HRConvert2 v4.5.1. Until
+// / then the folder was read once more & each file in it was removed, & another sweep that took the folder in between ended the request. Purple_Team NCR-0095.
 function removeEmptiedSessionDir($sessionPath) {
   // / Set variables.
-  global $DirSep, $EnableMemoryProtection;
+  global $EnableMemoryProtection;
   $SessionDirRemoved = FALSE;
-  $leftovers = array();
-  $leftover = '';
   if (isDirEmptyOfUserFiles($sessionPath)) {
-    $leftovers = array_diff(scandir($sessionPath), array('..', '.'));
-    // / Only protected file objects can be left at this point. Remove them with the directory.
-    foreach ($leftovers as $leftover) {
-      if (is_file($sessionPath.$DirSep.$leftover)) @unlink($sessionPath.$DirSep.$leftover); }
     @rmdir($sessionPath);
-    if (!is_dir($sessionPath)) $SessionDirRemoved = TRUE; }
+    clearstatcache(TRUE, $sessionPath);
+    $SessionDirRemoved = !is_dir($sessionPath); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $leftovers, $leftover, $sessionPath);
+  purgeSensitiveMemory($EnableMemoryProtection, $sessionPath);
   return $SessionDirRemoved; }
 // / -----------------------------------------------------------------------------------
 
@@ -1675,20 +1682,20 @@ function cleanFolderTree($path, $allowedRoots) {
 // / A folder whose name begins with a dot is one the Engine or a pipeline works in beside a session, & is not counted.
 // / This is the measure least active selection compares. It is only called when a session
 // / is new, because an established session never chooses a location again.
+// / A sweep may take a day away as it is counted, & a day that is gone holds no session, from HRConvert2 v4.5.1. Purple_Team NCR-0095.
 function countDataLocationSessions($locationPath, $protectedRootDirs) {
   // / Set variables.
   global $DirSep, $EnableMemoryProtection;
   $SessionCount = 0;
   $dailyDirs = $sessionDirs = array();
   $dailyDir = $dailyPath = '';
-  if (is_dir($locationPath)) {
-    $dailyDirs = array_diff(scandir($locationPath), array('..', '.'));
-    foreach ($dailyDirs as $dailyDir) {
-      $dailyPath = $locationPath.$DirSep.$dailyDir;
-      // / A protected root directory is not a daily directory & holds no sessions.
-      if (!in_array($dailyDir, $protectedRootDirs, TRUE) && is_dir($dailyPath)) {
-        $sessionDirs = preg_grep('/^\./', scandir($dailyPath), PREG_GREP_INVERT);
-        $SessionCount = $SessionCount + count($sessionDirs); } } }
+  if (is_dir($locationPath)) $dailyDirs = @scandir($locationPath);
+  if (is_array($dailyDirs)) foreach (array_diff($dailyDirs, array('..', '.')) as $dailyDir) {
+    $dailyPath = $locationPath.$DirSep.$dailyDir;
+    // / A protected root directory is not a daily directory & holds no sessions.
+    if (in_array($dailyDir, $protectedRootDirs, TRUE) or !is_dir($dailyPath)) continue;
+    redeclare($sessionDirs, @scandir($dailyPath));
+    if (is_array($sessionDirs)) $SessionCount = $SessionCount + count(preg_grep('/^\./', $sessionDirs, PREG_GREP_INVERT)); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $protectedRootDirs, $dailyDirs, $sessionDirs, $dailyDir, $dailyPath, $locationPath);
   return $SessionCount; }
@@ -1866,12 +1873,262 @@ function resolveDataLocation($dailyHash, $sessionHash, $primaryPath, $activePath
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / Holding a folder, from HRConvert2 v4.5.1. Purple_Team NCR-0095 & NCR-0100.
+// / Whatever works in a folder holds it for as long as it does, & a sweep takes a folder only where nothing else holds it. A request holds both folders of its
+// / session until it ends, so does a workflow's worker, & the folder a tool writes in is held for as long as the process that made it runs.
+// / What is held is a lock on a file of no bytes beside the folder, at the path folderHoldPath() gives. The kernel lets go of a lock as its process ends, however
+// / it ends, so nothing a killed process held stays held. Those who work in a folder share its lock, & a sweep asks to have it alone.
+// / The lock is on a file & not on the folder itself, because servers that share a data location see each other's locks on a file, & never one on a folder.
+// / Where a filesystem takes no such lock nothing is known to be held, & a sweep goes by a folder's age alone, as it did until v4.5.1.
+// / $HeldFolders holds the lock on each folder this process holds, by the folder's path.
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to name the file that says a folder is held, from HRConvert2 v4.5.1.
+// / Accepts the folder's path. Returns the file's path. It is beside the folder, & is named .held- & the folder's whole name.
+// / A sweep takes no name that begins with a dot for a session, & no tool may write in a folder that holds one of these.
+function folderHoldPath($folderPath) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $HoldPath = '';
+  $cleanFolder = '';
+  $cleanFolder = rtrim((string)$folderPath, DIRECTORY_SEPARATOR);
+  $HoldPath = dirname($cleanFolder).DIRECTORY_SEPARATOR.'.held-'.basename($cleanFolder);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $cleanFolder, $folderPath);
+  return $HoldPath; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to ask for the lock on the file that says a folder is held, from HRConvert2 v4.5.1.
+// / Accepts the folder's path, whether the lock is asked for alone, whether the file is made where it is not there & the seconds to go on asking, in that order.
+// / Returns whether it is known who holds the folder, whether this process does now & the lock it was given, in that order.
+// / A sweep that takes a folder away takes its file too. So one that was opened before that & locked after it is a file nobody else can find, & holds nothing. The
+// / path is looked at again once the lock is given, & where it leads to another file, or to none, the lock is asked for again.
+// / The folder the file goes in is a sweep's to take once nothing is in it, so it is made where it is not there, & again where a sweep took it in between.
+function lockFolderHold($folderPath, $isAlone, $isMade, $secondsToWait) {
+  // / Set variables.
+  global $PermissionLevels, $EnableMemoryProtection;
+  $HoldIsKnown = $HoldIsOurs = $lockWasGiven = $askingIsOver = FALSE;
+  $FolderHold = FALSE;
+  $holdPath = '';
+  $lockStatus = $pathStatus = array();
+  $lockIsHeld = $timesMissed = 0;
+  $giveUpAt = 0.0;
+  $holdPath = folderHoldPath($folderPath);
+  $giveUpAt = microtime(TRUE) + (float)$secondsToWait;
+  while (!$HoldIsOurs && !$askingIsOver) {
+    clearstatcache(TRUE, $holdPath);
+    clearstatcache(TRUE, dirname($holdPath));
+    if ($isMade && !is_dir(dirname($holdPath))) @mkdir(dirname($holdPath), $PermissionLevels);
+    $FolderHold = is_link($holdPath) ? FALSE : @fopen($holdPath, $isMade ? 'c+ne' : 'r+ne');
+    $lockWasGiven = ($FolderHold !== FALSE && @flock($FolderHold, ($isAlone ? LOCK_EX : LOCK_SH) | LOCK_NB, $lockIsHeld));
+    $HoldIsKnown = ($lockWasGiven or ($FolderHold !== FALSE && (int)$lockIsHeld === 1));
+    if ($lockWasGiven) {
+      clearstatcache(TRUE, $holdPath);
+      redeclare($lockStatus, @fstat($FolderHold));
+      redeclare($pathStatus, @lstat($holdPath));
+      $HoldIsOurs = (is_array($lockStatus) && is_array($pathStatus) && $lockStatus['dev'] === $pathStatus['dev'] && $lockStatus['ino'] === $pathStatus['ino']);
+      // / Nobody but this account has any use for it, & an account that could open it could keep a session from ever being swept.
+      if ($HoldIsOurs && ((int)$lockStatus['mode'] & 07777) !== 0600) @chmod($holdPath, 0600); }
+    if (!$HoldIsOurs) {
+      if ($lockWasGiven or $FolderHold === FALSE) $timesMissed++;
+      // / A file that is held is asked for until the time is up. One that was not there is looked for a few times, & one that takes no lock is not asked again.
+      if ($lockWasGiven or ($FolderHold === FALSE && $isMade)) $askingIsOver = ($timesMissed >= 10);
+      else if ($HoldIsKnown && microtime(TRUE) < $giveUpAt) usleep(10000);
+      else $askingIsOver = TRUE;
+      if ($FolderHold !== FALSE) @fclose($FolderHold);
+      $FolderHold = FALSE; } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $FolderHold is not purged, because it is a return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $lockWasGiven, $askingIsOver, $holdPath, $lockStatus, $pathStatus, $lockIsHeld, $timesMissed, $giveUpAt, $folderPath, $isAlone, $isMade, $secondsToWait);
+  return array($HoldIsKnown, $HoldIsOurs, $FolderHold); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to hold a folder until letGoOfFolder() is called or this process ends, from HRConvert2 v4.5.1.
+// / Accepts the folder's path, whether it is to be held alone & the seconds to go on asking, in that order.
+// / Returns whether it is known who holds the folder & whether this process does, in that order.
+// / What works in a folder holds it with others, & does so before it makes it, so no sweep takes it between the two. A sweep asks to have it alone, & waits for nobody.
+// / A folder this process holds already is still held, & is never given to it alone as well, so a sweep cannot take what its own process works in.
+function holdFolder($folderPath, $isAlone, $secondsToWait) {
+  // / Set variables.
+  global $HeldFolders, $EnableMemoryProtection;
+  $HoldIsKnown = $FolderIsOurs = FALSE;
+  $cleanFolder = '';
+  $folderHold = FALSE;
+  $cleanFolder = rtrim((string)$folderPath, DIRECTORY_SEPARATOR);
+  if (!isset($HeldFolders) or !is_array($HeldFolders)) $HeldFolders = array();
+  if (isset($HeldFolders[$cleanFolder])) list ($HoldIsKnown, $FolderIsOurs) = array(TRUE, !$isAlone);
+  else if ($cleanFolder !== '') list ($HoldIsKnown, $FolderIsOurs, $folderHold) = lockFolderHold($cleanFolder, $isAlone, TRUE, $secondsToWait);
+  if ($folderHold !== FALSE) $HeldFolders[$cleanFolder] = $folderHold;
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $HeldFolders has the lock from here, so letting go of this name for it leaves the folder held.
+  purgeSensitiveMemory($EnableMemoryProtection, $cleanFolder, $folderHold, $folderPath, $isAlone, $secondsToWait);
+  return array($HoldIsKnown, $FolderIsOurs); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to let go of a folder this process holds, from HRConvert2 v4.5.1.
+// / Accepts the folder's path. Returns whether it was held.
+// / The file that says so goes with its folder, & while the lock is still held, so nobody can be given one that is about to go.
+function letGoOfFolder($folderPath) {
+  // / Set variables.
+  global $HeldFolders, $EnableMemoryProtection;
+  $FolderWasHeld = FALSE;
+  $cleanFolder = '';
+  $cleanFolder = rtrim((string)$folderPath, DIRECTORY_SEPARATOR);
+  $FolderWasHeld = (isset($HeldFolders) && is_array($HeldFolders) && isset($HeldFolders[$cleanFolder]));
+  clearstatcache(TRUE, $cleanFolder);
+  if ($cleanFolder !== '' && !file_exists($cleanFolder) && !is_link($cleanFolder)) @unlink(folderHoldPath($cleanFolder));
+  if ($FolderWasHeld) {
+    if (is_resource($HeldFolders[$cleanFolder])) @fclose($HeldFolders[$cleanFolder]);
+    unset($HeldFolders[$cleanFolder]); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $cleanFolder, $folderPath);
+  return $FolderWasHeld; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to hold both folders of the session this process works in, for as long as it runs, from HRConvert2 v4.5.1.
+// / Accepts nothing. Returns whether both are held.
+// / prepareWebRequest() asks this once it has swept, & a workflow's worker as it begins, so a session is swept only once nothing works in it, however long
+// / that takes. A signed in user's files are in a folder of their own, & that one is held in the session's place. Purple_Team NCR-0100.
+// / A sweep that is taking the session away at that moment is waited for, for a minute at most, & the session is then made anew by whoever asked.
+function holdSessionFolders() {
+  // / Set variables.
+  global $ConvertDir, $ConvertTempDir, $Verbose, $EnableMemoryProtection;
+  $FoldersAreHeld = TRUE;
+  $folderPath = '';
+  $holdIsKnown = $folderIsOurs = FALSE;
+  foreach (array($ConvertDir, $ConvertTempDir) as $folderPath) {
+    list ($holdIsKnown, $folderIsOurs) = holdFolder($folderPath, FALSE, 60);
+    if (!$folderIsOurs) $FoldersAreHeld = FALSE;
+    if ($holdIsKnown && !$folderIsOurs) warningEntry('A sweep has had the folder at '.$folderPath.' for a minute, so this goes on without holding it.');
+    else if (!$holdIsKnown && $Verbose) logEntry('The folder at '.$folderPath.' could not be held, so a sweep goes by its age alone.'); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $folderPath, $holdIsKnown, $folderIsOurs);
+  return $FoldersAreHeld; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to open every folder in a tree that this account made & closed, from HRConvert2 v4.5.1.
+// / Accepts the path of the folder at the top. Returns whether that one can be read.
+// / A tool may leave a folder that nobody can look in, or one inside another until no path is long enough to name the last. So each folder is opened, & one too deep
+// / is moved to the top, & cleanFolderTree() can then walk the whole of it. A folder another account made cannot be opened here, & is left as it is.
+function openFolderTree($folderPath) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $FolderIsOpen = FALSE;
+  $cleanFolder = $closedFolder = $movedFolder = $entryName = '';
+  $closedFolders = array();
+  $cleanFolder = rtrim((string)$folderPath, DIRECTORY_SEPARATOR);
+  if ($cleanFolder !== '') $closedFolders = array($cleanFolder);
+  while (count($closedFolders) > 0) {
+    redeclare($closedFolder, (string)array_pop($closedFolders));
+    // / It is opened before it is moved, because moving a folder writes in it.
+    if (!is_link($closedFolder)) @chmod($closedFolder, 0700);
+    redeclare($movedFolder, $cleanFolder.DIRECTORY_SEPARATOR.bin2hex(random_bytes(8)));
+    if (strlen($closedFolder) > 2048 && @rename($closedFolder, $movedFolder)) redeclare($closedFolder, $movedFolder);
+    foreach ((array)@scandir($closedFolder) as $entryName) if (is_string($entryName) && $entryName !== '.' && $entryName !== '..' && is_dir($closedFolder.DIRECTORY_SEPARATOR.$entryName) && !is_link($closedFolder.DIRECTORY_SEPARATOR.$entryName)) $closedFolders[] = $closedFolder.DIRECTORY_SEPARATOR.$entryName; }
+  $FolderIsOpen = ($cleanFolder !== '' && is_array(@scandir($cleanFolder)));
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $cleanFolder, $closedFolder, $movedFolder, $entryName, $closedFolders, $folderPath);
+  return $FolderIsOpen; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to name what a sweep could not take away, from HRConvert2 v4.5.1.
+// / Accepts the folder it is in & the most names to give, in that order. Returns the names, each by its path below that folder, & how many there are, in that order.
+// / A folder that holds something else that was left is not named, because it was left for that alone. A walk past 10,000 names ends there.
+function namesLeftIn($folderPath, $nameLimit) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $LeftNames = array();
+  $LeftCount = $namesRead = 0;
+  $foldersToRead = array('');
+  $currentFolder = $entryName = $entryPath = '';
+  $entryNames = array();
+  $folderIsNamed = FALSE;
+  while (count($foldersToRead) > 0 && $namesRead < 10000) {
+    redeclare($currentFolder, (string)array_pop($foldersToRead));
+    redeclare($entryNames, @scandir((string)$folderPath.$currentFolder));
+    // / One that cannot be read, or that nothing is left in, is itself what was left.
+    $folderIsNamed = (!is_array($entryNames) or count(array_diff($entryNames, array('.', '..'))) === 0);
+    if ($folderIsNamed) $LeftCount++;
+    if ($folderIsNamed && $currentFolder !== '' && count($LeftNames) < (int)$nameLimit) $LeftNames[] = substr($currentFolder, 1);
+    if (!$folderIsNamed) foreach (array_diff($entryNames, array('.', '..')) as $entryName) {
+      $namesRead++;
+      redeclare($entryPath, $currentFolder.DIRECTORY_SEPARATOR.$entryName);
+      if (is_dir((string)$folderPath.$entryPath) && !is_link((string)$folderPath.$entryPath)) $foldersToRead[] = $entryPath;
+      else {
+        $LeftCount++;
+        if (count($LeftNames) < (int)$nameLimit) $LeftNames[] = substr($entryPath, 1); } } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $LeftNames is not purged, because it is a return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $namesRead, $foldersToRead, $currentFolder, $entryName, $entryPath, $entryNames, $folderIsNamed, $folderPath, $nameLimit);
+  return array($LeftNames, $LeftCount); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to sweep one session, or one folder beside a session, from HRConvert2 v4.5.1.
+// / Accepts its path, the age in minutes past which it goes & the paths the sweep may clean, in that order. Returns whether it was due & whether all of it
+// / that was due is gone, in that order.
+// / It is held alone while it is taken, & its age is read again then. So two sweeps never take one session at once, a request that has just made its own anew keeps it,
+// / & a session something works in stays, however old it is, until the first sweep after that has ended. Purple_Team NCR-0095 & NCR-0100.
+// / Until v4.5.1 a sweep that found a file or a folder another had just taken ended its request with a fatal error, & so did one that found a folder it could
+// / not open. Such a folder is opened now where this account made it, & goes with the session. Purple_Team NCR-0102.
+// / An age of 0 takes every session, & one something works in too, because only -c now asks for that, & what it says of itself is that it does.
+// / What nothing could take away is named in the log. The session is given the time then, so it is tried & named again once it is old enough again, & not by every
+// / request in between.
+function sweepSession($sessionPath, $deleteThreshold, $authorizedPaths) {
+  // / Set variables.
+  global $Verbose, $EnableMemoryProtection;
+  $SessionWasDue = $holdIsKnown = $sessionIsOurs = FALSE;
+  $NothingIsLeft = TRUE;
+  $longestAge = $leftCount = 0;
+  $leftNames = array();
+  // / A threshold of zero expires everything, because every session is older than nothing.
+  $longestAge = (int)$deleteThreshold * 60;
+  clearstatcache(TRUE, $sessionPath);
+  if (time() - (int)fileTime($sessionPath) > $longestAge) {
+    list ($holdIsKnown, $sessionIsOurs) = holdFolder($sessionPath, TRUE, 0);
+    if ($holdIsKnown && !$sessionIsOurs && $longestAge > 0) {
+      if ($Verbose) logEntry('The sweep left '.$sessionPath.', because something is still working in it.'); }
+    else {
+      clearstatcache(TRUE, $sessionPath);
+      if (is_dir($sessionPath) && time() - (int)fileTime($sessionPath) > $longestAge) {
+        $SessionWasDue = TRUE;
+        cleanFiles($sessionPath, $authorizedPaths);
+        clearstatcache(TRUE, $sessionPath);
+        if (is_dir($sessionPath)) {
+          // / What is left may be closed, or set so that nothing can change it. Both are undone where this account may, & it is asked once more.
+          // / This does not use sandboxCommand(), because chattr changes the attributes of the application's own data, which only the host can.
+          @shell_exec('chattr -R -i -a '.escapeshellarg($sessionPath).' 2>&1');
+          openFolderTree($sessionPath);
+          cleanFiles($sessionPath, $authorizedPaths); }
+        removeEmptiedSessionDir($sessionPath);
+        clearstatcache(TRUE, $sessionPath);
+        $NothingIsLeft = (!file_exists($sessionPath) && !is_link($sessionPath));
+        if (!$NothingIsLeft) {
+          list ($leftNames, $leftCount) = namesLeftIn($sessionPath, 5);
+          @touch($sessionPath);
+          warningEntry('The sweep could not take away everything in '.$sessionPath.'. The account sweeping can neither open nor remove '.$leftCount.' of what is in it'.(count($leftNames) > 0 ? ', '.printableText(implode(', ', $leftNames), TRUE).($leftCount > count($leftNames) ? ' among them' : '') : '').'. The rest is gone, & this is tried again once that folder is as old again.'); } }
+      letGoOfFolder($sessionPath); } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $holdIsKnown, $sessionIsOurs, $longestAge, $leftNames, $leftCount, $sessionPath, $deleteThreshold, $authorizedPaths);
+  return array($SessionWasDue, $NothingIsLeft); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to remove expired session data from a data location.
 // / A data location holds daily directories, & each daily directory holds session
 // / directories. Only a session directory is ever swept, & only once it is older than the
-// / delete threshold. A daily directory is removed once every session inside it is gone.
+// / delete threshold & nothing works in it any more, as sweepSession() says. A daily directory is removed once every session inside it is gone.
 // / A folder a pipeline worked in beside a session is swept as a session is, from v5.1.7, & so is the one workflowFolderPath() names, once
 // / the session it is named for is gone.
+// / A folder a tool writes in is judged by whether it is still worked in, from HRConvert2 v4.5.1, as sweepToolFolders() says. One that is stays however
+// / old it is, & one whose maker was killed goes at the next sweep. Only where nothing says which does its age decide, as a session's does.
 // / The location being cleaned is authorized in two independent ways before anything is
 // / read. The name must be one this function recognizes, & the path must be the one that
 // / name refers to. A caller that supplies a valid name with any other path is refused,
@@ -1879,6 +2136,7 @@ function resolveDataLocation($dailyHash, $sessionHash, $primaryPath, $activePath
 // / Only what the sweeping account owns is swept, so an account identifyRunningAccount cannot identify sweeps nothing.
 // / The sweep runs as the web server account, which made every session & cannot remove what another account put there.
 // / Such a folder is left, is not a failure, & -fp names it.
+// / Many requests may sweep at once, so a day or a session may be gone by the time it is read, & then there is nothing in it to sweep, from HRConvert2 v4.5.1.
 // / --File Deletion Age Threshold-- reaches this through resolveDeleteThreshold(), from v5.0.0, which keeps files forever at 0 &
 // / never hands this a 0 of its own. A 0 handed here is a caller asking for every session, as -c now does.
 function cleanDataLocation($dataLoc, $locationName, $deleteThreshold, $protectedRootDirs, $authorizedPaths) {
@@ -1890,7 +2148,9 @@ function cleanDataLocation($dataLoc, $locationName, $deleteThreshold, $protected
   $defaultApps = array('.', '..');
   $dailyDirs = $sessionDirs = $workflowDirs = $entryStatus = array();
   $dailyDir = $sessionDir = $dailyPath = $sessionPath = '';
-  $now = time();
+  $heldFolders = array();
+  $eachIsGone = TRUE;
+  $sessionWasDue = $nothingIsLeft = FALSE;
   $sweeperUid = -1;
   list ($sweeperUid) = identifyRunningAccount();
   // / Determine whether this clean operation is being requested on a valid target.
@@ -1910,7 +2170,11 @@ function cleanDataLocation($dataLoc, $locationName, $deleteThreshold, $protected
     warningEntry('The '.$locationName.' location at '.$dataLoc.' was not swept, because the account sweeping could not be identified.'); }
   else {
     if ($Verbose) logEntry('The valid clean operation has been authorized.');
-    $dailyDirs = array_diff(scandir($dataLoc), array('..', '.'));
+    $dailyDirs = @scandir($dataLoc);
+    if (!is_array($dailyDirs)) {
+      $CleanedLocation = FALSE;
+      $dailyDirs = array();
+      warningEntry('The '.$locationName.' location at '.$dataLoc.' was not swept, because the account sweeping cannot read it.'); }
     // / Iterate through each daily folder in the location.
     foreach ($dailyDirs as $dailyDir) {
       // / Validate the folder.
@@ -1927,13 +2191,26 @@ function cleanDataLocation($dataLoc, $locationName, $deleteThreshold, $protected
       if (!is_array($entryStatus) or (int)$entryStatus['uid'] !== $sweeperUid) {
         if ($Verbose) logEntry('The sweep left '.$dailyPath.', which the account sweeping does not own.');
         continue; }
+      // / A day this account made & cannot look in is opened, as a session is.
+      if (((int)$entryStatus['mode'] & 0700) !== 0700) @chmod($dailyPath, ((int)$entryStatus['mode'] & 07777) | 0700);
+      // / What a run that was killed left goes first, however old the session is, & what a run is still working in stays.
+      list ($heldFolders, $eachIsGone) = sweepToolFolders($dailyPath, $sweeperUid);
+      if (!$eachIsGone) $CleanedLocation = FALSE;
       // / The last name is first, so every session is judged before a folder beside it, whose name begins with a dot.
-      $sessionDirs = array_diff(scandir($dailyPath, SCANDIR_SORT_DESCENDING), array('..', '.'));
+      redeclare($sessionDirs, @scandir($dailyPath, SCANDIR_SORT_DESCENDING));
+      // / Another sweep may have taken the day by now, & then no session is in it.
+      if (!is_array($sessionDirs)) $sessionDirs = array();
       $workflowDirs = array();
       // / Iterate through each session folder inside this day.
       foreach ($sessionDirs as $sessionDir) {
         if (in_array($sessionDir, $defaultApps)) continue;
         $sessionPath = $dailyPath.$DirSep.$sessionDir;
+        // / What says a folder is held goes with that folder. One whose folder is gone was left by a process that was killed between the two, so it goes here.
+        if (strpos((string)$sessionDir, '.held-') === 0) {
+          redeclare($sessionPath, $dailyPath.$DirSep.substr((string)$sessionDir, 6));
+          clearstatcache(TRUE, $sessionPath);
+          if (!file_exists($sessionPath) && holdFolder($sessionPath, TRUE, 0) !== array(TRUE, FALSE)) letGoOfFolder($sessionPath);
+          continue; }
         if (!is_dir($sessionPath)) continue;
         // / What the Engine keeps about a session's workflow stays while the session does, however long one step of it takes.
         if (in_array($sessionPath, $workflowDirs, TRUE)) continue;
@@ -1942,33 +2219,12 @@ function cleanDataLocation($dataLoc, $locationName, $deleteThreshold, $protected
         if (!is_array($entryStatus) or (int)$entryStatus['uid'] !== $sweeperUid) {
           if ($Verbose) logEntry('The sweep left '.$sessionPath.', which the account sweeping does not own.');
           continue; }
+        if (in_array($sessionPath, $heldFolders, TRUE)) continue;
+        if (sweepToolFolders($sessionPath, $sweeperUid)[1] === FALSE) $CleanedLocation = FALSE;
         // / See if this individual session is due for deletion.
-        // / A threshold of zero expires everything, because every session is older than nothing.
-        if ($now - fileTime($sessionPath) > ($deleteThreshold * 60)) {
-          $LocationDeepCleaned = TRUE;
-          if (file_exists($sessionPath)) {
-            @chmod($sessionPath, 0777);
-            $directoryIterator = new RecursiveDirectoryIterator($sessionPath, RecursiveDirectoryIterator::SKIP_DOTS);
-            $iterator = new RecursiveIteratorIterator($directoryIterator, RecursiveIteratorIterator::CHILD_FIRST);
-            foreach ($iterator as $fileObject) {
-              $realPath = $fileObject->getRealPath();
-              // / A link of any kind is removed by its own path, never its target, & this comes
-              // / first because getRealPath() returns FALSE for a dangling link & isDir() follows
-              // / a link. Without this a planted link survives the sweep & blocks the parent rmdir.
-              if ($fileObject->isLink()) { @unlink($fileObject->getPathname()); continue; }
-              // / A non-link whose real path will not resolve is nothing this sweep can act on.
-              if ($realPath === FALSE) continue;
-              @chmod($realPath, 0777);
-              // / Strip system restrictions (immutable/append-only flags) from every object universally.
-              // / This does not use sandboxCommand(), because chattr changes the attributes of the application's own data, which only the host can.
-              @shell_exec("chattr -i -a " . escapeshellarg($realPath) . " 2>&1");
-              if ($fileObject->isDir()) @rmdir($realPath);
-              else @unlink($realPath); } }
-          // / Track failure if cleanFiles returns false.
-          if (!cleanFiles($sessionPath, $authorizedPaths)) {
-            $CleanedLocation = FALSE; }
-          // / Remove the session shell, including any protected file objects still in it.
-          removeEmptiedSessionDir($sessionPath); }
+        list ($sessionWasDue, $nothingIsLeft) = sweepSession($sessionPath, $deleteThreshold, $authorizedPaths);
+        if ($sessionWasDue) $LocationDeepCleaned = TRUE;
+        if (!$nothingIsLeft) $CleanedLocation = FALSE;
         clearstatcache(TRUE, $sessionPath);
         if (is_dir($sessionPath)) $workflowDirs[] = workflowFolderPath($sessionPath); }
       // / Remove the daily parent only once every session inside it is gone.
@@ -1976,7 +2232,7 @@ function cleanDataLocation($dataLoc, $locationName, $deleteThreshold, $protected
     // / Log the result.
     if ($Verbose) logEntry('Cleaned the '.$locationName.' location. Removed Files: '.($LocationDeepCleaned ? 'TRUE' : 'FALSE').'.'); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $authorizedPaths, $defaultApps, $protectedRootDirs, $dailyDirs, $dailyDir, $dailyPath, $sessionDirs, $workflowDirs, $sessionDir, $sessionPath, $entryStatus, $sweeperUid, $now, $dataLoc, $locationName, $deleteThreshold, $cleanAuthorized, $directoryIterator, $iterator, $fileObject, $realPath);
+  purgeSensitiveMemory($EnableMemoryProtection, $authorizedPaths, $defaultApps, $protectedRootDirs, $dailyDirs, $dailyDir, $dailyPath, $sessionDirs, $workflowDirs, $sessionDir, $sessionPath, $heldFolders, $eachIsGone, $sessionWasDue, $nothingIsLeft, $entryStatus, $sweeperUid, $dataLoc, $locationName, $deleteThreshold, $cleanAuthorized);
   return array($CleanedLocation, $LocationDeepCleaned); }
 // / -----------------------------------------------------------------------------------
 
@@ -2300,12 +2556,17 @@ function replyToManagerMessage($socketConnection, $replyPayload, $keyPurpose) {
 // / An operation that takes nothing also counts for nothing, & a saturated host would report itself idle.
 // / Every operation takes the same $DefaultConversionCost & $DefaultExpectedRuntime, however many an application has.
 // / No measurement supports weighting them separately, & the per conversion limit table already gives finer control.
+// / The runtime it takes is for what it does before its first command, & each command asks for its own, from HRConvert2 v4.5.1, as renewOperationBudget() says. It
+// / asks for no more than --Maximum Expected Runtime--, so it is never refused for its time.
 // / It fails open exactly as requestConversionBudget() does, which refuses instead when resource awareness is required.
 function takeOperationBudget($operationName) {
   // / Set variables.
-  global $BudgetToken, $BudgetTokenIsReleased, $BudgetReleaseIsArmed, $DefaultConversionCost, $DefaultExpectedRuntime, $Verbose, $EnableMemoryProtection;
+  global $BudgetToken, $BudgetTokenIsReleased, $BudgetReleaseIsArmed, $BudgetEnds, $DefaultConversionCost, $DefaultExpectedRuntime, $MaxExpectedRuntime, $Verbose, $EnableMemoryProtection;
   $BudgetWasApproved = FALSE;
-  list ($BudgetWasApproved, $BudgetToken) = requestConversionBudget($DefaultConversionCost, $DefaultExpectedRuntime);
+  $firstRuntime = $askedAt = 0;
+  $firstRuntime = min(max(1, (int)$DefaultExpectedRuntime), max(1, (int)$MaxExpectedRuntime));
+  $askedAt = time();
+  list ($BudgetWasApproved, $BudgetToken) = requestConversionBudget($DefaultConversionCost, $firstRuntime);
   // / Every message names the operation the same way, so $operationName is a bare noun &
   // / the sentence supplies the rest. A name of 'OCR operation' rendered 'The OCR operation
   // / operation holds', & an article written into the sentence rendered 'A OCR'.
@@ -2315,6 +2576,7 @@ function takeOperationBudget($operationName) {
     // / Every one of these operations has a fatal exit between taking a budget & returning
     // / it, so the release cannot live only at the bottom of the caller's block.
     $BudgetTokenIsReleased = FALSE;
+    $BudgetEnds = $askedAt + $firstRuntime;
     // / The return is armed once a process, because a workflow worker takes a budget for every file it converts.
     // / The guard inside releaseBudgetOnShutdown() returns whichever token is out when the process ends.
     if (empty($BudgetReleaseIsArmed)) {
@@ -2322,7 +2584,7 @@ function takeOperationBudget($operationName) {
       $BudgetReleaseIsArmed = TRUE; }
     if ($Verbose) logEntry('The '.$operationName.' operation holds budget token '.$BudgetToken.'.'); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $operationName);
+  purgeSensitiveMemory($EnableMemoryProtection, $firstRuntime, $askedAt, $operationName);
   return $BudgetWasApproved; }
 // / -----------------------------------------------------------------------------------
 // / A function to return a conversion budget token however the request ends.
@@ -2363,6 +2625,115 @@ function giveBackOperationBudget($operationName) {
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $operationName);
   return $BudgetWasReleased; }
+// / -----------------------------------------------------------------------------------
+// / A function to have the listener let an operation run on for as long as what it does next may take, from HRConvert2 v4.5.1.
+// / Accepts the seconds that may take, or 0 for something no limit ends. Returns the seconds until the listener would end the operation, or 0 where none would.
+// /
+// / An operation holds one budget for all its files, & the listener ends a worker that outlives the running time it was given. Nothing can say at its start how long
+// / an operation will take, so until v4.5.1 each was ended about three minutes after it began, whatever --Maximum Per Conversion Runtime-- allowed its command.
+// / Purple_Team NCR-0094 found it of a group of files being scanned, & NCR-0096 of everything else.
+// / So the time is asked for as the operation goes. limitCommand() asks for a command's own time limit as it builds that command, renewCommandTime() asks for it again
+// / where the command is run, & renewToolFolder() before the same command is run once more. A file taken in or placed asks for what copying it may take, as
+// / copyingRuntime() says, & a command that has ended for --Default Expected Runtime--.
+// / What was given is never taken back, so nothing is asked while enough of it is left. Half the grace period counts as left, so a group of small files asks seldom.
+// / No more is given at once than --Maximum Expected Runtime--, whatever is asked for, & a command that may take longer is held to that by budgetCommandRuntime().
+// / It is still one budget, so what the operation costs the server does not change.
+function renewOperationBudget($secondsNeeded) {
+  // / Set variables.
+  global $BudgetToken, $BudgetTokenIsReleased, $BudgetEnds, $MaxExpectedRuntime, $WorkerStaleGracePeriod, $Verbose, $EnableMemoryProtection;
+  $SecondsLeft = 0;
+  $longestRuntime = $askedSeconds = $askedAt = $gracePeriod = $spareSeconds = 0;
+  $allIsNeeded = FALSE;
+  if (empty($BudgetTokenIsReleased) && isset($BudgetToken) && (string)$BudgetToken !== '') {
+    $longestRuntime = max(1, (int)$MaxExpectedRuntime);
+    $gracePeriod = max(0, (int)$WorkerStaleGracePeriod);
+    // / What needs longer than may be given asks for all of it, from now, whatever is left.
+    $allIsNeeded = ((int)$secondsNeeded < 1 or (int)$secondsNeeded > $longestRuntime);
+    $askedSeconds = $allIsNeeded ? $longestRuntime : (int)$secondsNeeded;
+    $spareSeconds = (int)floor($gracePeriod / 2);
+    $askedAt = time();
+    if (($allIsNeeded or (int)$BudgetEnds - $askedAt + $spareSeconds <= $askedSeconds) && requestRuntimeExtension((string)$BudgetToken, $askedSeconds, TRUE)) {
+      $BudgetEnds = $askedAt + $askedSeconds;
+      if ($Verbose) logEntry('The listener gave this operation '.$askedSeconds.' seconds from now.'); }
+    // / They are counted from when it asked, as the listener counts them, so what a command is given does not turn on how soon the listener answered.
+    $SecondsLeft = max(1, (int)$BudgetEnds - $askedAt + $gracePeriod); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $longestRuntime, $askedSeconds, $askedAt, $gracePeriod, $spareSeconds, $allIsNeeded, $secondsNeeded);
+  return $SecondsLeft; }
+// / -----------------------------------------------------------------------------------
+// / A function to have the listener let a command take as long as its own time limit allows, from HRConvert2 v4.5.1.
+// / Accepts whether the command is limited & its limit in seconds, in that order, as resolveConversionRuntime() finds them. Returns both, as they are to be used.
+// / Where the listener gives an operation less than that, as a --Maximum Expected Runtime-- below the type's figure does, the command is limited to what it gives,
+// / with the grace period. So it is the command that ends then, & what ran it goes on, says so & clears up after it. A worker the listener ends does none of that,
+// / & leaves its command running with nobody to wait for it. Purple_Team NCR-0090 & NCR-0096.
+// / $CommandRuntime keeps the limit, 0 for none, for another run of the same command, $CommandLimit the one it was given & $CommandIsCutShort whether that is the
+// / listener's, because it was the shorter.
+function budgetCommandRuntime($runtimeIsLimited, $runtimeSeconds) {
+  // / Set variables.
+  global $CommandRuntime, $CommandLimit, $CommandIsCutShort, $Verbose, $EnableMemoryProtection;
+  $RuntimeIsLimited = (bool)$runtimeIsLimited;
+  $RuntimeSeconds = (int)$runtimeSeconds;
+  $secondsLeft = 0;
+  $CommandRuntime = $RuntimeIsLimited ? $RuntimeSeconds : 0;
+  $secondsLeft = renewOperationBudget($CommandRuntime);
+  $CommandIsCutShort = ($secondsLeft > 0 && (!$RuntimeIsLimited or $RuntimeSeconds > $secondsLeft));
+  if ($CommandIsCutShort) {
+    list ($RuntimeIsLimited, $RuntimeSeconds) = array(TRUE, $secondsLeft);
+    if ($Verbose) logEntry('Conversion Time Limit: '.$RuntimeSeconds.' seconds, which is all the listener gives an operation for one command. '.describeRuntimeLimit()); }
+  $CommandLimit = $RuntimeIsLimited ? $RuntimeSeconds : 0;
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $secondsLeft, $runtimeIsLimited, $runtimeSeconds);
+  return array($RuntimeIsLimited, $RuntimeSeconds); }
+// / -----------------------------------------------------------------------------------
+// / A function to have the listener let a command run that was built a while ago, from HRConvert2 v4.5.1.
+// / Accepts the command, as sandboxCommand() returned it, with anything a pipeline put before or after it. Returns what renewOperationBudget() does.
+// / limitCommand() asks as it builds a command, & most are run at once. A pipeline that builds several before it runs the first, as the Data pipeline does, or runs
+// / one more than once, has less of that left for each, so the functions that run a pipeline's commands ask again as they do.
+// / How long the command may take is what limitCommand() wrote in front of it. One it wrote nothing in front of has no limit, & asks for all that may be given.
+function renewCommandTime($command) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $SecondsLeft = 0;
+  $limitMatch = array();
+  if (preg_match('/(?:^|\s)\'[^\']*\/timeout\' ([0-9]+) /', (string)$command, $limitMatch) !== 1) $limitMatch = array('', '0');
+  $SecondsLeft = renewOperationBudget((int)$limitMatch[1]);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $limitMatch, $command);
+  return $SecondsLeft; }
+// / -----------------------------------------------------------------------------------
+// / A function to say which setting held the last command to its time, from HRConvert2 v4.5.1.
+// / Accepts nothing. Returns a sentence for the log, naming what an administrator raises to give such a command longer.
+function describeRuntimeLimit() {
+  // / Set variables.
+  global $CommandIsCutShort;
+  $LimitSentence = !empty($CommandIsCutShort) ? '--Maximum Expected Runtime-- gives it less than --Maximum Per Conversion Runtime-- allows its type. Raise the first to the longest time any type is allowed.'
+    : '--Maximum Per Conversion Runtime-- sets how long each type of conversion may run.';
+  return $LimitSentence; }
+// / -----------------------------------------------------------------------------------
+// / A function to say how long the last command was given & which setting gave it that, for a pipeline that says so in words of its own, from HRConvert2 v4.5.1.
+// / Accepts nothing. Returns the seconds, 0 where it had no limit, & the setting's name as config.php gives it, in that order.
+function lastCommandLimit() {
+  // / Set variables.
+  global $CommandLimit, $CommandIsCutShort;
+  $LimitSeconds = (int)$CommandLimit;
+  $LimitSetting = !empty($CommandIsCutShort) ? '--Maximum Expected Runtime--' : '--Maximum Per Conversion Runtime--';
+  return array($LimitSeconds, $LimitSetting); }
+// / -----------------------------------------------------------------------------------
+// / A function to say how long an operation may need to take a file in or to place it, from HRConvert2 v4.5.1.
+// / Accepts the file's path. Returns the seconds, which are --Default Expected Runtime-- or one for each MiB, whichever is more.
+// / A file is copied into a session's temporary folder, & on to a tool's, & an output to a disk a signed in user's files are on. A disk slow enough to copy one
+// / MiB in a second is slower than any this has run on, so a copy that is still being made is not ended for its time.
+function copyingRuntime($filePath) {
+  // / Set variables.
+  global $DefaultExpectedRuntime, $EnableMemoryProtection;
+  $CopyingSeconds = max(1, (int)$DefaultExpectedRuntime);
+  $fileStatus = array();
+  clearstatcache(TRUE, (string)$filePath);
+  $fileStatus = @stat((string)$filePath);
+  if (is_array($fileStatus)) $CopyingSeconds = max($CopyingSeconds, (int)ceil((int)$fileStatus['size'] / 1048576));
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $fileStatus, $filePath);
+  return $CopyingSeconds; }
 // / -----------------------------------------------------------------------------------
 // / A function to say whether a name is that of a pipeline this application accepts, from v5.1.8.
 // / Accepts the name. Returns TRUE where the contract's $EngineAcceptedPipelines names it.
@@ -3154,6 +3525,9 @@ function getFiles($pathToFiles) {
   else warningEntry('The Files pipeline could not be loaded, so no file list could be built.');
   $dangerousNames = dangerousFileNames();
   if ($directoryWasRead) foreach ($listedNames as $candidateName) {
+    // / A name that begins with a dot is never a user's, because sanitize() leaves none, so it is a file the Engine is still writing, as
+    // / placeSessionFile() writes a copy, & it is not shown, from HRConvert2 v4.5.1.
+    if (strpos((string)$candidateName, '.') === 0) continue;
     $candidateExtension = getExtension($candidateName);
     $candidateIsDangerous = FALSE;
     if (extensionIsDangerous($candidateExtension)) $candidateIsDangerous = TRUE;
@@ -3162,6 +3536,70 @@ function getFiles($pathToFiles) {
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $filesPipelineIsReady, $filesEntryPoint, $pathToFiles, $listedNames, $directoryWasRead, $candidateName, $candidateExtension, $candidateIsDangerous, $dangerousNames);
   return $Files; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to name the folder that holds a name in a session for a file still being made, from HRConvert2 v4.5.1.
+// / Accepts the path the file is to have. Returns the folder's path, which is in the day's folder & is named for the file's.
+// / Every request of the session finds it by the path alone. holdSessionName() makes it.
+function outputNameHold($outputPath) {
+  // / Set variables.
+  global $ConvertLoc, $SesHash, $EnableMemoryProtection;
+  $HoldFolder = '';
+  $outputKey = '';
+  $outputKey = rtrim(dirname((string)$outputPath), DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.basename((string)$outputPath);
+  $HoldFolder = rtrim((string)$ConvertLoc, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.(string)$SesHash.DIRECTORY_SEPARATOR.'.name-'.substr(hash('sha256', $outputKey), 0, 16);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $outputKey, $outputPath);
+  return $HoldFolder; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether something has a path already, or is to have it, from HRConvert2 v4.5.1.
+// / Accepts the path. Returns TRUE where it is taken.
+// / A link is a taken name even when it resolves nowhere, because writing to it would follow it.
+// / So is a name a stream still being recorded is to have, for as long as the request waiting for it lasts. The user was told that name, & nothing is
+// / there yet. What a request that was killed held is free, as toolFolderIsHeld() says of any folder.
+function outputNameIsTaken($outputPath) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $NameIsTaken = $holdIsKnown = $folderIsHeld = FALSE;
+  $holdFolder = '';
+  $holdFolder = outputNameHold($outputPath);
+  clearstatcache(TRUE, (string)$outputPath);
+  clearstatcache(TRUE, $holdFolder);
+  if (file_exists((string)$outputPath) or is_link((string)$outputPath)) $NameIsTaken = TRUE;
+  else if (is_dir($holdFolder)) {
+    list ($holdIsKnown, $folderIsHeld) = toolFolderIsHeld($holdFolder);
+    $NameIsTaken = (!$holdIsKnown or $folderIsHeld); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $holdIsKnown, $folderIsHeld, $holdFolder, $outputPath);
+  return $NameIsTaken; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to hold a name in the session for a file that is still being made, from HRConvert2 v4.5.1.
+// / Accepts the name. Returns the path of the folder that holds it, or an empty string where it could not be held.
+// / A user is told what a stream's file is called as the stream begins, & the file is placed once it has ended. Until v4.5.1 FFMPEG wrote it in the
+// / session, so its name was taken from the start, & it still is.
+// / The folder that says so is held, & goes, as one a tool writes in is, so no name is held for a request that has ended. No tool is handed it.
+// / It is held before it is made, because its name is worked out from the file's, & a sweep may be taking away the one another request left there.
+function holdSessionName($fileName) {
+  // / Set variables.
+  global $ConvertDir, $ToolFolders, $EnableMemoryProtection;
+  $HoldFolder = '';
+  $candidateFolder = '';
+  $candidateFolder = outputNameHold($ConvertDir.(string)$fileName);
+  // / One a request that was killed left is taken away first. One that is held is another file's, which verifyFile() would have passed over.
+  if (is_dir($candidateFolder) && toolFolderIsHeld($candidateFolder) === array(TRUE, FALSE)) removeToolFolder($candidateFolder);
+  noteToolFolder($candidateFolder);
+  if (@mkdir($candidateFolder, 0700)) $HoldFolder = $candidateFolder;
+  else {
+    letGoOfFolder($candidateFolder);
+    unset($ToolFolders[$candidateFolder]); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $candidateFolder, $fileName);
+  return $HoldFolder; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -3184,9 +3622,8 @@ function findFreeOutputName($directory, $baseName, $extension) {
     // / sanitizeString() is what sanitize() runs on one string, & it returns the string alone, which redeclare() can take.
     redeclare($candidateName, sanitizeString($baseName.'_'.$suffixNumber.'.'.$extension, TRUE));
     redeclare($candidatePathname, sanitizeString($directory.$candidateName, FALSE));
-    clearstatcache(TRUE, $candidatePathname);
-    // / A link is a taken name even when it resolves nowhere, because writing to it would follow it.
-    if (!file_exists($candidatePathname) && !is_link($candidatePathname)) {
+    // / A name a link has, or one held for a file still being made, is taken too, as outputNameIsTaken() says.
+    if (!outputNameIsTaken($candidatePathname)) {
       $NameWasFound = TRUE;
       $FreeName = $candidateName;
       $FreePathname = $candidatePathname; } }
@@ -3196,21 +3633,83 @@ function findFreeOutputName($directory, $baseName, $extension) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to wait until a file that is still being made is in the session, from HRConvert2 v4.5.1.
+// / Accepts its name. Returns whether nothing holds that name any more, which is so at once of every name but a running stream's.
+// / A page asks for a stream's file as soon as it is told its name. Where PHP ends its answer before the stream is over, as PHP-FPM does, there is no file
+// / yet. Until v4.5.1 the page was told so, or was given what FFMPEG had written by then. It is given the file once it is whole now.
+// / The first request to ask waits, for as long as a stream may run, & any other is answered at once, so a visitor cannot keep the server's processes
+// / waiting by asking many times. What the first one leaves goes with the folder that holds the name.
+function waitForHeldName($fileName) {
+  // / Set variables.
+  global $ConvertDir, $StreamWatchTimeout, $EnableMemoryProtection;
+  $NameIsFree = $thisOneWaits = $waitIsOver = FALSE;
+  $outputPath = $holdFolder = '';
+  $giveUpAt = $attemptNumber = 0;
+  $outputPath = $ConvertDir.(string)$fileName;
+  $holdFolder = outputNameHold($outputPath);
+  $giveUpAt = time() + (max(1, (int)$StreamWatchTimeout) * 60);
+  while (!$NameIsFree && !$waitIsOver) {
+    clearstatcache(TRUE, $holdFolder);
+    if (!is_dir($holdFolder) or toolFolderIsHeld($holdFolder) !== array(TRUE, TRUE)) $NameIsFree = TRUE;
+    else if (!$thisOneWaits) {
+      $thisOneWaits = @mkdir($holdFolder.DIRECTORY_SEPARATOR.'waiting', 0700);
+      $waitIsOver = !$thisOneWaits; }
+    else if (time() >= $giveUpAt) $waitIsOver = TRUE;
+    else sleep(1); }
+  // / The name is let go of a moment before the file takes it, & for longer where that has to be copied to another disk.
+  if ($NameIsFree && $thisOneWaits) for ($attemptNumber = 0; $attemptNumber < 100; $attemptNumber++) {
+    clearstatcache(TRUE, $outputPath);
+    if (file_exists($outputPath)) break;
+    usleep(100000); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $thisOneWaits, $waitIsOver, $outputPath, $holdFolder, $giveUpAt, $attemptNumber, $fileName);
+  return $NameIsFree; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to find the name a file that goes with an output may have in the session, from HRConvert2 v4.5.1, as a gltf's buffer does.
+// / Accepts the name asked for, without its extension, & its extension, in that order.
+// / Returns whether a name was found & that name, without its extension, in that order. It is the one asked for where nothing in the session has
+// / that, & the next free one where something does, as an output's own is.
+// / A pipeline asks this before it runs its tool, because the output names the file that goes with it & is written first. The Pipeline Core places
+// / both, & the file under this name or not at all.
+function findCompanionName($baseName, $extension) {
+  // / Set variables.
+  global $ConvertDir, $EnableMemoryProtection;
+  $NameWasFound = FALSE;
+  $CompanionName = '';
+  $requestedPath = $freePath = $freeName = '';
+  $requestedPath = $ConvertDir.sanitizeString((string)$baseName.'.'.(string)$extension, TRUE);
+  if (!outputNameIsTaken($requestedPath)) $NameWasFound = TRUE;
+  else {
+    list ($NameWasFound, $freePath, $freeName) = findFreeOutputName($ConvertDir, (string)$baseName, (string)$extension);
+    $CompanionName = (string)pathinfo($freeName, PATHINFO_FILENAME); }
+  if ($NameWasFound && $CompanionName === '') $CompanionName = (string)$baseName;
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $requestedPath, $freePath, $freeName, $baseName, $extension);
+  return array($NameWasFound, $CompanionName); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to put a file an operation made into the session, under the name given or the next free one.
-// / Accepts the file's path & the name to give it, in that order.
+// / Accepts the file's path, the name to give it & whether it has that name or none, in that order. The last is left out for all but one kind of file.
 // / Returns whether it was placed, the name it was placed under & whether its name or its format was refused, in that order.
+// / It is the one way a file an operation or a conversion made reaches the session, from HRConvert2 v4.5.1, & each is whole before it has a name there.
 // / A name is held to what an upload's is. It is sanitized, & a name or a format this application refuses to show or to handle is refused here too.
 // / A name already taken is given _1 before its extension, then _2, & so on, by findFreeOutputName(), as an output is.
 // / Nothing in the session is ever written over. A name is taken by linking the file to it, which fails rather than replaces when the name was taken in the meantime.
 // / A file on another filesystem cannot be linked to, as where a signed in user's files are on another disk. The kernel's
 // / copyFileWithoutFollowing() copies it into the session first, from v5.1.7, under a name nothing could know, & the copy takes the name.
 // / A filesystem that cannot link falls back to a rename of that copy, once the name is found to be free.
-// / The Archive, Extractor, Metadata, PDF & Preview pipelines each place what they make through it, from a folder of their own beside the session's.
+// / The Pipeline Core places what every conversion made through it, from HRConvert2 v4.5.1, & the Archiver, Extractor, Identify, Metadata, OCR, PDF, Preview & Scan
+// / pipelines each place what they make, from a folder of their own beside the session's. Until then a converter wrote in the session itself.
+// / A file another one names, as a gltf names its buffer, is of no use under another name, so it is given the one asked for or is not placed, from
+// / HRConvert2 v4.5.1. No user asked for its format, so it is held to the list of dangerous ones alone.
 // / A placed file is given the time it was placed, from v4.2.3, as an upload is. A file an archive held keeps the time the archive gave it,
 // / so a signed in user's lifetime, which counts from a file's time, would have removed a file extracted a moment before.
 // / It is given its time & its permissions where it was made, from v5.1.7, before it has a name in the session. Only a plain file is placed.
 // / It was every application's own until v5.1.8, one copy in each, & nothing kept them alike.
-function placeSessionFile($sourcePath, $fileName) {
+function placeSessionFile($sourcePath, $fileName, $nameIsFixed = FALSE) {
   // / Set variables.
   global $Verbose, $ConvertDir, $PermissionLevels, $EnableMemoryProtection;
   $FileWasPlaced = $NameWasRefused = FALSE;
@@ -3220,7 +3719,7 @@ function placeSessionFile($sourcePath, $fileName) {
   $attemptNumber = 0;
   list ($cleanName, $nameIsSanitized) = sanitize((string)$fileName, TRUE);
   if ($nameIsSanitized && is_string($cleanName)) $fileExtension = getExtension($cleanName);
-  if (!$nameIsSanitized or !is_string($cleanName) or $cleanName === '' or $cleanName === '.' or $cleanName === '..' or strtolower($cleanName) === 'index.html' or in_array(strtolower($cleanName), dangerousFileNames()) or extensionIsDangerous($fileExtension) or !extensionIsHandled($fileExtension)) $NameWasRefused = TRUE;
+  if (!$nameIsSanitized or !is_string($cleanName) or $cleanName === '' or $cleanName === '.' or $cleanName === '..' or strtolower($cleanName) === 'index.html' or in_array(strtolower($cleanName), dangerousFileNames()) or extensionIsDangerous($fileExtension) or (!$nameIsFixed && !extensionIsHandled($fileExtension)) or ($nameIsFixed && $cleanName !== (string)$fileName)) $NameWasRefused = TRUE;
   else if (is_file((string)$sourcePath) && !is_link((string)$sourcePath)) {
     $baseName = (string)pathinfo($cleanName, PATHINFO_FILENAME);
     $candidateName = $cleanName;
@@ -3228,11 +3727,13 @@ function placeSessionFile($sourcePath, $fileName) {
     @touch((string)$sourcePath);
     // / What is given the name, which is the file itself until it is found that it has to be copied.
     $heldPath = (string)$sourcePath;
+    // / The operation is given the time that would take, where it holds a budget, so the listener does not end it part way.
+    renewOperationBudget(copyingRuntime($heldPath));
     for ($attemptNumber = 0; $attemptNumber < 5 && !$FileWasPlaced; $attemptNumber++) {
       redeclare($candidatePath, $ConvertDir.$candidateName);
-      clearstatcache(TRUE, $candidatePath);
-      // / A name that is taken, or that a link holds, is passed over for the next free one.
-      if (file_exists($candidatePath) or is_link($candidatePath)) {
+      // / A name that is taken is passed over for the next free one, or ends it where no other will do.
+      if (outputNameIsTaken($candidatePath)) {
+        if ($nameIsFixed) break;
         // / The name before it is shredded first, as redeclare() would, because a list() cannot pass through redeclare().
         purgeSensitiveMemory($EnableMemoryProtection, $candidateName, $freePath);
         list ($nameWasFound, $freePath, $candidateName) = findFreeOutputName($ConvertDir, $baseName, $fileExtension);
@@ -3257,7 +3758,7 @@ function placeSessionFile($sourcePath, $fileName) {
       @unlink((string)$sourcePath);
       $PlacedName = $candidateName; } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $cleanName, $fileExtension, $baseName, $candidateName, $candidatePath, $freePath, $heldPath, $copyNotice, $nameIsSanitized, $nameWasFound, $fileWasCopied, $attemptNumber, $sourcePath, $fileName);
+  purgeSensitiveMemory($EnableMemoryProtection, $cleanName, $fileExtension, $baseName, $candidateName, $candidatePath, $freePath, $heldPath, $copyNotice, $nameIsSanitized, $nameWasFound, $fileWasCopied, $attemptNumber, $sourcePath, $fileName, $nameIsFixed);
   return array($FileWasPlaced, $PlacedName, $NameWasRefused); }
 // / -----------------------------------------------------------------------------------
 
@@ -3316,6 +3817,8 @@ function verifyFile($file, $UserFilename, $UserExtension, $clean, $copy, $skip) 
     // / the caller reports it under its own number.
     else if ($copy) {
       if ($Verbose) logEntry('Copying file '.$file.' to '.$Pathname.'.');
+      // / The operation is given the time the copy may take, from HRConvert2 v4.5.1, so each file it takes in begins its time again.
+      renewOperationBudget(copyingRuntime($OldPathname));
       list ($fileWasCopied, $copyNotice) = copyFileWithoutFollowing($OldPathname, $Pathname, 0666 & ~umask());
       if ($fileWasCopied && $Verbose) logEntry('Copied file '.$file.'.');
       if (!$fileWasCopied) {
@@ -3334,8 +3837,7 @@ function verifyFile($file, $UserFilename, $UserExtension, $clean, $copy, $skip) 
       // / An output whose name is taken is given the next free one, so nothing a user already has is replaced.
       // / A converter skips an output it finds, so a taken name would otherwise hand the user the old file unchanged.
       // / The original holds its own name, so this also keeps an output from ever being the file it was made from.
-      clearstatcache(TRUE, $requestedPathname);
-      if ($clean && (file_exists($requestedPathname) or is_link($requestedPathname))) {
+      if ($clean && outputNameIsTaken($requestedPathname)) {
         list ($freeNameWasFound, $freePathname, $freeName) = findFreeOutputName($ConvertDir, $outputBaseName, $UserExtension);
         if ($freeNameWasFound && $Verbose) logEntry('The name '.$requestedName.' is taken, so the output will be '.$freeName.'.');
         if (!$freeNameWasFound) {
@@ -3421,17 +3923,16 @@ function adoptWorkflowSession() {
 // / hour watch timeout & a ten million second connect timeout.
 function establishEngineSession() {
   // / Set variables.
-  global $URL, $URLEcho, $FullURL, $ServerRootDir, $HostedLoc, $InstLoc, $ProprietaryLoc, $ConvertLoc, $SessionLoc, $CacheLoc, $LogDir, $PrimaryConvertLoc, $AdditionalConvertLocs, $ManagerSocketDir, $SesHash, $SesHash2, $ConvertDir, $ConvertTemp, $ConvertTempDir, $RequiredDirs, $RequiredSessionDirs, $RequiredIndexes, $RequiredCleanupFolders, $ProtectedRootDirs, $EngineSessionFolders, $EffectiveConversionLimits, $WaitForStream, $StreamPID, $StreamOutputPath, $RunningFromCLI, $Verbose, $DirSep, $EnableMemoryProtection;
+  global $URL, $URLEcho, $FullURL, $ServerRootDir, $HostedLoc, $InstLoc, $ProprietaryLoc, $ConvertLoc, $SessionLoc, $CacheLoc, $LogDir, $PrimaryConvertLoc, $AdditionalConvertLocs, $ManagerSocketDir, $SesHash, $SesHash2, $ConvertDir, $ConvertTemp, $ConvertTempDir, $RequiredDirs, $RequiredSessionDirs, $RequiredIndexes, $RequiredCleanupFolders, $ProtectedRootDirs, $EngineSessionFolders, $EffectiveConversionLimits, $WaitForStream, $DetachedWorkers, $RunningFromCLI, $Verbose, $DirSep, $EnableMemoryProtection;
   $SessionIsEstablished = $encryptionIsVerified = $convertDirIsSanitized = $sessionDirIsSanitized = $convertTempIsSanitized = $tempDirIsSanitized = $sessionTempIsSanitized = FALSE;
   $serverRootPrefix = $subDir = $partURL = $webRoot = $convertDir0 = $convertTempDir0 = $sessionFolderName = '';
   $sessionFolders = $sessionFolderPaths = $additionalEntry = array();
   $additionalIndex = 0;
-  // / Detached worker variables, still named for streaming.
   // / A pipeline that launches a process outliving the request reports its PID through the sixth value of the pipeline contract.
-  // / The application records it in these three, & finishWebRequest() reaps it after the connection to the user has closed.
+  // / The application says in the first, still named for streaming, that it has, so what it makes is not looked for yet. runConversion() keeps each process
+  // / in the second, from HRConvert2 v4.5.1, & finishWebRequest() reaps them all after the connection to the user has closed.
   $WaitForStream = FALSE;
-  $StreamPID = 0;
-  $StreamOutputPath = '';
+  $DetachedWorkers = array();
   // / The limits the listener grants each conversion, filled in when it answers.
   $EffectiveConversionLimits = array();
   // / The folders the application asks for in every session. A name a global cannot carry is refused rather than made.
@@ -3879,8 +4380,9 @@ function verifyRequiredDirs() {
   // / Clear the contents of each maintenance folder, then delete the folder itself.
   foreach ($RequiredCleanupFolders as $requiredCleanupFolder) {
     if (!is_dir($requiredCleanupFolder)) continue;
-    $cleanupContents = array_diff(scandir($requiredCleanupFolder), array('.', '..'));
-    foreach ($cleanupContents as $cleanupEntry) {
+    // / Another request may have removed it by now, & then there is nothing in it to clear, from HRConvert2 v4.5.1. Purple_Team NCR-0095.
+    redeclare($cleanupContents, @scandir($requiredCleanupFolder));
+    if (is_array($cleanupContents)) foreach (array_diff($cleanupContents, array('.', '..')) as $cleanupEntry) {
       $cleanupPath = $requiredCleanupFolder.$DirSep.$cleanupEntry;
       @chmod($cleanupPath, $PermissionLevels);
       if (is_file($cleanupPath)) @unlink($cleanupPath);
@@ -3898,6 +4400,8 @@ function verifyRequiredDirs() {
 // / Expired sessions are swept from the served folder & from the data location, & then the folders the request needs are made.
 // / They are made last, from v5.2.1, because the sweep takes the folders of the request's own session too, once they are old enough, & a
 // / session's served folder can be older than the files the session keeps.
+// / The request holds both once it has swept & before it makes them, from HRConvert2 v4.5.1, so no other request's sweep, & not the listener's, takes them until
+// / it has ended, as holdSessionFolders() says. Purple_Team NCR-0095 & NCR-0100.
 // / A --File Deletion Age Threshold-- of 0 keeps files forever, so nothing is swept, from v5.0.0.
 // / A sweep that cannot finish does not stop a request, because a session it missed is retried by the next one.
 // / The build environment is removed by -fp as root, & an update runs -fp as it ends.
@@ -3919,6 +4423,7 @@ function prepareWebRequest() {
     list ($dataLocationIsCleaned, $dataLocationIsDeepCleaned) = cleanDataLocation($ConvertLoc, 'Data location', $thresholdMinutes, $ProtectedRootDirs, array($ConvertLoc));
     if (!$dataLocationIsCleaned) warningEntry('Could not fully clean the data location. Some expired sessions may remain & will be retried next request. Serving this request anyway.');
     else if ($Verbose) logEntry('Cleaned convert location.'); }
+  holdSessionFolders();
   list ($requiredDirsExist, $RequiredDirs, $requiredDirsVerified) = verifyRequiredDirs();
   if (!$requiredDirsExist) errorEntry('Could not verify required directories!', 12, TRUE);
   // / One line rather than one per directory. It says how many, so a count that drops is
@@ -3932,39 +4437,39 @@ function prepareWebRequest() {
 
 // / -----------------------------------------------------------------------------------
 // / A function to finish a web request once everything it serves has been printed.
-// / Accepts nothing. Returns TRUE once the connection is closed & any detached worker has been waited for.
+// / Accepts nothing. Returns TRUE once the connection is closed & every detached worker has been waited for.
 // / Nothing after the connection closes may produce any output, because the user has already been served.
 // / This is the supervision half of the detached worker passthrough. A pipeline that launched a process which outlives the request
-// / reported its PID through the sixth value of the pipeline contract, & the application recorded it. This reaps it. It is entirely
-// / generic. It knows a process ID & an output path & nothing else, so it works for ANY pipeline that hands back a worker, not only for streaming.
-// / The names are historical. Streaming was the first & for a long time the only user of this path, so the variables are still called
-// / $WaitForStream, $StreamPID & $StreamOutputPath, & the timeout is still $StreamWatchTimeout. They were not renamed because an
-// / administrator's config.php names that timeout & a rename would silently reset it on every installation in the world.
+// / reported its PID through the sixth value of the pipeline contract, & runConversion() kept it in $DetachedWorkers. finishDetachedWorkers() reaps each
+// / one & places what it made, from HRConvert2 v4.5.1. It is entirely generic, so it works for ANY pipeline that hands back a worker, not only for streaming.
+// / The names are historical. Streaming was the first & for a long time the only user of this path, so the timeout is still
+// / $StreamWatchTimeout. It was not renamed because an administrator's config.php names it & a rename would silently reset it on every
+// / installation in the world.
 // / See Documentation/ABOUT_PIPELINE_COMPONENTS.txt, contract 5, before writing a pipeline that uses this. Doing it by hand instead is how a process gets orphaned.
 // / It was the application's main logic until v4.2.4.
 function finishWebRequest() {
   // / Set variables.
-  global $WaitForStream, $StreamPID, $StreamOutputPath, $StreamWatchTimeout, $Verbose, $EnableMemoryProtection;
-  $RequestIsFinished = $streamCompleted = $streamKilled = FALSE;
-  $elapsedSeconds = 0;
+  global $Verbose, $EnableMemoryProtection;
+  $RequestIsFinished = $everyWorkerEnded = FALSE;
+  $placedNames = array();
   if ($Verbose) logEntry('Closing connection.');
   closeClientConnection();
-  if ($WaitForStream && $StreamPID > 0) {
-    logEntry('Waiting up to '.$StreamWatchTimeout.' minutes for detached worker '.$StreamPID.' to finish.');
-    list ($streamCompleted, $streamKilled, $elapsedSeconds) = waitForStream($StreamPID, $StreamOutputPath);
-    if ($streamKilled) logEntry('Detached worker '.$StreamPID.' was killed.');
-    if ($streamCompleted) logEntry('Detached worker '.$StreamPID.' completed after '.$elapsedSeconds.' seconds.'); }
+  // / What each file is called was told to the user when its worker began, & a worker that was ended has been logged where it was.
+  list ($everyWorkerEnded, $placedNames) = finishDetachedWorkers();
   $RequestIsFinished = TRUE;
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $streamCompleted, $streamKilled, $elapsedSeconds);
+  purgeSensitiveMemory($EnableMemoryProtection, $everyWorkerEnded, $placedNames);
   return $RequestIsFinished; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
 // / A function to request more runtime for a conversion that is still working.
-// / Accepts the budget token & the number of additional seconds required.
+// / Accepts the budget token, the number of seconds required & whether they are counted from now, in that order.
+// / Seconds that are not counted from now are added to what the conversion already has.
+// / Seconds that are begin its running time again, from HRConvert2 v4.5.1, as renewOperationBudget() asks before each command an operation runs.
+// / A listener an earlier release started reads that as a request for more, & grants it as far as it grants any. Restarting it makes it this release's.
 // / Returns TRUE when the extension was granted or was not needed.
-function requestRuntimeExtension($budgetToken, $requestedSeconds) {
+function requestRuntimeExtension($budgetToken, $requestedSeconds, $countFromNow = FALSE) {
   // / Set variables.
   global $ResourceAwarenessActive, $ManagerSocketTimeout, $EnableMemoryProtection;
   $ExtensionWasGranted = FALSE;
@@ -3972,14 +4477,14 @@ function requestRuntimeExtension($budgetToken, $requestedSeconds) {
   $messageWasDelivered = FALSE;
   if (!$ResourceAwarenessActive or (string)$budgetToken === '') $ExtensionWasGranted = TRUE;
   else {
-    $requestPayload = array('RequestType' => 'extend', 'BudgetToken' => (string)$budgetToken, 'RequestedSeconds' => (int)$requestedSeconds, 'WorkerPid' => getmypid());
+    $requestPayload = array('RequestType' => 'extend', 'BudgetToken' => (string)$budgetToken, 'RequestedSeconds' => (int)$requestedSeconds, 'CountFromNow' => (bool)$countFromNow, 'WorkerPid' => getmypid());
     list ($messageWasDelivered, $replyPayload) = sendManagerMessage(buildManagerSocketPath('request-manager'), $requestPayload, 'worker', (int)$ManagerSocketTimeout * 3);
     // / An extension that was never answered is granted, for the same reason a budget request is.
     if (!isset($replyPayload['Approved'])) $ExtensionWasGranted = TRUE;
     else if ($replyPayload['Approved'] === TRUE) $ExtensionWasGranted = TRUE;
     else warningEntry('A runtime extension was refused. This worker may be reaped.'); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $requestPayload, $replyPayload, $messageWasDelivered, $budgetToken, $requestedSeconds);
+  purgeSensitiveMemory($EnableMemoryProtection, $requestPayload, $replyPayload, $messageWasDelivered, $budgetToken, $requestedSeconds, $countFromNow);
   return $ExtensionWasGranted; }
 // / -----------------------------------------------------------------------------------
 // / A function to report that a conversion has finished & release its budget.
@@ -4450,26 +4955,22 @@ function calculateResourceBudget($systemResources, $allocatedBudget) {
 // / Accepts the budget array, the tracked worker registry, the conversion cost & the
 // / expected runtime, in that order.
 // / Returns an approval boolean & a denial reason string, in that order.
+// / Nothing is refused for its expected runtime, from HRConvert2 v4.5.1. registerTrackedWorker() gives it no more than --Maximum Expected Runtime--, & until
+// / then one that asked for more was refused here. Purple_Team NCR-0096.
 function evaluateBudgetRequest($resourceBudget, $workerRegistry, $conversionCost, $expectedRuntime) {
   // / Set variables.
-  global $MaxConcurrentWorkers, $MaxExpectedRuntime, $EnableMemoryProtection;
+  global $MaxConcurrentWorkers, $EnableMemoryProtection;
   $RequestApproved = FALSE;
   $DenialReason = '';
   $requestedCost = (int)$conversionCost;
-  $requestedRuntime = (int)$expectedRuntime;
   $trackedWorkers = count($workerRegistry);
   if ($requestedCost < 1) $requestedCost = 1;
-  // / A runtime below one is not shorter than the maximum, it is nonsense. Left alone it
-  // / passed the ceiling test & registered a worker that findStaleWorkers judged overdue
-  // / on its very first sweep.
-  if ($requestedRuntime < 1) $requestedRuntime = 1;
-  if ($requestedRuntime > (int)$MaxExpectedRuntime) $DenialReason = 'The expected runtime exceeds the configured maximum.';
-  else if ((int)$MaxConcurrentWorkers > 0 && $trackedWorkers >= (int)$MaxConcurrentWorkers) $DenialReason = 'The concurrent worker limit has been reached.';
+  if ((int)$MaxConcurrentWorkers > 0 && $trackedWorkers >= (int)$MaxConcurrentWorkers) $DenialReason = 'The concurrent worker limit has been reached.';
   else if (!isset($resourceBudget['RemainingBudget'])) $DenialReason = 'The resource budget is unavailable.';
   else if ((int)$resourceBudget['RemainingBudget'] < $requestedCost) $DenialReason = 'The remaining resource budget is insufficient.';
   else $RequestApproved = TRUE;
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $requestedCost, $requestedRuntime, $trackedWorkers, $resourceBudget, $workerRegistry, $conversionCost, $expectedRuntime);
+  purgeSensitiveMemory($EnableMemoryProtection, $requestedCost, $trackedWorkers, $resourceBudget, $workerRegistry, $conversionCost, $expectedRuntime);
   return array($RequestApproved, $DenialReason); }
 // / -----------------------------------------------------------------------------------
 
@@ -4493,9 +4994,11 @@ function trackedWorkerCost($workerRegistry) {
 // / A function to add an approved worker to the tracked registry.
 // / Accepts the worker process identifier, the cost & the expected runtime.
 // / Returns a success boolean & the issued budget token, in that order.
+// / It is given no more than --Maximum Expected Runtime--, from HRConvert2 v4.5.1, & never less than a second, because findStaleWorkers() would judge a worker given
+// / none overdue on its very first sweep.
 function registerTrackedWorker(&$workerRegistry, $workerPid, $conversionCost, $expectedRuntime) {
   // / Set variables.
-  global $EnableMemoryProtection;
+  global $MaxExpectedRuntime, $EnableMemoryProtection;
   $WorkerWasRegistered = FALSE;
   $BudgetToken = bin2hex(random_bytes(12));
   // / The kernel start time is recorded beside the number, so the worker can still be
@@ -4504,7 +5007,7 @@ function registerTrackedWorker(&$workerRegistry, $workerPid, $conversionCost, $e
     'WorkerPid' => (int)$workerPid,
     'ProcessStartTime' => readProcessStartTime((int)$workerPid),
     'ConversionCost' => (int)$conversionCost,
-    'ExpectedRuntime' => (int)$expectedRuntime,
+    'ExpectedRuntime' => min(max(1, (int)$expectedRuntime), max(1, (int)$MaxExpectedRuntime)),
     'StartTime' => time(),
     'CheckTime' => time(),
     'Extensions' => 0);
@@ -4556,6 +5059,33 @@ function extendTrackedWorker(&$workerRegistry, $budgetToken, $requestedSeconds) 
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $cleanToken, $proposedRuntime, $budgetToken, $requestedSeconds);
   return array($ExtensionApproved, $NewExpectedRuntime); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to begin the running time of a tracked worker again, from HRConvert2 v4.5.1.
+// / Accepts the tracked worker registry, by reference, the budget token & the number of seconds it may take from now, in that order.
+// / Returns an approval boolean & the new expected runtime, in that order.
+// / A worker that asks is working, & is about to run a command, to take a file in or to place one. It is given what it asks for from now, & no more than
+// / --Maximum Expected Runtime--, however much it asks for, so it is never refused for its time. What it has left already is never cut short.
+// / The second it asks in is counted whole, so a command that is given all of that time ends before its worker is overdue.
+// / The extensions it was given are left as they are, because an operation on a hundred files may ask a hundred times.
+// / When it began is left as it was, so how long the job has run is still told truly, & what it is expected to take in all grows instead.
+// / A worker that is not tracked here took its budget from a listener that was running before this one. Nothing here will end it, so it is told to go on.
+function renewTrackedWorker(&$workerRegistry, $budgetToken, $requestedSeconds) {
+  // / Set variables.
+  global $MaxExpectedRuntime, $EnableMemoryProtection;
+  $RenewalApproved = FALSE;
+  $NewExpectedRuntime = 0;
+  $cleanToken = preg_replace('/[^a-f0-9]/', '', (string)$budgetToken);
+  $nextRuntime = min(max(1, (int)$requestedSeconds), max(1, (int)$MaxExpectedRuntime));
+  $RenewalApproved = ($cleanToken !== '');
+  if ($RenewalApproved && isset($workerRegistry[$cleanToken])) {
+    $NewExpectedRuntime = max((int)$workerRegistry[$cleanToken]['ExpectedRuntime'], max(0, time() - (int)$workerRegistry[$cleanToken]['StartTime']) + 1 + $nextRuntime);
+    $workerRegistry[$cleanToken]['ExpectedRuntime'] = $NewExpectedRuntime;
+    $workerRegistry[$cleanToken]['CheckTime'] = time(); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $cleanToken, $nextRuntime, $budgetToken, $requestedSeconds);
+  return array($RenewalApproved, $NewExpectedRuntime); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -4713,7 +5243,7 @@ function runCoreManagerForeground() {
       // / convert anything is worth knowing about before the first request arrives, not
       // / after. This never refuses to start, because the listener is not what is broken.
       list ($environmentIsReady, $environmentFindings) = validateOperatingEnvironment();
-      if (!$environmentIsReady) warningEntry('The listener is starting into a degraded environment. The sandbox is unavailable & conversions requiring it will be refused. Run the -fp argument as root.');
+      if (!$environmentIsReady) warningEntry('The listener is starting into a degraded environment. The sandbox is unavailable, so everything that must run in one will be refused. '.describeSandboxFix());
       prepareManagerSocketDir();
       // / This key is derived & checked inside this process & never leaves it, so it is
       // / not spent, because there is nothing anybody else could replay.
@@ -5126,15 +5656,16 @@ function networkPolicy() {
 // / file is fetched, so a request that fetches nothing makes none, & only the account that made it can open it.
 // / It is in the day's folder, which holds every session of that day & is given to no converter, & is on the disk the sessions are on. A signed
 // / in user's files are kept elsewhere, & what is fetched for them is fetched here too. Its name begins with a dot & ends in sixteen random hex
-// / digits, & the sweep takes one a request left, as it takes a session.
+// / digits. makeToolFolder() makes it, from HRConvert2 v4.5.1, so what a request leaves in it goes as the request ends, & the sweep takes one whose
+// / request was killed. No tool is handed it. curl writes in a folder of its own inside it, as downloadRemoteFileForInspection() says.
 // / A command that has no session is given one in the system's temporary folder, named for the application.
 // / Until v5.1.8 every session held a folder for it, which every request made.
 function fetchFolder() {
   // / Set variables.
-  global $EngineFetchTemp, $RequestFetchFolder, $ConvertLoc, $SesHash, $DirSep, $PermissionLevels, $EnableMemoryProtection;
+  global $EngineFetchTemp, $RequestFetchFolder, $ConvertLoc, $SesHash, $DirSep, $EnableMemoryProtection;
   $FetchFolder = '';
   $parentFolder = $folderPrefix = $candidateFolder = '';
-  $requestHasSession = FALSE;
+  $requestHasSession = $folderWasMade = FALSE;
   $attemptNumber = 0;
   if (isset($EngineFetchTemp) && trim((string)$EngineFetchTemp) !== '') $FetchFolder = rtrim((string)$EngineFetchTemp, $DirSep);
   else {
@@ -5146,28 +5677,29 @@ function fetchFolder() {
     $parentFolder = $requestHasSession ? rtrim((string)$ConvertLoc, $DirSep).$DirSep.(string)$SesHash : rtrim(sys_get_temp_dir(), $DirSep);
     $folderPrefix = $requestHasSession ? '.fetch-' : engineApplicationSlug().'-fetch-';
     for ($attemptNumber = 0; $attemptNumber < 3 && $RequestFetchFolder === ''; $attemptNumber++) {
-      // / The sweep takes a day's folder no session is in, so it is made where it is not there, & again where the sweep took it in between.
-      clearstatcache(TRUE, $parentFolder);
-      if ($requestHasSession && !is_dir($parentFolder)) @mkdir($parentFolder, $PermissionLevels);
-      redeclare($candidateFolder, $parentFolder.$DirSep.$folderPrefix.bin2hex(random_bytes(8)));
-      if (@mkdir($candidateFolder, 0700)) $RequestFetchFolder = $candidateFolder; }
+      // / The day's folder may have been swept, & makeToolFolder() makes it again.
+      if ($requestHasSession) list ($folderWasMade, $RequestFetchFolder) = makeToolFolder('', 'fetch');
+      else {
+        redeclare($candidateFolder, $parentFolder.$DirSep.$folderPrefix.bin2hex(random_bytes(8)));
+        if (@mkdir($candidateFolder, 0700)) $RequestFetchFolder = $candidateFolder; } }
     $FetchFolder = $RequestFetchFolder;
     if ($FetchFolder === '') warningEntry('A folder to fetch into could not be made in '.$parentFolder.', so nothing was fetched.'); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $FetchFolder is not purged, because it is the return value.
-  purgeSensitiveMemory($EnableMemoryProtection, $parentFolder, $folderPrefix, $candidateFolder, $requestHasSession, $attemptNumber);
+  purgeSensitiveMemory($EnableMemoryProtection, $parentFolder, $folderPrefix, $candidateFolder, $requestHasSession, $folderWasMade, $attemptNumber);
   return $FetchFolder; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
 // / A function to take away the folder fetchFolder() made for this request, once nothing is left in it.
-// / Accepts nothing. Returns TRUE where the request has none any more. One that still holds a file is left, & the sweep takes it later.
+// / Accepts nothing. Returns TRUE where the request has none any more. One that still holds a file is left, & goes as the request ends.
 function releaseFetchFolder() {
   // / Set variables.
   global $RequestFetchFolder;
   $FolderIsReleased = TRUE;
   if (isset($RequestFetchFolder) && is_string($RequestFetchFolder) && $RequestFetchFolder !== '') {
-    $FolderIsReleased = @rmdir($RequestFetchFolder);
+    clearstatcache(TRUE, $RequestFetchFolder);
+    $FolderIsReleased = (is_dir($RequestFetchFolder) && is_dir_empty($RequestFetchFolder) && removeToolFolder($RequestFetchFolder));
     if ($FolderIsReleased) $RequestFetchFolder = ''; }
   return $FolderIsReleased; }
 // / -----------------------------------------------------------------------------------
@@ -5465,7 +5997,8 @@ function fetchUserSuppliedURL($suppliedURL, $sessionDirectory) {
         warningEntry('--URL Download Maximum Bytes-- is not a whole number of 0 or more, so the default of '.$defaultCeiling.' bytes is used.');
         $ceilingSetting = $defaultCeiling; }
       list ($downloadFailed, $temporaryPath, $wasTruncated) = downloadRemoteFileForInspection($cleanURL, $urlHost, $urlPort, $urlIP, $urlScheme, 'user-'.bin2hex(random_bytes(8)), ($ceilingSetting === 0 ? -1 : $ceilingSetting));
-      if ($downloadFailed or $temporaryPath === '') $FetchReason = 'The address was accepted & nothing could be fetched from it.';
+      if ($downloadFailed && sandboxWasRefused()) $FetchReason = 'The address was accepted & no sandbox could be built to fetch it in. '.describeSandboxFix();
+      else if ($downloadFailed or $temporaryPath === '') $FetchReason = 'The address was accepted & nothing could be fetched from it.';
       else {
         // / A fetched file is scanned before it is placed, as an upload is, so fetching is not a way around the scanner.
         // / A file that fails is not placed & the temporary copy is removed.
@@ -5798,6 +6331,8 @@ function inspectContentForDomains($streamFileContents) {
 // / Zero or absent keeps the inspection ceiling.
 // / A negative ceiling is no ceiling at all, so the whole file is fetched & is never reported as truncated.
 // / An inspection reads enough of a playlist to understand it, while a fetched file is only useful whole.
+// / Each fetch writes in a folder of its own, from HRConvert2 v4.5.1, inside the one fetchFolder() gives the request, & the file is moved out once curl has ended.
+// / Until then every fetch of a request wrote in that one, beside the files the others had left & the addresses FFMPEG is held to.
 function downloadRemoteFileForInspection($StreamURL, $URLHost, $URLPort, $URLIP, $URLScheme, $FileNumber, $ByteCeiling = 0) {
   // / Set variables.
   global $Verbose, $DirSep, $EnableMemoryProtection;
@@ -5817,9 +6352,9 @@ function downloadRemoteFileForInspection($StreamURL, $URLHost, $URLPort, $URLIP,
   $curlOutput = array();
   $curlCommand = '';
   $curlExitCode = 1;
-  $commandMayRun = FALSE;
+  $commandMayRun = $folderWasMade = FALSE;
   $downloadedBytes = $httpStatus = 0;
-  $outputLine = '';
+  $outputLine = $curlFolder = $curlPath = '';
   // / Sequential name for every file saved to the request's fetch folder.
   // / This number never resets during a walk.
   // / A layer 2 file must never overwrite a layer 1 file.
@@ -5833,6 +6368,8 @@ function downloadRemoteFileForInspection($StreamURL, $URLHost, $URLPort, $URLIP,
   if (!empty($URLHost) && !empty($URLPort) && !empty($URLIP) && !empty($StreamURL)) $pinIsComplete = TRUE;
   else if ($Verbose) logEntry('Stream download refused: incomplete validation data for '.$StreamURL.'.');
   if ($pinIsComplete && $LocalStreamPath !== '') {
+    list ($folderWasMade, $curlFolder) = makeToolFolder($engineFetchTemp, 'curl');
+    $curlPath = $curlFolder.$DirSep.$FileNumber;
     // / Build the command with every user influenced value escaped.
     // / -q reads no .curlrc & has to come first, so no configuration file can follow a redirect or widen --proto.
     // / There is no -L flag, so redirects are never followed.
@@ -5846,7 +6383,7 @@ function downloadRemoteFileForInspection($StreamURL, $URLHost, $URLPort, $URLIP,
       .($ceilingIsLifted ? '' : ' -r '.escapeshellarg('0-'.((int)$engineMaxInspectionBytes - 1)).' --max-filesize '.(int)$engineMaxInspectionBytes)
       .' --connect-timeout '.(int)$engineConnectionTimeout
       .' -m '.((int)$engineWatchTimeout * 60)
-      .' -sS -o '.escapeshellarg($LocalStreamPath)
+      .' -sS -o '.escapeshellarg($curlPath)
       .' -w '.escapeshellarg('\n%{http_code}\n')
       .' -- '.escapeshellarg($StreamURL).' 2>&1';
     // / The fetch runs inside the sandbox, with a network & without a resolver.
@@ -5855,10 +6392,15 @@ function downloadRemoteFileForInspection($StreamURL, $URLHost, $URLPort, $URLIP,
     // / The generic profile is used, because curl needs nothing beyond the base sandbox.
     // / The output path is also given as the input path, because the sandbox requires a directory to bind.
     // / sandboxCommand returns whether the command may run & the command, in that order.
-    list ($commandMayRun, $curlCommand) = sandboxCommand($curlCommand, $LocalStreamPath, $LocalStreamPath, TRUE, 'generic');
+    if ($folderWasMade) list ($commandMayRun, $curlCommand) = sandboxCommand($curlCommand, $curlPath, $curlPath, TRUE, 'generic');
     // / A command that may not run is not run, & the download counts as failed.
     if ($commandMayRun) exec($curlCommand, $curlOutput, $curlExitCode);
-    else warningEntry('A stream download was not attempted, because no sandbox could be built.');
+    else if ($folderWasMade) warningEntry('A download was not attempted, because curl was not allowed to run. The warning above says why.');
+    else warningEntry('A folder to fetch into could not be made in '.$engineFetchTemp.', so nothing was fetched.');
+    // / Only a plain file curl left is moved out of its folder, & the folder goes with anything else.
+    if ($commandMayRun && is_file($curlPath) && !is_link($curlPath)) @rename($curlPath, $LocalStreamPath);
+    if ($folderWasMade) removeToolFolder($curlFolder);
+    clearstatcache(TRUE, $LocalStreamPath);
     // / -w printed the status the server answered with on a line of its own, & the body went to the file.
     foreach ($curlOutput as $outputLine) if (preg_match('/^[0-9]{3}$/', trim((string)$outputLine)) === 1) redeclare($httpStatus, (int)trim((string)$outputLine));
     // / A successful download requires exit code 0, a status of 200 or 206, AND a file that exists with content.
@@ -5881,16 +6423,21 @@ function downloadRemoteFileForInspection($StreamURL, $URLHost, $URLPort, $URLIP,
     if ($LocalStreamPath !== '' && file_exists($LocalStreamPath)) @unlink($LocalStreamPath);
     $LocalStreamPath = ''; }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $ByteCeiling, $ceilingIsLifted, $httpStatus, $outputLine, $networkPolicy, $engineAllowPlainHTTP, $engineMaxInspectionBytes, $engineConnectionTimeout, $engineWatchTimeout, $engineFetchTemp, $curlCommand, $curlOutput, $protoString, $curlExitCode, $downloadedBytes, $pinIsComplete, $commandMayRun);
+  purgeSensitiveMemory($EnableMemoryProtection, $ByteCeiling, $ceilingIsLifted, $httpStatus, $outputLine, $networkPolicy, $engineAllowPlainHTTP, $engineMaxInspectionBytes, $engineConnectionTimeout, $engineWatchTimeout, $engineFetchTemp, $curlCommand, $curlOutput, $protoString, $curlExitCode, $curlFolder, $curlPath, $folderWasMade, $downloadedBytes, $pinIsComplete, $commandMayRun);
   return array($DownloadFailed, $LocalStreamPath, $StreamFileTruncated); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
 // / A function to supervise a backgrounded FFMPEG stream conversion after the user has been served.
+// / Accepts the process, the path it writes, when it began & how many seconds to watch it for, in that order.
+// / Returns whether it ended by itself, whether it was ended & how many seconds it ran, in that order.
 // / Polls the process & kills it once $engineWatchTimeout minutes have elapsed.
+// / They are counted from when it began, from HRConvert2 v4.5.1, where that is given, because a request may have begun several.
+// / It is watched until it ends, or from v4.5.1 for as many seconds as are given, by a caller with something else to see to. 0 looks once. One that is
+// / still running then has neither ended nor been ended.
 // / This is the only thing preventing an abandoned stream from running until PHP or the OS intervenes.
 // / This does not use sandboxCommand(), because it watches a stream's process by its number & stops it, which only the host can.
-function waitForStream($StreamPID, $newPathname) {
+function waitForStream($StreamPID, $newPathname, $beganAt = 0, $watchSeconds = NULL) {
   // / Set variables.
   // / The timeout is a local read from the network policy. It was also declared global, so
   // / the cleanup below destroyed a global of that name on every stream it supervised.
@@ -5898,34 +6445,105 @@ function waitForStream($StreamPID, $newPathname) {
   // / The network policy is resolved once & every setting below comes from it.
   $networkPolicy = networkPolicy();
   $engineWatchTimeout = $networkPolicy['WatchTimeout'];
-  $StreamCompleted = $StreamKilled = $pidIsUsable = FALSE;
+  $StreamCompleted = $StreamKilled = $pidIsUsable = $watchIsOver = FALSE;
   $psOutput = array();
-  $ElapsedSeconds = 0;
+  $ElapsedSeconds = $watchedSeconds = 0;
   $pollInterval = 2;
   // / Config states this value in MINUTES. Convert once, here, so the loop reads in seconds.
   $timeoutSeconds = (int)$engineWatchTimeout * 60;
   // / Nothing to supervise without a real process id.
   if ((int)$StreamPID > 0) $pidIsUsable = TRUE;
+  if ((int)$beganAt > 0) $ElapsedSeconds = max(0, time() - (int)$beganAt);
   if ($pidIsUsable) {
-    if ($Verbose) logEntry('Supervising stream PID '.$StreamPID.' for up to '.$timeoutSeconds.' seconds.');
-    while ($ElapsedSeconds < $timeoutSeconds) {
+    if ($Verbose && $watchSeconds === NULL) logEntry('Supervising stream PID '.$StreamPID.' for up to '.$timeoutSeconds.' seconds.');
+    // / It is looked for once at least, because one whose time is over may have ended within it.
+    while (!$StreamCompleted && !$StreamKilled && !$watchIsOver) {
       $psOutput = array();
       // / A ps listing with only its header row means the process is gone.
       exec('ps -p '.(int)$StreamPID, $psOutput);
-      if (count($psOutput) < 2) {
-        $StreamCompleted = TRUE;
-        break; }
-      sleep($pollInterval);
-      $ElapsedSeconds += $pollInterval; }
-    // / Still running after the full watch window. Terminate it.
-    if (!$StreamCompleted) {
-      exec('kill -9 '.(int)$StreamPID);
-      $StreamKilled = TRUE;
-      if ($Verbose) logEntry('Stream PID '.$StreamPID.' exceeded the watch timeout & was terminated.'); }
-    else if ($Verbose) logEntry('Stream PID '.$StreamPID.' finished after '.$ElapsedSeconds.' seconds. Output exists: '.(file_exists($newPathname) ? 'TRUE' : 'FALSE').'.'); }
+      if (count($psOutput) < 2) $StreamCompleted = TRUE;
+      // / Still running after the full watch window. Terminate it.
+      else if ($ElapsedSeconds >= $timeoutSeconds) {
+        exec('kill -9 '.(int)$StreamPID);
+        $StreamKilled = TRUE; }
+      else if ($watchSeconds !== NULL && $watchedSeconds >= (int)$watchSeconds) $watchIsOver = TRUE;
+      else {
+        sleep($pollInterval);
+        $watchedSeconds += $pollInterval;
+        $ElapsedSeconds += $pollInterval; } }
+    if ($Verbose && $StreamKilled) logEntry('Stream PID '.$StreamPID.' exceeded the watch timeout & was terminated.');
+    else if ($Verbose && $StreamCompleted) logEntry('Stream PID '.$StreamPID.' finished after '.$ElapsedSeconds.' seconds. Output exists: '.(file_exists($newPathname) ? 'TRUE' : 'FALSE').'.'); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $newPathname, $networkPolicy, $engineWatchTimeout, $psOutput, $pollInterval, $timeoutSeconds, $pidIsUsable);
+  purgeSensitiveMemory($EnableMemoryProtection, $newPathname, $networkPolicy, $engineWatchTimeout, $psOutput, $pollInterval, $timeoutSeconds, $pidIsUsable, $watchIsOver, $watchedSeconds, $beganAt, $watchSeconds);
   return array($StreamCompleted, $StreamKilled, $ElapsedSeconds); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to wait for every process a conversion left running, & finish what each of them made, from HRConvert2 v4.5.1.
+// / Accepts nothing. Returns whether each ended by itself, & the name each file was placed under, by the name it was asked for, in that order.
+// / runConversion() keeps each in $DetachedWorkers by its process, with the folder it writes in, the path it writes there, the name what it makes is
+// / to have, the folder that holds that name & when it began. waitForStream() watches one until it ends, or ends it once it has run for as long as
+// / $StreamWatchTimeout allows. A request may have begun several, so each is looked at in turn & finishDetachedWorker() finishes one as it ends,
+// / whichever ends first. So the folder of a stream lasts as long as that stream does, & no longer.
+// / The listener ends a worker that outlives the time it was given, so one that holds a budget, as a workflow's does, asks for its time again as it
+// / waits, as renewOperationBudget() says. Half the time it is given is long enough to be heard in.
+function finishDetachedWorkers() {
+  // / Set variables.
+  global $DetachedWorkers, $DefaultExpectedRuntime, $StreamWatchTimeout, $EnableMemoryProtection;
+  $EveryWorkerEnded = TRUE;
+  $PlacedNames = array();
+  $workerPid = $elapsedSeconds = $renewalDue = 0;
+  $workerRecord = array();
+  $workerEnded = $workerWasKilled = $oneIsLeft = FALSE;
+  $placedName = '';
+  if (!isset($DetachedWorkers) or !is_array($DetachedWorkers)) $DetachedWorkers = array();
+  foreach (array_keys($DetachedWorkers) as $workerPid) logEntry('Waiting up to '.$StreamWatchTimeout.' minutes for detached worker '.(int)$workerPid.' to finish.');
+  while (count($DetachedWorkers) > 0) {
+    $oneIsLeft = (count($DetachedWorkers) === 1);
+    foreach ($DetachedWorkers as $workerPid => $workerRecord) {
+      // / The values before them are shredded first, as redeclare() would, because a list() cannot pass through redeclare().
+      purgeSensitiveMemory($EnableMemoryProtection, $workerEnded, $workerWasKilled, $elapsedSeconds);
+      list ($workerEnded, $workerWasKilled, $elapsedSeconds) = waitForStream($workerPid, $workerRecord['Path'], $workerRecord['Began'], ($oneIsLeft ? 10 : 0));
+      if (!$workerEnded && !$workerWasKilled && (int)$workerPid > 0) continue;
+      // / Its number may be another process's from here, so it is off the list before anything can end this one.
+      unset($DetachedWorkers[$workerPid]);
+      if ($workerWasKilled) $EveryWorkerEnded = FALSE;
+      logEntry('Detached worker '.(int)$workerPid.' '.($workerWasKilled ? 'was killed.' : 'completed after '.$elapsedSeconds.' seconds.'));
+      redeclare($placedName, finishDetachedWorker($workerPid, $workerRecord));
+      if ($placedName !== '') $PlacedNames[$workerRecord['Name']] = $placedName; }
+    if (count($DetachedWorkers) > 0 && !$oneIsLeft) sleep(2);
+    if (count($DetachedWorkers) > 0 && time() >= $renewalDue) {
+      renewOperationBudget((int)$DefaultExpectedRuntime);
+      $renewalDue = time() + min(60, (int)((int)$DefaultExpectedRuntime / 2)); } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $workerPid, $elapsedSeconds, $renewalDue, $workerRecord, $workerEnded, $workerWasKilled, $oneIsLeft, $placedName);
+  return array($EveryWorkerEnded, $PlacedNames); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to place what one detached worker made & take away the folder it wrote in, once it has ended, from HRConvert2 v4.5.1.
+// / Accepts its process & what runConversion() kept of it, in that order. Returns the name its file was given, or an empty string where it was given none,
+// / which is warned about.
+// / What a worker started may outlive it for a moment, or for longer where it was ended as its sandbox was being built, so that is ended first. So a file a
+// / stream writes is in the session once nothing writes it any more, & not before.
+// / One that was ended is placed as far as it got, as it was kept until v4.5.1, because a stream that never ends by itself is recorded for that long.
+// / The name was held for it from the start, as holdSessionName() says, & is let go of as the file takes it.
+function finishDetachedWorker($workerPid, $workerRecord) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $PlacedName = '';
+  $outputNotice = $givenName = '';
+  $outputIsUsable = $fileWasPlaced = FALSE;
+  endToolFolderProcesses($workerRecord['Folder']);
+  list ($outputIsUsable, $outputNotice) = pipelineOutputIsUsable($workerRecord['Path']);
+  if ($workerRecord['Hold'] !== '') removeToolFolder($workerRecord['Hold']);
+  if ($outputIsUsable) list ($fileWasPlaced, $givenName) = placeSessionFile($workerRecord['Path'], $workerRecord['Name']);
+  if ($fileWasPlaced) $PlacedName = $givenName;
+  else warningEntry('What detached worker '.(int)$workerPid.' was making was not placed in the session as '.$workerRecord['Name'].'. '.($outputIsUsable ? 'It could not be given a name there.' : $outputNotice));
+  removeToolFolder($workerRecord['Folder']);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $outputNotice, $givenName, $outputIsUsable, $fileWasPlaced, $workerPid, $workerRecord);
+  return $PlacedName; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -6108,6 +6726,7 @@ function resolveConversionLimit($sandboxProfile, $isQuiet = FALSE) {
 // / a smaller limit would stop the very work the load is slowing.
 // / Where two or more pipelines claim a conversion, every attempt at it shares a window of time, & a command is given no more than its
 // / pipeline's turn in the window has left, from v5.1.8, in HRConvert2 v4.4.9. The Pipeline Core's windowRuntime() says how much.
+// / Where the listener gives an operation less time than this, budgetCommandRuntime() holds the command to that, from HRConvert2 v4.5.1.
 function resolveConversionRuntime($sandboxProfile) {
   // / Set variables.
   global $MaximumPerConversionRuntime, $DefaultPerConversionRuntime, $Verbose, $EnableMemoryProtection;
@@ -6530,8 +7149,9 @@ function limitCommand($command, $sandboxProfile) {
         if ($nicePriority > 19) $nicePriority = 19;
         $LimitedCommand = 'nice -n '.$nicePriority.' '.$LimitedCommand; }
       if ($Verbose) logEntry('Conversion Scope: '.$scopeMode.', CPU '.$cpuPercentage.'%, Memory '.$memoryMegabytes.'M'.($scopeMode === 'none' ? ', the processor share enforced as niceness '.$nicePriority : '').$memoryNote.'.'); } }
-  // / The time limit goes outside everything else, whatever else applies.
+  // / The time limit goes outside everything else, whatever else applies. The command is about to run, so the listener is asked for as long, from HRConvert2 v4.5.1.
   list ($runtimeIsLimited, $runtimeSeconds) = resolveConversionRuntime($sandboxProfile);
+  list ($runtimeIsLimited, $runtimeSeconds) = budgetCommandRuntime($runtimeIsLimited, $runtimeSeconds);
   if ($runtimeIsLimited) {
     $timeoutBinary = locateDependency('timeout');
     if ($timeoutBinary === '') warningEntry('timeout is not installed, so this conversion runs with no time limit. coreutils provides timeout.');
@@ -6589,7 +7209,7 @@ function promptOperator($operatorQuestion) {
 // / It was the application's fixManagedPermissions until v4.2.4, & every application would otherwise have written its own copy.
 function repairInstallation() {
   // / Set variables.
-  global $ApacheUser, $Lol, $RunningAsRoot, $EnablePerConversionLimits, $RequiredSetupCoreVersion, $EnableMemoryProtection, $DirSep, $DeleteBuildEnvironment, $DeleteDevelopmentDocumentation, $InstLoc, $EngineRepairIsUnattended, $EnvironmentManagerMayRewriteConfigs, $HostedLoc, $ApplicationLoc, $ConvertTemp, $SecretFile, $SecretKey, $SecretLoc, $EnginePolicyChecks, $EngineRepairProvider;
+  global $ApacheUser, $InstalledConfigFile, $RunningInContainer, $Lol, $RunningAsRoot, $EnablePerConversionLimits, $RequiredSetupCoreVersion, $EnableMemoryProtection, $DirSep, $DeleteBuildEnvironment, $DeleteDevelopmentDocumentation, $InstLoc, $EngineRepairIsUnattended, $EnvironmentManagerMayRewriteConfigs, $HostedLoc, $ApplicationLoc, $ConvertTemp, $SecretFile, $SecretKey, $SecretLoc, $EnginePolicyChecks, $EngineRepairProvider;
   $buildEnvCleaned = $buildEnvDeleted = $devDocsDeleted = $codeIsTrustedNow = $repairIsUnattended = $configsMayChange = $scriptIsValid = $secretIsReady = $secretIsPlaced = $dataKeyIsReady = $dataKeyIsNeeded = FALSE;
   $dataKeyIsJudged = TRUE;
   $placedSecretKey = '';
@@ -6671,7 +7291,9 @@ function repairInstallation() {
       print('  Root may NOT run the installation yet. '.$codeTrustNotice.$Lol.'  -fp leaves links, hard links & other filesystems as they are.'.$Lol.'  Remove or correct what is named & run -fp again.'.$Lol); }
     // / The build environment & the development documentation go here, when config.php asks for them to go.
     // / Only root can remove them, because the code is root's, & straight after the code was given to root is the moment.
-    if ($DeleteBuildEnvironment or $DeleteDevelopmentDocumentation) {
+    // / A release that is not installed is left whole, from HRConvert2 v4.5.1, because the settings it runs with are the installation's.
+    // / The installed copy's own -fp, which the run ends with, removes them there.
+    if (($DeleteBuildEnvironment or $DeleteDevelopmentDocumentation) && (string)$InstalledConfigFile === '') {
       print($Lol.'Build environment'.$Lol);
       // / The cleanup is Setup Core's, loaded at the top of this function.
       if ($setupIsAvailable && function_exists('cleanBuildEnvironment')) list ($buildEnvCleaned, $buildEnvDeleted, $devDocsDeleted) = cleanBuildEnvironment();
@@ -6791,7 +7413,8 @@ function repairInstallation() {
     print($Lol.'Verifying the operating environment.'.$Lol);
     list ($environmentIsReady, $environmentFindings) = validateOperatingEnvironment();
     showEnvironmentFindings($environmentFindings, TRUE);
-    if (!$environmentIsReady) print($Lol.'The sandbox is still unavailable. A new AppArmor profile may need an AppArmor'.$Lol.'reload or a reboot.'.$Lol);
+    // / Nothing -fp does inside a container lets one be built there, so only a server is told what its AppArmor profile may still need.
+    if (!$environmentIsReady) print($Lol.'The sandbox is still unavailable. '.describeSandboxFix().($RunningInContainer ? '' : $Lol.'A new AppArmor profile may need an AppArmor reload or a reboot.').$Lol);
     // / Writing the protection file above proved nothing, & the check that proves it is
     // / part of the environment report printed directly above this.
     // / A .htaccess is read only where AllowOverride is enabled, & where it is not, Apache
@@ -7191,13 +7814,68 @@ function sandboxProcFlags() {
 // / No capability given to the container lifts either, SYS_ADMIN included, & no program in it can.
 // / A host whose kernel restricts user namespaces to programs under a profile that grants them, as Ubuntu 23.10 & later do, refuses a
 // / container that has no profile as well, so there a profile of the host's takes the place of unconfined.
+// / README.md says how a container is started & what that costs, so it is named, from HRConvert2 v4.5.1, & what a container needs is changed there.
 function describeContainerSandbox() {
   // / Set variables.
   global $RunningInContainer;
   $ContainerAdvice = '';
-  if ($RunningInContainer && namespaceRestriction() === '1') $ContainerAdvice = 'Where the host restricts user namespaces, as this one does, a container builds a sandbox when it is started with --security-opt seccomp=unconfined & under an AppArmor profile of the host\'s that grants userns. ABOUT_NETWORK_ISOLATION.txt has one.';
-  else if ($RunningInContainer) $ContainerAdvice = 'A container builds a sandbox when it is started with --security-opt seccomp=unconfined & --security-opt apparmor=unconfined.';
+  if ($RunningInContainer && namespaceRestriction() === '1') $ContainerAdvice = 'Start the container as README.md says for a host that restricts user namespaces, as this one does, with --security-opt seccomp=unconfined & under an AppArmor profile of the host\'s that grants userns.';
+  else if ($RunningInContainer) $ContainerAdvice = 'Start the container as README.md says, with --security-opt seccomp=unconfined & --security-opt apparmor=unconfined.';
   return $ContainerAdvice; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say what has this server build a sandbox, from HRConvert2 v4.5.1. Purple_Team MN-0027 & WO-0026.
+// / Accepts nothing. Returns the one sentence every message ends with that says something was refused, or run unprotected, for want of one.
+// / In a container it is how the container is started, because nothing inside one can change that. Anywhere else it is Bubblewrap.
+// / There is one fix, so no message offers a setting that has a tool run without a sandbox. Each error's entry in ERROR_DESCRIPTIONS.txt says
+// / whether one releases what was refused at all, & what it costs where it does.
+function describeSandboxFix() {
+  // / Set variables.
+  global $RunningInContainer;
+  $SandboxFix = 'Install or repair Bubblewrap, as README.md says.';
+  if ($RunningInContainer) $SandboxFix = describeContainerSandbox();
+  return $SandboxFix; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say what it costs to let a tool run without a sandbox, from HRConvert2 v4.5.1.
+// / Accepts nothing. Returns the one sentence every message says it in that speaks of --Require Sandbox-- or --Require Sandbox On Docker-- turned off.
+// / A folder of its own holds nothing back without a sandbox, because the tool runs as the web server account, which every file here is open to.
+function describeSandboxCost() {
+  // / Set variables.
+  $SandboxCost = 'Without a sandbox a file crafted to take over a converter runs with everything this application can reach, every user\'s files, its settings & data, & the network.';
+  return $SandboxCost; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to answer whoever was refused for want of a sandbox, from HRConvert2 v4.5.1.
+// / Accepts the number of the error that says so. Returns describeSandboxFix()'s sentence, for the error to end with.
+// / The number is kept until takeSandboxRefusals() hands it over, because an error is written to the log & a user reads a page. So the page can say
+// / why nothing was made, what puts it right & which error the log & ERROR_DESCRIPTIONS.txt answer.
+// / A pipeline calls it in the error it raises where sandboxCommand() let nothing run, & nowhere else.
+function answerSandboxRefusal($errorNumber) {
+  // / Set variables.
+  global $SandboxRefusals, $EnableMemoryProtection;
+  if (!isset($SandboxRefusals) or !is_array($SandboxRefusals)) $SandboxRefusals = array();
+  if ((int)$errorNumber > 0 && !in_array((int)$errorNumber, $SandboxRefusals, TRUE)) $SandboxRefusals[] = (int)$errorNumber;
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $SandboxRefusals is not purged, because takeSandboxRefusals() reads it.
+  purgeSensitiveMemory($EnableMemoryProtection, $errorNumber);
+  return describeSandboxFix(); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to hand over the numbers of the errors answerSandboxRefusal() answered since this was last asked, from HRConvert2 v4.5.1.
+// / Accepts nothing. Returns each number once, in the order they were raised, & forgets them, as takeFilesLeftOut() does with names.
+function takeSandboxRefusals() {
+  // / Set variables.
+  global $SandboxRefusals;
+  $RefusalNumbers = array();
+  if (isset($SandboxRefusals) && is_array($SandboxRefusals)) $RefusalNumbers = $SandboxRefusals;
+  // / The list is begun again, so an operation after this one names its own alone.
+  $SandboxRefusals = array();
+  return $RefusalNumbers; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -7416,22 +8094,49 @@ function sandboxIsRequired() {
 // / -----------------------------------------------------------------------------------
 // / A function to name the sandbox profiles whose tool is never run without a sandbox.
 // / Accepts nothing. Returns the names, lowercase, in the order the application declared them.
-// / A profile says so with RequireSandbox set to TRUE, & nothing else does. A value that is not TRUE is not a request.
+// / A profile says so with RequireSandbox set to TRUE. A value that is not TRUE is not a request.
+// / One whose pipeline builds a sandbox of its own & refuses by itself is named in the contract's $EngineOwnSandboxes, from HRConvert2 v4.5.1.
 // / Its tool reads a file an upload names, or runs code one carries, & nothing passed with its command stops that.
 // / --Require Sandbox-- & --Require Sandbox On Docker-- accept the risk of a tool's own bugs, & this is no bug, so they do not decide it.
 // / sandboxCommand(), the operating environment check & -v all ask this one function, as they ask sandboxIsRequired().
 function sandboxRequiredProfiles() {
   // / Set variables.
-  global $EngineSandboxProfiles, $EnableMemoryProtection;
+  global $EngineSandboxProfiles, $EngineOwnSandboxes, $EnableMemoryProtection;
   $RequiredProfiles = array();
   $sandboxProfiles = (isset($EngineSandboxProfiles) && is_array($EngineSandboxProfiles)) ? $EngineSandboxProfiles : array();
+  $ownSandboxes = (isset($EngineOwnSandboxes) && is_array($EngineOwnSandboxes)) ? $EngineOwnSandboxes : array();
   $profileName = '';
   $profileRecord = array();
-  foreach ($sandboxProfiles as $profileName => $profileRecord) if (is_array($profileRecord) && isset($profileRecord['RequireSandbox']) && $profileRecord['RequireSandbox'] === TRUE) $RequiredProfiles[] = strtolower(trim((string)$profileName));
+  foreach ($sandboxProfiles as $profileName => $profileRecord) if ((is_array($profileRecord) && isset($profileRecord['RequireSandbox']) && $profileRecord['RequireSandbox'] === TRUE) or in_array($profileName, $ownSandboxes, TRUE)) $RequiredProfiles[] = strtolower(trim((string)$profileName));
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $RequiredProfiles is not purged, because it is the return value.
-  purgeSensitiveMemory($EnableMemoryProtection, $sandboxProfiles, $profileName, $profileRecord);
+  purgeSensitiveMemory($EnableMemoryProtection, $sandboxProfiles, $ownSandboxes, $profileName, $profileRecord);
   return $RequiredProfiles; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to list the errors that say something was refused for want of a sandbox, as the settings stand, from HRConvert2 v4.5.1.
+// / Accepts nothing. Returns the numbers, each once & in order, which is an empty list where the application's contract names none.
+// / The contract's $EngineSandboxRefusals names, for each sandbox profile, the errors its tool's refusal is raised as. Where a sandbox is required every
+// / profile's count, & where a setting has tools run without one only those of a profile that is never run so. -v prints them, so an error a page or a
+// / log gives is found beside its cause. They are no field of the profile, because a dependency is approved under its profile & no tool runs otherwise for them.
+function sandboxRefusalNumbers() {
+  // / Set variables.
+  global $EngineSandboxRefusals, $EnableMemoryProtection;
+  $RefusalNumbers = array();
+  $sandboxRefusals = (isset($EngineSandboxRefusals) && is_array($EngineSandboxRefusals)) ? $EngineSandboxRefusals : array();
+  $requiredProfiles = array();
+  $profileName = '';
+  $profileNumbers = $errorNumber = NULL;
+  $sandboxIsRequired = sandboxIsRequired();
+  $requiredProfiles = sandboxRequiredProfiles();
+  foreach ($sandboxRefusals as $profileName => $profileNumbers) if (is_array($profileNumbers) && ($sandboxIsRequired or in_array(strtolower(trim((string)$profileName)), $requiredProfiles, TRUE)))
+    foreach ($profileNumbers as $errorNumber) if ((int)$errorNumber > 0 && !in_array((int)$errorNumber, $RefusalNumbers, TRUE)) $RefusalNumbers[] = (int)$errorNumber;
+  sort($RefusalNumbers);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $RefusalNumbers is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $sandboxRefusals, $requiredProfiles, $profileName, $profileNumbers, $errorNumber, $sandboxIsRequired);
+  return $RefusalNumbers; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -7515,9 +8220,325 @@ function sandboxWasBuilt($builtAnswer = NULL) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to say whether the last command sandboxCommand() was handed was refused for want of a sandbox, from HRConvert2 v4.5.1.
+// / Accepts the answer, which sandboxCommand() alone passes, or nothing, to ask. Returns the answer.
+// / A fetch tells its caller only that nothing was fetched, & a caller that must say why asks this straight after.
+// / A command refused for the folder it was to write in was not refused for this, & sandboxCommand() has said so.
+function sandboxWasRefused($refusedAnswer = NULL) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  // / The answer survives the call, as sandboxWasBuilt()'s does, & is never purged, because purging a static empties it.
+  static $lastAnswer = FALSE;
+  $SandboxWasRefused = FALSE;
+  if ($refusedAnswer !== NULL) $lastAnswer = ($refusedAnswer === TRUE);
+  $SandboxWasRefused = $lastAnswer;
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $refusedAnswer);
+  return $SandboxWasRefused; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / The folders tools write in, from HRConvert2 v4.5.1. Purple_Team WO-0026 & NCR-0073.
+// / Every tool the Engine runs for a file writes in a folder of its own. makeToolFolder() makes it, handToolFolder() hands it to one run, &
+// / removeToolFolder() takes it away once that run has ended, with whatever the tool left that nothing took out of it.
+// / Three things make that hold a tool that has been taken over. It may write in its folder & in nothing above it. The folder is new for each run,
+// / so it finds nothing an earlier run left & leaves nothing for a later one. No other tool may write in the folder that holds it.
+// / sandboxCommand() hands a tool no other folder, so a pipeline that names one itself, the session's or a shared one among them, is refused, & a
+// / tool that only reads is handed none. Until v4.5.1 each pipeline named the folder its tool wrote in, & 16 of them named the session's own.
+// / $ToolFolders holds each folder this process made & has not removed, by its path, with whether a run was handed it & the process that made it.
+// / Each is held, as holdFolder() says, from before it is there until it is gone.
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to keep a folder of this process's as one a tool may be handed, from HRConvert2 v4.5.1.
+// / Accepts the folder's path. Returns whether it is held.
+// / It is held as holdFolder() says, so the sweep can tell a folder that is worked in from one whose maker was killed, as toolFolderIsHeld() does.
+// / The lock is closed in every program this process starts, so a tool that outlives its maker keeps nothing held.
+// / Where the filesystem takes no such lock the folder is kept all the same, & the sweep goes by its age.
+function noteToolFolder($folderPath) {
+  // / Set variables.
+  global $ToolFolders, $Verbose, $EnableMemoryProtection;
+  $FolderIsHeld = $holdIsKnown = FALSE;
+  if (!isset($ToolFolders) or !is_array($ToolFolders)) $ToolFolders = array();
+  // / The sweep takes the lock for a moment to see whether it is free, so one that is held is asked for again until that moment is over.
+  list ($holdIsKnown, $FolderIsHeld) = holdFolder($folderPath, FALSE, 1);
+  $ToolFolders[(string)$folderPath] = array('Handed' => FALSE, 'Maker' => getmypid());
+  if ($Verbose && !$FolderIsHeld) logEntry('The folder '.basename((string)$folderPath).' could not be held, so the sweep goes by its age.');
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $holdIsKnown, $folderPath);
+  return $FolderIsHeld; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to make a folder for one run of one tool, from HRConvert2 v4.5.1.
+// / Accepts the folder it goes in & a short word naming what it is for, in that order. Returns whether it was made & its path, in that order. The
+// / path is empty where none was made.
+// / An empty first argument makes it in the day's folder, which holds every session of that day & is handed to no tool. It is on the disk the
+// / sessions are on, so a file made there takes its name in a session without being copied. A signed in user's files are kept elsewhere, & may be
+// / on another disk, & theirs is made there too. The sweep takes a day's folder no session is in, so that is made where it is not there, & again
+// / where the sweep took it in between.
+// / The folder is new, only the account running this can open it, & its name begins with a dot & ends in sixteen random hex digits. A name that is
+// / taken is never reused, because mkdir refuses one, so nothing another run left is ever written into.
+// / None is made where a tool may still write, so one asked for inside a folder a run was handed is refused. A warning says why there is none.
+// / What is left of them as this process ends goes with it, as removeToolFoldersLeft() says.
+function makeToolFolder($holdingFolder, $folderPurpose) {
+  // / Set variables.
+  global $ConvertLoc, $SesHash, $PermissionLevels, $ToolFolders, $ToolFoldersAreWatched, $EnableMemoryProtection;
+  $FolderWasMade = FALSE;
+  $ToolFolder = '';
+  $parentFolder = $cleanPurpose = $candidateFolder = $notedFolder = '';
+  $notedRecord = array();
+  $parentIsDay = $parentIsHanded = FALSE;
+  $attemptNumber = 0;
+  $parentIsDay = ((string)$holdingFolder === '');
+  $parentFolder = ($parentIsDay ? rtrim((string)$ConvertLoc, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.(string)$SesHash : rtrim((string)$holdingFolder, DIRECTORY_SEPARATOR));
+  $cleanPurpose = (string)preg_replace('/[^a-z]/', '', strtolower((string)$folderPurpose));
+  if ($cleanPurpose === '') $cleanPurpose = 'work';
+  if (isset($ToolFolders) && is_array($ToolFolders)) foreach ($ToolFolders as $notedFolder => $notedRecord) if ($notedRecord['Handed'] && strpos($parentFolder.DIRECTORY_SEPARATOR, $notedFolder.DIRECTORY_SEPARATOR) === 0) $parentIsHanded = TRUE;
+  if ($parentIsHanded) warningEntry('A folder for '.$cleanPurpose.' was not made, because a tool may write in the folder it was to go in.');
+  else for ($attemptNumber = 0; $attemptNumber < 3 && !$FolderWasMade; $attemptNumber++) {
+    if ($parentIsDay) {
+      clearstatcache(TRUE, $parentFolder);
+      if (!is_dir($parentFolder)) @mkdir($parentFolder, $PermissionLevels); }
+    redeclare($candidateFolder, $parentFolder.DIRECTORY_SEPARATOR.'.'.$cleanPurpose.'-'.bin2hex(random_bytes(8)));
+    $FolderWasMade = @mkdir($candidateFolder, 0700); }
+  if ($FolderWasMade) {
+    $ToolFolder = $candidateFolder;
+    noteToolFolder($ToolFolder);
+    if (empty($ToolFoldersAreWatched)) {
+      register_shutdown_function('removeToolFoldersLeft');
+      $ToolFoldersAreWatched = TRUE; } }
+  else if (!$parentIsHanded) warningEntry('A folder for '.$cleanPurpose.' could not be made in '.$parentFolder.', so what was to be made in it was not.');
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $parentFolder, $cleanPurpose, $candidateFolder, $notedFolder, $notedRecord, $parentIsDay, $parentIsHanded, $attemptNumber, $holdingFolder, $folderPurpose);
+  return array($FolderWasMade, $ToolFolder); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to hand a folder to one run of a tool, from HRConvert2 v4.5.1.
+// / Accepts the folder's path. Returns TRUE where the run may write there. Where it may not, a warning says why, & nothing is to be run.
+// / A folder is handed once. The next run is handed another, or the new one renewToolFolder() makes at its path.
+// / One that holds another run's folder is not handed, because the tool could put something else in that one's place.
+// / A folder the Engine did not make, as a session's own or one every conversion shares, is never handed.
+// / sandboxCommand() asks this for every command that writes. A pipeline that builds its own sandbox, as Scad's does, asks it for its own.
+function handToolFolder($folderPath) {
+  // / Set variables.
+  global $ToolFolders, $EnableMemoryProtection;
+  $FolderWasHanded = FALSE;
+  $cleanFolder = $notedFolder = $handingFault = '';
+  $cleanFolder = rtrim((string)$folderPath, DIRECTORY_SEPARATOR);
+  clearstatcache(TRUE, $cleanFolder);
+  if (!isset($ToolFolders) or !is_array($ToolFolders) or !isset($ToolFolders[$cleanFolder])) $handingFault = 'the Engine did not make it for that run';
+  else if ($ToolFolders[$cleanFolder]['Handed']) $handingFault = 'an earlier run was handed it';
+  else if (is_link($cleanFolder) or !is_dir($cleanFolder)) $handingFault = 'it is not there as a folder any more';
+  else foreach (array_keys($ToolFolders) as $notedFolder) if (strpos((string)$notedFolder, $cleanFolder.DIRECTORY_SEPARATOR) === 0) $handingFault = 'it holds the folder of another run';
+  if ($handingFault === '') $FolderWasHanded = $ToolFolders[$cleanFolder]['Handed'] = TRUE;
+  else warningEntry('A tool was not run, because the folder it was to write in is not one of its own. It was '.$cleanFolder.', & '.$handingFault.'. A pipeline has its tools write in a folder makeToolFolder() made for that run, & nowhere else.');
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $cleanFolder, $notedFolder, $handingFault, $folderPath);
+  return $FolderWasHanded; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to give the next run a new folder at the path the last one had, from HRConvert2 v4.5.1.
+// / Accepts the folder's path & the names in it the next run is given again, in that order. Returns whether the next run may be handed what is there.
+// / A command that names the folder runs again as it is, & finds a folder made for it that holds those names & nothing else the last run left.
+// / Only a plain file or a folder is carried over, & each is moved by its name, so nothing is opened & a link is left behind.
+// / Another folder is made first & takes the path once the last one is gone, so the path never leads to a folder with something in it that was
+// / not asked for. Where that cannot be done it is warned about, & nothing more may be run there.
+// / A folder makeToolFolder() did not make is nothing of this function's & is left as it is.
+// / The listener is asked for the command's time again, because it is about to run once more. limitCommand() asked for it as the command was built.
+function renewToolFolder($folderPath, $carriedNames = array()) {
+  // / Set variables.
+  global $ToolFolders, $CommandRuntime, $EnableMemoryProtection;
+  $FolderIsReady = FALSE;
+  $cleanFolder = $newFolder = $carriedName = '';
+  $folderWasMade = FALSE;
+  $carriedStatus = array();
+  $cleanFolder = rtrim((string)$folderPath, DIRECTORY_SEPARATOR);
+  if (!isset($ToolFolders) or !is_array($ToolFolders) or !isset($ToolFolders[$cleanFolder])) $FolderIsReady = TRUE;
+  else list ($folderWasMade, $newFolder) = makeToolFolder(dirname($cleanFolder), 'next');
+  if ($folderWasMade) {
+    foreach ((array)$carriedNames as $carriedName) {
+      if (!is_string($carriedName) or $carriedName === '' or basename($carriedName) !== $carriedName) continue;
+      clearstatcache(TRUE, $cleanFolder.DIRECTORY_SEPARATOR.$carriedName);
+      redeclare($carriedStatus, @lstat($cleanFolder.DIRECTORY_SEPARATOR.$carriedName));
+      if (is_array($carriedStatus) && in_array((int)$carriedStatus['mode'] & 0170000, array(0100000, 0040000), TRUE)) @rename($cleanFolder.DIRECTORY_SEPARATOR.$carriedName, $newFolder.DIRECTORY_SEPARATOR.$carriedName); }
+    // / What says a folder is held goes by the folder's name, so the path it is to have is held first, & the one it had is let go of after.
+    if (removeToolFolder($cleanFolder)) {
+      noteToolFolder($cleanFolder);
+      $FolderIsReady = @rename($newFolder, $cleanFolder);
+      if (!$FolderIsReady) removeToolFolder($cleanFolder); }
+    if ($FolderIsReady) {
+      letGoOfFolder($newFolder);
+      unset($ToolFolders[$newFolder]); }
+    else removeToolFolder($newFolder); }
+  if ($FolderIsReady) renewOperationBudget((int)($CommandRuntime ?? 0));
+  else warningEntry('No new folder could be made in the place of '.basename($cleanFolder).', so nothing more is run in it.');
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $cleanFolder, $newFolder, $carriedName, $folderWasMade, $carriedStatus, $folderPath, $carriedNames);
+  return $FolderIsReady; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to take away a folder a tool wrote in, & everything in it, from HRConvert2 v4.5.1.
+// / Accepts the folder's path. Returns whether nothing is left at that path.
+// / The Engine's cleanFiles() does the removal, & is held to the folder that holds this one, so a path it is handed cannot reach anything else.
+// / A tool may have left a folder that nobody can open, or one inside another until no path is long enough to name the last, or something of it may still
+// / run & write there. So where something is still there whatever runs in it is ended, openFolderTree() opens each folder in it, & it is asked once more.
+// / A folder that is already gone counts as removed. One that could not be removed is warned about, & the sweep takes it later.
+function removeToolFolder($folderPath) {
+  // / Set variables.
+  global $ToolFolders, $EnableMemoryProtection;
+  $FolderWasRemoved = FALSE;
+  $cleanFolder = $notedFolder = '';
+  $cleanerWasAsked = FALSE;
+  $cleanFolder = rtrim((string)$folderPath, DIRECTORY_SEPARATOR);
+  clearstatcache(TRUE, $cleanFolder);
+  if ($cleanFolder !== '' && is_dir($cleanFolder) && !is_link($cleanFolder)) {
+    $cleanerWasAsked = TRUE;
+    cleanFiles($cleanFolder, array(dirname($cleanFolder)));
+    clearstatcache(TRUE, $cleanFolder);
+    if (is_dir($cleanFolder)) {
+      endToolFolderProcesses($cleanFolder);
+      openFolderTree($cleanFolder);
+      cleanFiles($cleanFolder, array(dirname($cleanFolder))); } }
+  clearstatcache(TRUE, $cleanFolder);
+  $FolderWasRemoved = (!file_exists($cleanFolder) && !is_link($cleanFolder));
+  if ($cleanerWasAsked && !$FolderWasRemoved) warningEntry('The work folder '.basename($cleanFolder).' could not be removed, & the sweep will take it away later.');
+  // / It is let go of only once it is gone, & each folder in it with it, so the sweep never takes one that is still being taken away.
+  if (isset($ToolFolders) && is_array($ToolFolders)) foreach (array_keys($ToolFolders) as $notedFolder) if (strpos($notedFolder.DIRECTORY_SEPARATOR, $cleanFolder.DIRECTORY_SEPARATOR) === 0) {
+    letGoOfFolder($notedFolder);
+    unset($ToolFolders[$notedFolder]); }
+  letGoOfFolder($cleanFolder);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $cleanFolder, $notedFolder, $cleanerWasAsked, $folderPath);
+  return $FolderWasRemoved; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to take away every folder this process made for a tool & did not remove, as it ends, from HRConvert2 v4.5.1.
+// / Accepts nothing. Returns whether none of them is left.
+// / makeToolFolder() has PHP run this however the process ends, after a halt, a fault PHP ends a request for or a visitor who left. Nothing runs in a
+// / process that is killed, & what one of those left is the sweep's, as cleanDataLocation() says.
+// / A process this one started without replacing itself has these folders on its own list, & they are not its to remove.
+// / Whatever still runs in one has nobody left to wait for it or to take what it makes, as a stream has whose request halts once it has begun, so
+// / it is ended first. Until v4.5.1 a stream like that ran on, with nobody watching it, until its own time limit.
+function removeToolFoldersLeft() {
+  // / Set variables.
+  global $ToolFolders, $EnableMemoryProtection;
+  $NoneIsLeft = TRUE;
+  $notedFolder = '';
+  if (isset($ToolFolders) && is_array($ToolFolders)) foreach (array_keys($ToolFolders) as $notedFolder) if (isset($ToolFolders[$notedFolder]) && $ToolFolders[$notedFolder]['Maker'] === getmypid()) {
+    endToolFolderProcesses($notedFolder);
+    if (!removeToolFolder($notedFolder)) $NoneIsLeft = FALSE; }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $notedFolder);
+  return $NoneIsLeft; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to find the processes that were started with the name of a folder a tool writes in, from HRConvert2 v4.5.1.
+// / Accepts the folder's path. Returns the number of each one that is still running.
+// / The sandbox a tool runs in is started with the path of the folder it writes in, & runs for as long as the tool does. So is a tool that runs without
+// / one. The folder's name is random, so no other command holds it.
+function toolFolderProcesses($folderPath) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $ProcessNumbers = array();
+  $commandPath = $folderName = '';
+  $folderName = basename((string)$folderPath);
+  if ($folderName !== '') foreach ((array)glob('/proc/[0-9]*/cmdline') as $commandPath) if (strpos((string)@file_get_contents((string)$commandPath), $folderName) !== FALSE) $ProcessNumbers[] = (int)basename(dirname((string)$commandPath));
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $commandPath, $folderName, $folderPath);
+  return $ProcessNumbers; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to end whatever still runs in a folder a tool was handed, from HRConvert2 v4.5.1.
+// / Accepts the folder's path. Returns whether nothing runs there any more. It is waited for, for five seconds at most.
+// / Bubblewrap ends what is in a sandbox as whoever started it ends, but only once the sandbox is built. One whose starter is ended before that goes on
+// / with nobody to end it, so each process is ended by its own number. Ending the first one inside a sandbox ends the rest.
+// / This does not use sandboxCommand(), because it stops processes by their numbers, which only the host can.
+function endToolFolderProcesses($folderPath) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $NoneIsLeft = FALSE;
+  $processNumbers = $killOutput = array();
+  $attemptNumber = 0;
+  for ($attemptNumber = 0; $attemptNumber < 50 && !$NoneIsLeft; $attemptNumber++) {
+    $processNumbers = array_diff(toolFolderProcesses($folderPath), array(getmypid()));
+    if ($processNumbers === array()) $NoneIsLeft = TRUE;
+    else {
+      exec('kill -9 '.implode(' ', $processNumbers).' 2>&1', $killOutput);
+      usleep(100000); } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $processNumbers, $killOutput, $attemptNumber, $folderPath);
+  return $NoneIsLeft; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether a folder a tool writes in is still worked in, from HRConvert2 v4.5.1.
+// / Accepts the folder's path. Returns whether that is known & whether it is, in that order.
+// / Its maker holds it for as long as that process runs, as holdFolder() says, on this server or on another that shares the data location, so a folder
+// / nothing holds has lost its maker. The tool may still be running, because ending a process does not end what it started, so toolFolderProcesses() is asked as well.
+// / Nothing is known of a folder no file says is held, or one on a filesystem that takes no such lock, & its age decides, as it did before.
+function toolFolderIsHeld($folderPath) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $HoldIsKnown = $FolderIsHeld = $lockIsOurs = FALSE;
+  $folderLock = FALSE;
+  // / The lock is asked for & given back at once, because all that is asked here is whether anybody has it.
+  list ($HoldIsKnown, $lockIsOurs, $folderLock) = lockFolderHold($folderPath, TRUE, FALSE, 0);
+  if ($folderLock !== FALSE) @fclose($folderLock);
+  $FolderIsHeld = ($HoldIsKnown && !$lockIsOurs);
+  if ($HoldIsKnown && !$FolderIsHeld) $FolderIsHeld = (toolFolderProcesses($folderPath) !== array());
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $lockIsOurs, $folderLock, $folderPath);
+  return array($HoldIsKnown, $FolderIsHeld); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to take away the folders of runs that ended with nobody left to take them, from HRConvert2 v4.5.1.
+// / Accepts the folder they are in & the account sweeping, in that order.
+// / Returns the path of each one that is still worked in & whether each one that was due is gone, in that order.
+// / A process that is killed takes nothing away, so what it was having made is left in the folder makeToolFolder() gave its tool. One such folder
+// / is due once nothing holds it, as toolFolderIsHeld() says, & it has not changed for a minute, which is far longer than its maker takes to hold it.
+// / How long ago it changed is what the kernel says of the folder itself, because a tool may give its folder any time it likes.
+// / It is held alone while it is taken away, so whoever makes a folder of the same name then, as holdSessionName() may, waits until it is gone.
+// / A folder beside a session is in the day's folder, & one a scanner writes in may be inside a session's, so the sweep asks for each.
+function sweepToolFolders($holdingFolder, $sweeperUid) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $HeldFolders = array();
+  $EachIsGone = TRUE;
+  $entryName = $entryPath = '';
+  $entryStatus = array();
+  $holdIsKnown = $folderIsHeld = FALSE;
+  foreach ((array)@scandir((string)$holdingFolder) as $entryName) {
+    // / A workflow's folder is named for its session's, so it is passed over even where that name is as long as a tool folder's.
+    if (!is_string($entryName) or preg_match('/^\.(?!workflow-)[a-z]+-[0-9a-f]{16}$/D', $entryName) !== 1) continue;
+    redeclare($entryPath, (string)$holdingFolder.DIRECTORY_SEPARATOR.$entryName);
+    clearstatcache(TRUE, $entryPath);
+    redeclare($entryStatus, @lstat($entryPath));
+    if (!is_array($entryStatus) or ((int)$entryStatus['mode'] & 0170000) !== 0040000 or (int)$entryStatus['uid'] !== (int)$sweeperUid) continue;
+    // / A tool may have closed the folder it was given, so that nobody can look in it. It is this account's, so it is opened again.
+    if (((int)$entryStatus['mode'] & 0700) !== 0700) @chmod($entryPath, 0700);
+    list ($holdIsKnown, $folderIsHeld) = toolFolderIsHeld($entryPath);
+    if ($holdIsKnown && $folderIsHeld) $HeldFolders[] = $entryPath;
+    else if ($holdIsKnown && time() - (int)$entryStatus['ctime'] > 60 && holdFolder($entryPath, TRUE, 0) === array(TRUE, TRUE) && !removeToolFolder($entryPath)) $EachIsGone = FALSE; }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $entryName, $entryPath, $entryStatus, $holdIsKnown, $folderIsHeld, $holdingFolder, $sweeperUid);
+  return array($HeldFolders, $EachIsGone); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to wrap a dependency invocation in a bubblewrap sandbox.
 // / Accepts a finished command, the real path of the input, the real path of the output,
 // / & a boolean granting network access.
+// / THE FOLDER THE OUTPUT GOES IN IS ONE makeToolFolder() MADE FOR THIS RUN, from HRConvert2 v4.5.1. The session's folder, a shared one & one an
+// / earlier run was handed are each refused with a warning, whether or not a sandbox can be built, as handToolFolder() decides.
+// / A tool that writes nothing is handed an empty output path, & then has no folder to write in at all but its own scratch.
 // / Both paths must appear in the command exactly as escapeshellarg() rendered them,
 // / because that is the form matched when they are rewritten for the namespace.
 // / A path built any other way will not be matched & the command will refer to a location
@@ -7529,16 +8550,18 @@ function sandboxWasBuilt($builtAnswer = NULL) {
 // / caller refuses without any caller needing to know why. The command it returns then is empty, from v5.1.8, so a caller that
 // / forgot to ask whether it may run runs nothing.
 // / A sandbox that could not be built returns TRUE with the command unsandboxed when
-// / sandboxing is not required, & writes a warning naming the conversion as unprotected.
+// / sandboxing is not required, & writes a warning naming the conversion as unprotected & what that costs.
 // / Every command that may run is limited by limitCommand(), sandboxed or not, so the command returned is never
 // / the one handed in. sandboxWasBuilt() says which a caller got, from v5.0.0.
 // / A profile setting RequireSandbox is refused whenever no sandbox could be built, whatever the settings say,
 // / because its tool reads a file an upload names, & a warning names the profile.
+// / A refusal's warning ends with describeSandboxFix()'s sentence, from HRConvert2 v4.5.1, & the caller's own error ends with it as well.
 // / A container blocks what bubblewrap needs unless it was started as describeContainerSandbox() says,
 // / so a separate setting governs that case.
 // / The directory holding the input is mounted read only at /in.
 // / The directory holding the output is mounted writable at /out.
 // / When both paths share a directory it is mounted once, writable, at /work.
+// / Where there is no output nothing the tool may write is mounted, & it runs in /tmp.
 // / Nothing else from the data location is visible inside the namespace.
 // / The mounts are derived from the supplied paths, so the caller never names one.
 // / Its /proc is its own wherever it may mount one, & the one it stands in, read only, where it may not, from v5.2.1, as
@@ -7565,9 +8588,9 @@ function sandboxWasBuilt($builtAnswer = NULL) {
 // / validates, because the tool connects by the real name & only the address was pinned.
 function sandboxCommand($command, $inputPath, $outputPath, $allowNetwork, $sandboxProfile, $readOnlyResourcePath = '', $environmentVariables = array(), $pinnedHostsFile = '') {
   // / Set variables.
-  global $Verbose, $ThrowSandboxWarning, $RunningInContainer, $RunningAsRoot, $EngineSandboxProfiles, $EnableMemoryProtection;
+  global $Verbose, $ThrowSandboxWarning, $RunningAsRoot, $EngineSandboxProfiles, $EnableMemoryProtection;
   $CommandMayRun = FALSE;
-  $bwrapBinary = FALSE;
+  $bwrapBinary = $sandboxWasWanting = FALSE;
   // / This initializes TRUE rather than FALSE, because for this variable TRUE is the safe
   // / state. It is overwritten unconditionally below & the initial value is never read.
   $sandboxIsRequired = TRUE;
@@ -7582,7 +8605,9 @@ function sandboxCommand($command, $inputPath, $outputPath, $allowNetwork, $sandb
   $rewriteSearch = $rewriteReplace = array();
   $inputDir = $outputDir = $sandboxInput = $sandboxOutput = '';
   $sandboxAccount = 0;
-  $accountAt = FALSE;
+  $accountAt = $outputIsGiven = FALSE;
+  $folderIsItsOwn = TRUE;
+  $outputIsGiven = ((string)$outputPath !== '');
   // / The launcher is what built the proving sandbox, so it is what builds this one. On a kernel that
   // / restricts unprivileged namespaces it is this application's own copy of bubblewrap.
   list ($bwrapBinary, $sandboxLauncher, , $launcherMakesUserNamespace, $scratchMode, $procFlags) = verifySandboxLauncher();
@@ -7611,12 +8636,20 @@ function sandboxCommand($command, $inputPath, $outputPath, $allowNetwork, $sandb
   // / Resolve each path to the directory holding it.
   // / The output file does not exist yet, so its directory is used rather than the file.
   $inputDir = dirname($inputPath);
-  $outputDir = dirname($outputPath);
+  if ($outputIsGiven) $outputDir = dirname($outputPath);
+  // / The folder a tool writes in is its own, or the command is refused below & nothing is run.
+  if ($outputIsGiven) $folderIsItsOwn = handToolFolder($outputDir);
   // / Build the mounts & the paths the two files carry inside the namespace.
   // / One directory means one writable mount, because the output has to be written somewhere.
   // / Two directories means a read only input & a writable output, so a dependency that is
   // / exploited while parsing a hostile file cannot modify the file it came from.
-  if ($inputDir === $outputDir) {
+  // / A tool with no output has the input alone, read only.
+  if (!$outputIsGiven) {
+    $workingDir = '/tmp';
+    $mountFlags = ' --ro-bind '.escapeshellarg($inputDir).' /in';
+    $sandboxInput = escapeshellarg('/in/'.basename($inputPath));
+    $sealFlags = sandboxSealFlags(array('/in')); }
+  else if ($inputDir === $outputDir) {
     $workingDir = '/work';
     $mountFlags = ' --bind '.escapeshellarg($outputDir).' /work';
     $sandboxInput = escapeshellarg('/work/'.basename($inputPath));
@@ -7640,26 +8673,34 @@ function sandboxCommand($command, $inputPath, $outputPath, $allowNetwork, $sandb
       $environmentPrefix = $environmentPrefix.$environmentName.'='.escapeshellarg((string)$environmentValue).' ';
       if (trim((string)$readOnlyResourcePath) !== '') $environmentValue = str_replace((string)$readOnlyResourcePath, '/res', (string)$environmentValue);
       $environmentFlags = $environmentFlags.' --setenv '.escapeshellarg($environmentName).' '.escapeshellarg((string)$environmentValue); } }
-  $rewriteSearch = array(escapeshellarg($inputPath), escapeshellarg($outputPath));
-  $rewriteReplace = array($sandboxInput, $sandboxOutput);
+  $rewriteSearch = array(escapeshellarg($inputPath));
+  $rewriteReplace = array($sandboxInput);
+  if ($outputIsGiven) {
+    array_push($rewriteSearch, escapeshellarg($outputPath));
+    array_push($rewriteReplace, $sandboxOutput); }
   if (trim((string)$readOnlyResourcePath) !== '' && is_dir((string)$readOnlyResourcePath)) {
     $resourceFlags = ' --ro-bind '.escapeshellarg((string)$readOnlyResourcePath).' /res';
     array_push($rewriteSearch, escapeshellarg((string)$readOnlyResourcePath));
     array_push($rewriteReplace, escapeshellarg('/res')); }
+  // / A command that would hand a tool any other folder to write in is a fault in the pipeline that asked, whatever this host can build. It has been
+  // / warned about, & the command is not returned, so there is nothing to run.
+  if (!$folderIsItsOwn) $SandboxedCommand = '';
   // / A sandbox that could not be built is a policy decision rather than a technical one.
   // / An operator who has deliberately accepted the risk gets the command & a warning.
   // / An operator who has not gets a refusal, & every caller already handles that.
-  if ($bwrapBinary === FALSE) {
+  else if ($bwrapBinary === FALSE) {
     // / env runs unsandboxed, as the command it carries does here, & takes nothing but the variables the caller named & those the
     // / profile sets, each escaped. The profile's come last, because a sandbox is given them last & the last one named wins.
     foreach ((array)($EngineSandboxProfiles[strtolower(trim((string)$sandboxProfile))]['Environment'] ?? array()) as $environmentName => $environmentValue) {
       $environmentPrefix = $environmentPrefix.$environmentName.'='.escapeshellarg((string)$environmentValue).' '; }
     $SandboxedCommand = ($environmentPrefix === '' ? '' : 'env '.$environmentPrefix).$command;
-    if ($profileRequiresSandbox) warningEntry('Bubblewrap is unavailable & the '.strtolower(trim((string)$sandboxProfile)).' sandbox profile is never run without it, so a conversion was refused. Its tool reads files an upload names, & only a sandbox stops that.');
-    else if ($sandboxIsRequired) warningEntry('Bubblewrap is unavailable & sandboxing is required, so a conversion was refused. Install bubblewrap, or set '.($RunningInContainer ? '$RequireSandboxOnDocker' : '$RequireSandbox').' to FALSE in config.php to run conversions unprotected.');
+    // / Each refusal names the one fix, from HRConvert2 v4.5.1, & never a setting that has a tool run without a sandbox, which is no fix.
+    $sandboxWasWanting = ($profileRequiresSandbox or $sandboxIsRequired);
+    if ($profileRequiresSandbox) warningEntry('No sandbox could be built & the '.strtolower(trim((string)$sandboxProfile)).' sandbox profile is never run without it, so a tool was not run. '.describeSandboxFix());
+    else if ($sandboxIsRequired) warningEntry('No sandbox could be built & every tool is required to run in one, so a tool was not run. '.describeSandboxFix());
     else {
       $CommandMayRun = TRUE;
-      if ($ThrowSandboxWarning) warningEntry('Bubblewrap is unavailable & sandboxing is not required, so a conversion will run unprotected.'); } }
+      if ($ThrowSandboxWarning) warningEntry('No sandbox could be built & a setting lets a tool run without one, so one runs unprotected. '.describeSandboxCost().' '.describeSandboxFix()); } }
   else {
     $CommandMayRun = TRUE;
     // / --unshare-all removes every namespace the command has no business holding.
@@ -7743,10 +8784,11 @@ function sandboxCommand($command, $inputPath, $outputPath, $allowNetwork, $sandb
   if ($CommandMayRun) $SandboxedCommand = limitCommand($SandboxedCommand, $sandboxProfile);
   // / A refused command is not handed back, so nothing runs it by mistake.
   else $SandboxedCommand = '';
-  // / The answer is kept for a caller that builds its command differently where no sandbox was built.
+  // / The answer is kept for a caller that builds its command differently where no sandbox was built, & so is whether that is why nothing may run.
   sandboxWasBuilt($CommandMayRun && $bwrapBinary !== FALSE);
+  sandboxWasRefused($sandboxWasWanting);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $sealFlags, $procFlags, $scratchFlags, $scratchMode, $scratchMegabytes, $pinnedHostsFile, $environmentFlags, $environmentPrefix, $environmentName, $environmentValue, $kernelSettingsFlag, $environmentVariables, $resourceFlags, $rewriteSearch, $rewriteReplace, $readOnlyResourcePath, $bwrapBinary, $sandboxLauncher, $launcherMakesUserNamespace, $identityIsOwn, $identityFlags, $accountFlags, $sandboxAccount, $accountAt, $overlayFlags, $sandboxIsRequired, $profileRequiresSandbox, $networkFlag, $mountFlags, $profileFlags, $workingDir, $inputDir, $outputDir, $sandboxInput, $sandboxOutput, $command, $inputPath, $outputPath, $allowNetwork, $sandboxProfile);
+  purgeSensitiveMemory($EnableMemoryProtection, $sealFlags, $procFlags, $scratchFlags, $scratchMode, $scratchMegabytes, $pinnedHostsFile, $environmentFlags, $environmentPrefix, $environmentName, $environmentValue, $kernelSettingsFlag, $environmentVariables, $resourceFlags, $rewriteSearch, $rewriteReplace, $readOnlyResourcePath, $bwrapBinary, $sandboxLauncher, $launcherMakesUserNamespace, $identityIsOwn, $identityFlags, $accountFlags, $sandboxAccount, $accountAt, $overlayFlags, $sandboxIsRequired, $profileRequiresSandbox, $networkFlag, $mountFlags, $profileFlags, $workingDir, $inputDir, $outputDir, $sandboxInput, $sandboxOutput, $folderIsItsOwn, $outputIsGiven, $sandboxWasWanting, $command, $inputPath, $outputPath, $allowNetwork, $sandboxProfile);
   return array($CommandMayRun, $SandboxedCommand); }
 // / -----------------------------------------------------------------------------------
 

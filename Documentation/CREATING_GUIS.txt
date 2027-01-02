@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 This application is designed to provide a web-interface for converting file formats on a server for users of any web browser without authentication.
 
 FILE INFORMATION ...
-v3.8.3.
+v4.5.1.
 This plain text file describes the process for creating, formatting, and installing additional GUIs into HRConvert2.
 
 HARDWARE REQUIREMENTS ...
@@ -450,6 +450,12 @@ words for each reason are HRC2.configure({ refusalText: { infected, 'too-many', 
 'left-out' } }). left-out is a file an operation went on without, because it is gone or could not be used.
 {file} is the file's name & {limit} the most there may be. A reason the page has no words for is told as
 nothing, because the error beside it says what failed.
+From v4.5.1 refusalText carries 'no-sandbox-container' & 'no-sandbox' too, what a user is told where this
+server could build no sandbox & so ran no tool, in a container & anywhere else. {errors} is the number of
+each error the log has for it. Hand both to the upload page as well, because an upload that is to be scanned
+is refused there. HRC2.noticesIn(replyText) gives the sentences of a reply, for an interface that asks for
+something by itself, as the panels that scan & identify do. Say how the server is put right & never a
+setting that has a tool run without a sandbox.
 
 THE BOX THAT FETCHES A FILE IS BOUND BY HRC2.bindFetch(fieldId, buttonId, spinnerId, statusId), FROM v4.5.0.
 It sends the address, lists the name of what was fetched in the element statusId names, which has role status,
@@ -783,6 +789,14 @@ found suspicious, which it names beneath the files it made, in a line of class h
 text carries incomplete too, the words before the files a finished workflow could not scan in full,
 which it names beneath those, in a line of class hrc2-wf-incomplete. It is not failed's incomplete,
 the words for a workflow that stopped before a step that deletes files.
+From v4.5.1 text carries infected, the words before the files a workflow ended over, which it names
+first beneath the files made, in a line of class hrc2-wf-infected, & stepPassed, the files a step
+passed on, which carries {step} as stepFiles does. The library says stepPassed in place of stepFiles
+where the step named is one that passes its files on, as a virus scan is, so an interface hands it both.
+It carries notScanned as well, the words before the files no scanner gave an answer on, which a workflow
+did not pass on, & which it names beneath those not scanned in full, in a line of class hrc2-wf-not-scanned.
+From the same version text carries noSandboxContainer & noSandbox, the two sentences above, for a workflow a
+step of which was refused for want of a sandbox. The library says the one InContainer in the status asks for.
 Put the words for workflows being unavailable into hrc2WfStatus as the page draws it, so a page
 whose library did not load still says something true. The library replaces them once it runs, &
 says no workflow is running whenever it has nothing else to say. The included GUIs put hrc2WfStatus

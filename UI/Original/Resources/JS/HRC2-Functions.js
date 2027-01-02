@@ -11,7 +11,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / FILE INFORMATION
-// / v3.8.2.
+// / v4.5.1.
 // / This file contains the client side javascript library that supports the HRConvert2 GUI.
 // / This file was created by Github user hernandito as part of his forked repo, available
 // / at https://github.com/hernandito/HRConvert2/tree/master. Thank you, hernandito!
@@ -102,6 +102,7 @@ function markup_to_text(text) {
 // / From v4.5.0 it tells one why a file was refused, or was not kept whole, in a line of the same shape. Its kind is the
 // / reason, & limit the most there may be of what the file held too much of, or empty where no number belongs to the reason.
 // / It tells one which file an operation went on without in a second choice's shape, as the Engine has it, & its kind is left-out.
+// / From v4.5.1 it tells one that this server could build no sandbox, whose kind says what puts that right, & file the numbers of the errors.
 function read_notice_line(line) {
   var text = String(line || '').trim();
   var found = text.match(/^<hrc2-notice data-kind="(second-choice|left-out)" data-file="([^"<>]*)" data-lacks="([a-z-]*)"><\/hrc2-notice>$/);
@@ -217,7 +218,9 @@ window.HRC2 = {
     'too-many': '{file} holds more pictures or pages than one conversion takes. The most is {limit}.',
     'too-large': '{file} takes more memory than this server allows for one picture, so it was not converted.',
     'cut-short': '{file} is larger than this server fetches, so only the first part of it was kept.',
-    'left-out': '{file} is no longer here or could not be used, so it was left out.' },
+    'left-out': '{file} is no longer here or could not be used, so it was left out.',
+    'no-sandbox-container': 'This server could not build the sandbox its tools run in, so this was refused. Its administrator must start the container as README.md says. Error {errors}.',
+    'no-sandbox': 'This server could not build the sandbox its tools run in, so this was refused. Its administrator must install or repair Bubblewrap as README.md says. Error {errors}.' },
   // / What Identify returned for each file, keyed by its name, so a list drawn again shows it again.
   // / It has no prototype, so a file named after a property every object has is still just a file.
   identifyRecords: Object.create(null),
@@ -282,7 +285,16 @@ window.HRC2 = {
     var lack = (notice && notice.lacks && Object.prototype.hasOwnProperty.call(words, notice.lacks)) ? String(words[notice.lacks]) : '';
     var sentence = (lack !== '') ? String(texts.lacks || '') : String(texts.differs || '');
     if (kind !== 'second-choice') sentence = Object.prototype.hasOwnProperty.call(this.refusalText || {}, kind) ? String(this.refusalText[kind]) : '';
-    return sentence.split('{file}').join(file).split('{lack}').join(lack).split('{limit}').join(String((notice && notice.limit) || '')); },
+    return sentence.split('{file}').join(file).split('{errors}').join(file).split('{lack}').join(lack).split('{limit}').join(String((notice && notice.limit) || '')); },
+
+  // / Every sentence a reply holds for the user, once each, from v4.5.1, for an operation that reads nothing else out of its reply.
+  noticesIn: function (replyText) {
+    var self = this;
+    var sentences = [];
+    self.parseReply(replyText).notices.forEach(function (notice) {
+      var sentence = self.noticeText(notice);
+      if (sentence !== '' && sentences.indexOf(sentence) === -1) sentences.push(sentence); });
+    return sentences; },
 
   // / Point the hidden anchor at a file & report whether it did.
   download: function (basePath, fileName) { return download_file(basePath, fileName); },
@@ -932,20 +944,23 @@ window.HRC2 = {
   // / Both legs are tested. The scan can fail with an HTTP 200 & an error in the body, &
   // / without testing it the interface went on to ask for a log that was never written.
   // / A scan writes its reports into the session, so every exit refreshes the list, as run() does.
+  // / One no sandbox could be built for scanned nothing, so it is shown as a failure, from v4.5.1, & the page says what the server told it.
   scanThenFetchLog: function (scanType, fileNames, logFileName, suffix) {
     var self = this;
     var loadingId = 'loadingCommandDiv' + suffix;
+    var notices = [];
     var finish = function (succeeded) {
       self.spinner(loadingId, false);
-      if (succeeded) self.flash('victoryCommandDiv' + suffix);
+      if (succeeded && notices.length === 0) self.flash('victoryCommandDiv' + suffix);
       else {
         self.flash('failureCommandDiv' + suffix);
-        window.alert(self.scanFailureText); }
+        window.alert([self.scanFailureText].concat(notices).join('\n')); }
       try { self.refreshFileList(); }
       catch (thrown) { self.warn('The file list could not be refreshed. ' + thrown); }
     };
     self.spinner(loadingId, true);
     self.post({ scantype: scanType, filesToScan: fileNames }).then(function (replyText) {
+      notices = self.noticesIn(replyText);
       if (self.isError(replyText)) { finish(false); return; }
       self.post({ download: logFileName }).then(function (logReply) {
         finish(!self.isError(logReply) && self.download(self.dataPath, logFileName));
@@ -1055,16 +1070,18 @@ window.HRC2 = {
     self.post({ filesToIdentify: fileNames, identifyreport: wantReport ? '1' : '0', identifyfilename: wantReport ? reportName : '' }).then(function (replyText) {
       try {
         var result = self.readIdentifyReply(replyText);
+        // / A server that could build no sandbox still says what it read by itself, & says why its tools read nothing, from v4.5.1.
+        var notices = self.noticesIn(replyText);
         if (result) self.keepIdentifyRecords(result.Records);
         // / A reply carrying an error, or no answer at all, is a failure, & whatever records it did carry are still shown.
         if (self.isError(replyText) || !result || !result.Complete) {
-          finish([self.identifyText.failure], false, !!(result && result.Report));
+          finish([self.identifyText.failure].concat(notices), false, !!(result && result.Report));
           return; }
         if (!result.Report) {
-          finish([], true, false);
+          finish(notices, true, false);
           return; }
-        self.downloadOne(result.Report).then(function () { finish([], true, true); },
-          function () { finish([result.Report + ' could not be downloaded.'], false, true); });
+        self.downloadOne(result.Report).then(function () { finish(notices, true, true); },
+          function () { finish([result.Report + ' could not be downloaded.'].concat(notices), false, true); });
       }
       catch (thrown) {
         self.warn('Failed while reading the reply to an identification. ' + thrown);
@@ -1307,8 +1324,10 @@ window.HRC2 = {
       // / A refusal is handed to Dropzone's own error handler, which marks the file & shows the words.
       // / The core answers with the name it kept the file under, from v4.5.0, which is a free one where the session held the file's own
       // / already, so its card shows that name, as the file list will.
+      // / Where the core said why, as where it could build no sandbox to scan the upload in, the card shows that, from v4.5.1.
       success: function (file, replyText) {
         var keptName = '';
+        var notices = [];
         if (!reply_is_error(replyText, HRC2.failureStrings)) {
           keptName = String(HRC2.parseReply(replyText).files[0] || '');
           if (keptName !== '') HRC2.rememberFile(keptName);
@@ -1317,7 +1336,8 @@ window.HRC2 = {
             if (keptName !== '') Array.prototype.slice.call(file.previewElement.querySelectorAll('[data-dz-name]')).forEach(function (place) { place.textContent = keptName; }); }
           return; }
         file.status = Dropzone.ERROR;
-        this.emit('error', file, HRC2.operationFailedText);
+        notices = HRC2.noticesIn(replyText);
+        this.emit('error', file, notices.length > 0 ? notices.join('\n') : HRC2.operationFailedText);
       }
     });
   }

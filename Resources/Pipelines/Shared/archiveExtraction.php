@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.1.7.
+// / v5.1.7ur.
 // / The archive extraction shared module, which is not a pipeline & extracts nothing on its own.
 // / It holds the extraction the Archive & Extractor pipelines both need, so neither depends on the other.
 // / The Archive pipeline extracts an archive to put what it holds into another, & the Extractor extracts one to give a user what it holds.
@@ -160,6 +160,7 @@ function stopArchiveToolTree($toolProcess) {
 // / It is cut short as size when it prints more than the most bytes, & as time when it outlasts the most seconds, & is killed either way.
 // / Standard error is read with standard output, because 7-Zip names a password it needs there.
 // / Nothing is written to standard input, so a question 7-Zip asks reads an empty answer rather than waiting.
+// / The Engine's renewCommandTime() has the listener let it take its own time first, from HRConvert2 v4.5.1.
 function runArchiveListing($commandToRun, $outputLimit, $secondsLimit) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -172,6 +173,7 @@ function runArchiveListing($commandToRun, $outputLimit, $secondsLimit) {
   $outputChunk = '';
   $deadline = 0.0;
   $pipesReady = 0;
+  renewCommandTime((string)$commandToRun);
   // / Standard error is joined to standard output by the descriptor, so it covers the whole command whatever its shape.
   $listingProcess = @proc_open($commandToRun, array(0 => array('file', '/dev/null', 'r'), 1 => array('pipe', 'w'), 2 => array('redirect', 1)), $listingPipes);
   if (is_resource($listingProcess) && isset($listingPipes[1])) {
@@ -205,6 +207,7 @@ function runArchiveListing($commandToRun, $outputLimit, $secondsLimit) {
 // / Without one, 7-Zip writes into the folder, & the folder is measured ten times a second.
 // / A stopped extraction leaves part of what it wrote behind, & the caller removes it.
 // / What 7-Zip prints is kept to 64 KiB, because it repeats names an archive chose & an archive may choose a great many.
+// / The Engine's renewCommandTime() has the listener let it take its own time first, from HRConvert2 v4.5.1.
 function watchArchiveExtraction($commandToRun, $streamPath, $watchFolder, $byteLimit, $entryLimit, $secondsLimit) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -219,9 +222,11 @@ function watchArchiveExtraction($commandToRun, $streamPath, $watchFolder, $byteL
   $deadline = $nextMeasure = 0.0;
   $streamIsWanted = $walkCompleted = FALSE;
   $messageLimit = 65536;
+  renewCommandTime((string)$commandToRun);
   $streamIsWanted = ((string)$streamPath !== '');
   // / The file a stream is written to must be new, so a name taken in the meantime is refused rather than written over.
-  if ($streamIsWanted) $streamHandle = @fopen((string)$streamPath, 'xb');
+  // / It is opened with e, from HRConvert2 v4.5.1, so 7-Zip is left no handle on it & writes nothing there that is not counted here. Until then it was left one.
+  if ($streamIsWanted) $streamHandle = @fopen((string)$streamPath, 'xbe');
   if ($streamIsWanted && $streamHandle === FALSE) $StopReason = 'folder';
   else {
     $toolProcess = @proc_open($commandToRun, array(0 => array('file', '/dev/null', 'r'), 1 => array('pipe', 'w'), 2 => array('pipe', 'w')), $toolPipes);
@@ -324,12 +329,13 @@ function parseArchiveListing($listingText) {
 
 // / -----------------------------------------------------------------------------------
 // / A function to ask 7-Zip what an archive holds, inside the sandbox.
-// / Accepts the 7-Zip binary, the archive & an empty folder the sandbox may mount for it, in that order.
+// / Accepts the 7-Zip binary & the archive, in that order.
 // / Returns whether the archive was listed, what the listing says & why it was not, in that order.
+// / A listing writes nothing, so 7-Zip is given no folder to write in, from HRConvert2 v4.5.1. Until then it was given the one the archive went into next.
 // / Why it was not is sandbox, process, listing, time, encrypted or unreadable. Nothing is logged here, so a caller asking whether a file is an archive at all is not warned about one that is not.
 // / A password is never asked for. -p- gives 7-Zip one that is wrong, so an archive whose names are encrypted fails to list rather than waiting.
 // / A listing longer than 16 MiB, or one taking longer than five minutes, is not read.
-function listArchiveContents($sevenZipBinary, $archivePath, $scratchFolder) {
+function listArchiveContents($sevenZipBinary, $archivePath) {
   // / Set variables.
   global $EnableMemoryProtection;
   $ListingWasRead = FALSE;
@@ -339,8 +345,8 @@ function listArchiveContents($sevenZipBinary, $archivePath, $scratchFolder) {
   $commandMayRun = $listingRan = $listingIsUsable = FALSE;
   $exitStatus = -1;
   $listCommand = escapeshellarg((string)$sevenZipBinary).' l -slt -p- '.escapeshellarg((string)$archivePath);
-  // / The folder holding the archive is mounted read only, & the scratch folder is the one place 7-Zip could write, which a listing never does.
-  list ($commandMayRun, $listCommand) = sandboxCommand($listCommand, (string)$archivePath, rtrim((string)$scratchFolder, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'.', FALSE, 'archive');
+  // / The folder holding the archive is mounted read only, & is all that is mounted for it.
+  list ($commandMayRun, $listCommand) = sandboxCommand($listCommand, (string)$archivePath, '', FALSE, 'archive');
   if (!$commandMayRun) $ListingRefusal = 'sandbox';
   else {
     list ($listingRan, $listingOutput, $cutReason, $exitStatus) = runArchiveListing($listCommand, 16777216, 300);
@@ -354,7 +360,7 @@ function listArchiveContents($sevenZipBinary, $archivePath, $scratchFolder) {
       else if ($exitStatus !== 0 or !$listingIsUsable) $ListingRefusal = 'unreadable';
       else $ListingWasRead = TRUE; } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $listCommand, $listingOutput, $cutReason, $commandMayRun, $listingRan, $listingIsUsable, $exitStatus, $sevenZipBinary, $archivePath, $scratchFolder);
+  purgeSensitiveMemory($EnableMemoryProtection, $listCommand, $listingOutput, $cutReason, $commandMayRun, $listingRan, $listingIsUsable, $exitStatus, $sevenZipBinary, $archivePath);
   return array($ListingWasRead, $ArchiveFacts, $ListingRefusal); }
 // / -----------------------------------------------------------------------------------
 
@@ -433,7 +439,8 @@ function warnExtractionStopped($archiveName, $stopReason, $byteLimit, $entryLimi
 // / Accepts the 7-Zip binary, the archive, the folder to extract into, the most bytes & the most files & folders, in that order.
 // / Returns whether everything was extracted & why it was not, in that order.
 // / Why it was not is sandbox, process, bytes, entries, time or failed, & each is reported here.
-// / Only the folder is mounted writable, & the folder holding the archive is mounted read only.
+// / Only the folder is mounted writable, & the folder holding the archive is mounted read only. It is one the caller had makeToolFolder() make, from
+// / HRConvert2 v4.5.1, because sandboxCommand() hands 7-Zip no other.
 // / The folder is named followed by a dot, so the sandbox mounts that folder & not the one holding it.
 // / A name taken twice in the archive is extracted twice, the second under a new name, because -aou keeps both.
 // / -p- gives 7-Zip a wrong password, so an encrypted file fails rather than waiting for somebody to type one.
@@ -451,7 +458,7 @@ function extractArchiveItems($sevenZipBinary, $archivePath, $contentsFolder, $by
   list ($commandMayRun, $extractCommand) = sandboxCommand($extractCommand, (string)$archivePath, $extractTarget, FALSE, 'archive');
   if (!$commandMayRun) {
     $RefusalReason = 'sandbox';
-    errorEntry('Bubblewrap is missing or non functional, so '.basename((string)$archivePath).' could not be extracted in isolation!', 39001, FALSE); }
+    errorEntry('Bubblewrap is missing or non functional, so '.basename((string)$archivePath).' could not be extracted in isolation! '.answerSandboxRefusal(39001), 39001, FALSE); }
   else {
     list ($toolRan, $exitStatus, $stopReason, $toolMessages) = watchArchiveExtraction($extractCommand, '', (string)$contentsFolder, $byteLimit, $entryLimit, 3600);
     if ($Verbose && trim($toolMessages) !== '') logEntry('7-Zip returned the following: '.$Lol.'  '.str_replace($Lol, $Lol.'  ', trim((string)preg_replace('/[\x00-\x09\x0B-\x1F\x7F]+/', ' ', $toolMessages))));
@@ -476,7 +483,7 @@ function extractArchiveItems($sevenZipBinary, $archivePath, $contentsFolder, $by
 // / Why it was not is sandbox, process, folder, bytes, time or failed, & each is reported here.
 // / 7-Zip writes the stream to its standard output, & this application writes it to the file & counts every byte as it does.
 // / A gzip names its size in four bytes that wrap at four gigabytes, & a bzip2 names none, so the count here is the only one that can be trusted.
-// / The folder the file is written in is mounted for 7-Zip & never written by it.
+// / 7-Zip is given no folder to write in, from HRConvert2 v4.5.1. Until then it was given the one the file is written in.
 function streamArchiveMember($sevenZipBinary, $archivePath, $streamPath, $byteLimit) {
   // / Set variables.
   global $Verbose, $Lol, $EnableMemoryProtection;
@@ -486,10 +493,10 @@ function streamArchiveMember($sevenZipBinary, $archivePath, $streamPath, $byteLi
   $commandMayRun = $toolRan = FALSE;
   $exitStatus = -1;
   $streamCommand = escapeshellarg((string)$sevenZipBinary).' x -so -p- -bd '.escapeshellarg((string)$archivePath);
-  list ($commandMayRun, $streamCommand) = sandboxCommand($streamCommand, (string)$archivePath, dirname((string)$streamPath).DIRECTORY_SEPARATOR.'.', FALSE, 'archive');
+  list ($commandMayRun, $streamCommand) = sandboxCommand($streamCommand, (string)$archivePath, '', FALSE, 'archive');
   if (!$commandMayRun) {
     $RefusalReason = 'sandbox';
-    errorEntry('Bubblewrap is missing or non functional, so '.basename((string)$archivePath).' could not be extracted in isolation!', 39001, FALSE); }
+    errorEntry('Bubblewrap is missing or non functional, so '.basename((string)$archivePath).' could not be extracted in isolation! '.answerSandboxRefusal(39001), 39001, FALSE); }
   else {
     list ($toolRan, $exitStatus, $stopReason, $toolMessages) = watchArchiveExtraction($streamCommand, (string)$streamPath, '', $byteLimit, 0, 3600);
     if ($Verbose && trim($toolMessages) !== '') logEntry('7-Zip returned the following: '.$Lol.'  '.str_replace($Lol, $Lol.'  ', trim((string)preg_replace('/[\x00-\x09\x0B-\x1F\x7F]+/', ' ', $toolMessages))));
@@ -515,6 +522,7 @@ function streamArchiveMember($sevenZipBinary, $archivePath, $streamPath, $byteLi
 // / A function to extract an archive into a folder, within the limits, inside the sandbox.
 // / Accepts the archive, the empty folder its contents go into, a folder this may make to unwrap a compressed tar,
 // / the most bytes & the most files & folders, in that order. extractionLimits() supplies the last two, & 0 is no limit.
+// / The folder the contents go into is one makeToolFolder() made, from HRConvert2 v4.5.1, & no run of a tool has been handed it.
 // / Returns whether the archive was extracted, why it was not, the bytes its contents hold & how many files & folders they are, in that order.
 // / Why it was not is tool, folder, sandbox, process, listing, time, encrypted, unreadable, empty, entries, bytes, storage or failed, & every one is logged.
 // / The archive is listed first & refused before anything is written when it is encrypted, empty, or says it holds more than the limits allow.
@@ -545,8 +553,8 @@ function extractArchiveContained($archivePath, $contentsFolder, $unwrapFolder, $
     $RefusalReason = 'folder';
     errorEntry('The folder '.$archiveName.' was to be extracted into was not an empty folder of its own, so nothing was extracted!', 39003, FALSE); }
   else {
-    list ($listingWasRead, $archiveFacts, $RefusalReason) = listArchiveContents($sevenZipBinary, (string)$archivePath, (string)$contentsFolder);
-    if ($RefusalReason === 'sandbox') errorEntry('Bubblewrap is missing or non functional, so '.$archiveName.' could not be extracted in isolation!', 39001, FALSE);
+    list ($listingWasRead, $archiveFacts, $RefusalReason) = listArchiveContents($sevenZipBinary, (string)$archivePath);
+    if ($RefusalReason === 'sandbox') errorEntry('Bubblewrap is missing or non functional, so '.$archiveName.' could not be extracted in isolation! '.answerSandboxRefusal(39001), 39001, FALSE);
     else if ($RefusalReason === 'process') errorEntry('7-Zip could not be started to extract '.$archiveName.'. PHP may have proc_open disabled!', 39002, FALSE);
     else if ($RefusalReason === 'encrypted') warningEntry('The archive '.$archiveName.' is protected by a password, so nothing was extracted from it.');
     else if ($RefusalReason === 'listing') warningEntry('The archive '.$archiveName.' lists more than this server reads, so nothing was extracted from it.');
@@ -565,7 +573,7 @@ function extractArchiveContained($archivePath, $contentsFolder, $unwrapFolder, $
         $streamPath = rtrim((string)$unwrapFolder, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.$streamName;
         list ($memberWasStreamed, $RefusalReason) = streamArchiveMember($sevenZipBinary, (string)$archivePath, $streamPath, $byteLimit);
         // / What came out is asked whether it is a tar. A file that is not an archive at all simply fails to list.
-        if ($memberWasStreamed) list ($streamWasListed, $streamFacts, $probeRefusal) = listArchiveContents($sevenZipBinary, $streamPath, (string)$contentsFolder);
+        if ($memberWasStreamed) list ($streamWasListed, $streamFacts, $probeRefusal) = listArchiveContents($sevenZipBinary, $streamPath);
         if ($memberWasStreamed && $streamWasListed && (string)$streamFacts['Type'] === 'tar') {
           list ($factsAreAcceptable, $RefusalReason) = judgeArchiveFacts($streamName, $streamFacts, $byteLimit, $entryLimit);
           $storageWasGranted = FALSE;

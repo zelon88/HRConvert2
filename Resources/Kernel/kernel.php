@@ -14,7 +14,7 @@
 // / install secret & derives a visitor's session from it.
 // /
 // / File Information ...
-// / v5.2.1.
+// / v5.2.1ur.
 // / The kernel. An application's entry point requires it first & pins it exactly via $RequiredKernelVersion.
 // / Error 35000 is the direct load guard every component shares.
 // / It is a file of its own, so every application runs identical kernel code & compares it by version.
@@ -40,6 +40,11 @@
 // /                            an operator sees in warning & error lines, are among them.
 // /   $InstLoc                 The application root. Components are found beneath it.
 // /   $HostedLoc               The folder the web server serves.
+// /   $InstalledConfigFile     The config.php of the installation a release that is not installed takes its settings from, from
+// /                            HRConvert2 v4.5.1. Empty in the installation itself & where there is none.
+// /   $InstalledConfigNotice   Why those settings could not be taken. Empty where they were, & where there are none to take.
+// /   $MountedConfigFile       The config.php a release that is not installed runs with where its administrator mounted that over a container image's own &
+// /                            changed it, from HRConvert2 v4.5.1. Empty everywhere else, & then the two above say whose settings it runs with.
 // /   $DataRootLoc             The data location. The install secret is kept below it.
 // /   $SecretLoc               Secrets, the folder in the data location the install secret is kept in.
 // /   $SecretFile              The file the secret this process holds was read from.
@@ -1515,6 +1520,105 @@ function assignedSettingNames($filePath) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to read the statements in a file of settings, without running it, from HRConvert2 v4.5.1.
+// / Accepts the file. Returns whether it was read & each statement, as the words PHP reads in it with one space between them, in that order.
+// / A comment & how a line is laid out are not among them, so two files that set the same in the same words hold the same statements.
+function assignedStatements($filePath) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $FileWasRead = FALSE;
+  $Statements = array();
+  $fileText = $statementText = $tokenText = '';
+  $fileToken = NULL;
+  $fileText = @file_get_contents((string)$filePath);
+  if (is_string($fileText) && $fileText !== '' && function_exists('token_get_all')) {
+    $FileWasRead = TRUE;
+    foreach (token_get_all($fileText) as $fileToken) {
+      if (is_array($fileToken) && in_array($fileToken[0], array(T_WHITESPACE, T_COMMENT, T_DOC_COMMENT, T_OPEN_TAG, T_CLOSE_TAG), TRUE)) continue;
+      $tokenText = is_array($fileToken) ? $fileToken[1] : $fileToken;
+      if ($tokenText !== ';') $statementText = trim($statementText.' '.$tokenText);
+      else {
+        $Statements[] = $statementText;
+        $statementText = ''; } }
+    if ($statementText !== '') $Statements[] = $statementText; }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $Statements is not purged, because it is a return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $fileText, $statementText, $tokenText, $fileToken, $filePath);
+  return array($FileWasRead, $Statements); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether a config.php sets what a release ships & nothing else, from HRConvert2 v4.5.1.
+// / Accepts the file & the root of the release's tree, in that order. Returns TRUE where every statement in the file is one of the release's defaults & none of
+// / those is missing. A default is the one the application's contract gives in $EngineSettingDefaults, or the one in either half of the configuration template.
+// / A file nobody can read is not known to hold them. The Setup Core's configIsTheReleases() compares the bytes, & is not loaded where this is asked.
+function configHoldsTheDefaults($configPath, $applicationRoot) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $DefaultsAreHeld = FALSE;
+  $engineTemplate = $applicationTemplate = $statementText = $contractPath = '';
+  $configStatements = $engineStatements = $applicationStatements = $contractStatements = $releaseStatements = $namedDefaults = $givenDefaults = $defaultMatch = $nameMatch = array();
+  $configWasRead = $engineWasRead = $applicationWasRead = $contractWasRead = FALSE;
+  list ($engineTemplate, $applicationTemplate) = configurationTemplatePaths($applicationRoot);
+  $contractPath = rtrim((string)$applicationRoot, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'Contract'.DIRECTORY_SEPARATOR.'app-engine-config.php';
+  list ($configWasRead, $configStatements) = assignedStatements($configPath);
+  list ($engineWasRead, $engineStatements) = assignedStatements($engineTemplate);
+  list ($applicationWasRead, $applicationStatements) = assignedStatements($applicationTemplate);
+  list ($contractWasRead, $contractStatements) = assignedStatements($contractPath);
+  if ($configWasRead && $engineWasRead && $applicationWasRead && $contractWasRead) {
+    // / Each default the contract gives is the PHP that sets it, in double quotes, beside the setting's name.
+    foreach ($contractStatements as $statementText) if (strpos($statementText, '$EngineSettingDefaults = ') === 0) preg_match_all('/\'([A-Z][A-Za-z0-9_]*)\' => "((?:[^"\\\\]|\\\\.)*)"/', $statementText, $namedDefaults, PREG_SET_ORDER);
+    foreach ($namedDefaults as $defaultMatch) $givenDefaults[$defaultMatch[1]] = '$'.$defaultMatch[1].' = '.stripcslashes($defaultMatch[2]);
+    // / config.php opens with the line that refuses to run it by itself, as the application's half has it, & not with the Engine's.
+    foreach (array_merge(preg_grep('/^\$/', $engineStatements), $applicationStatements) as $statementText) $releaseStatements[] = (preg_match('/^\$([A-Z][A-Za-z0-9_]*) = /', $statementText, $nameMatch) === 1 && isset($givenDefaults[$nameMatch[1]])) ? $givenDefaults[$nameMatch[1]] : $statementText;
+    $DefaultsAreHeld = (count(array_diff($releaseStatements, $configStatements)) === 0 && count(array_diff($configStatements, $releaseStatements)) === 0); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $engineTemplate, $applicationTemplate, $statementText, $contractPath, $configStatements, $engineStatements, $applicationStatements, $contractStatements, $releaseStatements, $namedDefaults, $givenDefaults, $defaultMatch, $nameMatch, $configWasRead, $engineWasRead, $applicationWasRead, $contractWasRead, $configPath, $applicationRoot);
+  return $DefaultsAreHeld; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether a file is one that was mounted over a folder of this system's, from HRConvert2 v4.5.1.
+// / Accepts the file & the folder, in that order. Returns TRUE where the file, the folder or a folder between them is where something is mounted.
+// / The kernel lists each mount this process sees in /proc/self/mountinfo, with the place it is mounted at as the fifth word. A space in one is written \040.
+function fileIsMountedOver($filePath, $folderPath) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $FileIsMounted = FALSE;
+  $mountText = $mountLine = $candidatePath = $topPath = '';
+  $mountWords = $mountPoints = array();
+  $topPath = (string)@realpath((string)$folderPath);
+  $candidatePath = (string)@realpath((string)$filePath);
+  $mountText = @file_get_contents('/proc/self/mountinfo');
+  if (is_string($mountText) && $topPath !== '' && strpos($candidatePath, $topPath.DIRECTORY_SEPARATOR) === 0) {
+    foreach (explode(PHP_EOL, $mountText) as $mountLine) {
+      $mountWords = explode(' ', $mountLine);
+      if (isset($mountWords[4])) $mountPoints[] = preg_replace_callback('/\\\\([0-7]{3})/', function ($octalMatch) { return chr(octdec($octalMatch[1])); }, $mountWords[4]); }
+    while (!$FileIsMounted && strlen($candidatePath) >= strlen($topPath)) {
+      $FileIsMounted = in_array($candidatePath, $mountPoints, TRUE);
+      $candidatePath = dirname($candidatePath); } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $mountText, $mountLine, $candidatePath, $topPath, $mountWords, $mountPoints, $filePath, $folderPath);
+  return $FileIsMounted; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether a config.php is one an administrator mounted over a container image's own, from HRConvert2 v4.5.1.
+// / Accepts the file, the folder of the image it is in & the root of the release that image holds, in that order. Returns TRUE in a container alone, where the
+// / file was mounted there & sets anything otherwise than the release does. An administrator who keeps config.php on the host, & not on the data volume,
+// / changes that one, & every release has used it, so it is theirs. One that sets only what the release ships is the image's own, whoever mounted it, & is never
+// / put over the settings a volume holds. Purple_Team NCR-0098.
+function configIsTheAdministrators($configPath, $folderPath, $applicationRoot) {
+  // / Set variables.
+  global $RunningInContainer, $EnableMemoryProtection;
+  $ConfigIsTheirs = FALSE;
+  if (!empty($RunningInContainer) && is_file((string)$configPath) && fileIsMountedOver($configPath, $folderPath)) $ConfigIsTheirs = !configHoldsTheDefaults($configPath, $applicationRoot);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $configPath, $folderPath, $applicationRoot);
+  return $ConfigIsTheirs; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to run a file of assignments so that the names it assigns are globals.
 // / Accepts the file & the names it assigns, in that order. Returns TRUE once the file has run.
 // / A file required inside a function assigns that function's variables, which vanish when it returns.
@@ -1703,6 +1807,133 @@ function establishDataLocations() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to find the installation a data location holds, from HRConvert2 v4.5.1.
+// / Accepts the data location & the name of the entry point, in that order. Returns the folder the installation is in & the folder of one
+// / this process may not read, in that order. Each is empty where there is none.
+// / An installation is in Application. An install or an update that was stopped after it moved the installation aside & before it put
+// / another in place leaves nothing there, & the installation is then in Application.old or in the backup, Last-Installed-Version.
+// / Its settings are the server's still. The backup is root's alone, so any other account is told that there is one.
+// / Only a folder holding an entry point & a config.php is an installation.
+function installationInDataLocation($dataPath, $entryName) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $InstallationPath = $HiddenPath = '';
+  $applicationPath = $backupPath = $candidatePath = '';
+  $candidatePaths = array();
+  $applicationPath = rtrim((string)$dataPath, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'Application';
+  $backupPath = rtrim((string)$dataPath, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'Last-Installed-Version';
+  $candidatePaths = (file_exists($applicationPath) or is_link($applicationPath)) ? array($applicationPath) : array($applicationPath.'.old', $backupPath);
+  foreach ($candidatePaths as $candidatePath) {
+    if ($InstallationPath === '' && is_file($candidatePath.DIRECTORY_SEPARATOR.(string)$entryName) && is_file($candidatePath.DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'config.php')) $InstallationPath = $candidatePath;
+    else if ($InstallationPath === '' && $candidatePath === $backupPath && is_dir($backupPath) && !is_executable($backupPath)) $HiddenPath = $backupPath; }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / Neither $InstallationPath nor $HiddenPath is purged, because both are return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $applicationPath, $backupPath, $candidatePath, $candidatePaths, $dataPath, $entryName);
+  return array($InstallationPath, $HiddenPath); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to find the installation a hosted location serves, from HRConvert2 v4.5.1.
+// / Accepts the hosted location & the name of the entry point, in that order. Returns the folder the installation is in & the folder of one
+// / this process may not read, in that order. Each is empty where there is none.
+// / The loader in the hosted location names the installation it hands every request to, so it is asked first.
+// / A release unpacked over the hosted location has taken the loader's place, so the web server's configuration is asked next. -fp writes
+// / that file with the hosted location & every data location in it. Both files are read as text & neither is run.
+function installationServedFrom($hostedPath, $entryName) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $InstallationPath = $HiddenPath = '';
+  $realHosted = $applicationSlug = $fileText = $readNotice = $rulesFolder = $namedPath = '';
+  $dataPaths = $namedPaths = $pathMatch = array();
+  $fileWasRead = $hostedIsNamed = FALSE;
+  // / An empty path resolves to the folder a command is run in, so one is not asked about.
+  if (trim((string)$hostedPath) !== '') $realHosted = (string)@realpath((string)$hostedPath);
+  $applicationSlug = strtolower((string)preg_replace('/[^A-Za-z0-9]/', '', defaultApplicationName()));
+  if ($realHosted !== '') {
+    // / The loader holds the path as PHP writes a string, in single quotes, with a backslash before each quote & each backslash in it.
+    list ($fileWasRead, $fileText, $readNotice) = readFileWithoutFollowing($realHosted.DIRECTORY_SEPARATOR.(string)$entryName, 65536);
+    if ($fileWasRead && strpos($fileText, strtoupper($applicationSlug).'-LOADER-MARKER') !== FALSE && preg_match('/^if \(!is_file\(\'((?:[^\'\\\\]|\\\\.)*)\'\)\) \{$/m', $fileText, $pathMatch) === 1) $dataPaths[] = dirname(dirname(strtr($pathMatch[1], array('\\\'' => '\'', '\\\\' => '\\'))));
+    // / The configuration is read only where there is no loader, in each of the folders -fp may write it to.
+    if (count($dataPaths) === 0) foreach (array('/etc/apache2/conf-available', '/etc/apache2/conf.d', '/etc/httpd/conf.d') as $rulesFolder) {
+      if (!is_file($rulesFolder.DIRECTORY_SEPARATOR.$applicationSlug.'.conf')) continue;
+      list ($fileWasRead, $fileText, $readNotice) = readFileWithoutFollowing($rulesFolder.DIRECTORY_SEPARATOR.$applicationSlug.'.conf', 1048576);
+      if (!$fileWasRead or preg_match_all('/^<Directory "((?:[^"\\\\]|\\\\.)*)">$/m', $fileText, $pathMatch) < 1) continue;
+      $namedPaths = $pathMatch[1];
+      $hostedIsNamed = FALSE;
+      foreach ($namedPaths as $namedPath) if ((string)@realpath(stripslashes($namedPath)) === $realHosted) $hostedIsNamed = TRUE;
+      if ($hostedIsNamed) foreach ($namedPaths as $namedPath) $dataPaths[] = stripslashes($namedPath); }
+    foreach ($dataPaths as $namedPath) if ($InstallationPath === '' && $HiddenPath === '') list ($InstallationPath, $HiddenPath) = installationInDataLocation($namedPath, $entryName); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / Neither $InstallationPath nor $HiddenPath is purged, because both are return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $realHosted, $applicationSlug, $fileText, $readNotice, $rulesFolder, $namedPath, $dataPaths, $namedPaths, $pathMatch, $fileWasRead, $hostedIsNamed, $hostedPath, $entryName);
+  return array($InstallationPath, $HiddenPath); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to have a release that is not installed run with the settings of the installation it is to replace, from HRConvert2 v4.5.1.
+// / Accepts the folder the running tree is in, the name of the entry point & the names the configuration templates hold, in that order.
+// / Returns the config.php the settings were taken from & why they could not be taken, in that order. Both are empty where there is no
+// / installation, & in the installation itself, which runs with its own.
+// /
+// / A release unpacked over the hosted location is served from there until -fp installs it, & one that could not be installed goes on being
+// / served, as in a container whose data volume holds something the release lacks. Its own config.php holds the release's defaults, which
+// / let everybody in, so until this a server its administrator had closed was open for as long as that took. Purple_Team NCR-0098 & NCR-0101.
+// / The release's own config.php has been run by now, so a setting only the release knows keeps its default.
+// / Every other setting takes the installation's value, but for one that is a list in one of the two & not in the other, & the version stamp.
+// /
+// / Where the hosted location says which installation it serves, that is the one. Otherwise it is the one in the data location the release's
+// / own config.php names, & where that one's config.php names another data location with an installation in it, that one.
+// / An installation runs with its own settings. The one exception is a copy left behind when the data location was moved, whose config.php names the
+// / new one. Root's -fp would install that copy over the installation in service, so to root it is a release like any other.
+// / Where only root may read the installation, as after an install that was stopped half way, any other account is told so instead.
+// / Root runs only what no other account could have changed, so a config.php another account could have changed is not run by root.
+// / A config.php PHP cannot run is caught & said to be one, so nothing that rests on it goes on with the release's defaults unawares.
+function adoptInstalledSettings($applicationRoot, $entryName, $settingNames) {
+  // / Set variables.
+  global $InstLoc, $ConvertLoc, $RunningAsRoot, $EnableMemoryProtection;
+  $AdoptedConfig = $AdoptNotice = '';
+  $runningPath = $servedPath = $installationPath = $hiddenPath = $configPath = $resolvedPath = $trustNotice = $settingName = '';
+  $ownValues = $visitedPaths = array();
+  $runningIsInstalled = $configIsTrusted = $configWasRun = $searchIsLast = $searchIsOver = FALSE;
+  $ownValue = $configFailure = NULL;
+  $runningPath = (string)@realpath((string)$applicationRoot);
+  // / An installation is in Application in a data location, beside the folder the install secret is kept in.
+  $runningIsInstalled = (basename($runningPath) === 'Application' && is_dir(dirname($runningPath).DIRECTORY_SEPARATOR.'Secrets'));
+  if (!$runningIsInstalled) list ($servedPath, $hiddenPath) = installationServedFrom($runningPath, $entryName);
+  else if ($RunningAsRoot) list ($servedPath, $hiddenPath) = installationServedFrom((string)$InstLoc, $entryName);
+  if ($servedPath === '' && $hiddenPath === '' && !$runningIsInstalled) list ($installationPath, $hiddenPath) = installationInDataLocation((string)$ConvertLoc, $entryName);
+  else if (!$runningIsInstalled) list ($installationPath, $searchIsLast) = array($servedPath, TRUE);
+  else if ($servedPath !== '' && (string)@realpath($servedPath) === (string)@realpath((string)$ConvertLoc.DIRECTORY_SEPARATOR.'Application')) list ($installationPath, $searchIsLast) = array($servedPath, TRUE);
+  while (!$searchIsOver && $installationPath !== '' && !in_array($installationPath, $visitedPaths, TRUE) && (string)@realpath($installationPath) !== $runningPath) {
+    $visitedPaths[] = $installationPath;
+    redeclare($configPath, $installationPath.DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'config.php');
+    redeclare($configIsTrusted, TRUE);
+    if ($RunningAsRoot) {
+      purgeSensitiveMemory($EnableMemoryProtection, $resolvedPath, $trustNotice);
+      list ($configIsTrusted, $resolvedPath, $trustNotice) = pathIsTrustedByRoot($configPath); }
+    if (!$configIsTrusted) {
+      $searchIsOver = TRUE;
+      $AdoptNotice = 'An account other than root could have changed '.$configPath.', so root did not run it. '.$trustNotice; }
+    else {
+      foreach ((array)$settingNames as $settingName) $ownValues[$settingName] = $GLOBALS[$settingName] ?? NULL;
+      try { $configWasRun = requireWithGlobals($configPath, $settingNames); }
+      catch (Throwable $configFailure) { $AdoptNotice = 'PHP could not run '.$configPath.'. '.$configFailure->getMessage().' at line '.$configFailure->getLine().'.'; }
+      // / The stamp names the release whose settings the code knows, so it stays this release's. One that failed part way leaves nothing behind.
+      foreach ($ownValues as $settingName => $ownValue) if ($AdoptNotice !== '' or $settingName === 'ConfigVersion' or is_array($ownValue) !== is_array($GLOBALS[$settingName] ?? NULL)) $GLOBALS[$settingName] = $ownValue;
+      if ($AdoptNotice === '') $AdoptedConfig = $configPath;
+      if ($AdoptNotice !== '' or $searchIsLast) $searchIsOver = TRUE;
+      else {
+        purgeSensitiveMemory($EnableMemoryProtection, $installationPath, $hiddenPath);
+        list ($installationPath, $hiddenPath) = installationInDataLocation((string)$ConvertLoc, $entryName); } } }
+  if ($AdoptNotice === '' && $hiddenPath !== '') $AdoptNotice = 'It is in '.$hiddenPath.', which only root may read, & nothing is installed in its place. Run -fp as root.';
+  if ($AdoptNotice !== '') $AdoptedConfig = '';
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / Neither $AdoptedConfig nor $AdoptNotice is purged, because both are return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $runningPath, $servedPath, $installationPath, $hiddenPath, $configPath, $resolvedPath, $trustNotice, $settingName, $ownValues, $ownValue, $visitedPaths, $runningIsInstalled, $configIsTrusted, $configWasRun, $searchIsLast, $searchIsOver, $configFailure, $applicationRoot, $entryName, $settingNames);
+  return array($AdoptedConfig, $AdoptNotice); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to verify that the installation an entry point belongs to is complete, current & usable.
 // / Accepts the entry point's own file, the version the application declares & the oldest configuration version it accepts, in that order.
 // / Returns a verification boolean & the path of config.php, in that order.
@@ -1723,13 +1954,14 @@ function establishDataLocations() {
 // / because a kernel function may be called before this one has run.
 function verifyInstallationState($entryPointFile, $applicationVersion, $requiredConfigVersion) {
   // / Set variables.
-  global $InstLoc, $HostedLoc, $ApplicationLoc, $ConvertLoc, $ConfigVersion, $Version, $VersionInfoFile, $CodeIsTrusted, $SecretKey, $SecretFile, $ApplicationName, $RequireResourceAwareness, $ResourceAwarenessActive, $OperatorFolder, $OperatorFolderStatus, $DirSep, $Lol, $Lolol, $Append, $EnableMemoryProtection;
+  global $InstLoc, $HostedLoc, $ApplicationLoc, $ConvertLoc, $InstalledConfigFile, $InstalledConfigNotice, $MountedConfigFile, $ConfigVersion, $Version, $VersionInfoFile, $CodeIsTrusted, $SecretKey, $SecretFile, $ApplicationName, $RequireResourceAwareness, $ResourceAwarenessActive, $OperatorFolder, $OperatorFolderStatus, $DirSep, $Lol, $Lolol, $Append, $EnableMemoryProtection;
   $DirSep = DIRECTORY_SEPARATOR;
   $Lol = PHP_EOL;
   $Lolol = PHP_EOL.PHP_EOL;
   $Append = FILE_APPEND;
   $InstallationIsVerified = FALSE;
   $ConfigFile = '';
+  $InstalledConfigFile = $InstalledConfigNotice = $MountedConfigFile = '';
   $OperatorFolder = '';
   $OperatorFolderStatus = array();
   $applicationRoot = $entryScript = $applicationSlug = $detectedConfigVersion = $engineTemplate = $applicationTemplate = $templatePath = '';
@@ -1775,6 +2007,14 @@ function verifyInstallationState($entryPointFile, $applicationVersion, $required
     else print('A configuration file could not be written. Check that Resources is writable by root.'.PHP_EOL.PHP_EOL);
     exit($configWasWritten ? 0 : 1); }
   else $configWasRun = requireWithGlobals($ConfigFile, $settingNames);
+  // / A release that is not installed takes the settings of the installation it is to replace, from HRConvert2 v4.5.1, so one unpacked over a
+  // / server opens nothing its administrator closed. adoptInstalledSettings() finds the installation & says why where its settings cannot be read.
+  // / A browser is refused then, because nobody knows what this server allows it. A command goes on, so an administrator can put it right.
+  // / One whose config.php was mounted over a container image's & changed runs with that one, because it is the administrator's own. It is installed with it.
+  if (basename($applicationRoot) !== 'Application' && configIsTheAdministrators($ConfigFile, $applicationRoot, $applicationRoot)) $MountedConfigFile = $ConfigFile;
+  else list ($InstalledConfigFile, $InstalledConfigNotice) = adoptInstalledSettings($applicationRoot, basename((string)$entryPointFile), $settingNames);
+  if ($InstalledConfigNotice !== '' && PHP_SAPI !== 'cli') quickDie('This release is not installed, & the settings of the installation it is to replace could not be read, so it serves nobody! Run  php '.basename((string)$entryPointFile).' -v  on the server to see why.', 28011);
+  else if ($InstalledConfigNotice !== '') warningEntry('This release is not installed, & the settings of the installation it is to replace could not be read, so its own are used & it cannot be installed. '.$InstalledConfigNotice);
   // / The configured installation directory is checked against reality before anything is derived from it.
   // / config.php ships an absolute path on purpose, so an operator who copies this tree onto a LAMP stack & reads no instructions gets a running application.
   // / That only holds if a wrong path cannot be believed, because every location is built from this one value.

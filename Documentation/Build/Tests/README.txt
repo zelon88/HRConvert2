@@ -55,12 +55,14 @@ Until then a host that lacked one of these failed checks that said nothing of it
   Python 3, for test_approvals, test_checkers & test_contract, which run the shared checkers.
   bubblewrap, for every suite, & util-linux's setpriv, for those that run a sandbox as another account.
   util-linux's setsid, bash & stty, for test_looking_glass, which watches a command on a terminal of its own.
-  A machine with little else to do, for test_listener & test_looking_glass, because a listener lets no job in on a busy one. Each waits up
-  to five minutes for it to be quiet, & where it is not says so & ends with 75. The same command passes once it is.
+  A machine with little else to do, for test_listener, test_looking_glass, test_scans & test_budgets, because a listener lets no job in on a busy one.
+  Each waits up to five minutes for it to be quiet, & where it is not says so & ends with 75. The same command passes once it is.
+  ClamAV, for test_scanners, which asks it with signatures of its own. 7-Zip, for the 7z it makes, without which a NOTE line says so.
   git, for the check of test_checkers that asks engine-changelog.py about a repository. Without it that one is skipped, & a SKIP line says so.
   A web server's account, www-data, for the suites of encryption, accounts & storage, & for every suite that installs.
-  AN ACCOUNT THAT MAY BUILD A SANDBOX inside the runner, for test_sandbox_root, as nobody, & for test_pdf_pages, test_sessions,
-  test_container & HRDyno's test_dyno_engine, as the web server's account. Ubuntu 24.04 denies one that no AppArmor profile speaks
+  AN ACCOUNT THAT MAY BUILD A SANDBOX inside the runner, for test_sandbox_root, as nobody, & for test_pdf_pages, test_sessions, test_scans,
+  test_scanners, test_sweeps, test_budgets, test_tool_folders, test_container & HRDyno's test_dyno_engine, as the web server's account.
+  Ubuntu 24.04 denies one that no AppArmor profile speaks
   for every capability in a user namespace it makes, & then bubblewrap says  loopback: Failed RTM_NEWADDR: Operation not permitted .
   An installation is given a copy of bubblewrap & a profile of its own by -fp, & a suite in the runner cannot be. On such a host a
   suite is run under a profile that lets an account make one, as REL-HRProprietary-v5.1.6 records for test_sandbox_root:
@@ -74,6 +76,10 @@ WHAT IS HERE.
                                      or contained-install.sh for a suite that installs, hands a suite every path it writes, &
                                      lifts real functions out of the tree under test. From v5.1.8 it installs & serves an application
                                      for a suite, & says what an answer's headers lack of Documentation/Build/engine-headers.txt.
+  testtools-cli.php                  What the suites that ask every pipeline for something share, from HRConvert2 v4.5.1: a stand-in for
+                                     each tool, the files a session holds, one request for each kind of thing a tool is run for, & the
+                                     settings an installation is given. It is no suite. test_tool_folders, test_no_sandbox, test_sweeps,
+                                     test_budgets & test_scanners require it.
   contained.sh                       Runs a command in bubblewrap, with everything this machine has mounted bound read only,
                                      two scratch filesystems in memory & no network. Root inside, because what is tested is root's.
                                      From v5.0.1 its /tmp is open to every account, as a real one is, so ScanCore's own test,
@@ -258,8 +264,9 @@ WHAT IS HERE.
                                      limits stopping real commands, the window every attempt shares, nothing a failed attempt wrote
                                      left behind, a gltf's buffer among them, & what the user is told. Given the release before as a
                                      second tree, it holds every pair's first choice to that release's.
-                                     From HRConvert2 v4.5.0 its 8.3 holds every pair a page may offer to a first pipeline that
-                                     declares it.
+                                     From HRConvert2 v4.5.0 its 8.3 holds every pair a pipeline converts to a first pipeline that
+                                     declares it, & from v4.5.1 its 8.4 every other pair a page may offer to the family's last, so
+                                     one that goes before it is never asked for what it does not convert.
   test_limits-cli.php                The limits a command runs under, from v5.0.0: a command a user scope holds, run for real
                                      through a stand-in systemd-run, & the time limit, whether sandboxCommand() built a
                                      sandbox, what it hands back & what sandboxWasBuilt() keeps, the LibreOffice module's command with & without
@@ -294,7 +301,55 @@ WHAT IS HERE.
                                      given a folder of their own from end to end, & looks where that is. It makes each kind of
                                      bootable image, with boot files it writes where the tree ships none, has mkisofs & isohybrid
                                      fail part way, & asks for a UEFI one with no loader to start from. Its launcher & its tools are
-                                     made up.
+                                     made up. From HRConvert2 v4.5.1 it holds what ScanCore's pipeline says of each kind of archive
+                                     ScanCore cannot read inside, alone & in a folder. Purple_Team NCR-0097.
+  test_scans-cli.php                 Scans, from HRConvert2 v4.5.1, inside contained-install.sh: the application installed, served &
+                                     listened for, with a stand-in where ScanCore was, each run in the sandbox the Engine builds. The
+                                     stand-in ends each way a scan can, & tries to put a link in the place of a folder another part of
+                                     the application works in. A group whose files take longer together than a job may run is scanned
+                                     by a workflow & by the button. What a workflow hands on after a scan, what it names, how it is
+                                     stopped between two files & what a page is told before it runs. A conversion whose own scan takes
+                                     too long. What is made of each answer a scanner can give, & what a scan asks the listener for. An
+                                     application that takes no request to scan a file or to run a workflow is held to that alone.
+                                     Purple_Team NCR-0090 & NCR-0094.
+  test_scanners-cli.php              What the scanners themselves say, from HRConvert2 v4.5.1, inside contained-install.sh: the
+                                     application installed & served, with its own ScanCore & this machine's ClamAV. An archive nobody can
+                                     read without its password, as a zip, a 7z & a rar, scanned from the list, by a workflow, as it arrives
+                                     & as it is converted, by either & by both. Each must say that it was not read in full, ClamAV of a
+                                     kind it reads, & each is treated alike whichever ran. One archive of every kind config.php lists,
+                                     none of which ScanCore may call clean but those it reads inside, & a workflow that makes a zip of one
+                                     & finds what was in it, where the application has its 7-Zip. What each said before of a clean file, an
+                                     infected one & a suspicious one, & a file a scanner fails on or takes too long over, which goes no
+                                     further. Purple_Team NCR-0097 & NCR-0094.
+  test_sweeps-cli.php                What a sweep takes & what it leaves, from HRConvert2 v4.5.1, inside contained-install.sh. The sweep
+                                     with something else taking a session away before each call it makes, one planted data location swept
+                                     as v4.5.0 swept it, what is held & by whom, & then the application installed & served: a session that
+                                     holds a folder nobody may open, 300 requests, 12 at once, into sessions that have expired, & a conversion
+                                     & a workflow that work on while their sessions look old. Purple_Team NCR-0095, NCR-0100 & NCR-0102.
+  test_budgets-cli.php               The time the listener gives an operation, from HRConvert2 v4.5.1, inside contained-install.sh:
+                                     thousands of operations under settings chosen at random, on a clock of its own, & then the application
+                                     installed, served & listened for, with a stand-in for each tool that works for longer than an
+                                     operation is first given, for each kind of thing a tool is run for & for two workflows. A command that
+                                     outlives its own limit, a worker that outlives its time, one that is gone & a ceiling below a type's
+                                     figure. With HRP_SHIPPED_FIGURES=1 the figures are as shipped, which takes about 20 minutes.
+                                     Purple_Team NCR-0096 & NCR-0100.
+  test_tool_folders-cli.php          Where a tool may write, from HRConvert2 v4.5.1, inside contained-install.sh: the application
+                                     installed & served, with a stand-in for every tool, each run in the sandbox the Engine builds.
+                                     Each tries to reach what is not its own, as a tool that had been taken over could, looks for a
+                                     file or a folder it was left a handle on, & waits to be looked at as it makes its file. A request
+                                     for each pipeline that runs a tool, & it fails where a pipeline has none. How a run may end, a
+                                     request that is killed & what the sweep takes after it among them, streams, a workflow that waits
+                                     for one, pipelines planted to hand a tool a folder that is not its own, which the Engine must
+                                     refuse, & a user who signed in. An application that converts nothing is held to that alone.
+                                     Purple_Team WO-0026 & NCR-0073.
+  test_no_sandbox-cli.php            A server & a container where no sandbox can be built, from HRConvert2 v4.5.1, inside
+                                     contained-install.sh: the application installed & served, with a stand-in for every tool & a
+                                     Bubblewrap that refuses. A request for each pipeline that runs a tool, a playlist that names another,
+                                     a file from an address & an upload to be scanned. As the release ships its settings all of it is
+                                     refused, no tool is run, & the page, the log & -v name one fix & the error's number, & no setting. It is
+                                     asked again with the setting that decides there turned off, & each error's entry in
+                                     ERROR_DESCRIPTIONS.txt is held to what the code did: whether that releases it at all. An application
+                                     that converts nothing is held to that alone. Purple_Team WO-0026 & MN-0027.
   test_pdf_pages-cli.php             Every page of a PDF, from v5.1.7, inside contained-install.sh: the application installed & served,
                                      sent scans of 3, 11, 127, 128 & 130 pages & two of one name, & asked for their text & for
                                      pictures of them, with the ImageMagick, Ghostscript, PDFInfo & Tesseract this machine has. A gif
@@ -313,7 +368,16 @@ WHAT IS HERE.
                                      settings changed as an administrator changes them, & -u walked to releases made for the run,
                                      packed as GitHub packs one, with a curl of its own to answer for GitHub. One brings no
                                      config.php & needs a setting nobody had, one needs one it cannot add & is rolled back, one
-                                     brings a link in its place & one brings a config.php. Purple_Team NCR-0042.
+                                     brings a link in its place & one brings a config.php. Purple_Team NCR-0042. From HRConvert2
+                                     v4.5.1, a config.php put aside earlier, which an update keeps in the data location.
+  test_reinstall-cli.php             A whole release installed over an installation, from HRConvert2 v4.5.1, inside contained-install.sh:
+                                     the application installed, closed to visitors & given other settings, a list, an account & a user's
+                                     file, & the release unpacked over the folder the web server serves & installed by -fp. A visitor asks
+                                     for its first page at every step, & is never let in. The same release again, a config.php an earlier
+                                     release put aside, settings that cannot be read, a release that cannot be installed, an install that
+                                     was stopped half way & a data location that was moved. A container whose administrator mounted a
+                                     config.php, stood in for by a mount. Given an earlier release as a second tree, that one is what it
+                                     is installed over. Purple_Team NCR-0098 & NCR-0101.
   test_config-cli.php                The configuration utility, from v5.1.8, inside contained-install.sh: the application's own --config
                                      & -v, on a config.php an administrator has written in, repaired & reset with a comment behind a
                                      value, behind an array on several lines & with two settings on a line. PHP says what each file
@@ -382,7 +446,8 @@ v1.1.4. test_pipeline_output-cli.php, test_pdf_pages-cli.php, test_folders-cli.p
 Engine's own, from v5.1.7. The last is the first suite that starts a listener. test_outputs-cli.php & test_session_files-cli.php are
 HRConvert2's, from its v4.4.9, taken with the pipelines they test, & so is test_fallback-cli.php, from v5.1.8. test_config-cli.php,
 test_checkers-cli.php, test_headers-cli.php & test_updater-cli.php are the Engine's own, from v5.1.8, & test_sessions-cli.php &
-test_container-cli.php from v5.2.1.
+test_container-cli.php from v5.2.1. test_scans-cli.php, test_scanners-cli.php, test_sweeps-cli.php, test_budgets-cli.php,
+test_tool_folders-cli.php, test_no_sandbox-cli.php, test_reinstall-cli.php & testtools-cli.php are HRConvert2's, from its v4.5.1.
 
 
 WHAT HAS BEEN RUN.

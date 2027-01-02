@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 The HRProprietary Engine provides a coherent application environment. It is bundled with an application rather than installed beside one.
 
 FILE INFORMATION ...
-v4.0.1.
+v4.0.1ur.
 This plain text file describes who owns each location HRConvert2 keeps on disk, what root
 will & will not do inside them, & what is not finished yet.
 
@@ -241,7 +241,31 @@ data location root's. Then it copies the entries the contract names in $EngineAp
 The installation it replaces is kept in Last-Installed-Version, as an update keeps one. Then the
 installed copy runs -fp itself, which serves it from the hosted location & does every other
 repair again. --setup --install-complete does the same as it ends.
-  convertCore.php, index.html, README.md, LICENSE, Documentation, Resources & UI are copied.
+
+AN INSTALL KEEPS THE SETTINGS OF THE INSTALLATION IT REPLACES, FROM HRConvert2 v4.5.1.
+Where Application holds a config.php the release is given its settings before it is put in place, by
+the rule -u keeps them by. Each setting is kept. One the release adds is added at its default, by
+--config --repair. A list goes back to the release's only where -u would put it back. -fp prints
+Settings, Added & Put back lines that name them. Installing the release that is installed already
+carries config.php whole, lists & all, as -u to that release changes nothing.
+The release's own config.php is installed only where there is no installation. One somebody edited is
+not used in place of the installation's, & -fp says so. One mounted over a container's is, as said below.
+NO INSTALL THAT KEEPS THE SETTINGS TURNS AUTHENTICATION OFF, OR OPENS REGISTRATION OR ANONYMOUS VISITS.
+PHP reads $EnableAuthentication, $AllowRegistration & $AllowAnonymousVisitors in the file the release was
+given, & where any differs from the installation's nothing is installed & -fp says why.
+A config.php root cannot trust, or PHP cannot load, stops the install as well. The application goes on
+as it was.
+A RELEASE THAT IS NOT INSTALLED YET ANSWERS WITH THOSE SETTINGS TOO. One unpacked over the hosted
+location is run by the web server before -fp is, with the config.php it came with, which has no
+accounts. So it takes the settings of the installation it is to replace, & where it cannot read them
+it refuses every browser with error 28011 until it is installed.
+A config.php AN EARLIER INSTALL PUT ASIDE IS NOT LOST. Until v4.5.1 an install used the release's
+own config.php, so an administrator's may be only in Last-Installed-Version, which the next install or
+update replaces. Before either does, a config.php there that differs from the one it is about to put
+there, & from every one kept already, is kept as Engine/config-<date & time>.php in the data location,
+root's alone, 0600. The install names it, & each setting it holds that differs from the one in force.
+Where it cannot be kept nothing is installed, & an update leaves Last-Installed-Version as it is.
+  convertCore.php, index.html, README.md, LICENSE, .dockerignore, Documentation, Resources & UI are copied.
   DATA stays where the web server serves it, & anything else in the folder stays as it was.
   A tree root cannot trust, or a data location another account could change, is not installed,
   & -fp says why & exits with status one. The application keeps running from where it is.
@@ -265,8 +289,12 @@ installation beside it was served, & a web server running PHP there would have r
 UPGRADING ONCE THE APPLICATION HAS MOVED.
   -u updates Application in place & keeps the installation it replaced, as it always has.
   A release unpacked over the hosted location is installed by  sudo php convertCore.php -fp  run
-  there. Its config.php is installed with it, as unpacking over the installation has always
-  replaced it, & the configuration it replaced is in Last-Installed-Version.
+  there. The settings in force are kept, from HRConvert2 v4.5.1, as -u keeps them & as said above. Until
+  then its config.php was installed with it, & the configuration it replaced was only in
+  Last-Installed-Version. After a whole release was installed over a server before v4.5.1, check that
+  config.php holds what was set, & put it back if not. UPDATING in INSTALLATION_INSTRUCTIONS.txt says
+  how. Look in Last-Installed-Version before updating by -u, which an older release runs & which
+  empties it.
   A drop in of changed files is unpacked into Application, followed by --config --repair, which
   adds any setting its release introduced, & -fp. The workflow it may carry in .github belongs to
   the repository & not to an installation.
@@ -289,7 +317,21 @@ UPGRADING ONCE THE APPLICATION HAS MOVED.
   the refusal names each file the folder lacks. A drop in that brought Setup Core without them
   reported success & installed nothing until then.
 A Docker image keeps its release in the web root, & the entrypoint's -fp installs it into the
-data volume on every start, so a volume kept from an older container runs the new release.
+data volume on every start, so a volume kept from an older container runs the new release. From
+v4.5.1 it keeps the settings that volume holds, by the same rule, & the container's log holds what
+-fp prints. The image's config.php is installed only where the volume holds none. Until v4.5.1 it
+replaced the volume's every time a container was replaced. Purple_Team NCR-0098 & NCR-0101.
+A config.php AN ADMINISTRATOR MOUNTED OVER THE IMAGE'S & CHANGED IS THEIRS, & IS THE ONE USED, as it has
+been by every release. Each new container on the volume is given it, & from v4.5.1 so is one that is
+started again once the file was changed on the host. Change it there, because what is changed in the
+container alone is not what the next one is given. What it replaces on the volume is kept in Engine, as
+above, & the container's log names that & each setting it holds that differs. Engine/mounted-config.txt
+holds the sum of the one that was used last, which is how a start knows whether it was changed since. One
+that sets only what the release ships is the image's own, so the volume's settings are kept. Comments &
+layout do not count.
+It must be root's, & one no other account may write, as everything root installs must be. -fp gives it to
+root where it may, & where it may not the application is not installed & runs from the web root with it,
+as it always has. -v names it, as Settings.
 
 -v reports where the application runs from, as Installation, & the hosted location, as Hosted
 location. The environment findings carry a Hosted location check, which the Environment Manager
@@ -593,6 +635,33 @@ ROOT HANDS EVERY LISTENER COMMAND TO THE WEB SERVER ACCOUNT, AS IT ALREADY DID F
 Every one of these runs as the web server account through runAsAccount, which drops to that
 account in a child that can never climb back. A standard user is refused these as before, & the
 web server account on the command line runs them directly, because they were always its to run.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--About What The Sweep Leaves--
+
+EVERY REQUEST, A BARE -c & THE LISTENER SWEEP EXPIRED SESSIONS, SO MANY SWEEPS MAY READ ONE AT ONCE.
+From HRConvert2 v4.5.1 each carries on past a file or a folder another has just taken. Until then it
+ended with a fatal error, & so did the request that swept. Purple_Team NCR-0095.
+
+A SESSION IS SWEPT ONCE IT IS OLD ENOUGH & NOTHING WORKS IN IT, from HRConvert2 v4.5.1.
+A request holds both folders of its session until it ends, & a workflow's worker holds them as well,
+however long that takes & whatever --File Deletion Age Threshold-- is. Until then a session went by its
+age alone, so one could go while a conversion longer than the threshold still ran in it. Purple_Team
+NCR-0100.
+What holds a folder is a lock on an empty file beside it, named .held- & the folder's whole name. The
+kernel lets go of it as the process that has it ends, however it ends. A sweep asks for that lock alone
+& waits for nobody. A request that comes for a session a sweep is taking away waits until it is gone, &
+is given a new one. The file goes with its folder.
+Servers that share a data location see each other's locks where its filesystem passes them on, as NFS
+does. Where one takes no such lock a session goes by its age alone, as it did until then, so keep the
+threshold longer than the longest conversion there.
+-c now is an administrator's word for every session, so it takes one that something works in too.
+
+WHAT THE SWEEP CANNOT TAKE AWAY IT LEAVES & NAMES, from HRConvert2 v4.5.1.
+A folder its own account made & closed is opened, & goes with the session. One another account made, or a
+file made immutable, stays. The log names it once in each --File Deletion Age Threshold--, & not by every
+request. Until then one such folder ended every request with a fatal error. Purple_Team NCR-0102.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

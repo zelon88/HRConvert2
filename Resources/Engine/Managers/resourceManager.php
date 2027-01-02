@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.1.8.
+// / v5.1.8ur.
 // / This file is the Resource Manager. It is a manager subcomponent of the Engine.
 // / The Resource Manager polls the host, calculates the budget every operation is granted from & sweeps anything that has outlived its welcome.
 // / It watches the free space on every disk holding a data location, & refuses what would write into the reserve kept on one.
@@ -133,7 +133,7 @@ function runResourceManager() {
         // / conversion failed for a reason that looked unrelated.
         // / This REPORTS only. The listener runs as the web server user & cannot repair.
         list ($environmentIsReady, $environmentFindings) = validateOperatingEnvironment();
-        if (!$environmentIsReady) warningEntry('The operating environment has degraded. The sandbox is unavailable & conversions requiring it will be refused. Run the -fp argument as root.');
+        if (!$environmentIsReady) warningEntry('The operating environment has degraded. The sandbox is unavailable, so everything that must run in one will be refused. '.describeSandboxFix());
         else if ($Verbose) logEntry('Operating environment revalidated. '.count($environmentFindings).' check(s) passed.');
         // / The bootstrap script is one of those findings, because a script from another release may hand a core arguments it refuses.
         // / The listener runs as the web server account, which cannot write to the installation, so -fp repairs it as root.
@@ -220,8 +220,10 @@ function runResourceManager() {
             $replyPayload = array('Approved' => $workerWasReleased, 'Reason' => $workerWasReleased ? 'Released.' : 'That budget token is not tracked.');
             if ($Verbose) logEntry('Resource Manager released a token. Reclaimed: '.($workerWasReleased ? 'yes' : 'no').'. Tracked now '.count($workerRegistry).'.'); }
           // / A runtime extension, against the configured ceiling & extension count.
+          // / One that counts from now is a worker that began a virus scan or ended one, from HRConvert2 v4.5.1, & begins its running time again.
           else if ($managerMessages[$messageIndex]['RequestType'] === 'extend') {
-            list ($extensionApproved, $newExpectedRuntime) = extendTrackedWorker($workerRegistry, ($managerMessages[$messageIndex]['BudgetToken'] ?? ''), ($managerMessages[$messageIndex]['RequestedSeconds'] ?? 0));
+            if (($managerMessages[$messageIndex]['CountFromNow'] ?? FALSE) === TRUE) list ($extensionApproved, $newExpectedRuntime) = renewTrackedWorker($workerRegistry, ($managerMessages[$messageIndex]['BudgetToken'] ?? ''), ($managerMessages[$messageIndex]['RequestedSeconds'] ?? 0));
+            else list ($extensionApproved, $newExpectedRuntime) = extendTrackedWorker($workerRegistry, ($managerMessages[$messageIndex]['BudgetToken'] ?? ''), ($managerMessages[$messageIndex]['RequestedSeconds'] ?? 0));
             $replyPayload = array('Approved' => $extensionApproved, 'Reason' => $extensionApproved ? 'Extended.' : 'The extension was refused.', 'ExpectedRuntime' => $newExpectedRuntime); }
           // / A request to write that takes no budget, such as an upload. It names what it would write,
           // / so a write that would reach into the reserve is refused before it starts.

@@ -1,5 +1,5 @@
 <?php
-// HRProprietary Engine v4.3.3. The suite of how the kernel names the account running it, & of what decides about root by that.
+// HRProprietary Engine v4.3.3ur. The suite of how the kernel names the account running it, & of what decides about root by that.
 //
 //   sudo bash Documentation/Build/Tests/contained.sh php Documentation/Build/Tests/test_identity-cli.php
 // Run it from the root of the application under test. A tree named after it is tested instead, & must be that root.
@@ -46,16 +46,17 @@ function engineApplicationName() { return 'Identity'; }
 function engineApplicationEntryPoint() { return 'app.php'; }
 function engineApplicationSlug() { return 'identity'; }
 
-// The sweep hands each expired session to cleanFiles() before it removes the folder. Nothing in the sessions here needs it.
-function cleanFiles($sessionPath, $authorizedPaths) { return TRUE; }
+// The sweep takes what a run that was killed left first, from HRConvert2 v4.5.1, & no tool was given a folder here.
+function sweepToolFolders($holdingFolder, $sweeperUid) { return array(array(), TRUE); }
 
-liftFunctions($kernelFile, array('getChildFunction', 'purgeSensitiveMemory', 'findAccountDatabaseEntry', 'identifyRunningAccount', 'webServerAccountNumbers', 'pathIsTrustedByRoot', 'treeIsTrustedByRoot', 'parseArgumentVector', 'verifyContainerEnvironment'), array());
-liftFunctions($engineFile, array('fileTime', 'removeEmptiedSessionDir', 'isDirEmptyOfUserFiles'), array('unlink', 'rmdir'));
+liftFunctions($kernelFile, array('getChildFunction', 'purgeSensitiveMemory', 'redeclare', 'printableText', 'sanitizeString', 'sanitize', 'findAccountDatabaseEntry', 'identifyRunningAccount', 'webServerAccountNumbers', 'pathIsTrustedByRoot', 'treeIsTrustedByRoot', 'parseArgumentVector', 'verifyContainerEnvironment'), array());
+liftFunctions($engineFile, array('fileTime', 'removeEmptiedSessionDir', 'isDirEmptyOfUserFiles', 'is_dir_empty', 'cleanFolderTree', 'cleanFiles'), array('unlink', 'rmdir'));
+liftFolderHolds($tree);
 liftFunctions($setupFile, array('applicationLoaderContents'), array());
 // The functions that decide about root, a second time, in a namespace, where a stand-in says who is running.
 standInFor('who', array('identifyRunningAccount', 'treeIsTrustedByRoot', 'parseArgumentVector'));
 liftFunctionsInto('who', $kernelFile, array('verifyCodeIsTrustedByRoot', 'verifyRunningContext', 'establishDataLocations', 'folderIsHeldForRoot'), array());
-liftFunctionsInto('who', $engineFile, array('cleanDataLocation'), array('shell_exec', 'unlink', 'rmdir'));
+liftFunctionsInto('who', $engineFile, array_merge(array('cleanDataLocation'), functionsHeld($engineFile, array('sweepSession', 'namesLeftIn'))), array('shell_exec', 'unlink', 'rmdir'));
 // PHP looks for a class only in the namespace it is named in, so the sweep's two are named there as well.
 class_alias('RecursiveDirectoryIterator', 'who\\RecursiveDirectoryIterator');
 class_alias('RecursiveIteratorIterator', 'who\\RecursiveIteratorIterator');

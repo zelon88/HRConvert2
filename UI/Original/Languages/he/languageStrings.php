@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / FILE INFORMATION ...
-// / v3.8.3.
+// / v4.5.1.
 // / This file contains language specific GUI related text for performing file conversions.
 // /
 // / HARDWARE REQUIREMENTS ...
@@ -30,7 +30,7 @@
 $LanguageStringsLoaded = TRUE;
 // / The version of this language pack for compatibility checking.
 // / Compatibility check takes place in convertCore.php, buildGui() function.
-$LanguageVersion = 'v4.5.0';
+$LanguageVersion = 'v4.5.1';
 $LanguageVersion = ltrim($LanguageVersion, 'vV');
 // / Set the reading direction for text on the page.
 $GUIDirection = 'rtl';
@@ -702,6 +702,20 @@ $Gui2Text266 = '{file} דורש יותר זיכרון ממה ששרת זה מא�
 $Gui2Text267 = '{file} גדול ממה ששרת זה מוריד, ולכן נשמר רק חלקו הראשון.';
 // / '{file} is no longer here or could not be used, so it was left out.'
 $Gui2Text268 = '{file} כבר לא נמצא כאן או שלא ניתן היה להשתמש בו, ולכן הושמט.';
+// / What a step takes from an earlier one that passes its files on, as a scan does, & the words before the files a workflow ended over, from v4.5.1.
+// / 'the files step {step} passed on'
+$Gui2Text269 = 'הקבצים ששלב {step} העביר';
+// / 'Infected: '
+$Gui2Text270 = 'נגועים: ';
+// / What a page says where this server could build no sandbox, from v4.5.1, in a container & anywhere else. {errors} is the number of each error its log has for it.
+// / README.md, Bubblewrap & what is in braces stay as they are.
+// / 'This server could not build the sandbox its tools run in, so this was refused. Its administrator must start the container as README.md says. Error {errors}.'
+$Gui2Text271 = 'שרת זה לא הצליח לבנות את ארגז החול (sandbox) שבו הכלים שלו פועלים, ולכן הבקשה נדחתה. על מנהל המערכת להפעיל את המכולה (container) כפי שמוסבר ב-README.md. שגיאה {errors}.';
+// / 'This server could not build the sandbox its tools run in, so this was refused. Its administrator must install or repair Bubblewrap as README.md says. Error {errors}.'
+$Gui2Text272 = 'שרת זה לא הצליח לבנות את ארגז החול (sandbox) שבו הכלים שלו פועלים, ולכן הבקשה נדחתה. על מנהל המערכת להתקין או לתקן את Bubblewrap כפי שמוסבר ב-README.md. שגיאה {errors}.';
+// / The words before the files no scanner gave an answer on, which a workflow went on without, from v4.5.1.
+// / 'Not scanned, so not passed on: '
+$Gui2Text273 = 'לא נסרקו, ולכן לא הועברו: ';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

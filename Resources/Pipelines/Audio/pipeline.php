@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.1.8.
+// / v5.1.8ur.
 // / The Audio pipeline's converter. pipelineCore.php loads it only to dispatch an Audio conversion.
 // / Error block 12000 through 12002 belongs to this pipeline.
 // / Audio, Video, Subtitle & Stream share the FFMPEG subsystem.
@@ -61,7 +61,7 @@ function convertAudio($pathname, $newPathname, $extension, $bitrate) {
     list ($commandMayRun, $ffmpegCommand) = sandboxCommand($ffmpegCommand, $pathname, $newPathname, FALSE, 'ffmpeg');
     if (!$commandMayRun) {
       $ConversionErrors = TRUE;
-      errorEntry('Bubblewrap is missing or non functional, so this audio conversion cannot be isolated!', 12002, FALSE); }
+      errorEntry('Bubblewrap is missing or non functional, so this audio conversion cannot be isolated! '.answerSandboxRefusal(12002), 12002, FALSE); }
     else {
       if ($Verbose) logEntry('Converting audio.');
       // / Attempt the conversion, & stop at the first attempt that leaves a file. From v5.1.7 a converter that ran to its end

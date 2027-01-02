@@ -9,7 +9,8 @@
 // The pipelines' own functions are lifted out of the tree exactly as the tree has them, into namespaces where stand-ins answer for the
 // core, the sandbox & each tool. The tools are made up for the check: small shell scripts that write what pdftotext, PDFInfo, ImageMagick,
 // Tesseract & XeLaTeX write, under the names they use, & that leave a link where a plan says to, in the place of what they write, as a
-// tool that had been taken over could. Tesseract leaves one where the text of every page will go, as it reads page 2. The ImageMagick
+// tool that had been taken over could. Tesseract leaves one where the text of every page will go, as it reads page 2, which from HRConvert2
+// v4.5.1 is a folder above the one it is given, so there it stands in for whatever else could. The ImageMagick
 // here reads every page of a scan read whole, as 7.1.2-38 does, but where a plan has it draw the first page alone & end with 0, as
 // 7.1.2-36 does, or use the memory it is allowed, as either can. The kernel's file functions, pipelineOutputIsUsable(), the work folder's & the page count are the tree's own.
 // Part 1 reads scans & a PDF that holds its text by each method, two in one request & two of one name in one session. Part 2 leaves a
@@ -73,6 +74,12 @@ liftFunctions($tree.'/Resources/Kernel/kernel.php', array('getChildFunction', 'p
   'pathIsTrustedByRoot', 'findAccountDatabaseEntry', 'identifyRunningAccount', 'folderIsHeldForRoot', 'readFileWithoutFollowing'), array());
 liftFunctions($tree.'/Resources/Kernel/kernel.php', functionsHeld($tree.'/Resources/Kernel/kernel.php', array('temporaryPathBeside', 'writeFileWithoutFollowing', 'copyFileWithoutFollowing')), array('rename', 'unlink'));
 liftFunctions($engineFile, array('is_dir_empty', 'cleanFolderTree', 'cleanFiles'), array('unlink', 'rmdir'));
+// From HRConvert2 v4.5.1 each tool writes in a folder the Engine makes for that run, & what a pipeline makes is placed in the session by the Engine.
+// Each is the tree's own. The settings they ask for are the ones a tree has where config.php says nothing, & every format is one the application handles.
+$ConvertLoc = makeFolder(scratchPath('days'), 0755);
+if (liftToolFolders($tree)) {
+  eval('function applicationSetting($name, $default) { return $default; } function extensionIsHandled($extension) { return TRUE; }');
+  liftFunctions($engineFile, array('placeSessionFile', 'extensionIsDangerous', 'dangerousFileNames'), array('unlink', 'rename')); }
 liftFunctions($pipelineCoreFile, array('pipelineOutputIsUsable', 'discardInterruptedOutput', 'pipelineCommandWasInterrupted', 'pipelineCommandWasStopped',
   'pipelineAttemptIsDue', 'pipelineRetryIsDue', 'runPipelineCommand'), array('unlink', 'exec'));
 
@@ -174,7 +181,7 @@ case "$OUTPUTS_PLAN" in
   muchtext) head -c "$OUTPUTS_BYTES" /dev/zero | tr "\\000" x > "$out"; exit 0;;
   halfread) if [ "$second" = yes ]; then printf "PAGE NUM" > "$out"; echo "Error during processing." >&2; exit 1; fi;;
   pagetextlink) if [ "$second" = yes ]; then ln -s "$OUTPUTS_SECRET" "$out"; exit 0; fi;;
-  combinedlink) if [ "$second" = yes ]; then case "${2##*/}" in *-*) ln -s "$OUTPUTS_SECRET" "${2%-*}.txt";; *) ln -s "$OUTPUTS_SECRET" "$(dirname "$2")/document.txt";; esac; fi;;
+  combinedlink) if [ "$second" = yes ]; then folder="$(dirname "$2")"; case "${folder##*/}" in .tool-*) folder="${folder%/*}";; esac; case "${2##*/}" in *-*) ln -s "$OUTPUTS_SECRET" "${2%-*}.txt";; *) ln -s "$OUTPUTS_SECRET" "$folder/document.txt";; esac; fi;;
   textlink) ln -s "$OUTPUTS_SECRET" "$out"; exit 0;;
 esac
 cat "$image" > "$out"; printf "\n" >> "$out"
@@ -225,24 +232,27 @@ eval('namespace im; function resolveConversionLimit($profileName, $isQuiet = FAL
 eval('namespace oc; function verifyDocumentConversionEngine() { return array(TRUE, 0); }');
 eval('namespace oc; function convertWithLibreOffice($inputPath, $outputPath, $extension) { global $LibreOfficeHanded; clearstatcache(TRUE, $inputPath); $LibreOfficeHanded[] = array($inputPath, is_link($inputPath)); $read = (string)@file_get_contents($inputPath); return array(file_put_contents($outputPath, \'converted: \'.$read) !== FALSE, \'\'); }');
 eval('namespace lx; function removeWorkFolder($workFolder) { return TRUE; }');
+// What has the name of a scan's text as OCR begins to write it is kept, so a check that has a link put there can say that it was there.
+$AtTheText = array();
+if (function_exists('writeFileWithoutFollowing')) eval('namespace oc; function writeFileWithoutFollowing($targetPath, ...$given) { global $AtTheText; clearstatcache(); $AtTheText[] = is_link((string)$targetPath) ? \'a link\' : (file_exists((string)$targetPath) ? \'something\' : \'nothing\'); return \writeFileWithoutFollowing($targetPath, ...$given); }');
 liftFunctionsInto('oc', $workFolderFile, definedIn($workFolderFile, array('makeWorkFolder', 'makeSessionWorkFolder', 'removeWorkFolder')), array());
 liftFunctionsInto('oc', $decodersFile, definedIn($decodersFile, array('readPdfPageCount')), array());
-liftFunctionsInto('oc', $ocrFile, definedIn($ocrFile, array('runOcrTool', 'readScanPages', 'ocrFiles')), array('unlink', 'rename'));
+liftFunctionsInto('oc', $ocrFile, definedIn($ocrFile, array('runOcrTool', 'readScanPages', 'runOcrOffice', 'ocrFiles')), array('unlink', 'rename'));
 liftFunctionsInto('im', $decodersFile, definedIn($decodersFile, array('readPdfPageCount')), array());
 liftFunctionsInto('im', $imageFile, definedIn($imageFile, array('imageRefusalReason', 'convertImages')), array('unlink'));
-liftFunctionsInto('tr', $traceFile, array('traceReduceImage'), array());
+liftFunctionsInto('tr', $traceFile, array('traceReduceImage'), array('rename'));
 liftFunctionsInto('tr', $workFolderFile, array('makeWorkFolder', 'runInWorkFolder', 'removeWorkFolder'), array('proc_open'));
 // Identify is asked what it makes of an answer, so what runs its tools is a stand-in that answers with what a check gives it. It asks no
 // ImageMagick without the policy it carries, which a function lifted out of its folder does not find, so it is told the policy is there.
 // Where a check gives it more than one, each time it is asked it answers with the next, & what it was asked is kept.
 $ToolAnswer = $ToolAnswers = $ToolAsked = array();
 eval('namespace id; function is_file($path) { return basename((string)$path) === \'policy.xml\' or \is_file($path); }');
-eval('namespace id; function identifyRunTool($toolCommand, $filePath, $scratchFolder, $sandboxProfile, $policyFolder, $policyVariables, $outputLimit) { global $ToolAnswer, $ToolAnswers, $ToolAsked; $ToolAsked[] = $toolCommand; return count($ToolAnswers) > 0 ? array_shift($ToolAnswers) : $ToolAnswer; }');
+eval('namespace id; function identifyRunTool($toolCommand, ...$given) { global $ToolAnswer, $ToolAnswers, $ToolAsked; $ToolAsked[] = $toolCommand; return count($ToolAnswers) > 0 ? array_shift($ToolAnswers) : $ToolAnswer; }');
 // identifyAskImageMagick() names identifyIsFrameLine() to array_filter(), which looks for it outside any namespace.
 liftFunctions($identifyFile, array('identifyIsFrameLine'), array());
 liftFunctionsInto('id', $identifyFile, array('identifyCleanText', 'identifyAskImageMagick'), array());
-liftFunctionsInto('lx', $latexFile, array('latexFirstError', 'latexNeedsRerun', 'typesetLaTeX'), array('unlink', 'rename'));
-liftFunctionsInto('lx', $workFolderFile, array('makeWorkFolder', 'runInWorkFolder'), array('proc_open'));
+liftFunctionsInto('lx', $latexFile, array_merge(array('latexFirstError', 'latexNeedsRerun', 'typesetLaTeX'), definedIn($latexFile, array('stageLaTeXPass'))), array('unlink', 'rename'));
+liftFunctionsInto('lx', $workFolderFile, definedIn($workFolderFile, array('makeWorkFolder', 'makeSessionWorkFolder', 'runInWorkFolder')), array('proc_open'));
 
 // Empties the log the test library keeps & hands back what it held.
 function takeLog() { global $TestLog; $held = $TestLog; $TestLog = array(); return $held; }
@@ -296,6 +306,8 @@ function ocrOnce($caseName, $fileName, $fileContents, $outputExtension, $method,
   if ($atName === 'link to nothing' && !symlink($ConvertDir.'none.txt', $outputPath)) testStop('A link could not be made.');
   list ($succeeded, $failed, $outputNames) = \oc\ocrFiles($fileName, $stem, $outputExtension, $method);
   clearstatcache();
+  // What it made is read by the name the pipeline says it has, which is the next free one where the one asked for was taken.
+  if (is_array($outputNames) && count($outputNames) === 1) $outputPath = $ConvertDir.basename((string)reset($outputNames));
   $output = (is_file($outputPath) && !is_link($outputPath)) ? (string)file_get_contents($outputPath) : NULL;
   return array($succeeded, $output, rtrim($ConvertDir, '/'), takeLog()); }
 
@@ -394,13 +406,15 @@ $ToolPaths['Ghostscript'] = $ghostscriptPath;
 list ($succeeded, $output, $userFolder, $held) = ocrOnce('p1-left', 'scan.pdf', 'SCAN:3', 'txt', 2, 'none', FALSE);
 check('1.20 a scan leaves its text & nothing else in the user\'s folder, nothing but the staged file in the temporary one & nothing in the day\'s folder', $succeeded && leftIn($userFolder) === array() && array_values(array_diff(scandir($userFolder), array('.', '..'))) === array('scan.txt')
   && array_values(array_diff(scandir(rtrim($ConvertTempDir, '/')), array('.', '..'))) === array('scan.pdf') && leftIn($ConvertLoc.'/a-day') === array(), json_encode(array(scandir($userFolder), scandir(rtrim($ConvertTempDir, '/')), leftIn($ConvertLoc.'/a-day'))));
-// Every tool writes in a folder of the file's own, beside the session's folder, whichever way the file is read.
+// Every tool writes in a folder of the file's own, beside the session's folder, whichever way the file is read. From HRConvert2 v4.5.1 each run of one
+// has a folder of its own inside that one.
 foreach (array('a scan' => array('scan.pdf', 'SCAN:3', 0), 'a PDF that holds its text' => array('text.pdf', 'TEXT:Words.', 1), 'an image' => array('photo.png', 'PAGE NUMBER 1', 0)) as $what => list ($fileName, $contents, $method)) {
   takeWritten();
   list ($succeeded, $output, $userFolder, $held) = ocrOnce('p1-where-'.pathinfo($fileName, PATHINFO_FILENAME), $fileName, $contents, 'txt', $method, 'none', FALSE);
   $written = takeWritten();
-  $elsewhere = array_values(array_filter($written, function ($path) { global $ConvertLoc; return preg_match('#^'.preg_quote($ConvertLoc, '#').'/a-day/\.ocr-[0-9a-f]{16}/[^/]+$#D', $path) !== 1; }));
-  check('1.23 each tool that reads '.$what.' writes in the file\'s own folder, beside the session\'s folder, & nowhere else', $succeeded && count($written) > 0 && $elsewhere === array(), json_encode($elsewhere)); }
+  $elsewhere = array_values(array_filter($written, function ($path) { global $ConvertLoc; return preg_match('#^'.preg_quote($ConvertLoc, '#').'/a-day/\.ocr-[0-9a-f]{16}/(\.tool-[0-9a-f]{16}/)?[^/]+$#D', $path) !== 1; }));
+  check('1.23 each tool that reads '.$what.' writes in the file\'s own folder, beside the session\'s folder, & nowhere else', $succeeded && count($written) > 0 && $elsewhere === array(), json_encode($elsewhere));
+  if (function_exists('makeToolFolder')) check('1.23a & each run of one in a folder no other run had', count(array_unique(array_map('dirname', $written))) === count($written) && preg_grep('#/\.tool-#', $written) === $written, json_encode($written)); }
 // The most pages each pipeline reads by their numbers is the list-length its policy allows, because ImageMagick reads none by a number past it.
 foreach (array('OCR' => $ocrFile, 'Image' => $imageFile) as $pipelineName => $pipelineFile) {
   $limitFound = preg_match('/^  \$pageLimit = ([0-9]+);$/m', (string)file_get_contents($pipelineFile), $pageLimit);
@@ -415,15 +429,18 @@ foreach (array(FALSE => 'one filesystem', TRUE => 'two filesystems') as $userOnO
   check('2.1'.$mark.' a link pdftotext left as its text is never read or moved, on '.$where, folderIsClean($userFolder) && strpos((string)$output, 'SECRET') === FALSE && secretIsUntouched(), implode(' | ', array_slice($held, -5)));
   list ($succeeded, $output, $userFolder, $held) = ocrOnce('p2-page-'.$mark, 'scan.pdf', 'SCAN:3', 'txt', 2, 'pagetextlink', (bool)$userOnOther);
   check('2.2'.$mark.' a link Tesseract left as a page\'s text is refused, & no part of the scan is handed over, on '.$where, !$succeeded && $output === NULL && folderIsClean($userFolder) && errorsNumbered($held, 15005) === 1 && secretIsUntouched(), implode(' | ', array_slice($held, -5)));
+  $AtTheText = array();
   list ($succeeded, $output, $userFolder, $held) = ocrOnce('p2-combined-'.$mark, 'scan.pdf', 'SCAN:3', 'txt', 2, 'combinedlink', (bool)$userOnOther);
   check('2.3'.$mark.' a link left where the text of every page goes is replaced, never written through, & every page is handed over, on '.$where, $succeeded && pagesIn($output) === array(1, 2, 3) && folderIsClean($userFolder) && secretIsUntouched(), implode(' | ', array_slice($held, -5)));
+  if (function_exists('writeFileWithoutFollowing')) check('2.3c the link was there as that text was written, on '.$where, $AtTheText === array('a link'), json_encode($AtTheText));
   list ($succeeded, $output, $userFolder, $held) = ocrOnce('p2-image-'.$mark, 'scan.pdf', 'SCAN:3', 'txt', 2, 'imagelink', (bool)$userOnOther);
   check('2.4'.$mark.' a link ImageMagick left as a page is never handed to Tesseract, & no part of the scan is handed over, on '.$where, !$succeeded && $output === NULL && folderIsClean($userFolder) && errorsNumbered($held, 15005) === 1 && secretIsUntouched(), implode(' | ', array_slice($held, -5)));
   list ($succeeded, $output, $userFolder, $held) = ocrOnce('p2-final-'.$mark, 'photo.png', 'PAGE NUMBER 1', 'txt', 0, 'textlink', (bool)$userOnOther);
   check('2.5'.$mark.' a link Tesseract left as the text of an image is never moved to the user\'s folder, on '.$where, !$succeeded && $output === NULL && folderIsClean($userFolder) && secretIsUntouched(), implode(' | ', array_slice($held, -5)));
   list ($succeeded, $output, $userFolder, $held) = ocrOnce('p2-office-'.$mark, 'photo.png', 'PAGE NUMBER 1', 'docx', 0, 'textlink', (bool)$userOnOther);
   check('2.6'.$mark.' a link Tesseract left as the text of an image is never handed to LibreOffice, on '.$where, count($LibreOfficeHanded) === 0 && folderIsClean($userFolder) && secretIsUntouched(), var_export($LibreOfficeHanded, TRUE)); }
-// The core chose the text's name while it was free. Something that took it since is replaced as a name & never opened.
+// The core chose the text's name while it was free. Something that took it since is never opened. It is replaced as a name until HRConvert2 v4.5.1, &
+// passed over for the next free name from then, as anything placed in a session passes over a name that is taken.
 foreach (array(FALSE => 'one filesystem', TRUE => 'two filesystems') as $userOnOther => $where) foreach (array('link to a file', 'link to nothing') as $index => $atName) {
   list ($succeeded, $output, $userFolder, $held) = ocrOnce('p2-taken-'.(int)$userOnOther.'-'.$index, 'scan.pdf', 'SCAN:2', 'txt', 2, 'none', (bool)$userOnOther, $atName);
   check('2.8 a scan\'s text is placed as a plain file where a '.$atName.' has its name, on '.$where, $succeeded && pagesIn($output) === array(1, 2) && !file_exists($userFolder.'/none.txt') && secretIsUntouched(), implode(' | ', array_slice($held, -4)));

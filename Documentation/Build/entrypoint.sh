@@ -12,7 +12,7 @@
 # / on a server for users of any web browser without authentication.
 # /
 # / File Information ...
-# / v4.5.0.
+# / v4.5.1.
 # / This file is the HRConvert2 container entrypoint. It corrects everything a mounted
 # / volume may have arrived with, starts the listener when the configuration asks for one,
 # / then hands the foreground to the web server.
@@ -61,6 +61,8 @@ fi
 # / The image carries its release in the web root, & -fp installs it into Application in the
 # / data volume & leaves only the loader in the web root, so a volume kept from an older
 # / container runs this image's release from its first start.
+# / It keeps the settings the volume holds, from v4.5.1, as -u keeps a server's, & prints what it kept, added &
+# / put back here. This image's config.php is used only where the volume holds none. Purple_Team NCR-0098.
 # / The first start of a container also creates its install secret, inside its own volume,
 # / because the image no longer carries one. Every location is given the owner its role in
 # / the contract names, so the code root runs here is root's & the web server only reads it.
@@ -77,7 +79,9 @@ fi
 if [ -f "$CONFIG" ]; then
   # / The path is handed over in the environment rather than interpolated into the code
   # / the interpreter is about to run, so a path containing a quote cannot become PHP.
-  if HRC2_CONFIG="$CONFIG" php -r 'include getenv("HRC2_CONFIG"); exit(empty($EnableResourceAwareness) ? 1 : 0);' 2>/dev/null; then
+  # / config.php refuses to run outside the core, so it is told the core is loaded, from v4.5.1. Until then every start
+  # / wrote that refusal's error & tried the listener whatever the setting was. Purple_Team NCR-0105.
+  if HRC2_CONFIG="$CONFIG" php -r '$CoreLoaded = TRUE; include getenv("HRC2_CONFIG"); exit(empty($EnableResourceAwareness) ? 1 : 0);' 2>/dev/null; then
     say "Starting the resource listener."
     if ! su -s /bin/sh www-data -c "php '$CORE' -l"; then
       say "The listener did not start. Conversions will run without resource awareness."
@@ -90,7 +94,8 @@ else
 fi
 
 # / Report the sandbox before serving anything. A container started without the options README.md
-# / gives cannot build one, & finding that out from a failed conversion is worse than being told now.
+# / gives cannot build one, so everything that runs a tool is refused, from v4.5.1, & finding that out
+# / from a refused conversion is worse than being told now. Nothing here answers it but how the container is started.
 php "$CORE" --status 2>/dev/null || true
 
 # / THE WEB SERVER CONFIGURATION IS TESTED BEFORE THE WEB SERVER IS HANDED THE FOREGROUND.

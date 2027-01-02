@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.1.8.
+// / v5.1.8ur.
 // / The SVG pipeline's converter. pipelineCore.php loads it only to dispatch an SVG conversion.
 // / Error block 25000 through 25002 belongs to this pipeline.
 // / Inkscape & Resvg come from verifiedToolPath().
@@ -95,6 +95,7 @@ function svgRenderWithResvg($pathname, $newPathname, $height, $width) {
 // / A width & a height may both be supplied. Inkscape honours both independently, which
 // / stretches the image, so the caller decides whether that is what the user asked for.
 // / An SVG or an SVGZ becoming a PNG, with no size or one dimension, is rendered by Resvg first, from v4.2.5, & by Inkscape where Resvg did not.
+// / Inkscape is given a new folder to write in, from HRConvert2 v4.5.1, so it finds nothing Resvg left.
 function convertSVG($pathname, $newPathname, $extension, $height, $width) {
   // / Set variables.
   global $Verbose, $Lol, $Lolol, $SleepTimer, $EnableMemoryProtection;
@@ -102,7 +103,7 @@ function convertSVG($pathname, $newPathname, $extension, $height, $width) {
   // / The last two keep their defaults, & $WorkerPID stays 0 unless a detached process is supervised.
   $OutputFilename = basename($newPathname);
   $WorkerPID = 0;
-  $ConversionSuccess = $ConversionErrors = $commandMayRun = $renderedByResvg = FALSE;
+  $ConversionSuccess = $ConversionErrors = $commandMayRun = $renderedByResvg = $folderIsReady = FALSE;
   $svgBinary = FALSE;
   $returnData = $argEcho = $inkscapeCommand = $inputExtension = '';
   $stopper = $exitStatus = 0;
@@ -123,15 +124,16 @@ function convertSVG($pathname, $newPathname, $extension, $height, $width) {
   else {
     // / Build & sandbox the command once. It does not change between retries.
     $inkscapeCommand = escapeshellarg($svgBinary).' '.$argEcho.'--export-filename='.escapeshellarg($newPathname).' '.escapeshellarg($pathname);
-    list ($commandMayRun, $inkscapeCommand) = sandboxCommand($inkscapeCommand, $pathname, $newPathname, FALSE, 'inkscape');
-    if (!$commandMayRun) {
+    $folderIsReady = renewToolFolder(dirname($newPathname));
+    if ($folderIsReady) list ($commandMayRun, $inkscapeCommand) = sandboxCommand($inkscapeCommand, $pathname, $newPathname, FALSE, 'inkscape');
+    if ($folderIsReady && !$commandMayRun) {
       $ConversionErrors = TRUE;
-      errorEntry('Bubblewrap is missing or non functional, so this SVG conversion cannot be isolated!', 25002, FALSE); }
+      errorEntry('Bubblewrap is missing or non functional, so this SVG conversion cannot be isolated! '.answerSandboxRefusal(25002), 25002, FALSE); }
     else {
       if ($Verbose) logEntry('Converting SVG.');
       // / Attempt the conversion, & stop at the first attempt that leaves a file. From v5.1.7 a converter that ran to its end
       // / & left none is not asked again, because it would leave none again, & one a signal stopped is, as pipelineRetryIsDue() decides.
-      while (pipelineRetryIsDue($newPathname, $stopper, $exitStatus)) {
+      while ($commandMayRun && pipelineRetryIsDue($newPathname, $stopper, $exitStatus)) {
         // / If the last conversion attempt failed, wait a moment before trying again.
         if ($stopper !== 0) sleep($sleepTime++);
         list ($returnData, $exitStatus) = runPipelineCommand($inkscapeCommand);
@@ -147,7 +149,7 @@ function convertSVG($pathname, $newPathname, $extension, $height, $width) {
       // / The output file is the only verdict on whether the conversion produced anything.
       if (file_exists($newPathname)) $ConversionSuccess = TRUE; } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $returnData, $stopper, $exitStatus, $pathname, $height, $width, $sleepTime, $argEcho, $svgBinary, $inkscapeCommand, $commandMayRun, $renderedByResvg, $inputExtension);
+  purgeSensitiveMemory($EnableMemoryProtection, $returnData, $stopper, $exitStatus, $pathname, $height, $width, $sleepTime, $argEcho, $svgBinary, $inkscapeCommand, $commandMayRun, $folderIsReady, $renderedByResvg, $inputExtension);
   return array($ConversionSuccess, $ConversionErrors, $newPathname, $extension, $OutputFilename, $WorkerPID); }
 // / -----------------------------------------------------------------------------------
 

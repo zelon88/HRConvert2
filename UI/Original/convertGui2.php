@@ -12,7 +12,7 @@
 // / on a server for users of any web browser without authentication.
 // /
 // / FILE INFORMATION ...
-// / v3.8.3.
+// / v4.5.1.
 // / This file contains language specific GUI elements for performing file conversions.
 // / This file was created by Github user hernandito as part of his forked repo, available 
 // / at https://github.com/hernandito/HRConvert2/tree/master. Thank you, hernandito!
@@ -149,8 +149,9 @@ $refreshURL = 'convertCore.php?showFiles=1&'.$sessionParams.$sortParams;
               'selectionText' => array('selected' => $Gui2Text113, 'usable' => $Gui2Text137, 'deleteCount' => $Gui2Text218, 'renameCount' => $Gui2Text219, 'mergeNeeds' => $Gui2Text216),
               // / What the page tells a user where a second choice made a file, & the words for what it may lack, from v4.4.9.
               'secondChoiceText' => array('lacks' => $Gui2Text261, 'differs' => $Gui2Text262, 'words' => array('animation' => $Gui2Text263)),
-              // / & where a file was refused, by the reason the core gives, from v4.5.0.
-              'refusalText' => array('infected' => $Gui2Text264, 'too-many' => $Gui2Text265, 'too-large' => $Gui2Text266, 'cut-short' => $Gui2Text267, 'left-out' => $Gui2Text268))); ?>);
+              // / & where a file was refused, by the reason the core gives, from v4.5.0, or anything was for want of a sandbox, from v4.5.1.
+              'refusalText' => array('infected' => $Gui2Text264, 'too-many' => $Gui2Text265, 'too-large' => $Gui2Text266, 'cut-short' => $Gui2Text267, 'left-out' => $Gui2Text268,
+                'no-sandbox-container' => $Gui2Text271, 'no-sandbox' => $Gui2Text272))); ?>);
             $(document).ready(function () { HRC2.init(); });
           }
         </script>
@@ -235,9 +236,9 @@ $refreshURL = 'convertCore.php?showFiles=1&'.$sessionParams.$sortParams;
               'running' => $Gui2Text190, 'idle' => $Gui2Text191,
               'unavailable' => $Gui2Text146, 'empty' => $Gui2Text147,
               'library' => $Gui2Text220, 'pickPipeline' => $Gui2Text162, 'options' => $Gui2Text166, 'back' => $Gui2Text167, 'remove' => $Gui2Text67,
-              'take' => $Gui2Text168, 'selectedFiles' => $Gui2Text169, 'stepFiles' => $Gui2Text170, 'sessionFiles' => $Gui2Text227, 'each' => $Gui2Text171, 'together' => $Gui2Text172,
+              'take' => $Gui2Text168, 'selectedFiles' => $Gui2Text169, 'stepFiles' => $Gui2Text170, 'stepPassed' => $Gui2Text269, 'sessionFiles' => $Gui2Text227, 'each' => $Gui2Text171, 'together' => $Gui2Text172,
               'fromSelection' => $Gui2Text221, 'fromStep' => $Gui2Text222, 'preview' => $Gui2Text223, 'previewHeadline' => $Gui2Text224, 'leftOut' => $Gui2Text225, 'nothingTaken' => $Gui2Text226,
-              'keeps' => $Gui2Text238, 'suspicious' => $Gui2Text239, 'incomplete' => $Gui2Text240,
+              'keeps' => $Gui2Text238, 'infected' => $Gui2Text270, 'suspicious' => $Gui2Text239, 'incomplete' => $Gui2Text240, 'notScanned' => $Gui2Text273, 'noSandboxContainer' => $Gui2Text271, 'noSandbox' => $Gui2Text272,
               'kinds' => $Gui2Text173, 'extensions' => $Gui2Text174, 'byName' => $Gui2Text131, 'patternHint' => $Gui2Text132, 'smallest' => $Gui2Text175, 'largest' => $Gui2Text176,
               'sortBy' => $Gui2Text104, 'arrival' => $Gui2Text177, 'nameOrder' => $Gui2Text105, 'allFiles' => $Gui2Text178, 'allKind' => $Gui2Text179,
               'name' => $Gui2Text105, 'untitled' => $Gui2Text182, 'newWorkflow' => $Gui2Text183, 'importFile' => $Gui2Text184, 'exportFile' => $Gui2Text185,

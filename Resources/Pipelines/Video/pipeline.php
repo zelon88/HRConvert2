@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.1.8.
+// / v5.1.8ur.
 // / The Video pipeline's converter. pipelineCore.php loads it only to dispatch a Video conversion.
 // / Error block 11000 through 11002 belongs to this pipeline.
 // / Audio, Video, Subtitle & Stream share the FFMPEG subsystem.
@@ -69,7 +69,7 @@ function convertVideos($pathname, $newPathname, $extension) {
     list ($commandMayRun, $ffmpegCommand) = sandboxCommand($ffmpegCommand, $pathname, $newPathname, FALSE, 'ffmpeg');
     if (!$commandMayRun) {
       $ConversionErrors = TRUE;
-      errorEntry('Bubblewrap is missing or non functional, so this video conversion cannot be isolated!', 11002, FALSE); }
+      errorEntry('Bubblewrap is missing or non functional, so this video conversion cannot be isolated! '.answerSandboxRefusal(11002), 11002, FALSE); }
     else {
       if ($Verbose) logEntry('Converting video.');
       // / Attempt the conversion, & stop at the first attempt that leaves a file. From v5.1.7 a converter that ran to its end

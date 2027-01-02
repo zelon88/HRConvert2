@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.1.8.
+// / v5.1.8ur.
 // / The Model pipeline's converter. pipelineCore.php loads it only to dispatch a Model conversion.
 // / Error block 9000 through 9008 belongs to this pipeline.
 // / Assimp & Python 3.14 come from verifiedToolPath(), & trimesh, a library, from its verdict, which verifiedToolVerdict() gives.
@@ -165,25 +165,27 @@ function assimpReadsOnlyItsOwn($assimpBinary) {
 
 // / -----------------------------------------------------------------------------------
 // / A function to make the folders one model conversion works in, from v5.1.7.
-// / Accepts the staged input's path. Returns whether all four were made, the work folder & the in, mid & out folders inside it, in that order.
-// / makeWorkFolder() makes the work folder beside the staged input, new & private to the account running the conversion. in holds the
-// / copy of the upload a converter reads, mid what the first of two converters writes for the second, & out what the last one writes.
+// / Accepts nothing. Returns whether all four were made, the work folder & the in, mid & out folders inside it, in that order.
+// / makeSessionWorkFolder() makes the work folder beside the session's own, new & private to the account running the conversion. in holds the
+// / copy of the upload a converter reads, mid what the first of two converters made for the second, & out what the one that is running writes.
 // / A converter is shown the folder it reads, read only, & the one it writes, & so it never sees the user's own folder.
+// / out is the one folder a converter may write in, from HRConvert2 v4.5.1, so makeToolFolder() makes it, & each run is handed a new one. Until then the
+// / first of two converters wrote in mid.
 // / A work folder whose inner folders were not all made is still named, so the caller takes it away.
-function makeModelWorkFolders($pathname) {
+function makeModelWorkFolders() {
   // / Set variables.
   global $DirSep, $EnableMemoryProtection;
   $FoldersAreMade = FALSE;
   $WorkFolder = $InFolder = $MidFolder = $OutFolder = '';
-  $folderWasMade = FALSE;
-  list ($folderWasMade, $WorkFolder) = makeWorkFolder($pathname, 'model');
+  $folderWasMade = $outWasMade = FALSE;
+  list ($folderWasMade, $WorkFolder) = makeSessionWorkFolder('model');
   if ($folderWasMade) {
     $InFolder = $WorkFolder.$DirSep.'in';
     $MidFolder = $WorkFolder.$DirSep.'mid';
-    $OutFolder = $WorkFolder.$DirSep.'out';
-    $FoldersAreMade = (@mkdir($InFolder, 0700) && @mkdir($MidFolder, 0700) && @mkdir($OutFolder, 0700)); }
+    list ($outWasMade, $OutFolder) = makeToolFolder($WorkFolder, 'out');
+    $FoldersAreMade = ($outWasMade && @mkdir($InFolder, 0700) && @mkdir($MidFolder, 0700)); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $folderWasMade, $pathname);
+  purgeSensitiveMemory($EnableMemoryProtection, $folderWasMade, $outWasMade);
   return array($FoldersAreMade, $WorkFolder, $InFolder, $MidFolder, $OutFolder); }
 // / -----------------------------------------------------------------------------------
 
@@ -191,9 +193,10 @@ function makeModelWorkFolders($pathname) {
 // / A function to move a converted model out of the folder it was written in, from v5.1.7.
 // / Accepts the path the converter wrote & the path the core chose for the output, in that order.
 // / Returns whether the output was placed & why it was not, in that order.
-// / Only the output leaves, & a gltf's buffer with it, under the name the gltf gives it, which was chosen free before the converter ran.
-// / The buffer takes its name by a link, which fails rather than replaces a name taken since, so nothing of the user's is written over.
-// / Each must be a plain file, because a link placed in the user's folder would be followed when it is downloaded. Whatever else the
+// / Only the output leaves, & a gltf's buffer with it, under the name the gltf gives it, which was free in the session before the converter ran.
+// / Both go in the folder the core handed this pipeline, from HRConvert2 v4.5.1, & the core places them in the session.
+// / The buffer takes its name by a link, which fails rather than replaces.
+// / Each must be a plain file, because a link would be followed when it is downloaded. Whatever else the
 // / converter wrote goes with its folder, as a side file of the Collada exporter does, & as anything an exploited converter wrote would.
 // / The output is copied out by the kernel's copyFileWithoutFollowing(), from v5.1.7, on one filesystem & on two. It takes its name once it
 // / is whole, in the place of whatever has the name, & the work folder goes with the copy the converter left.
@@ -234,7 +237,8 @@ function placeModelOutput($workOutput, $newPathname) {
 // / Each upload is read by one program, from v5.1.7. Assimp reads obj, fbx, gltf & glb, & trimesh, from v5.1.7, reads stl, ply & off.
 // / Assimp writes every format it can, & trimesh writes the rest, so the route follows from what reads the input & what writes the
 // / output. Assimp alone, trimesh alone, trimesh before Assimp, called normalize, & Assimp before trimesh, called bridge.
-// / Between two, a model in the conversion's own folder carries it, & the second runs only where the first left one. It is a glb both
+// / Between two, a model in the conversion's own folder carries it, & the second runs only where the first left one. It is moved out of the folder
+// / the first wrote in, from HRConvert2 v4.5.1, & the second is handed a new one, so it finds nothing else the first left. It is a glb both
 // / ways, from v5.1.7, which each writes & reads. A glb holds a model's names as JSON strings, which both writers escape, so no name
 // / in the model becomes a line or a tag the second program reads. A mesh's vertex colours cross where trimesh writes it. Where Assimp
 // / writes it, it holds a material, & trimesh keeps the colours apart from what it writes. Until then an obj carried it, both ways.
@@ -255,9 +259,9 @@ function convertModels($pathname, $newPathname, $extension) {
   $OutputFilename = basename($newPathname);
   $WorkerPID = 0;
   $ConversionSuccess = $ConversionErrors = $trimeshInterpreter = $assimpBinary = $commandMayRun = FALSE;
-  $foldersAreMade = $inputIsStaged = $outputIsPlaced = $readsOnlyItsOwn = $nameWasFound = $assimpIsNeeded = $trimeshIsNeeded = FALSE;
+  $foldersAreMade = $inputIsStaged = $outputIsPlaced = $readsOnlyItsOwn = $nameWasFound = $assimpIsNeeded = $trimeshIsNeeded = $stagesAreTwo = $middleIsReady = FALSE;
   $returnData = $assimpData = $inputExt = $outputExt = $trimeshRefusal = $conversionRoute = $trimeshCommand = $assimpCommand = $lastCommand = '';
-  $workFolder = $inFolder = $midFolder = $outFolder = $stagedInput = $middlePath = $workOutput = $workName = $bufferPath = $freePath = $freeName = $placementReason = '';
+  $workFolder = $inFolder = $midFolder = $outFolder = $stagedInput = $middlePath = $workOutput = $stageOutput = $workName = $freeName = $placementReason = '';
   $assimpReads = $trimeshReads = $assimpWrites = $trimeshWrites = $otherFormats = array();
   $stopper = $exitStatus = $stageStatus = 0;
   $sleepTime = $SleepTimer;
@@ -309,30 +313,30 @@ function convertModels($pathname, $newPathname, $extension) {
   // / The upload is staged in a folder of the conversion's own, as the gate passed it. An OBJ the gate rewrote is staged as its copy.
   if ($conversionRoute !== '') {
     if ($Verbose) logEntry('Converting model.');
-    list ($foldersAreMade, $workFolder, $inFolder, $midFolder, $outFolder) = makeModelWorkFolders($pathname);
+    list ($foldersAreMade, $workFolder, $inFolder, $midFolder, $outFolder) = makeModelWorkFolders();
     $stagedInput = $inFolder.$DirSep.basename($pathname);
     if ($foldersAreMade) $inputIsStaged = (@link($pathname, $stagedInput) or @copy($pathname, $stagedInput));
     if (!$inputIsStaged) {
       $ConversionErrors = TRUE;
       $conversionRoute = '';
       errorEntry('Could not stage '.basename((string)$pathname).' for conversion!', 9006, FALSE); } }
-  // / A gltf's buffer is written beside it under the gltf's own name, & the gltf names it so. The core chose a free name for the gltf,
-  // / & one is chosen for its buffer here, before Assimp runs, so the gltf names the buffer it is placed beside.
+  // / A gltf's buffer is written beside it under the gltf's own name, & the gltf names it so. The core chose a name free in the session for the gltf,
+  // / & the Engine's findCompanionName() finds one for its buffer here, before Assimp runs, so the gltf names the buffer it is placed beside.
   $workName = basename($newPathname);
   if ($conversionRoute !== '' && $outputExt === 'gltf') {
-    $bufferPath = dirname($newPathname).$DirSep.pathinfo($newPathname, PATHINFO_FILENAME).'.bin';
-    clearstatcache(TRUE, $bufferPath);
-    if (file_exists($bufferPath) or is_link($bufferPath)) {
-      list ($nameWasFound, $freePath, $freeName) = findFreeOutputName(dirname($newPathname).$DirSep, pathinfo($newPathname, PATHINFO_FILENAME), 'bin');
-      if ($nameWasFound) $workName = pathinfo($freeName, PATHINFO_FILENAME).'.gltf';
-      else {
-        $ConversionErrors = TRUE;
-        $conversionRoute = '';
-        errorEntry('Could not stage '.basename((string)$pathname).' for conversion!', 9006, FALSE); } } }
+    list ($nameWasFound, $freeName) = findCompanionName(pathinfo($newPathname, PATHINFO_FILENAME), 'bin');
+    if ($nameWasFound) $workName = $freeName.'.gltf';
+    else {
+      $ConversionErrors = TRUE;
+      $conversionRoute = '';
+      errorEntry('Could not stage '.basename((string)$pathname).' for conversion!', 9006, FALSE); } }
   // / An intermediate file bridges the two utilities on any two stage route, in the mid folder, so neither sees the other's input.
   // / It is a glb both ways, from v5.1.7. Until then it was an obj, both ways.
+  // / The first stage writes it in the out folder, as the last writes the output, & it is moved to the mid folder once that stage has ended.
+  $stagesAreTwo = ($conversionRoute === 'normalize' or $conversionRoute === 'bridge');
   $middlePath = $midFolder.$DirSep.'rectified_'.pathinfo($newPathname, PATHINFO_FILENAME).'.glb';
   $workOutput = $outFolder.$DirSep.$workName;
+  $stageOutput = ($stagesAreTwo ? $outFolder.$DirSep.basename($middlePath) : $workOutput);
   if ($conversionRoute !== '' && $Verbose) logEntry('Model route selected: '.$conversionRoute.', '.$inputExt.' to '.$outputExt.'.');
   // / The interpreter that runs trimesh's half is recorded, under verbose only, because it is the one verified above.
   if ($conversionRoute !== '' && $trimeshIsNeeded && $Verbose) logEntry('trimesh work will run with '.$trimeshInterpreter.'.');
@@ -343,42 +347,44 @@ function convertModels($pathname, $newPathname, $extension) {
     // / If the last conversion attempt failed, wait a moment before trying again.
     if ($stopper !== 0) sleep($sleepTime++);
     redeclare($exitStatus, 0);
+    redeclare($middleIsReady, FALSE);
     // / What a stopped attempt left between its stages is taken away, so an attempt reads only what the one before it finished.
     if (is_file($middlePath)) @unlink($middlePath);
     // / The first stage is trimesh's on the trimesh & normalize routes, & Assimp's on the assimp & bridge routes. It writes the output
     // / on a one stage route, & the model between the two on a two stage route.
     if ($conversionRoute === 'trimesh' or $conversionRoute === 'normalize') {
-      $trimeshCommand = buildTrimeshCommand($trimeshInterpreter, $stagedInput, ($conversionRoute === 'normalize' ? $middlePath : $workOutput));
-      list ($commandMayRun, $trimeshCommand) = sandboxCommand($trimeshCommand, $stagedInput, ($conversionRoute === 'normalize' ? $middlePath : $workOutput), FALSE, 'trimesh');
+      $trimeshCommand = buildTrimeshCommand($trimeshInterpreter, $stagedInput, $stageOutput);
+      list ($commandMayRun, $trimeshCommand) = sandboxCommand($trimeshCommand, $stagedInput, $stageOutput, FALSE, 'trimesh');
       if (!$commandMayRun) {
         $ConversionErrors = TRUE;
-        errorEntry('Bubblewrap is missing or non functional, so this model conversion cannot be isolated!', 9003, FALSE);
+        errorEntry('Bubblewrap is missing or non functional, so this model conversion cannot be isolated! '.answerSandboxRefusal(9003), 9003, FALSE);
         break; }
       redeclare($lastCommand, $trimeshCommand);
       list ($returnData, $stageStatus) = runPipelineCommand($trimeshCommand);
       redeclare($exitStatus, modelAttemptStatus($exitStatus, $stageStatus)); }
     else {
-      $assimpCommand = buildAssimpCommand($assimpBinary, $stagedInput, ($conversionRoute === 'bridge' ? $middlePath : $workOutput), ($conversionRoute === 'bridge' ? 'glb' : $outputExt));
-      list ($commandMayRun, $assimpCommand) = sandboxCommand($assimpCommand, $stagedInput, ($conversionRoute === 'bridge' ? $middlePath : $workOutput), FALSE, 'assimp');
+      $assimpCommand = buildAssimpCommand($assimpBinary, $stagedInput, $stageOutput, ($conversionRoute === 'bridge' ? 'glb' : $outputExt));
+      list ($commandMayRun, $assimpCommand) = sandboxCommand($assimpCommand, $stagedInput, $stageOutput, FALSE, 'assimp');
       if (!$commandMayRun) {
         $ConversionErrors = TRUE;
-        errorEntry('Bubblewrap is missing or non functional, so this model conversion cannot be isolated!', 9003, FALSE);
+        errorEntry('Bubblewrap is missing or non functional, so this model conversion cannot be isolated! '.answerSandboxRefusal(9003), 9003, FALSE);
         break; }
       redeclare($lastCommand, $assimpCommand);
       list ($assimpData, $stageStatus) = runPipelineCommand($assimpCommand);
       redeclare($exitStatus, modelAttemptStatus($exitStatus, $stageStatus)); }
-    // / What a first stage the time limit stopped or a signal ended left between the stages is not a model, from v5.1.7, so it is taken
-    // / away & the second stage never reads it. The attempt is judged by the first stage's status, & pipelineRetryIsDue() says so once.
-    if (($conversionRoute === 'normalize' or $conversionRoute === 'bridge') && pipelineCommandWasInterrupted($stageStatus) && is_file($middlePath)) @unlink($middlePath);
+    // / What a first stage the time limit stopped or a signal ended left between the stages is not a model, from v5.1.7, so it stays where it is
+    // / & the second stage never reads it. The attempt is judged by the first stage's status, & pipelineRetryIsDue() says so once.
+    // / A model the first stage finished is moved to the mid folder, & the second stage is given a new folder to write in.
+    if ($stagesAreTwo && !pipelineCommandWasInterrupted($stageStatus) && is_file($stageOutput) && !is_link($stageOutput)) $middleIsReady = (@rename($stageOutput, $middlePath) && renewToolFolder($outFolder));
     // / The second stage reads the model the first wrote, & runs only where the first left one, because the upload is read by one program.
     // / It is sandboxed separately & is judged separately. A first stage that ran does not entitle the second one to skip the check.
-    if (($conversionRoute === 'normalize' or $conversionRoute === 'bridge') && is_file($middlePath) && !is_link($middlePath)) {
+    if ($middleIsReady) {
       if ($conversionRoute === 'normalize') {
         $assimpCommand = buildAssimpCommand($assimpBinary, $middlePath, $workOutput, $outputExt);
         list ($commandMayRun, $assimpCommand) = sandboxCommand($assimpCommand, $middlePath, $workOutput, FALSE, 'assimp');
         if (!$commandMayRun) {
           $ConversionErrors = TRUE;
-          errorEntry('Bubblewrap is missing or non functional, so this model conversion cannot be isolated!', 9003, FALSE);
+          errorEntry('Bubblewrap is missing or non functional, so this model conversion cannot be isolated! '.answerSandboxRefusal(9003), 9003, FALSE);
           break; }
         redeclare($lastCommand, $assimpCommand);
         list ($assimpData, $stageStatus) = runPipelineCommand($assimpCommand);
@@ -388,7 +394,7 @@ function convertModels($pathname, $newPathname, $extension) {
         list ($commandMayRun, $trimeshCommand) = sandboxCommand($trimeshCommand, $middlePath, $workOutput, FALSE, 'trimesh');
         if (!$commandMayRun) {
           $ConversionErrors = TRUE;
-          errorEntry('Bubblewrap is missing or non functional, so this model conversion cannot be isolated!', 9003, FALSE);
+          errorEntry('Bubblewrap is missing or non functional, so this model conversion cannot be isolated! '.answerSandboxRefusal(9003), 9003, FALSE);
           break; }
         redeclare($lastCommand, $trimeshCommand);
         list ($returnData, $stageStatus) = runPipelineCommand($trimeshCommand);
@@ -423,7 +429,7 @@ function convertModels($pathname, $newPathname, $extension) {
   // / The output file is the only verdict on whether the conversion produced anything.
   if ($outputIsPlaced && file_exists($newPathname)) $ConversionSuccess = TRUE;
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $trimeshInterpreter, $assimpBinary, $commandMayRun, $foldersAreMade, $inputIsStaged, $outputIsPlaced, $readsOnlyItsOwn, $nameWasFound, $assimpIsNeeded, $trimeshIsNeeded, $returnData, $assimpData, $inputExt, $outputExt, $trimeshRefusal, $conversionRoute, $trimeshCommand, $assimpCommand, $lastCommand, $workFolder, $inFolder, $midFolder, $outFolder, $stagedInput, $middlePath, $workOutput, $workName, $bufferPath, $freePath, $freeName, $placementReason, $assimpReads, $trimeshReads, $assimpWrites, $trimeshWrites, $otherFormats, $stopper, $exitStatus, $stageStatus, $sleepTime, $pathname);
+  purgeSensitiveMemory($EnableMemoryProtection, $trimeshInterpreter, $assimpBinary, $commandMayRun, $foldersAreMade, $inputIsStaged, $outputIsPlaced, $readsOnlyItsOwn, $nameWasFound, $assimpIsNeeded, $trimeshIsNeeded, $stagesAreTwo, $middleIsReady, $returnData, $assimpData, $inputExt, $outputExt, $trimeshRefusal, $conversionRoute, $trimeshCommand, $assimpCommand, $lastCommand, $workFolder, $inFolder, $midFolder, $outFolder, $stagedInput, $middlePath, $workOutput, $stageOutput, $workName, $freeName, $placementReason, $assimpReads, $trimeshReads, $assimpWrites, $trimeshWrites, $otherFormats, $stopper, $exitStatus, $stageStatus, $sleepTime, $pathname);
   return array($ConversionSuccess, $ConversionErrors, $newPathname, $extension, $OutputFilename, $WorkerPID); }
 // / -----------------------------------------------------------------------------------
 

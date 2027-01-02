@@ -142,10 +142,11 @@ Each operation declares `--Default Conversion Cost--` and `--Default Expected Ru
 Before an operation begins, it must declare its estimated cost and expected runtime.
 
 - The request is REFUSED if:
-  - ❌ The runtime exceeds `--Maximum Expected Runtime--`
   - ❌ The worker count hits `--Maximum Concurrent Workers--`
   - ❌ The remaining unallocated budget is smaller than the requested job cost
   - ❌ The disk holding its session's data location has `--Storage Reserve--` megabytes free or less
+
+From v4.5.1 no request is refused for the time it asks for. One that asks for more than `--Maximum Expected Runtime--` is given that.
 
 - The request is APPROVED if:
   - The job fits within safety margins
@@ -198,14 +199,28 @@ The Resource Manager scans its registry every `--Worker Reap Interval--` seconds
 ### 🧹 The Reaping Process
 A tracked worker is flagged as **stale** and handed to the Worker Manager for destruction if:
 - Its active process no longer exists (it crashed without sending a completion message).
-- It outlives its expected runtime plus the `--Worker Stale Grace Period--`.
+- It outlives the time it was given plus the `--Worker Stale Grace Period--`.
 
 Pro tip: keep the grace period generous. A slow conversion must not be reaped—reaping leads to lost conversions.
 
+### ⏱️ Each Command Has A Time Of Its Own
+From v4.5.1 the listener ends no operation while the command it runs is within its type's figure in `--Maximum Per Conversion Runtime--`, however many commands or attempts the operation makes and however many files a step holds.
+- **As it begins,** an operation is given `--Default Expected Runtime--`, for what it does itself.
+- **Before each command,** it is given as long as that command may take. A file it takes in or places is given a second for each MiB where that is longer.
+- **Once the command has ended,** it has `--Default Expected Runtime--` again, so one that hangs between two commands is still ended.
+- **Hard ceiling:** no more is given at once than `--Maximum Expected Runtime--`, `7200` as shipped, which is as long as Video is allowed. A command whose type may take longer than an administrator's is held to it and the grace period by its own `timeout`, and the log names the setting.
+
+> ⚠️ An installation v4.5.0 or an earlier release filled may keep `900`, which stops any one command after 16 minutes, though Video, Archive, OCR and Scan are allowed more. Raise it in `config.php` to the longest time any type is allowed, and restart the listener.
+
+Until v4.5.1 an operation had `--Default Expected Runtime--` and the grace period in all, three minutes as shipped.
+
 ### ⏳ Lifeline Extensions
-A conversion that needs extra time may request an extension.
+A worker may ask for time on top of what it has. Nothing here does.
 - **Limit:** Granted up to `--Maximum Runtime Extensions--` times.
 - **Hard Ceiling:** Cannot extend beyond `--Maximum Expected Runtime--`.
+
+### 🗂️ Its Session Stays
+From v4.5.1 no sweep takes a session while an operation works in it, however long it runs.
 
 ---
 
@@ -343,7 +358,7 @@ From v4.3.5 every conversion command has a time limit. A converter can loop for 
 - **Where two or more pipelines can convert a pair, every attempt at one conversion shares a window**, from v4.4.9. `--Maximum Fallback Runtime--` is how many times its type's limit the attempts may take together, `2` as shipped, timed from the first command, and `0` gives them no shared window. Each pipeline's turn is an even share of what is left, so the last always has a fair try, and each command is given no more than its turn has left. Once the window is spent no further pipeline is tried. A conversion only one pipeline can convert here is not affected.
 - **It sends TERM, never KILL.** Bubblewrap ends on TERM and takes the sandbox with it. A command it stops exits `124`, which is never attempted again. A command KILL ends exits `137`, which is, so KILL would have made one hang into several.
 - **Nothing a command left is kept where it ended before it finished.** `pipelineRetryIsDue()` removes what an attempt the time limit, a ceiling or a crash cut short left, so a part is never offered and a converter a ceiling killed is asked again. A pipeline that runs a command another way asks `discardInterruptedOutput()` itself.
-- **With resource awareness on**, the listener also reaps a worker that outlives `--Default Expected Runtime--` plus `--Worker Stale Grace Period--`, and the time limit still ends any command that worker left running.
+- **With resource awareness on**, the listener also reaps a worker that outlives the time it was given. From v4.5.1 each command is given its type's figure, so its own limit ends it first. A `--Maximum Expected Runtime--` that is less than that figure holds a command of the type to it and `--Worker Stale Grace Period--`, and so it does one whose type has no limit.
 
 ---
 

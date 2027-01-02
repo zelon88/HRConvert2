@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.1.8.
+// / v5.1.8ur.
 // / The Document pipeline's converter. pipelineCore.php loads it only to dispatch a Document conversion.
 // / Error block 2005, 7000 through 7002 belongs to this pipeline.
 // / It declares the LibreOffice shared module, which Pipeline Core loads before it.
@@ -82,7 +82,7 @@ function convertDocuments($pathname, $newPathname, $extension) {
         $xpsCommand = escapeshellarg((string)$xpsBinary).' '.escapeshellarg($pathname).' '.escapeshellarg($newPathname);
         list ($commandMayRun, $sandboxedCommand) = sandboxCommand($xpsCommand, $pathname, $newPathname, FALSE, 'gxps');
         redeclare($converterRan, $commandMayRun);
-        if (!$commandMayRun) errorEntry('An XPS conversion was refused because no sandbox could be built!', 2005, FALSE);
+        if (!$commandMayRun) errorEntry('An XPS conversion was refused because no sandbox could be built! '.answerSandboxRefusal(2005), 2005, FALSE);
         // / Its exit code is kept, so one a signal stopped is told from one that ran to its end, from v4.3.0.
         else {
           redeclare($xpsOutput, array());

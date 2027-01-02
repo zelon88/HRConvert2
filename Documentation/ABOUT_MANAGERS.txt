@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 The HRProprietary Engine provides a coherent application environment. It is bundled with an application rather than installed beside one.
 
 FILE INFORMATION ...
-v3.8.8.
+v3.8.8ur.
 This plain text file describes the manager processes, what each one is responsible for, and why a manager is not the same thing as a Core.
 
 HARDWARE REQUIREMENTS ...
@@ -198,16 +198,16 @@ Both are the same mistake. An absent signal read as a zero reading.
 A CONVERSION THAT OUTLIVES THE REQUEST IS SUPERVISED BY THE CORE AFTER THE USER IS SERVED.
 
 A pipeline that launches such a process returns its identifier as the sixth value of the
-pipeline contract. convert() records it, convertFiles() treats the file as present rather
+pipeline contract. The dispatcher records it, convertFiles() treats the file as present rather
 than judging it by an output that does not exist yet, & the Engine's finishWebRequest() reaps
-it after the connection has closed. The main logic reaped it until v4.2.4.
+it after the connection has closed & places what it made. The main logic reaped it until v4.2.4.
 
 Streaming is the reference implementation & is no longer the only permitted user.
 $StreamWatchTimeout bounds supervision for every such pipeline.
 
 THE NAMES ARE HISTORICAL & ARE STAYING THAT WAY.
-$WaitForStream, $StreamPID, $StreamOutputPath, $StreamWatchTimeout & waitForStream() all
-carry streaming in their names because streaming was the first user of this path. Renaming
+$WaitForStream, $StreamWatchTimeout & waitForStream() all carry streaming in their names
+because streaming was the first user of this path. Renaming
 $StreamWatchTimeout would silently reset that setting to a default on every installation in
 the world at the next update, & a supervision window quietly changing length is not a
 surprise worth handing anybody. Read them as saying worker wherever they say stream.

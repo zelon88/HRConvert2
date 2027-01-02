@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.1.8.
+// / v5.1.8ur.
 // / The Stream pipeline's converter. pipelineCore.php loads it only to dispatch a Stream conversion.
 // / Error block 21000 through 21002 belongs to this pipeline.
 // / This is the reference implementation of a detached worker pipeline.
@@ -208,10 +208,11 @@ function inspectStreamFile($StreamFile, $ParentURL, $CurrentLayer) {
 // / $FileBudget resets each layer because it bounds the width of one layer.
 // / $TotalBudget never resets because it bounds the entire tree regardless of shape.
 // / $Halt is one-way. Once anything sets it, nothing may clear it.
+// / Its last answer is whether it stopped because no sandbox could be built to fetch in, from v4.5.1, which says nothing of the file.
 function streamFileWalker($StreamFile) {
   global $Verbose, $StreamInspectionLayers, $StreamInspectionFilesPerLayer, $DefaultStreamInspectionForfeitAction, $EnableMemoryProtection, $StreamBaseURL;
   // / Set variables.
-  $Halt = $StreamBudgetExhausted = $InspectionFailed = $DownloadFailed = $StreamFileTruncated = $fileWasRead = FALSE;
+  $Halt = $StreamBudgetExhausted = $InspectionFailed = $WalkWasRefused = $DownloadFailed = $StreamFileTruncated = $fileWasRead = FALSE;
   $looksLikePlaylist = $looksLikeSegment = $StreamContainsLAN = $StreamContainsIP = $StreamContainsHTTP = FALSE;
   $StreamURLResolutionFailed = $LookupFailed = FALSE;
   $urlHost = $urlPort = $urlScheme = $urlIP = FALSE;
@@ -320,7 +321,9 @@ function streamFileWalker($StreamFile) {
           $streamURIs[$index]['FailReason'] = 'Download failed';
           $Halt = TRUE;
           $InspectionFailed = TRUE;
-          $HaltReason = 'Download failed for '.$streamURIs[$index]['AbsoluteURL'];
+          // / A fetch no sandbox could be built for was never made, from v4.5.1, so the address is not blamed for it.
+          $HaltReason = sandboxWasRefused() ? 'No sandbox could be built to fetch '.$streamURIs[$index]['AbsoluteURL'].' in' : 'Download failed for '.$streamURIs[$index]['AbsoluteURL'];
+          $WalkWasRefused = sandboxWasRefused();
           break; }
         // / Classify what actually came back. The URI's extension is irrelevant & untrustworthy.
         // / It is read only where it is a plain file, from v5.1.7, & no further than a fetch for inspection may be, & nothing read is neither format.
@@ -374,7 +377,7 @@ function streamFileWalker($StreamFile) {
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $layerFile & $uriRecord hold whole records including validated IPs & local paths, so they matter most here.
   purgeSensitiveMemory($EnableMemoryProtection, $baseIsUsable, $normalizedBase, $baseReason, $looksLikePlaylist, $looksLikeSegment, $currentLayerFiles, $nextLayerFiles, $streamURIs, $layerFile, $uriRecord, $currentLayer, $index, $urlHost, $urlPort, $urlScheme, $urlIP, $fileWasRead, $readNotice);
-  return array($InspectionFailed, $StreamBudgetExhausted, $HaltReason, $AllStreamURIs, $SeenURLs); }
+  return array($InspectionFailed, $StreamBudgetExhausted, $HaltReason, $AllStreamURIs, $SeenURLs, $WalkWasRefused); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -387,7 +390,7 @@ function convertStreams($pathname, $newPathname) {
   // / Set variables.
   global $Verbose, $StreamConnectionTimeout, $AllowStreamOverHTTP, $EnableMemoryProtection, $DirSep, $MediaOutputArray, $VideoOutputArray;
   $ConversionSuccess = $ConversionErrors = FALSE;
-  $ffmpegVersionIsValid = $inspectionFailed = $streamBudgetExhausted = FALSE;
+  $ffmpegVersionIsValid = $inspectionFailed = $streamBudgetExhausted = $walkWasRefused = FALSE;
   $allStreamURIs = $seenURLs = array();
   $haltReason = $httpString = $returnData = $ffmpegCommand = $pinnedHosts = $pinnedHostsFile = $fetchFolder = $outputExtension = $streamCodec = '';
   $commandMayRun = FALSE;
@@ -407,10 +410,11 @@ function convertStreams($pathname, $newPathname) {
   else {
     // / Inspect the entire stream tree BEFORE FFMPEG is permitted to touch it.
     // / Nothing below this point runs unless the walk returned a clean verdict.
-    list ($inspectionFailed, $streamBudgetExhausted, $haltReason, $allStreamURIs, $seenURLs) = streamFileWalker($pathname);
+    list ($inspectionFailed, $streamBudgetExhausted, $haltReason, $allStreamURIs, $seenURLs, $walkWasRefused) = streamFileWalker($pathname);
     if ($inspectionFailed) {
       $ConversionErrors = TRUE;
-      errorEntry('Stream inspection denied this file. '.$haltReason.'.', 21001, FALSE); }
+      // / One denied for want of a sandbox to fetch in says what puts that right, from v4.5.1.
+      errorEntry('Stream inspection denied this file. '.$haltReason.'.'.($walkWasRefused ? ' '.answerSandboxRefusal(21001) : ''), 21001, FALSE); }
     // / The inspection returned a clean verdict, so FFMPEG may now be permitted to run.
     else {
       // / Only widen the protocol whitelist to plain http when config.php explicitly allows it.
@@ -469,7 +473,8 @@ function convertStreams($pathname, $newPathname) {
         if (!preg_match('/^[a-z0-9]([a-z0-9.-]{0,252}[a-z0-9])?$/i', (string)$streamRecord['URLHost'])) continue;
         redeclare($pinnedHosts, $pinnedHosts.(string)$streamRecord['URLIP'].' '.(string)$streamRecord['URLHost'].PHP_EOL); }
       // / The file is written to the request's fetch folder under a name of its own, so no file of the user's is overwritten & two conversions never share one.
-      // / bwrap reads it as it starts, which is after the shell has handed back the job's identifier, so it is left for the sweep rather than removed here.
+      // / bwrap reads it as it starts, which is after the shell has handed back the job's identifier, so it is not removed here. It goes with that folder, as
+      // / the request that waits for the stream ends.
       $fetchFolder = fetchFolder();
       $pinnedHostsFile = $fetchFolder.$DirSep.'pinned-'.bin2hex(random_bytes(8)).'.hosts';
       if ($fetchFolder !== '') @file_put_contents($pinnedHostsFile, $pinnedHosts);
@@ -484,7 +489,7 @@ function convertStreams($pathname, $newPathname) {
       // / A command that may not run is not run, & the launch check below reports it. Neither is one with nowhere to keep the addresses it is held to, which fetchFolder() warned about.
       if ($fetchFolder === '') $returnData = '';
       else if ($commandMayRun) $returnData = shell_exec($ffmpegCommand);
-      else warningEntry('The stream converter was not launched, because no sandbox could be built.');
+      else warningEntry('The stream converter was not launched, because FFMPEG was not allowed to run. The warning above says why.');
       $StreamPID = (int)trim($returnData);
       // / A PID of 0 means the process never started at all.
       if ($StreamPID > 0) {
@@ -493,10 +498,10 @@ function convertStreams($pathname, $newPathname) {
         if ($Verbose) logEntry('FFMPEG launched in background as PID '.$StreamPID.' for '.$newPathname.'.'); }
       else {
         $ConversionErrors = TRUE;
-        errorEntry('The stream converter failed to launch!', 21000, FALSE); } } }
+        errorEntry('The stream converter failed to launch!'.(($fetchFolder !== '' && sandboxWasRefused()) ? ' '.answerSandboxRefusal(21000) : ''), 21000, FALSE); } } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $newPathname is not purged, because it is a return value.
-  purgeSensitiveMemory($EnableMemoryProtection, $pinnedHosts, $pinnedHostsFile, $fetchFolder, $streamRecord, $returnData, $ffmpegCommand, $commandMayRun, $httpString, $allStreamURIs, $seenURLs, $haltReason, $streamBudgetExhausted, $inspectionFailed, $ffmpegVersionIsValid, $pathname, $outputExtension, $streamCodec);
+  purgeSensitiveMemory($EnableMemoryProtection, $pinnedHosts, $pinnedHostsFile, $fetchFolder, $streamRecord, $returnData, $ffmpegCommand, $commandMayRun, $httpString, $allStreamURIs, $seenURLs, $haltReason, $streamBudgetExhausted, $walkWasRefused, $inspectionFailed, $ffmpegVersionIsValid, $pathname, $outputExtension, $streamCodec);
   return array($ConversionSuccess, $ConversionErrors, $newPathname, $Extension, $OutputFilename, $StreamPID); }
 // / -----------------------------------------------------------------------------------
 

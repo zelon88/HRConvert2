@@ -185,6 +185,7 @@ Sweeps expired sessions from the temporary location and from the data location. 
 * **Whole Number (`-c=<minutes>`):** Uses that many minutes instead, for this run only.
 * **Now Value (`-c=now`):** Forces an immediate sweep of every single session, completely disregarding its age.
   > ⚠️ **CRITICAL WARNING:** `-c=now` deletes **EVERY** session, including those currently in use. A user mid-conversion will lose their files. Use this parameter with extreme caution.
+* **Work In Progress:** From v4.5.1 a session something still works in stays, however old it is and whatever number is given. The first sweep after that has ended takes it. `now` is the exception.
 * **Typo Protection:** Values that are neither a whole number nor the word `now` are rejected, falling back to the configured default. A warning is written to the logs and printed to the shell to prevent accidental sweeps.
 * **Scope Isolation:** Nothing outside a designated session directory is ever touched. The log directory, LibreOffice profiles, and update backups live alongside session data but are strictly protected by name validation. Any location that is not one of the configured data locations is refused outright.
 * **The Web Server User Sweeps:** Every name in a session belongs to the web server user, which can swap any of them for a link mid-sweep. Root hands the whole argument to that user instead of sweeping itself, and prints what it reports. Until v4.0.1 root swept as itself.
@@ -244,7 +245,10 @@ Corrects everything about an installation that root is required to correct.
   following anything in it. A link or a file with more than one name it does not know is named,
   to be removed by hand before `-fp` is run again.
 - Installs the tree it runs from into `Application` in the data location, when that tree is not
-  the installed one, and hands over to the installed copy as it ends.
+  the installed one, and hands over to the installed copy as it ends. The settings of the
+  installation it replaces are kept, from HRConvert2 v4.5.1, as an update keeps them, and a line
+  for each says what was kept, added or put back. The tree's own `config.php` is installed only
+  where there is no installation.
 - Writes the loader, the protection page and the static files into the hosted location, and
   removes every copy of the application left there. Names a `.git` or `.github` folder a release
   left in it and an `.old` installation an update left beside it, which the Apache configuration

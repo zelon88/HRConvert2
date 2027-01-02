@@ -152,7 +152,7 @@ function convertImages($pathname, $newPathname, $extension, $height, $width, $ro
     $ghostscriptIsMissing = ($decoderIsNamed && $inputDecoder === 'PDF' && verifiedToolPath('Ghostscript') === FALSE);
     $pagesAreCounted = ($decoderIsNamed && !$ghostscriptIsMissing && $inputDecoder === 'PDF' && $inputFrame === '' && in_array($outputExt, $multiImageOutputs, TRUE));
     if ($pagesAreCounted) {
-      list ($pagesWereCounted, $pageCount, $countNotice) = readPdfPageCount($pathname, $newPathname);
+      list ($pagesWereCounted, $pageCount, $countNotice) = readPdfPageCount($pathname);
       $pagesAreTooMany = ($pagesWereCounted && $outputExt === 'webp' && $pageCount > $pageLimit);
       if ($pagesWereCounted && $pageCount <= $pageLimit) {
         $inputImages = '';
@@ -195,7 +195,7 @@ function convertImages($pathname, $newPathname, $extension, $height, $width, $ro
       errorEntry('A file named pdf that holds no PDF was refused, so ImageMagick never read it!', 8003, FALSE); }
     else if (!$commandMayRun) {
       $ConversionErrors = TRUE;
-      errorEntry('Bubblewrap is missing or non functional, so this image conversion cannot be isolated!', 8002, FALSE); }
+      errorEntry('Bubblewrap is missing or non functional, so this image conversion cannot be isolated! '.answerSandboxRefusal(8002), 8002, FALSE); }
     else if ($ghostscriptIsMissing) {
       $ConversionErrors = TRUE;
       errorEntry('The installed Ghostscript version is missing, unidentifiable, or too old, & ImageMagick reads a PDF through it!', 8006, FALSE); }

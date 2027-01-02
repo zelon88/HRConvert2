@@ -12,7 +12,7 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.1.7.
+// / v5.1.7ur.
 // / The LibreOffice shared module, which is not a pipeline & converts nothing on its own.
 // / It holds the code the Document & OCR pipelines both need, so neither depends on the other.
 // / It is version pinned exactly as a pipeline is, by the table in Resources/Contract/app-engine-config.php.
@@ -302,7 +302,7 @@ function convertWithLibreOffice($inputPath, $outputPath, $targetExtension) {
       // / Until v5.1.7 an application whose profile did not require one had it run unsandboxed, limited & with a private profile.
       if (!$commandMayRun or !$commandIsSandboxed) {
         $commandMayRun = FALSE;
-        errorEntry('A document conversion was refused because no sandbox could be built!', 2004, FALSE); }
+        errorEntry('A document conversion was refused because no sandbox could be built! '.answerSandboxRefusal(2004), 2004, FALSE); }
       if ($commandMayRun) {
         exec('LANG=C.UTF-8 LC_ALL=C.UTF-8 '.$sandboxedCommand.' 2>&1', $commandOutput, $commandExitCode);
         $LibreOfficeRan = TRUE;

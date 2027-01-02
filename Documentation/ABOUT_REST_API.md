@@ -126,6 +126,7 @@ Where the administrator has turned accounts on, a caller may sign in and present
   * *Value*: A target name or string list of names to use for input files.
   * The reply names the address of each file, one to a line, from v4.5.0, such as `DATA/<two names of 18 characters, with a slash between them>/report%20one.pdf`. An address is relative to that of `convertCore.php`, and its last part is written as an address is.
   * A file that is gone, or could not be prepared, is named in a line of markup after them. Where no file could be, the reply ends with error 19.
+  * The reply to a Stream Conversion names its file as the stream begins, and the file is in the session once the stream has ended, from v4.5.1. A download that names it before then is answered once it is there. One request waits so, for as long as `--Stream Duration Timeout--` allows, and any other is told there is no file.
 * `filesToDelete` *(String or JSON Array)*
   * Used at any time to purge user files immediately from temporary hosting storage.
   * *Value*: A target name or string list of names to use for input files.
@@ -167,6 +168,8 @@ A caller that reads only the lines that name a file, and passes by every line ho
 | `too-many` | A conversion | The file holds more pictures or pages than the `NUMBER` one conversion takes. |
 | `too-large` | A conversion | The file takes more memory than an image is allowed. |
 | `cut-short` | A fetch | The file is larger than the `NUMBER` of bytes this server fetches, and the first part of it was kept. |
+| `no-sandbox-container` | Anything a tool was to do | From v4.5.1. This server is a container that can build no sandbox, so the tool was not run. `NAME` is no file's, but the number of each error the server's log has for it, with a comma and a space between two. Whoever runs the server starts the container as README.md says. |
+| `no-sandbox` | Anything a tool was to do | The same on a server that is no container, whose administrator installs or repairs Bubblewrap. An upload that could not be scanned for it, an identification and a scan are answered with this line as well. A fetch says it in error 39. |
 
 ### 🖼️ D. Image Conversions
 * `height` *(Integer)*
@@ -244,7 +247,7 @@ A caller that reads only the lines that name a file, and passes by every line ho
 * `filesToScan` *(String or JSON Array)*
   * Sets targets for the anti-malware scanning engines, and is what triggers a scan.
   * *Value*: A target name or string list of names to use for input files.
-  * The reply to a scan names nothing. What it found is in `User_Consolidated_Virus_Scan_Report.txt`, which it writes in the session. A file the scanner gave no verdict is said there to be one that was not scanned, and never one that is clean.
+  * The reply to a scan names nothing. What it found is in `User_Consolidated_Virus_Scan_Report.txt`, which it writes in the session. A file the scanner gave no verdict is said there to be one that was not scanned, and never one that is clean. An encrypted archive of a kind its scanner reads is said there to be one that was not scanned in full, and so, from v4.5.1, is one ScanCore scanned of any other kind HRConvert2 opens than a zip, a gzip and a tar. ABOUT_WORKFLOWS.txt says which kinds each reads, and how to have one read as a zip.
   * Requires `--User Virus Scanning--` in `config.php`. When it is off, the reply is the sentence *Scanning files is disabled on this server.* from v4.5.0. Until then it was empty.
 
 > ℹ️ The interface's scan buttons post `scantype` and `filesToScan` and nothing else. To scan every file, name every file. The button names `clamscanbutton`, `scancorebutton` and `scanallbutton` are not read by the core.
@@ -282,7 +285,10 @@ Every reply is one line of JSON under the key `Workflow`, after the doctype line
 * `workflowStatus` *(1)*
   * Reports this session's workflow. `State` is `none`, `starting`, `running`, `finished`, `stopped`, `failed` or `interrupted`, with the step, the file, every file it made and the reason it ended.
   * From v4.2.3 `Suspicious` names every file a step found suspicious, and the workflow went on. Each step's `Kept` counts the files it passed on unchanged, which are not in `Produced`.
-  * From v4.2.3 `Incomplete` names every file a step could not scan in full, such as a zip holding an encrypted member, and the workflow went on. Such a file is not known to be clean. It is not the `Reason` `incomplete`.
+  * From v4.2.3 `Incomplete` names every file a step could not scan in full, such as a zip holding an encrypted member, and the workflow went on. Such a file is not known to be clean. It is not the `Reason` `incomplete`. From v4.5.1 an encrypted archive ClamAV met is named there as well, where it is of a kind ClamAV reads, and so is an archive ScanCore met of any other kind HRConvert2 opens than a zip, a gzip and a tar. Until then each but a bzip2 was called clean.
+  * From v4.5.1 `NotScanned` names every file no scanner gave an answer on. The next step is not given it.
+  * From v4.5.1 `Infected` names every file a step found infected. `State` is then `failed` and `Reason` `threat`, and no later step ran.
+  * From v4.5.1 `RefusedAs` holds the number of each error a step was refused with because this server could build no sandbox, and `InContainer` whether it is a container, which decides what puts it right, as the two notices above do.
   * While it is `starting` or `running`, `Document` holds the workflow in canonical form, so a page loaded again can draw what is running. It is empty once the workflow has ended.
   * **An ended workflow is reported once.** The request that reads it removes it, so the session may start another.
 * `workflowStop` *(1)*
@@ -290,12 +296,12 @@ Every reply is one line of JSON under the key `Workflow`, after the doctype line
 * `workflowDocument` *(String)* with `workflowFiles[]` *(one for each file)*
   * Starts a workflow a page built, sent as its JSON text, and replies as `workflowRun` does. It is checked exactly as a library's workflow is and held to every limit. `Reason` may also be `builder`, when the builder is off, or `invalid`, with `Problems` naming everything to fix in the server's words, which are English. From v4.2.1 a choice this server does not offer, such as a format no installed tool writes, is `invalid` too.
 * `workflowPreview` *(String)* with `workflowFiles[]` *(one for each file)*
-  * Names the files each step of that workflow would take were it run now on those files, and runs nothing, takes no budget and keeps nothing: `{"Workflow":{"Previewed":true,"Reason":"","Steps":[{"Operation":"Convert","From":["selection"],"Known":true,"Takes":["notes.docx"],"Keeps":["alpha.pdf"],"LeftOut":1,"Unknown":[],"Consumes":""}]}}`.
-  * `Reason` is what a run would be refused for now, `files` or `nothing`, and is empty when it would start. A preview that is not made says `disabled`, `unknown` or `files`. A step taking what an operation makes is not `Known` until it runs, and `Unknown` names those references. `Consumes` is `deleted` for a step that deletes what it takes. From v4.2.3 `Keeps` names the files a step would pass on unchanged, such as a pdf a conversion to pdf is handed, and they are not in `Takes`.
+  * Names the files each step of that workflow would take were it run now on those files, and runs nothing, takes no budget and keeps nothing: `{"Workflow":{"Previewed":true,"Reason":"","Steps":[{"Operation":"Convert","From":["selection"],"Known":true,"Takes":["notes.docx"],"Keeps":["alpha.pdf"],"LeftOut":1,"Unknown":[],"Consumes":"","Passes":false}]}}`.
+  * `Reason` is what a run would be refused for now, `files` or `nothing`, and is empty when it would start. A preview that is not made says `disabled`, `unknown` or `files`. A step taking what an operation makes is not `Known` until it runs, and `Unknown` names those references. `Consumes` is `deleted` for a step that deletes what it takes. From v4.2.3 `Keeps` names the files a step would pass on unchanged, such as a pdf a conversion to pdf is handed, and they are not in `Takes`. From v4.5.1 `Passes` is `true` for a step that hands on the files it took and not what it made, as a Scan does.
 * `workflowPreviewDocument` *(String)* with `workflowFiles[]` *(one for each file)*
   * Previews a workflow a page built, sent as its JSON text, and replies as `workflowPreview` does, with `builder` and `invalid` as `workflowDocument` gives them. A request naming a preview and a run is answered as the preview and runs nothing.
 * `workflowOperations` *(1)*
-  * Describes what a page's builder may build from: `Builder`, `ImportExport`, `MaxSteps`, `MaxFiles`, the `Operations` this server has on, each with its `Modes`, its `Options` and `Consumes`, which is `deleted` for Delete, `renamed` for Rename & empty otherwise, and the `Kinds` a filter may name. An option whose choices are sorted by kind of file carries `Groups`, a list of `Name` & `Choices`. From v4.2.1 an option's `Choices` are only those this server offers. `Operations` and `Kinds` are empty unless the builder is on. From v4.2.2 `Stage` is `true` where the request is signed in to an administrator's account, and a page then offers to stage what its builder holds.
+  * Describes what a page's builder may build from: `Builder`, `ImportExport`, `MaxSteps`, `MaxFiles`, the `Operations` this server has on, each with its `Modes`, its `Options` and `Consumes`, which is `deleted` for Delete, `renamed` for Rename & empty otherwise, and, from v4.5.1, `Passes`, which is `true` for Scan, whose next step takes the files it passed and not its report, and the `Kinds` a filter may name. An option whose choices are sorted by kind of file carries `Groups`, a list of `Name` & `Choices`. From v4.2.1 an option's `Choices` are only those this server offers. `Operations` and `Kinds` are empty unless the builder is on. From v4.2.2 `Stage` is `true` where the request is signed in to an administrator's account, and a page then offers to stage what its builder holds.
 * `workflowCheck` *(String)*
   * Checks a workflow sent as JSON text, and runs and keeps nothing: `Allowed`, `Valid`, `Usable`, `Problems`, and the workflow in canonical form as `Document`, with the `FileName` an export saves it under.
 * `workflowExport` *(String)*
